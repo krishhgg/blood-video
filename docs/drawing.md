@@ -186,13 +186,13 @@ For 400 random drawings (seed 7103, Linux x86-64) the bounds were written down a
 
 | Drawings | Number | Within 2 steps | 3 steps | More | Largest | Lowest SSIM | SSIM below 0.985 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Without a warning | 138 | 82 | 27 | 29 | 24 | 0.9949 | 0 |
+| Without one of the two older warnings | 138 | 82 | 27 | 29 | 24 | 0.9949 | 0 |
 | With an image that is alone and scaled | 73 | 17 | 8 | 48 | 160 | 0.782 | 15 |
 | With a scale and an edge between two pixels | 33 | 13 | 8 | 12 | 99 | 0.982 | 2 |
 
-**So the bound of 2 steps is missed, also without a warning, by 56 of 138.** The SSIM holds for those. We found no class among them. Of the 155 others, 26 have an SSIM below 0.985.
+**So the bound of 2 steps is missed, also without one of the two older warnings, by 56 of 138.** The SSIM holds for those. We found no class among them. So every such backdrop has a [warning](css.md#painting) now. Of the 155 others, 26 have an SSIM below 0.985.
 
-A set before this one (seed 7102) was meant to be the last. It showed a mistake, up to 61 steps at the edge of the page beside a shadow. So the rule was changed once more, and seed 7103 is a new set. The code was not changed after it.
+A set before this one (seed 7102) was meant to be the last. It showed a mistake, up to 61 steps at the edge of the page beside a shadow. So the rule was changed once more, and seed 7103 is a new set. The drawing was not changed after it. One drawing of 7102 is still 27 steps off, and we do not know why.
 
 **Where these rules come from.** That the picture of a group is as large as what is in it is general knowledge, source unknown, and gave the idea. Recordings confirmed it against two other forms: that the box ends at the page only, and that each clip ends it. That Chromium takes three deviations of a blur beyond the edge is general knowledge too. That the offset of a shadow counts on both sides was read from the recordings.
 

@@ -47,6 +47,17 @@ priv fn fits_a_message(commands: Vec<bvideo.contract.Command>, resources: u64) -
     commands.len() <= bvideo.contract.MAX_RECORDS && bytes <= bvideo.contract.MAX_MESSAGE
 }
 
+/// An open element with `backdrop-filter`.
+@derive(Copy)
+priv struct Glass {
+    /// The clip around it, if that ends between two pixels.
+    clip: Option<Extent>
+    /// Whether the clip cuts off something of it.
+    is_cut: bool = false
+    /// Whether it lies in an element with `blur()` or `drop-shadow()`, can be seen, and has no other warning yet.
+    is_plain: bool
+}
+
 priv struct Painter {
     boxes: Vec<LayoutBox>
     placed: Vec<Placed>
@@ -74,9 +85,8 @@ priv struct Painter {
     /// For each open filter that reads pixels around its own: how many clips lie outside of it, and what `page` was. Those clips
     /// cut only the result, so something outside of them can still show.
     around: Vec<(u64, Extent)> = []
-    /// For each open backdrop: what the clips around it leave of the page if one of them ends between two pixels, and whether they cut
-    /// something off that belongs to it.
-    glasses: Vec<(Option<Extent>, bool)> = []
+    /// The open backdrops, from the outside in.
+    glasses: Vec<Glass> = []
     /// How often something was painted that can be seen.
     seen: u64 = 0
 }
@@ -302,6 +312,7 @@ fn Painter.open_filter(mut p: Painter, at: u64, functions: Vec<bvideo.contract.F
 fn Painter.open_backdrop(mut p: Painter, at: u64) {
     let s = p.boxes[at].style
     let m = p.map()
+    let is_plain = false
     if strength_of(s.backdrop) > MOST_STRENGTH { p.warn_of_strength(at, "backdrop-filter") }
     if s.opacity > 0.0 && m[0] * m[3] != m[1] * m[2] {
         if m[1] != 0.0 || m[2] != 0.0 || m[0] < 0.0 || m[3] < 0.0 {
@@ -315,18 +326,29 @@ fn Painter.open_backdrop(mut p: Painter, at: u64) {
         } else if s.mask.is_some() && (ends_between_pixels(p.placed(at)) || ends_between_pixels(p.cut().area)) {
             p.refuse(at, "backdrop-filter", "it is not supported together with a mask on the same element between two pixels, or in a box with `overflow: hidden` that ends there", "Move it by whole pixels.")
         } else {
-            if (m[0] - 1.0).abs() > 0.00001 && ends_between_pixels(mapped(m, p.raw(at, Edges {}, Edges {}))) { p.warn_of_scaled_backdrop(at) }
+            is_plain = !p.around.is_empty() && p.shows_box(at)
+            if (m[0] - 1.0).abs() > 0.00001 && ends_between_pixels(mapped(m, p.raw(at, Edges {}, Edges {}))) {
+                p.warn_of_scaled_backdrop(at)
+                is_plain = false
+            }
             if s.mask.is_some() && p.faded > 0 && s.backdrop.any({ x => x is .Blur { deviation } && deviation > 0.0 }) {
                 p.found.warning("BV5013", "backdrop-filter", "a `blur()` in an element with a mask, inside of an element with a mask or an opacity, can be a little different from Chromium. Look at the edges of the outer element", p.boxes[at].source.clone(), "Put this element beside the one with the opacity or the outer mask.")
+                is_plain = false
             }
         }
     }
-    if s.opacity > 0.0 && begin_of_group(p.commands) is .Some(first) && is_lone_image(p.commands, first, p.commands.len()) { p.warn_of_lone_image(at, "before it in the same group") }
-    if s.opacity > 0.0 && !p.around.is_empty() && is_after_lone_image(p.commands) { p.warn_of_lone_image(at, "in a group before an element around it") }
+    if s.opacity > 0.0 && begin_of_group(p.commands) is .Some(first) && is_lone_image(p.commands, first, p.commands.len()) {
+        p.warn_of_lone_image(at, "before it in the same group")
+        is_plain = false
+    }
+    if s.opacity > 0.0 && !p.around.is_empty() && is_after_lone_image(p.commands) {
+        p.warn_of_lone_image(at, "in a group before an element around it")
+        is_plain = false
+    }
     // This mask is one gradient over the whole box. Recordings show that it counts for the result too. Any other kind has to be refused.
     p.commands.push(.PushBackdrop { shape: p.shape(at), functions: s.backdrop.clone(), opacity: f(s.opacity), masks_result: s.mask.is_some() })
     let c = p.cut().area
-    p.glasses.push((if s.opacity > 0.0 && ends_between_pixels(c) { .Some(c) } else { .None }, false))
+    p.glasses.push(Glass { clip: if s.opacity > 0.0 && ends_between_pixels(c) { .Some(c) } else { .None }, is_plain })
     p.note_cut(at, p.raw(at, Edges {}, Edges {}))
 }
 
@@ -345,10 +367,11 @@ fn Painter.warn_of_strength(mut p: Painter, at: u64, property: str) {
 fn Painter.note_cut(mut p: Painter, at: u64, area: Extent) {
     if p.glasses.is_empty() || !p.is_on_page(area) { return }
     let last = p.glasses.len() - 1
-    let (.Some(c), false) = p.glasses[last] else { return }
+    if p.glasses[last].is_cut { return }
+    let .Some(c) = p.glasses[last].clip else { return }
     // Clips inside of the backdrop can cut it off before.
     let (a, now, near) = (mapped(p.map(), area), p.cut().area, 0.01f64)
-    if (a.left < c.left - near && now.left <= c.left + near) || (a.top < c.top - near && now.top <= c.top + near) || (a.right > c.right + near && now.right >= c.right - near) || (a.bottom > c.bottom + near && now.bottom >= c.bottom - near) { p.glasses[last] = (.Some(c), true) }
+    if (a.left < c.left - near && now.left <= c.left + near) || (a.top < c.top - near && now.top <= c.top + near) || (a.right > c.right + near && now.right >= c.right - near) || (a.bottom > c.bottom + near && now.bottom >= c.bottom - near) { p.glasses[last].is_cut = true }
 }
 
 fn Painter.warn_of_cut_backdrop(mut p: Painter, at: u64) {
@@ -359,6 +382,16 @@ fn Painter.warn_of_scaled_backdrop(mut p: Painter, at: u64) {
     p.found.warning("BV5013", "backdrop-filter", "this element is scaled, and one of its edges lies between two pixels here, so the picture may differ. Look at its edges and at what is in it", p.boxes[at].source.clone(), "Put the scale on an element inside of the one with `backdrop-filter`, or give it its final size without a scale.")
 }
 
+fn Painter.warn_of_backdrop_in_filter(mut p: Painter, at: u64) {
+    p.found.warning("BV5013", "backdrop-filter", "this element lies in one with `blur()` or `drop-shadow()`, so the picture may differ a little. Look at what is behind it", p.boxes[at].source.clone(), "Put this element beside the one with `blur()` or `drop-shadow()`.")
+}
+
+/// Whether a part of the box of an element is in the open clips and on the page.
+fn Painter.shows_box(p: Painter, at: u64) -> bool {
+    let a = both(p.placed(at), p.cut().area)
+    a.left < a.right && a.top < a.bottom && p.is_box_on_page(at)
+}
+
 /// Whether a side is not on a whole pixel.
 priv fn ends_between_pixels(c: Extent) -> bool { [c.left, c.top, c.right, c.bottom].any({ v => (v - (v + 0.5).floor()).abs() > 0.001 }) }
 
@@ -367,8 +400,11 @@ fn Painter.warn_of_lone_image(mut p: Painter, at: u64, place: str) {
 }
 
 /// Where the innermost open group begins that a backdrop cannot look out of. None if it sees the page.
-priv fn begin_of_group(commands: Vec<bvideo.contract.Command>) -> Option<u64> {
-    let (at, inner) = (commands.len(), 0u64)
+priv fn begin_of_group(commands: Vec<bvideo.contract.Command>) -> Option<u64> { begin_of_group_at(commands, commands.len()) }
+
+/// The same for a backdrop after the first `end` commands.
+priv fn begin_of_group_at(commands: Vec<bvideo.contract.Command>, end: u64) -> Option<u64> {
+    let (at, inner) = (end, 0u64)
     while at > 0 {
         at -= 1
         match commands[at] {
@@ -382,12 +418,12 @@ priv fn begin_of_group(commands: Vec<bvideo.contract.Command>) -> Option<u64> {
 
 /// Whether an image is alone in that way between the beginning of a group and another group in it that is still open.
 priv fn is_after_lone_image(commands: Vec<bvideo.contract.Command>) -> bool {
-    let rest = commands.clone()
-    while begin_of_group(rest) is .Some(first) {
-        rest.truncate(first - 1)
+    let end = commands.len()
+    while begin_of_group_at(commands, end) is .Some(first) {
+        end = first - 1
         // What the inner group is in does not change the image.
-        while rest.len() > 0 && (rest[rest.len() - 1] is .PushClip { .. } || rest[rest.len() - 1] is .PushTransform { .. }) { rest.truncate(rest.len() - 1) }
-        if is_lone_image(rest, begin_of_group(rest) ?? 0, rest.len()) { return true }
+        while end > 0 && (commands[end - 1] is .PushClip { .. } || commands[end - 1] is .PushTransform { .. }) { end -= 1 }
+        if is_lone_image(commands, begin_of_group_at(commands, end) ?? 0, end) { return true }
     }
     false
 }
@@ -436,10 +472,16 @@ fn Painter.leave(mut p: Painter, at: u64, before: u64) {
         p.layers -= 2
     }
     if !s.backdrop.is_empty() {
-        if s.opacity > 0.0 && begin_of_group(p.commands) is .Some(first) && is_lone_image(p.commands, first, p.commands.len()) { p.warn_of_lone_image(at, "in this element") }
+        let is_alone = false
+        if s.opacity > 0.0 && begin_of_group(p.commands) is .Some(first) && is_lone_image(p.commands, first, p.commands.len()) {
+            p.warn_of_lone_image(at, "in this element")
+            is_alone = true
+        }
         p.commands.push(.PopBackdrop)
         p.layers -= 1
-        if (try p.glasses.pop()) is .Ok((_, true)) { p.warn_of_cut_backdrop(at) }
+        if (try p.glasses.pop()) is .Ok(g) {
+            if g.is_cut { p.warn_of_cut_backdrop(at) } else if g.is_plain && !is_alone { p.warn_of_backdrop_in_filter(at) }
+        }
     } else if s.opacity < 1.0 {
         p.commands.push(.PopLayer)
         p.layers -= 1
