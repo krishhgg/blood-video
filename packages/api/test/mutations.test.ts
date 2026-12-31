@@ -9,11 +9,12 @@ import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import { ask, Replayer } from "./engine-host.ts";
 // @ts-expect-error It is no TypeScript, because Chrome runs it too.
 import { CASES, REFUSED } from "./fixtures/refs/cases.mjs";
+import { CHILDREN } from "./fixtures/mutations/children.mjs";
 import { SCENES } from "./fixtures/mutations/scenes.mjs";
 
 const SCENE_NAMES = Object.keys(SCENES);
 const cases = (CASES as unknown as { name: string; tag?: string; steps: [unknown[], unknown][] }[]).filter(({ steps }) => !steps.some(([, after]) => after === REFUSED));
-const read = () => JSON.parse(readFileSync(new URL("observed-mutations.json", import.meta.url), "utf8")) as { steps: Record<string, string[][]>; hidden: Record<string, string[][]>; scenes: Record<string, unknown> };
+const read = () => JSON.parse(readFileSync(new URL("observed-mutations.json", import.meta.url), "utf8")) as { steps: Record<string, string[][]>; hidden: Record<string, string[][]>; scenes: Record<string, unknown>; children: Record<string, { own: number[]; below: number[] }> };
 
 const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
 let script: string;
@@ -50,6 +51,18 @@ try {
         (told[one.name] ??= []).push(observer.current.takeRecords().map(({ attributeName }) => attributeName));
       }, [frame]);
       return h(one.tag ?? "div", { ...props, ref, ...(children === undefined ? {} : { children: child(children) }) });
+    };
+    const built = (one) => (Array.isArray(one) ? h(one[0], one[1], ...one.slice(2).map(built)) : one);
+    const Children = ({ steps, options }) => {
+      const frame = useCurrentFrame();
+      const ref = useRef(null);
+      const [tag, props, ...children] = steps.slice(0, frame + 1).findLast(Array.isArray);
+      useLayoutEffect(() => {
+        const step = steps[frame];
+        if (step && !Array.isArray(step)) ref.current.textContent = step.write;
+        if (frame === 0) new MutationObserver(() => {}).observe(ref.current, options);
+      }, [frame]);
+      return h(tag, { ...props, ref }, ...children.map(built));
     };
     const never = new Promise(() => {});
     const Loads = () => use(never);
@@ -112,9 +125,22 @@ try {
         new MutationObserver(() => { throw new Error("from the observer"); }).observe(element, { attributes: true });
         element.setAttribute("title", "a");
       }),
-      children: observe({ childList: true }),
-      subtree: observe({ attributes: true, subtree: true }),
+      children: Children,
+      page: inEffect(() => new MutationObserver(() => {}).observe(document.documentElement, { childList: true })),
+      subtree: observe({ attributes: true, childList: true, subtree: true }),
       text: observe({ characterData: true }),
+      // It no longer watches: first by other options, then not at all.
+      stopped: () => {
+        const frame = useCurrentFrame();
+        const ref = useRef(null);
+        useLayoutEffect(() => {
+          const [first, second] = [new MutationObserver(() => {}), new MutationObserver(() => {})];
+          for (const one of [first, second]) one.observe(ref.current, { childList: true, subtree: true });
+          first.observe(ref.current, { attributes: true });
+          second.disconnect();
+        }, []);
+        return h("p", { ref }, frame > 0 ? h("b") : null);
+      },
       oldValue: observe({ attributeOldValue: true }),
       other: inEffect(() => new MutationObserver(() => {}).observe({}, { attributes: true })),
       nodes: inEffect((element) => {
@@ -133,8 +159,8 @@ try {
 
 async function viewer(realm = bareRealm()) {
   const host = await load(realm, script);
-  return async (composition: string, frame: number) => {
-    const { status, diagnostics } = await ask(host, { kind: "frame", composition, props: "{}", frame });
+  return async (composition: string, frame: number, props: object = {}) => {
+    const { status, diagnostics } = await ask(host, { kind: "frame", composition, props: JSON.stringify(props), frame });
     const errors = diagnostics.filter(({ severity }) => severity === "error").map(({ code, feature, message }) => `${code} ${feature}: ${message}`);
     return { status, errors, told: JSON.parse(realm.run("JSON.stringify(told)")) as Record<string, unknown> };
   };
@@ -188,9 +214,9 @@ test("What React changes on an element that it has hidden is heard as in Chrome"
 test("What an observer does not know is an error with its name", async () => {
   const cases: Record<string, RegExp> = {
     throws: /^BV3001 .*from the observer/,
-    children: /^BV3007 MutationObserver\.observe\(\): only the attributes of the element itself/,
+    page: /^BV3007 MutationObserver\.observe\(\): of document\.documentElement, only the attributes/,
     subtree: /^BV3007 MutationObserver\.observe\(\): only the attributes of the element itself/,
-    text: /^BV3007 MutationObserver\.observe\(\): only the attributes of the element itself/,
+    text: /^BV3007 MutationObserver\.observe\(\): a change of a text/,
     oldValue: /^BV3007 MutationObserver\.observe\(\): the value from before/,
     other: /^BV3007 MutationObserver\.observe\(\): only document\.documentElement and the element of a ref/,
     nodes: /^BV3007 MutationRecord\.addedNodes: /,
@@ -200,4 +226,29 @@ test("What an observer does not know is an error with its name", async () => {
     assert.equal(errors.length, 1, name);
     assert.match(errors[0]!, wanted, name);
   }
+});
+
+for (const which of ["own", "below"] as const) {
+  test(`A change of children is an error where an observer in Chrome hears of it (${which})`, async () => {
+    const { children } = read();
+    assert.deepEqual(Object.keys(children), CHILDREN.map(({ name }) => name));
+    const options = { childList: true, subtree: which === "below" };
+    for (const { name, steps } of CHILDREN) {
+      const [first] = children[name]![which];
+      const show = await viewer();
+      if ((first ?? steps.length) > 0) {
+        const before = await show("children", (first ?? steps.length) - 1, { steps, options });
+        assert.deepEqual([before.status, before.errors], ["frame", []], name);
+      }
+      if (first === undefined) continue;
+      const { errors } = await show("children", first, { steps, options });
+      assert.equal(errors.length, 1, name);
+      assert.match(errors[0]!, /^BV3007 MutationObserver\.observe\(\): a child was added, moved or taken away/, name);
+    }
+  });
+}
+
+test("An observer that no longer watches children hears of none", async () => {
+  const { status, errors } = await (await viewer())("stopped", 2);
+  assert.deepEqual([status, errors], ["frame", []]);
 });
