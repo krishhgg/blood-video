@@ -1,4 +1,5 @@
-/// CSS colours. All become 8-bit sRGB with a separate alpha, as in Chromium.
+/// CSS colours as they are written. Sections are those of CSS Color 4, https://www.w3.org/TR/css-color-4/, named by
+/// their link, in the text of 17 December 2026. `color-mix()` and relative colours are from CSS Color 5.
 namespace bvideo.scene
 
 priv const NAMED: str = "aliceblue f0f8ff antiquewhite faebd7 aqua 00ffff aquamarine 7fffd4 azure f0ffff beige f5f5dc bisque ffe4c4 black 000000 blanchedalmond ffebcd blue 0000ff blueviolet 8a2be2 brown a52a2a burlywood deb887 cadetblue 5f9ea0 chartreuse 7fff00 chocolate d2691e coral ff7f50 cornflowerblue 6495ed cornsilk fff8dc crimson dc143c cyan 00ffff darkblue 00008b darkcyan 008b8b darkgoldenrod b8860b darkgray a9a9a9 darkgreen 006400 darkgrey a9a9a9 darkkhaki bdb76b darkmagenta 8b008b darkolivegreen 556b2f darkorange ff8c00 darkorchid 9932cc darkred 8b0000 darksalmon e9967a darkseagreen 8fbc8f darkslateblue 483d8b darkslategray 2f4f4f darkslategrey 2f4f4f darkturquoise 00ced1 darkviolet 9400d3 deeppink ff1493 deepskyblue 00bfff dimgray 696969 dimgrey 696969 dodgerblue 1e90ff firebrick b22222 floralwhite fffaf0 forestgreen 228b22 fuchsia ff00ff gainsboro dcdcdc ghostwhite f8f8ff gold ffd700 goldenrod daa520 gray 808080 green 008000 greenyellow adff2f grey 808080 honeydew f0fff0 hotpink ff69b4 indianred cd5c5c indigo 4b0082 ivory fffff0 khaki f0e68c lavender e6e6fa lavenderblush fff0f5 lawngreen 7cfc00 lemonchiffon fffacd lightblue add8e6 lightcoral f08080 lightcyan e0ffff lightgoldenrodyellow fafad2 lightgray d3d3d3 lightgreen 90ee90 lightgrey d3d3d3 lightpink ffb6c1 lightsalmon ffa07a lightseagreen 20b2aa lightskyblue 87cefa lightslategray 778899 lightslategrey 778899 lightsteelblue b0c4de lightyellow ffffe0 lime 00ff00 limegreen 32cd32 linen faf0e6 magenta ff00ff maroon 800000 mediumaquamarine 66cdaa mediumblue 0000cd mediumorchid ba55d3 mediumpurple 9370db mediumseagreen 3cb371 mediumslateblue 7b68ee mediumspringgreen 00fa9a mediumturquoise 48d1cc mediumvioletred c71585 midnightblue 191970 mintcream f5fffa mistyrose ffe4e1 moccasin ffe4b5 navajowhite ffdead navy 000080 oldlace fdf5e6 olive 808000 olivedrab 6b8e23 orange ffa500 orangered ff4500 orchid da70d6 palegoldenrod eee8aa palegreen 98fb98 paleturquoise afeeee palevioletred db7093 papayawhip ffefd5 peachpuff ffdab9 peru cd853f pink ffc0cb plum dda0dd powderblue b0e0e6 purple 800080 rebeccapurple 663399 red ff0000 rosybrown bc8f8f royalblue 4169e1 saddlebrown 8b4513 salmon fa8072 sandybrown f4a460 seagreen 2e8b57 seashell fff5ee sienna a0522d silver c0c0c0 skyblue 87ceeb slateblue 6a5acd slategray 708090 slategrey 708090 snow fffafa springgreen 00ff7f steelblue 4682b4 tan d2b48c teal 008080 thistle d8bfd8 tomato ff6347 turquoise 40e0d0 violet ee82ee wheat f5deb3 white ffffff whitesmoke f5f5f5 yellow ffff00 yellowgreen 9acd32"
@@ -6,25 +7,59 @@ priv const NAMED: str = "aliceblue f0f8ff antiquewhite faebd7 aqua 00ffff aquama
 priv const BLACK: bvideo.contract.Color = bvideo.contract.Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }
 priv const CLEAR: bvideo.contract.Color = bvideo.contract.Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }
 
-/// `current` is what `currentcolor` means here.
-priv fn read_color(mut v: Values, current: bvideo.contract.Color) -> bvideo.contract.Color fails { BadValue } {
+/// The colour as it is painted. `current` is what `currentcolor` means here.
+priv fn read_color(mut v: Values, current: Wide) -> bvideo.contract.Color fails { BadValue } { read_wide(mut v, current)?.painted()? }
+
+/// The colour as it is written, or an error if the numbers of Chromium could give another one.
+///
+/// Some spaces make a visible difference of a small error: see [[slack]]. If the value uses one, it is read again with the
+/// errors at both ends, once for each choice of signs. All of these have to paint what ours paints, up to 1 of 255.
+priv fn read_wide(mut v: Values, current: Wide) -> Wide fails { BadValue } {
+    let start = v.at
+    v.bend = Bend {}
+    let ours = read_nested(mut v, current, 0)?
+    let cases = std.num.max(if v.bend.used > 0 { 1u64 << std.num.min(v.bend.used, MAX_SIGNS) } else { 0 }, if v.bend.sees_others { current.others.len() } else { 0 })
+    if !ours.is_old { v.has_new_color = true }
+    if cases == 0 { return ours }
+    let wanted = ours.pixels()?
+    let others: Vec<Numbers> = []
+    for case in 0..cases {
+        v.at = start
+        v.bend = Bend { case: .Some(case) }
+        let other = read_nested(mut v, current, 0)?
+        let pixels = other.pixels()?
+        for i in 0..3u64 { if (pixels[i] - wanted[i]).abs() > 1.0 { fail BadValue {} } }
+        others.push(Numbers { x: other.x })
+    }
+    Wide { others, ..ours }
+}
+
+/// `depth` is how many colours this one is inside of.
+priv fn read_nested(mut v: Values, current: Wide, depth: u64) -> Wide fails { BadValue } {
+    if depth > MAX_BRACKETS { fail BadValue {} }
     match v.next()? {
         .Hash(digits) => hex_color(digits)?,
         .Word { name, .. } => match name {
-            "currentcolor" => current,
-            "transparent" => CLEAR,
+            "currentcolor" => {
+                if depth > 0 { v.mixes_current = true }
+                if current.others.is_empty() { return current.clone() }
+                v.bend.sees_others = true
+                Wide { x: if v.bend.case is .Some(n) { current.others[n % current.others.len()].x } else { current.x }, others: [], ..current.clone() }
+            },
+            "transparent" => old_srgb(0, 0, 0, 0.0),
             _ => named_color(name)?,
         },
-        .Open(name) => match name {
-            "rgb" | "rgba" => rgb_color(mut v)?,
-            "hsl" | "hsla" => hsl_color(mut v)?,
-            _ => fail BadValue {},
-        },
+        .Open("color-mix") => read_mix(mut v, current, depth)?,
+        .Open(name) => read_function(mut v, name, current, depth)?,
         _ => fail BadValue {},
     }
 }
 
-priv fn named_color(name: str) -> bvideo.contract.Color fails { BadValue } {
+priv fn old_srgb(r: u8, g: u8, b: u8, alpha: f64) -> Wide {
+    Wide { space: .Srgb, x: [.Some(r.to_f64() / 255.0), .Some(g.to_f64() / 255.0), .Some(b.to_f64() / 255.0)], alpha: .Some(alpha), is_old: true }
+}
+
+priv fn named_color(name: str) -> Wide fails { BadValue } {
     // The spaces keep a part of a name, or the digits, from matching.
     let at = NAMED.find("$name ") ?? fail BadValue {}
     while at > 0 && NAMED.byte(at - 1) != ' ' {
@@ -35,7 +70,7 @@ priv fn named_color(name: str) -> bvideo.contract.Color fails { BadValue } {
     hex_color(NAMED[digits..digits + 6])?
 }
 
-priv fn hex_color(digits: str) -> bvideo.contract.Color fails { BadValue } {
+priv fn hex_color(digits: str) -> Wide fails { BadValue } {
     let n: Vec<u32> = []
     for i in 0..digits.len() {
         let c = digits.byte(i)
@@ -51,80 +86,295 @@ priv fn hex_color(digits: str) -> bvideo.contract.Color fails { BadValue } {
         6 | 8 => [(n[i * 2] * 16 + n[i * 2 + 1]).to_u8() for i in 0..n.len() / 2],
         _ => fail BadValue {},
     }
-    let alpha = if bytes.len() == 4 { bytes[3].to_f32() / 255.0 } else { 1.0 }
-    bvideo.contract.Color.from_srgb8(bytes[0], bytes[1], bytes[2], alpha)
+    let alpha = if bytes.len() == 4 { bytes[3].to_f64() / 255.0 } else { 1.0 }
+    old_srgb(bytes[0], bytes[1], bytes[2], alpha)
 }
 
-/// Halves up, then into the range of a channel.
-priv fn channel(x: f64) -> u8 { std.f64.clamp((x + 0.5).floor(), 0.0, 255.0).to_u8() }
-
-/// The rest of a colour function: an optional alpha and the closing parenthesis.
-priv fn read_alpha(mut v: Values, commas: bool) -> f32 fails { BadValue } {
-    if v.take(.Close) { return 1.0 }
-    v.expect(if commas { .Comma } else { .Slash })?
-    let alpha = match v.next()? {
-        .Number { value: n, .. } => n,
-        .Percent(p) => p / 100.0,
+/// The names that `color()` takes: #color-function and #predefined-xyz.
+priv fn predefined(name: str) -> ColorSpace fails { BadValue } {
+    match name {
+        "srgb" => .Srgb,
+        "srgb-linear" => .SrgbLinear,
+        "display-p3" => .P3,
+        "display-p3-linear" => .P3Linear,
+        "a98-rgb" => .A98,
+        "prophoto-rgb" => .ProPhoto,
+        "rec2020" => .Rec2020,
+        "xyz" | "xyz-d65" => .XyzD65,
+        "xyz-d50" => .XyzD50,
         _ => fail BadValue {},
     }
-    v.expect(.Close)?
-    std.f64.clamp(alpha, 0.0, 1.0).to_f32()
 }
 
-priv fn rgb_color(mut v: Values) -> bvideo.contract.Color fails { BadValue } {
-    let channels: Vec<u8> = []
-    let commas = false
-    let percents = 0u64
-    for i in 0..3 {
-        if i == 1 { commas = v.take(.Comma) } else if i == 2 && commas { v.expect(.Comma)? }
-        match v.next()? {
-            .Number { value: n, .. } => channels.push(channel(n)),
-            .Percent(p) => {
-                percents += 1
-                channels.push(channel(p * 255.0 / 100.0))
-            },
-            _ => fail BadValue {},
+priv fn read_word(mut v: Values) -> str fails { BadValue } {
+    match v.next()? { .Word { name, .. } => name, _ => fail BadValue {} }
+}
+
+/// A number, a percentage or an angle in degrees.
+@derive(Copy, Eq)
+priv enum Unit { Number, Percent, Angle }
+
+@derive(Copy)
+priv struct Amount { unit: Unit, n: f64 }
+
+/// What the letters of a relative colour stand for: CSS Color 5, section 4.
+priv struct Origin { letters: str, values: [Option<f64>; 3], alpha: Option<f64> }
+
+fn Origin.look_up(o: Origin, name: str) -> Option<Option<f64>> {
+    if name == "alpha" { return .Some(o.alpha) }
+    if name.len() != 1 { return .None }
+    for i in 0..o.letters.len() { if o.letters.byte(i) == name.byte(0) { return .Some(o.values[i]) } }
+    .None
+}
+
+/// One value inside of a colour, with the functions of CSS Values and Units 4, section 10.
+priv fn amount(mut v: Values, origin: Option<Origin>, depth: u64) -> Amount fails { BadValue } {
+    if depth > MAX_BRACKETS { fail BadValue {} }
+    // Brackets without a function in front belong to a sum: CSS Values and Units 4, "Syntax". As recorded in `brackets.tsv`.
+    if depth == 0 && !v.is_empty() && v.tokens[v.at] == .Open("") { fail BadValue {} }
+    let out = match v.next()? {
+        .Number { value, .. } => Amount { unit: .Number, n: value },
+        .Percent(p) => Amount { unit: .Percent, n: p },
+        .Dimension { number, unit } => Amount { unit: .Angle, n: degrees(number, unit)? },
+        .Word { name, .. } => {
+            let .Some(o) = origin else { fail BadValue {} }
+            let .Some(value) = o.look_up(name) else { fail BadValue {} }
+            Amount { unit: .Number, n: value ?? 0.0 }
+        },
+        .Open(name) => {
+            let all: Vec<Amount> = [amount_sum(mut v, origin, depth + 1)?]
+            while v.take(.Comma) {
+                let next = amount_sum(mut v, origin, depth + 1)?
+                if next.unit != all[0].unit { fail BadValue {} }
+                all.push(next)
+            }
+            v.expect(.Close)?
+            let n = match (name, all.len()) {
+                ("" | "calc", 1) => all[0].n,
+                ("min", _) => all.fold(all[0].n, { low, p => std.f64.min(low, p.n) }),
+                ("max", _) => all.fold(all[0].n, { high, p => std.f64.max(high, p.n) }),
+                ("clamp", 3) => std.f64.max(all[0].n, std.f64.min(all[1].n, all[2].n)),
+                _ => fail BadValue {},
+            }
+            Amount { unit: all[0].unit, n }
+        },
+        _ => fail BadValue {},
+    }
+    if !(out.n.abs() <= MAX_CHANNEL) { fail BadValue {} }
+    out
+}
+
+priv fn amount_sum(mut v: Values, origin: Option<Origin>, depth: u64) -> Amount fails { BadValue } {
+    let out = amount_product(mut v, origin, depth)?
+    while true {
+        let sign = if v.take(.Plus) { 1.0f64 } else if v.take(.Minus) { -1.0 } else { return out }
+        let next = amount_product(mut v, origin, depth)?
+        if next.unit != out.unit { fail BadValue {} }
+        out.n += sign * next.n
+    }
+    out
+}
+
+priv fn amount_product(mut v: Values, origin: Option<Origin>, depth: u64) -> Amount fails { BadValue } {
+    let out = amount(mut v, origin, depth)?
+    while true {
+        if v.take(.Star) {
+            let next = amount(mut v, origin, depth)?
+            if out.unit != .Number && next.unit != .Number { fail BadValue {} }
+            out = Amount { unit: if out.unit == .Number { next.unit } else { out.unit }, n: out.n * next.n }
+        } else if v.take(.Slash) {
+            let next = amount(mut v, origin, depth)?
+            if next.unit != .Number || next.n == 0.0 { fail BadValue {} }
+            out.n /= next.n
+        } else {
+            return out
         }
+        if !(out.n.abs() <= MAX_CHANNEL) { fail BadValue {} }
     }
-    // The old form with commas does not allow a mix.
-    if commas && percents % 3 != 0 { fail BadValue {} }
-    let alpha = read_alpha(mut v, commas)?
-    bvideo.contract.Color.from_srgb8(channels[0], channels[1], channels[2], alpha)
+    out
 }
 
-priv fn hsl_color(mut v: Values) -> bvideo.contract.Color fails { BadValue } {
-    let hue = match v.next()? {
-        .Number { value: n, .. } => n,
-        .Dimension { number, unit } => degrees(number, unit)?,
-        _ => fail BadValue {},
-    }
-    let commas = v.take(.Comma)
-    let saturation = read_share(mut v, commas)?
-    if commas { v.expect(.Comma)? }
-    let lightness = read_share(mut v, commas)?
-    let alpha = read_alpha(mut v, commas)?
-    let turned = hue.rem_euclid(360.0) / 30.0
-    // The formula of CSS Color 4, section "Converting HSL Colors to sRGB".
-    let reach = saturation * std.f64.min(lightness, 1.0 - lightness)
-    let rgb: Vec<u8> = []
-    for n in [0.0f64, 8.0, 4.0] {
-        let k = (n + turned).rem_euclid(12.0)
-        let part = std.f64.max(-1.0, std.f64.min(std.f64.min(k - 3.0, 9.0 - k), 1.0))
-        rgb.push(channel((lightness - reach * part) * 255.0))
-    }
-    bvideo.contract.Color.from_srgb8(rgb[0], rgb[1], rgb[2], alpha)
+/// Whether an `hsl()` without commas is limited to 100% in this value of an inline style. In Chromium that depends on how the
+/// colour is written, and only if a script sets it as the whole value of one property, as React does with a style. In
+/// style sheets and as a part of a value it is never limited. Recorded in `testdata/hsl.tsv`.
+priv fn limits_hsl(name: str, value: str) -> bool {
+    let is_one = name is "color" | "fill" | "stroke" || (name.ends_with("-color") && !(name is "border-color" | "border-inline-color" | "border-block-color" | "accent-color" | "-webkit-tap-highlight-color"))
+    is_one && is_plain_hsl(value)
 }
 
-/// A percentage as a number from 0 to 1. The form without commas also takes a plain number.
-/// Chromium limits values above 100% in some forms and not in others, so they are refused.
-priv fn read_share(mut v: Values, commas: bool) -> f64 fails { BadValue } {
-    let percent = match v.next()? {
-        .Percent(p) => p,
-        .Number { value: n, .. } if !commas => n,
+/// `hsl(` or `hsla(` in small letters, a hue, two percentages and maybe an alpha without `%`. All numbers are without `+`
+/// and exponent, there is white space between the first three, and none after the alpha.
+priv fn is_plain_hsl(text: str) -> bool {
+    let b: [u8] = text
+    let i = if text.starts_with("hsl(") { 4u64 } else if text.starts_with("hsla(") { 5u64 } else { return false }
+    i = after_space(b, i)
+    let .Some(hue) = plain_end(b, i) else { return false }
+    i = name_end(b, hue)
+    if i > hue && !(lower(b[hue..i]) is "deg" | "grad" | "rad" | "turn") { return false }
+    for _ in 0..2 {
+        let from = after_space(b, i)
+        let .Some(end) = plain_end(b, from) else { return false }
+        if from == i || peek_byte(b, end) != '%' { return false }
+        i = end + 1
+    }
+    i = after_space(b, i)
+    if peek_byte(b, i) == '/' {
+        let .Some(end) = plain_end(b, after_space(b, i + 1)) else { return false }
+        i = end
+    }
+    peek_byte(b, i) == ')' && i + 1 == b.len()
+}
+
+priv fn after_space(b: [u8], from: u64) -> u64 {
+    let i = from
+    while is_space(peek_byte(b, i)) { i += 1 }
+    i
+}
+
+/// The end of a number without `+` and exponent. None if there is no such number.
+priv fn plain_end(b: [u8], from: u64) -> Option<u64> {
+    if peek_byte(b, from) == '+' || !starts_number(b, from) { return .None }
+    let start = if b[from] == '-' { from + 1 } else { from }
+    let end = number_end(b, start)
+    if lower(b[start..end]).contains("e") { .None } else { .Some(end) }
+}
+
+/// Any colour function but `color-mix()`. `from` makes it a relative colour.
+priv fn read_function(mut v: Values, name: str, current: Wide, depth: u64) -> Wide fails { BadValue } {
+    let (space, letters, whole): (ColorSpace, str, [f64; 3]) = match name {
+        "rgb" | "rgba" => (.Srgb, "rgb", [255.0, 255.0, 255.0]),
+        "hsl" | "hsla" => (.Hsl, "hsl", [0.0, 100.0, 100.0]),
+        "hwb" => (.Hwb, "hwb", [0.0, 100.0, 100.0]),
+        // #specifying-lab-lch and #specifying-oklab-oklch say what 100% is.
+        "lab" => (.Lab, "lab", [100.0, 125.0, 125.0]),
+        "lch" => (.Lch, "lch", [100.0, 150.0, 0.0]),
+        "oklab" => (.Oklab, "lab", [1.0, 0.4, 0.4]),
+        "oklch" => (.Oklch, "lch", [1.0, 0.4, 0.0]),
+        "color" => (.Srgb, "rgb", [1.0, 1.0, 1.0]),
         _ => fail BadValue {},
     }
-    if percent > 100.0 { fail BadValue {} }
-    std.f64.max(percent / 100.0, 0.0)
+    let start: Option<Wide> = if v.take_word("from") { .Some(read_nested(mut v, current, depth + 1)?) } else { .None }
+    if name == "color" {
+        space = predefined(read_word(mut v)?)?
+        if space is .XyzD50 | .XyzD65 { letters = "xyz" }
+    }
+    let origin: Option<Origin> = .None
+    if start is .Some(from) {
+        let c = from.to(space, mut v.bend)?
+        let scale = if letters == "rgb" { whole[0] } else { 1.0 }
+        origin = .Some(Origin { letters: letters.clone(), values: all_times(c.x, scale), alpha: c.alpha })
+    }
+    let hue = hue_at(space)
+    let can_have_commas = start.is_none() && (letters == "rgb" && name != "color" || letters == "hsl")
+    let commas = false
+    let x: [Option<f64>; 3] = [.None, .None, .None]
+    let percents = 0u64
+    let has_choice = false
+    for i in 0..3u64 {
+        if i == 1 { commas = can_have_commas && v.take(.Comma) } else if i == 2 && commas { v.expect(.Comma)? }
+        let start_at = v.at
+        let .Some(p) = read_component(mut v, origin)? else { continue }
+        if i > 0 && v.tokens[start_at..v.at].any({ t => t is .Open("min" | "max" | "clamp") }) { has_choice = true }
+        if p.unit == .Percent { percents += 1 }
+        if (p.unit == .Angle && hue != .Some(i)) || (p.unit == .Percent && hue == .Some(i)) { fail BadValue {} }
+        x[i] = .Some(if p.unit == .Percent { p.n * whole[i] / 100.0 } else { p.n })
+    }
+    let alpha: Option<f64> = if origin is .Some(o) { o.alpha } else { .Some(1.0) }
+    if !v.take(.Close) {
+        v.expect(if commas { .Comma } else { .Slash })?
+        alpha = if read_component(mut v, origin)? is .Some(p) {
+            if p.unit == .Angle { fail BadValue {} }
+            .Some(std.f64.clamp(if p.unit == .Percent { p.n / 100.0 } else { p.n }, 0.0, 1.0))
+        } else {
+            .None
+        }
+        v.expect(.Close)?
+    }
+    let is_missing = alpha.is_none() || x[0].is_none() || x[1].is_none() || x[2].is_none()
+    // The old form with commas has no `none`, and does not allow a mix of numbers and percentages.
+    if commas && (is_missing || (letters == "rgb" && percents % 3 != 0) || (letters == "hsl" && percents != 2)) { fail BadValue {} }
+    if hue is .Some(i) && x[i] is .Some(n) { x[i] = .Some(n.rem_euclid(360.0)) }
+    if space is .Lch | .Oklch && x[1] is .Some(n) { x[1] = .Some(std.f64.max(n, 0.0)) }
+    let out = Wide { space, x, alpha, is_old: false }
+    if name == "color" { return out }
+    if !is_srgb(space) { return out.with_limited_light() }
+    if start.is_some() {
+        // CSS Color 5, section 4.1: the result is one of `color(srgb …)`, so that it can be outside of sRGB.
+        if letters == "rgb" { return Wide { x: all_times(x, 1.0 / 255.0), ..out } }
+        let c = converted(space, .Srgb, out.numbers())
+        return Wide { space: .Srgb, x: [.Some(c[0]), .Some(c[1]), .Some(c[2])], ..out }
+    }
+    if letters == "rgb" {
+        for i in 0..3u64 { if x[i] is .Some(n) { x[i] = .Some(std.f64.clamp(n, 0.0, 255.0)) } }
+        // Recorded: `color-mix()` and relative colours see what was written, with its fractions.
+        return Wide { x: all_times(x, 1.0 / 255.0), is_old: !is_missing, ..out }
+    }
+    // Recorded: with commas a share is limited to 100%, but not if one of them has a `min()` and the like.
+    let is_limited = if commas { !has_choice } else { v.limits_hsl }
+    for i in 1..3u64 {
+        let .Some(n) = x[i] else { continue }
+        // It is not recorded where Chromium limits this one.
+        if n > 100.0 && letters == "hwb" { fail BadValue {} }
+        x[i] = .Some(std.f64.clamp(n, 0.0, if is_limited { 100.0 } else { std.f64.INFINITY }))
+    }
+    Wide { x, is_old: !is_missing, ..out }
+}
+
+priv fn all_times(x: [Option<f64>; 3], by: f64) -> [Option<f64>; 3] {
+    let out = x
+    for i in 0..3u64 { if x[i] is .Some(n) { out[i] = .Some(n * by) } }
+    out
+}
+
+/// None is `none`, or a letter of the origin that is missing there.
+priv fn read_component(mut v: Values, origin: Option<Origin>) -> Option<Amount> fails { BadValue } {
+    if v.take_word("none") { return .None }
+    if origin is .Some(o) && !v.is_empty() && v.tokens[v.at] is .Word { name, .. } {
+        let .Some(value) = o.look_up(name) else { fail BadValue {} }
+        v.at += 1
+        return if value is .Some(n) { .Some(Amount { unit: .Number, n }) } else { .None }
+    }
+    .Some(amount(mut v, origin, 0)?)
+}
+
+/// `color-mix(in space, a p, b q)`: CSS Color 5, section 3.
+priv fn read_mix(mut v: Values, current: Wide, depth: u64) -> Wide fails { BadValue } {
+    if !v.take_word("in") { fail BadValue {} }
+    let name = read_word(mut v)?
+    let space: ColorSpace = match name { "lab" => .Lab, "lch" => .Lch, "oklab" => .Oklab, "oklch" => .Oklch, "hsl" => .Hsl, "hwb" => .Hwb, _ => predefined(name)? }
+    let way = Way.Shorter
+    if !v.take(.Comma) {
+        if hue_at(space).is_none() { fail BadValue {} }
+        way = match read_word(mut v)? { "shorter" => .Shorter, "longer" => .Longer, "increasing" => .Increasing, "decreasing" => .Decreasing, _ => fail BadValue {} }
+        if !v.take_word("hue") { fail BadValue {} }
+        v.expect(.Comma)?
+    }
+    let (a, p) = read_share_of(mut v, current, depth)?
+    v.expect(.Comma)?
+    let (b, q) = read_share_of(mut v, current, depth)?
+    v.expect(.Close)?
+    // Section 3.2: they are scaled to 100% together. If they are less, the rest makes the result clearer.
+    let (p, q) = match (p, q) { (.None, .None) => (50.0f64, 50.0f64), (.Some(p), .None) => (p, 100.0 - p), (.None, .Some(q)) => (100.0 - q, q), (.Some(p), .Some(q)) => (p, q) }
+    let sum = p + q
+    mixed(a, b, space, way, mut v.bend, if sum == 0.0 { 0.5 } else { q / sum }, std.f64.min(sum / 100.0, 1.0))?
+}
+
+/// A colour with its percentage, in any order.
+priv fn read_share_of(mut v: Values, current: Wide, depth: u64) -> (Wide, Option<f64>) fails { BadValue } {
+    let share = read_percentage(mut v)?
+    let color = read_nested(mut v, current, depth + 1)?
+    if share.is_none() { share = read_percentage(mut v)? }
+    (color, share)
+}
+
+priv fn read_percentage(mut v: Values) -> Option<f64> fails { BadValue } {
+    if v.is_empty() { fail BadValue {} }
+    let is_sum = v.is_at_sum()
+    if !is_sum && !(v.tokens[v.at] is .Percent(_)) { return .None }
+    let p = amount(mut v, .None, 0)?
+    // Only the result of a calculation is cut to the range: CSS Values and Units 4, section 10.12.
+    if p.unit != .Percent || (!is_sum && (p.n < 0.0 || p.n > 100.0)) { fail BadValue {} }
+    .Some(std.f64.clamp(p.n, 0.0, 100.0))
 }
 
 priv fn degrees(number: f64, unit: str) -> f64 fails { BadValue } {

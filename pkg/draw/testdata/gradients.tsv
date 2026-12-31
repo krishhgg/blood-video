@@ -1,0 +1,124 @@
+linear, pad	path nonzero linear:20,12,44,29.999999999999996:pad:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+linear with alpha, pad	path nonzero linear:14,20,50,44:pad:0,255,136,0,0.2/1,0,136,255,0.9 M8,40 Q6,8,40,6 Q62,30,52,54 Q30,62,8,40 Z
+linear, inner stops, pad	stroke linear:20,0,44,0:pad:0.25,255,0,0,1/0.75,0,0,255,1 9 round miter 4 M8,50 C20,-10,44,74,56,14
+radial, pad	path nonzero radial:32,32,0,32,32,14:1,0,0,1,0,0:pad:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+radial with alpha and a focus, pad	path nonzero radial:24,28,0,32,32,20:1,0,0,1,0,0:pad:0,255,136,0,0.2/1,0,136,255,0.9 M8,40 Q6,8,40,6 Q62,30,52,54 Q30,62,8,40 Z
+radial, two circles, pad	stroke radial:36,30,5,32,32,18:1,0,0,1,0,0:pad:0.25,255,0,0,1/0.75,0,0,255,1 9 round miter 4 M8,50 C20,-10,44,74,56,14
+hard changes, pad	path nonzero linear:12.3,9,40.1,27.000000000000004:pad:0,250,200,20,1/0.4,250,120,20,1/0.4,20,60,120,1/1,20,180,120,1 M4,4 L60,4 L60,60 L4,60 Z
+radial with hard changes, pad	path nonzero radial:30,28,0,32.4,31.7,19:1,0,0,1,0,0:pad:0,250,200,20,1/0.4,250,120,20,1/0.4,20,60,120,1/1,20,180,120,1 M4,4 L60,4 L60,60 L4,60 Z
+linear, pad, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;path nonzero linear:20,12,44,29.999999999999996:pad:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z;end
+linear with alpha, pad, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;path nonzero linear:14,20,50,44:pad:0,255,136,0,0.2/1,0,136,255,0.9 M8,40 Q6,8,40,6 Q62,30,52,54 Q30,62,8,40 Z;end
+linear, inner stops, pad, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;stroke linear:20,0,44,0:pad:0.25,255,0,0,1/0.75,0,0,255,1 9 round miter 4 M8,50 C20,-10,44,74,56,14;end
+radial, pad, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;path nonzero radial:32,32,0,32,32,14:1,0,0,1,0,0:pad:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z;end
+radial with alpha and a focus, pad, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;path nonzero radial:24,28,0,32,32,20:1,0,0,1,0,0:pad:0,255,136,0,0.2/1,0,136,255,0.9 M8,40 Q6,8,40,6 Q62,30,52,54 Q30,62,8,40 Z;end
+radial, two circles, pad, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;stroke radial:36,30,5,32,32,18:1,0,0,1,0,0:pad:0.25,255,0,0,1/0.75,0,0,255,1 9 round miter 4 M8,50 C20,-10,44,74,56,14;end
+hard changes, pad, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;path nonzero linear:12.3,9,40.1,27.000000000000004:pad:0,250,200,20,1/0.4,250,120,20,1/0.4,20,60,120,1/1,20,180,120,1 M4,4 L60,4 L60,60 L4,60 Z;end
+radial with hard changes, pad, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;path nonzero radial:30,28,0,32.4,31.7,19:1,0,0,1,0,0:pad:0,250,200,20,1/0.4,250,120,20,1/0.4,20,60,120,1/1,20,180,120,1 M4,4 L60,4 L60,60 L4,60 Z;end
+linear, pad, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;path nonzero linear:20,12,44,29.999999999999996:pad:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z;end
+linear with alpha, pad, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;path nonzero linear:14,20,50,44:pad:0,255,136,0,0.2/1,0,136,255,0.9 M8,40 Q6,8,40,6 Q62,30,52,54 Q30,62,8,40 Z;end
+linear, inner stops, pad, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;stroke linear:20,0,44,0:pad:0.25,255,0,0,1/0.75,0,0,255,1 9 round miter 4 M8,50 C20,-10,44,74,56,14;end
+radial, pad, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;path nonzero radial:32,32,0,32,32,14:1,0,0,1,0,0:pad:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z;end
+radial with alpha and a focus, pad, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;path nonzero radial:24,28,0,32,32,20:1,0,0,1,0,0:pad:0,255,136,0,0.2/1,0,136,255,0.9 M8,40 Q6,8,40,6 Q62,30,52,54 Q30,62,8,40 Z;end
+radial, two circles, pad, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;stroke radial:36,30,5,32,32,18:1,0,0,1,0,0:pad:0.25,255,0,0,1/0.75,0,0,255,1 9 round miter 4 M8,50 C20,-10,44,74,56,14;end
+hard changes, pad, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;path nonzero linear:12.3,9,40.1,27.000000000000004:pad:0,250,200,20,1/0.4,250,120,20,1/0.4,20,60,120,1/1,20,180,120,1 M4,4 L60,4 L60,60 L4,60 Z;end
+radial with hard changes, pad, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;path nonzero radial:30,28,0,32.4,31.7,19:1,0,0,1,0,0:pad:0,250,200,20,1/0.4,250,120,20,1/0.4,20,60,120,1/1,20,180,120,1 M4,4 L60,4 L60,60 L4,60 Z;end
+focus outside, pad	path nonzero radial:50,32,0,26,32,14:1,0,0,1,0,0:pad:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+focus on the circle, pad	path nonzero radial:46,32,0,32,32,14:1,0,0,1,0,0:pad:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+focus on the circle, slanted, pad	path nonzero radial:40.4,43.2,0,32,32,14:1,0,0,1,0,0:pad:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+circle in the focus is larger, pad	path nonzero radial:32,32,20,32,32,8:1,0,0,1,0,0:pad:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+circles of one size, pad	path nonzero radial:24,32,10,40,32,10:1,0,0,1,0,0:pad:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+both ends hard, pad	path nonzero linear:20,0,44,0:pad:0,255,0,0,1/0,0,200,0,1/1,0,0,255,1/1,250,220,0,1 M4,4 L60,4 L60,60 L4,60 Z
+the matrix of a gradient, pad	path nonzero radial:30,30,0,32,32,14:1.450092,0.676189,0.06669,0.803463,-16.537,-15.349:pad:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+the matrix of a linear gradient, pad	path nonzero linear:13.798639999999999,14.244040000000002,21.425683920389666,46.01131575306622:pad:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+linear, reflect	path nonzero linear:20,12,44,29.999999999999996:reflect:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+linear with alpha, reflect	path nonzero linear:14,20,50,44:reflect:0,255,136,0,0.2/1,0,136,255,0.9 M8,40 Q6,8,40,6 Q62,30,52,54 Q30,62,8,40 Z
+linear, inner stops, reflect	stroke linear:20,0,44,0:reflect:0.25,255,0,0,1/0.75,0,0,255,1 9 round miter 4 M8,50 C20,-10,44,74,56,14
+radial, reflect	path nonzero radial:32,32,0,32,32,14:1,0,0,1,0,0:reflect:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+radial with alpha and a focus, reflect	path nonzero radial:24,28,0,32,32,20:1,0,0,1,0,0:reflect:0,255,136,0,0.2/1,0,136,255,0.9 M8,40 Q6,8,40,6 Q62,30,52,54 Q30,62,8,40 Z
+radial, two circles, reflect	stroke radial:36,30,5,32,32,18:1,0,0,1,0,0:reflect:0.25,255,0,0,1/0.75,0,0,255,1 9 round miter 4 M8,50 C20,-10,44,74,56,14
+hard changes, reflect	path nonzero linear:12.3,9,40.1,27.000000000000004:reflect:0,250,200,20,1/0.4,250,120,20,1/0.4,20,60,120,1/1,20,180,120,1 M4,4 L60,4 L60,60 L4,60 Z
+radial with hard changes, reflect	path nonzero radial:30,28,0,32.4,31.7,19:1,0,0,1,0,0:reflect:0,250,200,20,1/0.4,250,120,20,1/0.4,20,60,120,1/1,20,180,120,1 M4,4 L60,4 L60,60 L4,60 Z
+linear, reflect, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;path nonzero linear:20,12,44,29.999999999999996:reflect:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z;end
+linear with alpha, reflect, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;path nonzero linear:14,20,50,44:reflect:0,255,136,0,0.2/1,0,136,255,0.9 M8,40 Q6,8,40,6 Q62,30,52,54 Q30,62,8,40 Z;end
+linear, inner stops, reflect, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;stroke linear:20,0,44,0:reflect:0.25,255,0,0,1/0.75,0,0,255,1 9 round miter 4 M8,50 C20,-10,44,74,56,14;end
+radial, reflect, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;path nonzero radial:32,32,0,32,32,14:1,0,0,1,0,0:reflect:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z;end
+radial with alpha and a focus, reflect, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;path nonzero radial:24,28,0,32,32,20:1,0,0,1,0,0:reflect:0,255,136,0,0.2/1,0,136,255,0.9 M8,40 Q6,8,40,6 Q62,30,52,54 Q30,62,8,40 Z;end
+radial, two circles, reflect, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;stroke radial:36,30,5,32,32,18:1,0,0,1,0,0:reflect:0.25,255,0,0,1/0.75,0,0,255,1 9 round miter 4 M8,50 C20,-10,44,74,56,14;end
+hard changes, reflect, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;path nonzero linear:12.3,9,40.1,27.000000000000004:reflect:0,250,200,20,1/0.4,250,120,20,1/0.4,20,60,120,1/1,20,180,120,1 M4,4 L60,4 L60,60 L4,60 Z;end
+radial with hard changes, reflect, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;path nonzero radial:30,28,0,32.4,31.7,19:1,0,0,1,0,0:reflect:0,250,200,20,1/0.4,250,120,20,1/0.4,20,60,120,1/1,20,180,120,1 M4,4 L60,4 L60,60 L4,60 Z;end
+linear, reflect, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;path nonzero linear:20,12,44,29.999999999999996:reflect:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z;end
+linear with alpha, reflect, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;path nonzero linear:14,20,50,44:reflect:0,255,136,0,0.2/1,0,136,255,0.9 M8,40 Q6,8,40,6 Q62,30,52,54 Q30,62,8,40 Z;end
+linear, inner stops, reflect, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;stroke linear:20,0,44,0:reflect:0.25,255,0,0,1/0.75,0,0,255,1 9 round miter 4 M8,50 C20,-10,44,74,56,14;end
+radial, reflect, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;path nonzero radial:32,32,0,32,32,14:1,0,0,1,0,0:reflect:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z;end
+radial with alpha and a focus, reflect, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;path nonzero radial:24,28,0,32,32,20:1,0,0,1,0,0:reflect:0,255,136,0,0.2/1,0,136,255,0.9 M8,40 Q6,8,40,6 Q62,30,52,54 Q30,62,8,40 Z;end
+radial, two circles, reflect, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;stroke radial:36,30,5,32,32,18:1,0,0,1,0,0:reflect:0.25,255,0,0,1/0.75,0,0,255,1 9 round miter 4 M8,50 C20,-10,44,74,56,14;end
+hard changes, reflect, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;path nonzero linear:12.3,9,40.1,27.000000000000004:reflect:0,250,200,20,1/0.4,250,120,20,1/0.4,20,60,120,1/1,20,180,120,1 M4,4 L60,4 L60,60 L4,60 Z;end
+radial with hard changes, reflect, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;path nonzero radial:30,28,0,32.4,31.7,19:1,0,0,1,0,0:reflect:0,250,200,20,1/0.4,250,120,20,1/0.4,20,60,120,1/1,20,180,120,1 M4,4 L60,4 L60,60 L4,60 Z;end
+focus outside, reflect	path nonzero radial:50,32,0,26,32,14:1,0,0,1,0,0:reflect:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+focus on the circle, reflect	path nonzero radial:46,32,0,32,32,14:1,0,0,1,0,0:reflect:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+focus on the circle, slanted, reflect	path nonzero radial:40.4,43.2,0,32,32,14:1,0,0,1,0,0:reflect:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+circle in the focus is larger, reflect	path nonzero radial:32,32,20,32,32,8:1,0,0,1,0,0:reflect:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+circles of one size, reflect	path nonzero radial:24,32,10,40,32,10:1,0,0,1,0,0:reflect:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+both ends hard, reflect	path nonzero linear:20,0,44,0:reflect:0,255,0,0,1/0,0,200,0,1/1,0,0,255,1/1,250,220,0,1 M4,4 L60,4 L60,60 L4,60 Z
+the matrix of a gradient, reflect	path nonzero radial:30,30,0,32,32,14:1.450092,0.676189,0.06669,0.803463,-16.537,-15.349:reflect:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+the matrix of a linear gradient, reflect	path nonzero linear:13.798639999999999,14.244040000000002,21.425683920389666,46.01131575306622:reflect:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+linear, repeat	path nonzero linear:20,12,44,29.999999999999996:repeat:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+linear with alpha, repeat	path nonzero linear:14,20,50,44:repeat:0,255,136,0,0.2/1,0,136,255,0.9 M8,40 Q6,8,40,6 Q62,30,52,54 Q30,62,8,40 Z
+linear, inner stops, repeat	stroke linear:20,0,44,0:repeat:0.25,255,0,0,1/0.75,0,0,255,1 9 round miter 4 M8,50 C20,-10,44,74,56,14
+radial, repeat	path nonzero radial:32,32,0,32,32,14:1,0,0,1,0,0:repeat:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+radial with alpha and a focus, repeat	path nonzero radial:24,28,0,32,32,20:1,0,0,1,0,0:repeat:0,255,136,0,0.2/1,0,136,255,0.9 M8,40 Q6,8,40,6 Q62,30,52,54 Q30,62,8,40 Z
+radial, two circles, repeat	stroke radial:36,30,5,32,32,18:1,0,0,1,0,0:repeat:0.25,255,0,0,1/0.75,0,0,255,1 9 round miter 4 M8,50 C20,-10,44,74,56,14
+hard changes, repeat	path nonzero linear:12.3,9,40.1,27.000000000000004:repeat:0,250,200,20,1/0.4,250,120,20,1/0.4,20,60,120,1/1,20,180,120,1 M4,4 L60,4 L60,60 L4,60 Z
+radial with hard changes, repeat	path nonzero radial:30,28,0,32.4,31.7,19:1,0,0,1,0,0:repeat:0,250,200,20,1/0.4,250,120,20,1/0.4,20,60,120,1/1,20,180,120,1 M4,4 L60,4 L60,60 L4,60 Z
+linear, repeat, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;path nonzero linear:20,12,44,29.999999999999996:repeat:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z;end
+linear with alpha, repeat, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;path nonzero linear:14,20,50,44:repeat:0,255,136,0,0.2/1,0,136,255,0.9 M8,40 Q6,8,40,6 Q62,30,52,54 Q30,62,8,40 Z;end
+linear, inner stops, repeat, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;stroke linear:20,0,44,0:repeat:0.25,255,0,0,1/0.75,0,0,255,1 9 round miter 4 M8,50 C20,-10,44,74,56,14;end
+radial, repeat, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;path nonzero radial:32,32,0,32,32,14:1,0,0,1,0,0:repeat:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z;end
+radial with alpha and a focus, repeat, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;path nonzero radial:24,28,0,32,32,20:1,0,0,1,0,0:repeat:0,255,136,0,0.2/1,0,136,255,0.9 M8,40 Q6,8,40,6 Q62,30,52,54 Q30,62,8,40 Z;end
+radial, two circles, repeat, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;stroke radial:36,30,5,32,32,18:1,0,0,1,0,0:repeat:0.25,255,0,0,1/0.75,0,0,255,1 9 round miter 4 M8,50 C20,-10,44,74,56,14;end
+hard changes, repeat, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;path nonzero linear:12.3,9,40.1,27.000000000000004:repeat:0,250,200,20,1/0.4,250,120,20,1/0.4,20,60,120,1/1,20,180,120,1 M4,4 L60,4 L60,60 L4,60 Z;end
+radial with hard changes, repeat, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;path nonzero radial:30,28,0,32.4,31.7,19:1,0,0,1,0,0:repeat:0,250,200,20,1/0.4,250,120,20,1/0.4,20,60,120,1/1,20,180,120,1 M4,4 L60,4 L60,60 L4,60 Z;end
+linear, repeat, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;path nonzero linear:20,12,44,29.999999999999996:repeat:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z;end
+linear with alpha, repeat, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;path nonzero linear:14,20,50,44:repeat:0,255,136,0,0.2/1,0,136,255,0.9 M8,40 Q6,8,40,6 Q62,30,52,54 Q30,62,8,40 Z;end
+linear, inner stops, repeat, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;stroke linear:20,0,44,0:repeat:0.25,255,0,0,1/0.75,0,0,255,1 9 round miter 4 M8,50 C20,-10,44,74,56,14;end
+radial, repeat, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;path nonzero radial:32,32,0,32,32,14:1,0,0,1,0,0:repeat:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z;end
+radial with alpha and a focus, repeat, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;path nonzero radial:24,28,0,32,32,20:1,0,0,1,0,0:repeat:0,255,136,0,0.2/1,0,136,255,0.9 M8,40 Q6,8,40,6 Q62,30,52,54 Q30,62,8,40 Z;end
+radial, two circles, repeat, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;stroke radial:36,30,5,32,32,18:1,0,0,1,0,0:repeat:0.25,255,0,0,1/0.75,0,0,255,1 9 round miter 4 M8,50 C20,-10,44,74,56,14;end
+hard changes, repeat, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;path nonzero linear:12.3,9,40.1,27.000000000000004:repeat:0,250,200,20,1/0.4,250,120,20,1/0.4,20,60,120,1/1,20,180,120,1 M4,4 L60,4 L60,60 L4,60 Z;end
+radial with hard changes, repeat, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;path nonzero radial:30,28,0,32.4,31.7,19:1,0,0,1,0,0:repeat:0,250,200,20,1/0.4,250,120,20,1/0.4,20,60,120,1/1,20,180,120,1 M4,4 L60,4 L60,60 L4,60 Z;end
+focus outside, repeat	path nonzero radial:50,32,0,26,32,14:1,0,0,1,0,0:repeat:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+focus on the circle, repeat	path nonzero radial:46,32,0,32,32,14:1,0,0,1,0,0:repeat:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+focus on the circle, slanted, repeat	path nonzero radial:40.4,43.2,0,32,32,14:1,0,0,1,0,0:repeat:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+circle in the focus is larger, repeat	path nonzero radial:32,32,20,32,32,8:1,0,0,1,0,0:repeat:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+circles of one size, repeat	path nonzero radial:24,32,10,40,32,10:1,0,0,1,0,0:repeat:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+both ends hard, repeat	path nonzero linear:20,0,44,0:repeat:0,255,0,0,1/0,0,200,0,1/1,0,0,255,1/1,250,220,0,1 M4,4 L60,4 L60,60 L4,60 Z
+the matrix of a gradient, repeat	path nonzero radial:30,30,0,32,32,14:1.450092,0.676189,0.06669,0.803463,-16.537,-15.349:repeat:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+the matrix of a linear gradient, repeat	path nonzero linear:13.798639999999999,14.244040000000002,21.425683920389666,46.01131575306622:repeat:0,255,0,0,1/1,0,0,255,1 M4,4 L60,4 L60,60 L4,60 Z
+ellipse	path nonzero linear:12,20,50,40:pad:0,255,0,0,1/1,0,0,255,1 M54,32 W54,47,32,47,0.7071067811865476 W10,47,10,32,0.7071067811865476 W10,17,32,17,0.7071067811865476 W54,17,54,32,0.7071067811865476 Z
+circle	path nonzero radial:28,26,0,32,32,22:1,0,0,1,0,0:pad:0,255,136,0,0.2/1,0,136,255,0.9 M51.8,32.2 W51.8,52.5,31.5,52.5,0.7071067811865476 W11.2,52.5,11.2,32.2,0.7071067811865476 W11.2,11.900000000000002,31.5,11.900000000000002,0.7071067811865476 W51.8,11.900000000000002,51.8,32.2,0.7071067811865476 Z
+round box	path nonzero linear:12,20,50,40:pad:0,255,0,0,1/1,0,0,255,1 M17.4,12 L45.4,12 W54.4,12,54.4,21,0.7071067811865476 L54.4,39.5 W54.4,48.5,45.4,48.5,0.7071067811865476 L17.4,48.5 W8.4,48.5,8.4,39.5,0.7071067811865476 L8.4,21 W8.4,12,17.4,12,0.7071067811865476 Z
+ellipse, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;path nonzero linear:12,20,50,40:pad:0,255,0,0,1/1,0,0,255,1 M54,32 W54,47,32,47,0.7071067811865476 W10,47,10,32,0.7071067811865476 W10,17,32,17,0.7071067811865476 W54,17,54,32,0.7071067811865476 Z;end
+circle, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;path nonzero radial:28,26,0,32,32,22:1,0,0,1,0,0:pad:0,255,136,0,0.2/1,0,136,255,0.9 M51.8,32.2 W51.8,52.5,31.5,52.5,0.7071067811865476 W11.2,52.5,11.2,32.2,0.7071067811865476 W11.2,11.900000000000002,31.5,11.900000000000002,0.7071067811865476 W51.8,11.900000000000002,51.8,32.2,0.7071067811865476 Z;end
+round box, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;path nonzero linear:12,20,50,40:pad:0,255,0,0,1/1,0,0,255,1 M17.4,12 L45.4,12 W54.4,12,54.4,21,0.7071067811865476 L54.4,39.5 W54.4,48.5,45.4,48.5,0.7071067811865476 L17.4,48.5 W8.4,48.5,8.4,39.5,0.7071067811865476 L8.4,21 W8.4,12,17.4,12,0.7071067811865476 Z;end
+ellipse, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;path nonzero linear:12,20,50,40:pad:0,255,0,0,1/1,0,0,255,1 M54,32 W54,47,32,47,0.7071067811865476 W10,47,10,32,0.7071067811865476 W10,17,32,17,0.7071067811865476 W54,17,54,32,0.7071067811865476 Z;end
+circle, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;path nonzero radial:28,26,0,32,32,22:1,0,0,1,0,0:pad:0,255,136,0,0.2/1,0,136,255,0.9 M51.8,32.2 W51.8,52.5,31.5,52.5,0.7071067811865476 W11.2,52.5,11.2,32.2,0.7071067811865476 W11.2,11.900000000000002,31.5,11.900000000000002,0.7071067811865476 W51.8,11.900000000000002,51.8,32.2,0.7071067811865476 Z;end
+round box, stretched	move 1.127631 0.410424 0.076696 0.666422 -6.538 -2.459;path nonzero linear:12,20,50,40:pad:0,255,0,0,1/1,0,0,255,1 M17.4,12 L45.4,12 W54.4,12,54.4,21,0.7071067811865476 L54.4,39.5 W54.4,48.5,45.4,48.5,0.7071067811865476 L17.4,48.5 W8.4,48.5,8.4,39.5,0.7071067811865476 L8.4,21 W8.4,12,17.4,12,0.7071067811865476 Z;end
+thin, 1 px	stroke linear:8,0,56,0:pad:0,255,0,0,1/1,0,0,255,1 1 butt miter 4 M6,50 C20,-10,44,74,58,14
+thin with alpha, 1 px	stroke linear:8,0,56,0:pad:0,255,136,0,0.2/1,0,136,255,0.9 1 round miter 4 M6,40 L58,22
+thin and across itself, 1 px	stroke linear:8,0,56,0:pad:0,0,0,0,0.5/1,0,0,0,0.5 1 butt miter 4 M10,10 L54,50 L54,12 L8,52
+thin, 1 px, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;stroke linear:8,0,56,0:pad:0,255,0,0,1/1,0,0,255,1 1 butt miter 4 M6,50 C20,-10,44,74,58,14;end
+thin with alpha, 1 px, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;stroke linear:8,0,56,0:pad:0,255,136,0,0.2/1,0,136,255,0.9 1 round miter 4 M6,40 L58,22;end
+thin and across itself, 1 px, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;stroke linear:8,0,56,0:pad:0,0,0,0,0.5/1,0,0,0,0.5 1 butt miter 4 M10,10 L54,50 L54,12 L8,52;end
+thin, 0.5 px	stroke linear:8,0,56,0:pad:0,255,0,0,1/1,0,0,255,1 0.5 butt miter 4 M6,50 C20,-10,44,74,58,14
+thin with alpha, 0.5 px	stroke linear:8,0,56,0:pad:0,255,136,0,0.2/1,0,136,255,0.9 0.5 round miter 4 M6,40 L58,22
+thin and across itself, 0.5 px	stroke linear:8,0,56,0:pad:0,0,0,0,0.5/1,0,0,0,0.5 0.5 butt miter 4 M10,10 L54,50 L54,12 L8,52
+thin, 0.5 px, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;stroke linear:8,0,56,0:pad:0,255,0,0,1/1,0,0,255,1 0.5 butt miter 4 M6,50 C20,-10,44,74,58,14;end
+thin with alpha, 0.5 px, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;stroke linear:8,0,56,0:pad:0,255,136,0,0.2/1,0,136,255,0.9 0.5 round miter 4 M6,40 L58,22;end
+thin and across itself, 0.5 px, turned	move 0.838671 0.544639 -0.544639 0.838671 22.591 -12.266;stroke linear:8,0,56,0:pad:0,0,0,0,0.5/1,0,0,0,0.5 0.5 butt miter 4 M10,10 L54,50 L54,12 L8,52;end
+dashes	dashed linear:8,0,56,0:pad:0,255,0,0,1/1,0,0,255,1 6 round miter 9,10 0 M8,50 C20,-10,44,74,56,14
+dashes, thin	dashed linear:8,0,56,0:pad:0,255,0,0,1/1,0,0,255,1 1 butt miter 7,3 0 M8,50 C20,-10,44,74,56,14
+opacity	path nonzero linear:14,20,50,44:pad:0,255,136,0,0.12/1,0,136,255,0.54 M8,40 Q6,8,40,6 Q62,30,52,54 Q30,62,8,40 Z
+opacity, thin	stroke linear:8,0,56,0:pad:0,255,0,0,0.6/1,0,0,255,0.6 1 butt miter 4 M6,40 L58,22
+many stops	path nonzero linear:4,0,60,0:pad:0,0,0,0,1/0.03125,97,57,31,1/0.0625,194,114,62,1/0.09375,35,171,93,1/0.125,132,228,124,1/0.15625,229,29,155,1/0.1875,70,86,186,1/0.21875,167,143,217,1/0.25,8,200,248,1/0.28125,105,1,23,1/0.3125,202,58,54,1/0.34375,43,115,85,1/0.375,140,172,116,1/0.40625,237,229,147,1/0.4375,78,30,178,1/0.46875,175,87,209,1/0.5,16,144,240,1/0.53125,113,201,15,1/0.5625,210,2,46,1/0.59375,51,59,77,1/0.625,148,116,108,1/0.65625,245,173,139,1/0.6875,86,230,170,1/0.71875,183,31,201,1/0.75,24,88,232,1/0.78125,121,145,7,1/0.8125,218,202,38,1/0.84375,59,3,69,1/0.875,156,60,100,1/0.90625,253,117,131,1/0.9375,94,174,162,1/0.96875,191,231,193,1/1,32,32,224,1 M4,4 L60,4 L60,60 L4,60 Z
+shallow	path nonzero linear:4,4,60.00000000000001,40.00000000000001:pad:0,40,40,60,1/1,52,46,70,1 M4,4 L60,4 L60,60 L4,60 Z
+clear at one end	path nonzero linear:8,0,56,0:pad:0,255,255,255,0/1,0,0,0,1 M4,4 L60,4 L60,60 L4,60 Z

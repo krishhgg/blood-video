@@ -8,6 +8,16 @@ priv fn mix(a: f64, b: f64, p: f64) -> f64 { a * (1.0 - p) + b * p }
 /// them change in the middle. `colors_move` says whether the text colour is animated too. Fails if a browser has a value
 /// there that we do not compute.
 priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, mut to: Style) fails { BadValue, UnknownProperty } {
+    if has_colors(name) || name == "color" {
+        // A style does not say which of its colours is made from that of the text.
+        if colors_move && name != "color" && (a.mixes_current || b.mixes_current) { fail BadValue {} }
+        // Colours of the newer forms are mixed in Oklab: CSS Color Level 4, section 12.1.
+        if (is_new(name, a) || is_new(name, b)) && !is_same(name, a, b) { fail BadValue {} }
+        if name != "color" {
+            to.mixes_current = to.mixes_current || a.mixes_current || b.mixes_current
+            to.has_new_color = to.has_new_color || a.has_new_color || b.has_new_color
+        }
+    }
     match name {
         // What `em` means in all other values would change too.
         "font-size" => if a.text.size != b.text.size || a.text.size != to.text.size { fail BadValue {} },
@@ -16,7 +26,10 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
             if a.gradient != b.gradient { fail BadValue {} }
             to.gradient = a.gradient.clone()
         },
-        "color" => to.text.color = mix_color(a.text.color, b.text.color, p),
+        "color" => {
+            to.text.color = mix_color(a.text.color, b.text.color, p)
+            to.text.wide = if a.text.wide == b.text.wide { a.text.wide.clone() } else { wide_from(to.text.color) }
+        },
         "font-weight" => to.text.weight = whole_weight(mix(a.text.weight.to_f64(), b.text.weight.to_f64(), p)),
         "letter-spacing" => to.text.letter_spacing = mix(a.text.letter_spacing, b.text.letter_spacing, p),
         "line-height" => to.text.line_height = match (a.text.line_height, b.text.line_height) {
@@ -72,12 +85,57 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
         "border-bottom-width" | "border-bottom-color" => to.sides.c = mix_side(a.sides.c, b.sides.c, a.text.color, name, p, colors_move, to.sides.c)?,
         "border-left-width" | "border-left-color" => to.sides.d = mix_side(a.sides.d, b.sides.d, a.text.color, name, p, colors_move, to.sides.d)?,
         "box-shadow" => to.shadows = mix_shadows(a.shadows, b.shadows, p, colors_move)?,
-        "transform" => to.transform = mix_transforms(a.transform, b.transform, p)?,
+        "transform" => {
+            to.moves.list = mix_transforms(a.moves.list, b.moves.list, p)?
+            to.transform = to.moves.in_order()
+        },
+        // CSS Transforms Level 2, section 5: `none` is the function that does nothing.
+        "translate" => {
+            to.moves.translate = mix_alone(a.moves.translate, b.moves.translate, p)?
+            to.transform = to.moves.in_order()
+        },
+        "rotate" => {
+            to.moves.rotate = mix_alone(a.moves.rotate, b.moves.rotate, p)?
+            to.transform = to.moves.in_order()
+        },
+        "scale" => {
+            to.moves.scale = mix_alone(a.moves.scale, b.moves.scale, p)?
+            to.transform = to.moves.in_order()
+        },
+        "object-position" => {
+            to.fit_x = mix_length(a.fit_x, b.fit_x, p, false)?
+            to.fit_y = mix_length(a.fit_y, b.fit_y, p, false)?
+        },
         "transform-origin" => {
             to.origin_x = mix_length(a.origin_x, b.origin_x, p, false)?
             to.origin_y = mix_length(a.origin_y, b.origin_y, p, false)?
         },
         _ => copy_value(name, (if p < 0.5 { a } else { b }), mut to)?,
+    }
+}
+
+/// Whether the property has a colour in its value, apart from `color`.
+priv fn has_colors(name: str) -> bool { name.starts_with("background") || name == "box-shadow" || (name.starts_with("border") && (name.ends_with("-color") || !name.ends_with("-width") && !name.ends_with("-style") && !name.ends_with("-radius"))) }
+
+/// Whether a colour of the property can be one of the newer forms. In doubt it is.
+priv fn is_new(name: str, s: Style) -> bool {
+    let has_new_text = !s.text.wide.is_old
+    if name == "color" { return has_new_text }
+    let uses_text = match name {
+        "background-color" => s.background_is_current,
+        "box-shadow" => s.shadows.any({ one => one.is_current }),
+        _ => true,
+    }
+    s.has_new_color || (uses_text && has_new_text)
+}
+
+priv fn is_same(name: str, a: Style, b: Style) -> bool {
+    match name {
+        "color" => a.text.wide == b.text.wide,
+        "background-color" => a.background == b.background,
+        "box-shadow" => a.shadows == b.shadows,
+        "background-image" => a.gradient == b.gradient,
+        _ => a.sides == b.sides && a.text.wide == b.text.wide,
     }
 }
 
@@ -93,7 +151,7 @@ priv fn renew_colors(mut s: Style, old: bvideo.contract.Color) fails { BadValue 
     let color = s.text.color
     if color != old {
         // A gradient does not keep which of its colours that was.
-        if has_stop(s, old) { fail BadValue {} }
+        if s.mixes_current || has_stop(s, old) { fail BadValue {} }
         if s.background_is_current { s.background = color }
         for i in 0..s.shadows.len() { if s.shadows[i].is_current { s.shadows[i].color = color } }
     }
@@ -187,6 +245,19 @@ priv fn mix_transforms(a: Vec<Transform>, b: Vec<Transform>, p: f64) -> Vec<Tran
         })
     }
     out
+}
+
+/// `translate`, `rotate` and `scale` have one function each.
+priv fn mix_alone(a: Option<Transform>, b: Option<Transform>, p: f64) -> Option<Transform> fails { BadValue } {
+    let list: fn(Option<Transform>) -> Vec<Transform> = { one => if one is .Some(t) { [t] } else { [] } }
+    let out = mix_transforms(list(a), list(b), p)?
+    if out.is_empty() { .None } else { .Some(out[0]) }
+}
+
+/// A colour that was mixed, as if somebody had written it.
+priv fn wide_from(c: bvideo.contract.Color) -> Wide {
+    let part: fn(f32, f32) -> Option<f64> = { x, alpha => .Some(if alpha == 0.0 { 0.0 } else { (x / alpha).to_f64() }) }
+    Wide { space: .Srgb, x: [part(c.r, c.a), part(c.g, c.a), part(c.b, c.a)], alpha: .Some(c.a.to_f64()), is_old: true }
 }
 
 /// The function of the same kind that changes nothing.

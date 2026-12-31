@@ -23,7 +23,8 @@ test "the same transitions start as in Chromium" {
         }
         if bad.len() > 12 { bad.truncate(12) }
         assert bad == []
-        assert "$right $refused" == "1338 208"
+        // Of the refused ones, 4 are an `object-position` of four words and 4 a `max-height: fit-content`, both errors by name.
+        assert "$right $refused" == "1452 216"
     }
 }
 
@@ -90,6 +91,21 @@ test "only elements that stay and are displayed start a transition" {
     assert starts("", all_of([div(0, 3, "color: red"), div(3, 1, "transition: color 1s")]), [set(3, "color", "blue")])? == "BV2007 transition: color 1s: color"
     assert starts("", all_of([div(0, 3, "font-size: 10px"), div(3, 1, "transition: margin-left 1s; margin-left: 1em")]), [set(3, "font-size", "20px")])? == "BV2007 transition: margin-left 1s: margin-left"
     assert starts("", all_of([div(0, 3, "width: 100px"), div(3, 1, "transition: all 1s; width: 50%")]), [set(3, "width", "300px")])? == ""
+}
+
+test "an element that layout makes something else of starts its transitions too" {
+    let inside: Vec<bvideo.contract.Op> = [.Create { id: 2, tag: "div", source: .None }, .Insert { parent: 1, id: 2, before: 0 }]
+    for (display, holds_block) in [("inline", true), ("inline", false), ("inline-block", true), ("inline-flex", true)] {
+        let style = "display: $display; transition: all 1s; opacity: 1; width: 9px"
+        let one = all_of([div(0, 1, style), if holds_block { inside.clone() } else { [] }])
+        assert starts("", one, [set(1, "opacity", "0.5"), set(1, "width", "5px")])? == "BV2007 transition: all 1s: width, opacity"
+        assert starts("", one, [])? == ""
+        // A block that comes or goes is no change of the style.
+        if holds_block { assert starts("", one, [.Remove { id: 2 }])? == "" }
+        let t = Tree.new()
+        t.apply(one)?
+        assert codes_of(lay_out(t, [], [], 640, 360)) == ["BV2007"]
+    }
 }
 
 test "every way to another value starts a transition" {

@@ -1,0 +1,168 @@
+namespace bvideo.svg
+
+priv const SAME: bvideo.contract.Transform = bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
+
+priv fn stop(offset: f32, r: f32, g: f32, b: f32, a: f32) -> bvideo.contract.PlainStop { bvideo.contract.PlainStop { offset, x: r, y: g, z: b, a } }
+
+priv fn from_red_to_blue() -> Vec<bvideo.contract.PlainStop> { [stop(0.0, 1.0, 0.0, 0.0, 1.0), stop(1.0, 0.0, 0.0, 1.0, 1.0)] }
+
+priv fn gradient(shape: GradientShape) -> Gradient { Gradient { shape, box: .None, transform: SAME, spread: .Pad, stops: from_red_to_blue(), oklab: false, linear_rgb: false } }
+
+priv fn across() -> Gradient { gradient(.Linear { start: at(10.0, 0.0), end: at(30.0, 0.0) }) }
+
+priv fn around(fx: f32, fr: f32, r: f32) -> Gradient { gradient(.Radial { focus: at(fx, 30.0), focus_radius: fr, centre: at(50.0, 30.0), radius: r }) }
+
+priv fn why(g: Gradient) -> Option<Refusal> { if paint_of(g, 1.0) is .Refused { why } { .Some(why) } else { .None } }
+
+/// The start and the end of a linear paint.
+priv fn ends(p: Painted) -> Option<(bvideo.contract.Point, bvideo.contract.Point)> {
+    if p is .Paint { paint: .Linear { start, end, .. } } { .Some((start, end)) } else { .None }
+}
+
+/// The colour on white, in steps of 255 with one digit after the point. This is what a screenshot of Chromium has.
+priv fn on_white(p: Painted) -> Option<[i64; 3]> {
+    let .Paint { paint: .Solid { color: c } } = p else { return .None }
+    let show: fn(f32, f32) -> i64 = { v, a => (255.0 * (v.to_f64() + 1.0 - a.to_f64())).round().to_i64() }
+    .Some([show(c.r, c.a), show(c.g, c.a), show(c.b, c.a)])
+}
+
+test "a linear gradient keeps its lines of one colour at a right angle" {
+    assert paint_of(across(), 0.5) == .Paint { paint: .Linear {
+        start: at(10.0, 0.0), end: at(30.0, 0.0), spread: .Pad, mix: .Plain, stops: [stop(0.0, 1.0, 0.0, 0.0, 0.5), stop(1.0, 0.0, 0.0, 1.0, 0.5)]
+    } }
+    // Moved and scaled. Then a shear that leaves the line, but slants the others: `x + y` is the same along them.
+    assert ends(paint_of(Gradient { transform: bvideo.contract.Transform { a: 2.0, d: 3.0, e: 5.0, f: 7.0, ..SAME }, ..across() }, 1.0)) == .Some((at(25.0, 7.0), at(65.0, 7.0)))
+    assert ends(paint_of(Gradient { transform: bvideo.contract.Transform { c: -1.0, ..SAME }, ..across() }, 1.0)) == .Some((at(10.0, 0.0), at(20.0, 10.0)))
+    // From corner to corner of a box twice as wide as high, the lines of one colour go along the other diagonal.
+    let wide = Gradient { box: .Some(bvideo.contract.Rect { x: 4.0, y: 8.0, width: 40.0, height: 20.0 }), ..gradient(.Linear { start: at(0.0, 0.0), end: at(1.0, 1.0) }) }
+    assert ends(paint_of(wide, 1.0)) == .Some((at(4.0, 8.0), at(20.0, 40.0)))
+}
+
+test "a radial gradient has the box and its transform in the matrix" {
+    let g = gradient(.Radial { focus: at(0.25, 0.5), focus_radius: 0.0, centre: at(0.5, 0.5), radius: 0.5 })
+    g.box = .Some(bvideo.contract.Rect { x: 4.0, y: 8.0, width: 40.0, height: 20.0 })
+    g.transform = bvideo.contract.Transform { a: 1.0, b: 2.0, c: 3.0, d: 4.0, e: 5.0, f: 6.0 }
+    g.spread = .Reflect
+    assert paint_of(g, 1.0) == .Paint { paint: .Radial {
+        focus: at(0.25, 0.5), focus_radius: 0.0, centre: at(0.5, 0.5), radius: 0.5, spread: .Reflect, mix: .Plain, stops: from_red_to_blue()
+        matrix: bvideo.contract.Transform { a: 40.0, b: 40.0, c: 120.0, d: 80.0, e: 204.0, f: 128.0 }
+    } }
+}
+
+test "offsets and alpha are cut to 0 to 1, and none is before the one before" {
+    let g = Gradient { stops: [stop(-1.0, 1.0, 0.0, 0.5, 3.0), stop(0.6, 0.0, 0.0, 0.0, 1.0), stop(0.3, 1.0, 1.0, 1.0, 0.5), stop(7.0, 0.0, 0.0, 0.0, 1.0)], ..across() }
+    let .Paint { paint: .Linear { stops, .. } } = paint_of(g, 0.5) else { assert false; return }
+    assert stops == [stop(0.0, 1.0, 0.0, 0.5, 0.5), stop(0.6, 0.0, 0.0, 0.0, 0.5), stop(0.6, 1.0, 1.0, 1.0, 0.25), stop(1.0, 0.0, 0.0, 0.0, 0.5)]
+}
+
+test "a gradient without a length has one colour, as in Chromium" {
+    let clear_end: Vec<bvideo.contract.PlainStop> = [stop(0.0, 1.0, 0.0, 0.0, 1.0), stop(1.0, 0.0, 0.0, 1.0, 0.0)]
+    let uneven: Vec<bvideo.contract.PlainStop> = [stop(0.2, 1.0, 0.0, 0.0, 1.0), stop(0.4, 0.0, 1.0, 0.0, 1.0), stop(0.4, 1.0, 1.0, 1.0, 1.0), stop(0.7, 0.0, 0.0, 1.0, 1.0)]
+    let half_clear: Vec<bvideo.contract.PlainStop> = [stop(0.2, 1.0, 0.0, 0.0, 0.3), stop(0.7, 0.0, 0.0, 1.0, 0.9)]
+    let at_the_end: Vec<bvideo.contract.PlainStop> = [stop(1.0, 1.0, 0.0, 0.0, 1.0), stop(1.0, 0.0, 0.0, 1.0, 1.0)]
+    // Pixels of Chromium on white, with pad and with the other two.
+    let cases: Vec<(bool, Vec<bvideo.contract.PlainStop>, [i64; 3], [i64; 3])> = [
+        (false, clear_end, [255, 255, 255], [191, 127, 191]), (false, uneven, [0, 0, 255], [115, 64, 153]), (false, half_clear, [25, 25, 255], [166, 94, 182]), (false, at_the_end, [0, 0, 255], [255, 0, 0])
+        // Newer forms of colour, also outside of sRGB. The mean is not taken in Oklab, and not of cut channels.
+        (true, [stop(0.0, 0.7, 0.1, 0.05, 1.0), stop(1.0, 0.5, -0.05, -0.1, 1.0)], [24, 105, 158], [121, 117, 139])
+        (true, [stop(0.2, 0.75, -0.2, 0.14, 1.0), stop(0.7, 0.45, 0.25, -0.2, 0.6)], [195, 102, 214], [112, 101, 154])
+        (true, [stop(0.0, 0.3, 0.2, -0.25, 0.25), stop(0.5, 0.9, -0.25, 0.2, 1.0), stop(1.0, 0.6, 0.25, 0.15, 0.0)], [255, 255, 255], [158, 170, 112])
+    ]
+    for (oklab, stops, pad, other) in cases {
+        for spread in [bvideo.contract.Spread.Pad, .Reflect, .Repeat] {
+            for shape in [GradientShape.Linear { start: at(5.0, 5.0), end: at(5.0, 5.0) }, .Radial { focus: at(5.0, 5.0), focus_radius: 0.0, centre: at(5.0, 5.0), radius: 0.0 }] {
+                let .Some(got) = on_white(paint_of(Gradient { spread, oklab, stops: stops.clone(), ..gradient(shape) }, 1.0)) else { assert false; return }
+                let want = if spread is .Pad { pad } else { other }
+                // Chromium rounds alpha before it blends.
+                for c in 0..3u64 { assert (got[c] - want[c]).abs() <= 1 }
+            }
+        }
+    }
+}
+
+test "with a newer form of colour the stops go on in Oklab, as they are" {
+    // The first lies outside of sRGB.
+    let stops: Vec<bvideo.contract.PlainStop> = [stop(0.0, 0.75, -0.2, 0.14, 1.0), stop(1.0, 0.45, 0.25, -0.2, 0.5)]
+    for g in [across(), around(45.0, 0.0, 10.0)] {
+        let .Paint { paint: .Linear { mix, stops: got, .. } | .Radial { mix, stops: got, .. } } = paint_of(Gradient { oklab: true, stops: stops.clone(), ..g }, 1.0) else { assert false; return }
+        assert mix is .PlainOklab && got == stops
+    }
+    // This one lies outside of sRGB, and its first cone is almost 0. Without a length nothing is mixed in Oklab.
+    let unsure: Vec<bvideo.contract.PlainStop> = [stop(0.0, 0.7, 0.0, 0.0, 1.0), stop(1.0, 0.1732, -0.2815, -0.2245, 1.0)]
+    for g in [across(), around(45.0, 0.0, 10.0)] { assert why(Gradient { oklab: true, stops: unsure.clone(), ..g }) == .Some(.UnsureOklab) }
+    assert why(Gradient { oklab: true, stops: unsure, ..gradient(.Linear { start: at(5.0, 5.0), end: at(5.0, 5.0) }) }) == .None
+    // One alone is converted. In Chromium this is rgb(24, 105, 158).
+    assert on_white(paint_of(Gradient { oklab: true, stops: [stop(0.3, 0.5, -0.05, -0.1, 1.0)], ..across() }, 1.0)) == .Some([24, 105, 158])
+}
+
+test "what is painted where there is no gradient" {
+    let one: Vec<bvideo.contract.PlainStop> = [stop(0.5, 1.0, 0.5, 0.0, 0.5)]
+    let color = Painted.Paint { paint: .Solid { color: bvideo.contract.Color { r: 0.25, g: 0.125, b: 0.0, a: 0.25 } } }
+    // One colour alone is not mixed, so it is only cut.
+    assert paint_of(Gradient { stops: [stop(0.5, 2.0, 0.5, -1.0, 0.5)], ..across() }, 0.5) == color
+    // Two equal circles do not matter for one stop.
+    for g in [across(), around(50.0, 10.0, 10.0)] {
+        assert paint_of(Gradient { stops: one.clone(), linear_rgb: true, ..g.clone() }, 0.5) == color
+        assert paint_of(Gradient { stops: [], ..g.clone() }, 1.0) == .Nothing
+        // The first three have a box without an area, and the last one a transform that flattens. This comes before the stops.
+        for (w, h, a) in [(0.0f32, 9.0f32, 1.0f32), (9.0, 0.0, 1.0), (-9.0, 9.0, 1.0), (9.0, 9.0, 0.0)] {
+            let lists: Vec<Vec<bvideo.contract.PlainStop>> = [[], one.clone(), from_red_to_blue()]
+            for stops in lists {
+                let flat = Gradient { stops: stops.clone(), box: .Some(bvideo.contract.Rect { x: 0.0, y: 0.0, width: w, height: h }), transform: bvideo.contract.Transform { a, ..SAME }, ..g.clone() }
+                assert paint_of(flat, 1.0) == .Fallback
+            }
+        }
+    }
+    // Two points that are not one.
+    assert paint_of(around(20.0, 0.0, 0.0), 1.0) == .Nothing && paint_of(Gradient { stops: one, ..around(20.0, 0.0, 0.0) }, 1.0) == .Nothing
+}
+
+test "what cannot be painted has a reason" {
+    assert why(Gradient { linear_rgb: true, ..across() }) == .Some(.LinearRgb)
+    for v in [-0.01f32, 1.01] {
+        for s in [stop(0.5, v, 0.0, 0.0, 1.0), stop(0.5, 0.0, v, 0.0, 1.0), stop(0.5, 0.0, 0.0, v, 1.0)] {
+            assert why(Gradient { stops: [stop(0.0, 1.0, 0.0, 0.0, 1.0), s], ..across() }) == .Some(.OutsideSrgb)
+            assert why(Gradient { stops: [s], ..across() }) == .None
+        }
+    }
+    assert why(around(50.0, 10.0, 10.0)) == .Some(.EqualCircles)
+    assert why(around(50.0, -1.0, 10.0)) == .Some(.NegativeRadius) && why(around(50.0, 1.0, -10.0)) == .Some(.NegativeRadius)
+    // On the circle, almost on it from both sides, and away from it.
+    for (fx, want) in [(40.0f32, Option<Refusal>.None), (39.9, .Some(.AlmostOnCircle)), (40.1, .Some(.AlmostOnCircle)), (41.0, .None), (39.0, .None)] { assert why(around(fx, 0.0, 10.0)) == want }
+    let many = Vec.filled<bvideo.contract.PlainStop>(bvideo.contract.MAX_STOPS, stop(0.5, 0.0, 0.0, 0.0, 1.0))
+    assert why(Gradient { stops: many.clone(), ..across() }) == .None
+    many.push(many[0])
+    assert why(Gradient { stops: many, ..across() }) == .Some(.TooManyStops)
+    // The numbers after the transform do not fit an `f32`, or nothing of the gradient is left.
+    let scaled: fn(f32, f32) -> bvideo.contract.Transform = { scale, e => bvideo.contract.Transform { a: scale, b: 0.0, c: 0.0, d: scale, e, f: 0.0 } }
+    let box: fn(f32) -> Option<bvideo.contract.Rect> = { size => .Some(bvideo.contract.Rect { x: 0.0, y: 0.0, width: size, height: size }) }
+    for g in [across(), around(45.0, 0.0, 10.0)] {
+        assert why(Gradient { transform: scaled(3.0e38, 0.0), box: box(9.0), ..g.clone() }) == .Some(.OutOfRange)
+        assert why(Gradient { transform: scaled(1.0e-45, 0.0), box: box(0.001), ..g.clone() }) == .Some(.OutOfRange)
+    }
+    assert why(Gradient { transform: scaled(1.0, 3.0e38), ..across() }) == .Some(.OutOfRange)
+}
+
+test "every number has to be finite" {
+    for v in [std.f32.INFINITY, -std.f32.INFINITY, std.f32.NAN] {
+        let p = at(0.0, 0.0)
+        let shapes: Vec<GradientShape> = [
+            .Linear { start: at(v, 0.0), end: p }, .Linear { start: at(0.0, v), end: p }, .Linear { start: p, end: at(v, 0.0) }, .Linear { start: p, end: at(0.0, v) }
+            .Radial { focus: at(v, 0.0), focus_radius: 0.0, centre: p, radius: 1.0 }, .Radial { focus: at(0.0, v), focus_radius: 0.0, centre: p, radius: 1.0 }
+            .Radial { focus: p, focus_radius: v, centre: p, radius: 1.0 }, .Radial { focus: p, focus_radius: 0.0, centre: at(v, 0.0), radius: 1.0 }
+            .Radial { focus: p, focus_radius: 0.0, centre: at(0.0, v), radius: 1.0 }, .Radial { focus: p, focus_radius: 0.0, centre: p, radius: v }
+        ]
+        for shape in shapes { assert why(gradient(shape)) == .Some(.NotFinite) }
+        for t in [bvideo.contract.Transform { a: v, ..SAME }, bvideo.contract.Transform { b: v, ..SAME }, bvideo.contract.Transform { c: v, ..SAME }, bvideo.contract.Transform { d: v, ..SAME }, bvideo.contract.Transform { e: v, ..SAME }, bvideo.contract.Transform { f: v, ..SAME }] {
+            assert why(Gradient { transform: t, ..across() }) == .Some(.NotFinite)
+        }
+        let unit = bvideo.contract.Rect { x: 0.0, y: 0.0, width: 1.0, height: 1.0 }
+        for box in [bvideo.contract.Rect { x: v, ..unit }, bvideo.contract.Rect { y: v, ..unit }, bvideo.contract.Rect { width: v, ..unit }, bvideo.contract.Rect { height: v, ..unit }] {
+            assert why(Gradient { box: .Some(box), ..across() }) == .Some(.NotFinite)
+        }
+        for s in [stop(v, 0.0, 0.0, 0.0, 1.0), stop(0.0, v, 0.0, 0.0, 1.0), stop(0.0, 0.0, v, 0.0, 1.0), stop(0.0, 0.0, 0.0, v, 1.0), stop(0.0, 0.0, 0.0, 0.0, v)] {
+            assert why(Gradient { stops: [stop(0.0, 0.0, 0.0, 0.0, 1.0), s], ..across() }) == .Some(.NotFinite)
+        }
+        assert paint_of(across(), v) == .Refused { why: .NotFinite }
+    }
+}

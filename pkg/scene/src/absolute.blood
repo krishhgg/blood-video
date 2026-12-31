@@ -3,7 +3,14 @@ namespace bvideo.scene
 
 /// A padding box that absolute boxes refer to, from the top left of the frame.
 @derive(Copy)
-priv struct Area { x: i64, y: i64, width: i64, height: i64 }
+priv struct Area {
+    x: i64
+    y: i64
+    width: i64
+    height: i64
+    /// It is an inline element that is not on one line, or perhaps not, or `is_uncertain`.
+    is_split: bool = false
+}
 
 /// Lays out the absolute boxes in a box whose own size is final, and shifts the relative ones.
 /// (`x`, `y`) is where the box is in the frame.
@@ -11,19 +18,18 @@ priv fn finish(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, x: i64, y: i64,
     let p = l.placed[at].clone()
     let own = Area {
         x: x + p.border.left, y: y + p.border.top, width: p.width - p.border.across(), height: p.height - p.border.down()
+        is_split: l.is_uncertain[at]
     }
     let s = boxes[at].style
     let inner = if holds_absolutes(s) { own } else { area }
+    if boxes[at].content == .Lines { shift_elements(boxes, at, mut l) }
     for child in boxes[at].children {
+        let inner = if boxes[child].holder == 0 { inner } else { area_in_line(boxes, at, boxes[child].holder, x, y, mut l)? }
         // `left` and `top` can take back what the flow has added up, so they count by themselves.
         let shift = (0i64, 0i64)
         match boxes[child].style.position {
             .Static => {},
-            .Relative => {
-                let i = boxes[child].style.inset
-                let width = p.width - p.border.across() - p.padding.across()
-                shift = (offset(i.d, width) ?? -(offset(i.b, width) ?? 0), offset_in(i.a, l.heights[at]) ?? -(offset_in(i.c, l.heights[at]) ?? 0))
-            },
+            .Relative => shift = shift_of(boxes[child].style, p, l.heights[at]),
             .Absolute => place_absolute(boxes, faces, at, child, x, y, inner, mut l)?,
         }
         check_reach(boxes, child, x.abs() + l.placed[child].x.abs() + shift.0.abs(), mut l)
@@ -31,6 +37,63 @@ priv fn finish(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, x: i64, y: i64,
         l.placed[child].x += shift.0
         l.placed[child].y += shift.1
         finish(boxes, faces, child, x + l.placed[child].x, y + l.placed[child].y, inner, mut l)?
+    }
+}
+
+/// The padding box of an inline element that is on one line, from CSS 2.2 section 10.1. (`x`, `y`) is where the box
+/// with the lines is in the frame.
+priv fn area_in_line(boxes: Vec<LayoutBox>, at: u64, look: u64, x: i64, y: i64, mut l: Layout) -> Area fails { TooComplex } {
+    // Many boxes can be in one element with many parts, so only the first two of those may count.
+    let first = l.lines[at].first_fragments(look, 2)
+    spend(mut l, first.len())?
+    if first.len() != 1 || boxes[at].paragraph.looks[look].starts_blank { return Area { x, y, width: 0, height: 0, is_split: true } }
+    let (f, border) = (l.lines[at].fragments[first[0]], borders(boxes[at].paragraph.looks[look].style))
+    // Without a line the element has no size, but its border still moves the area.
+    Area { x: x + f.x + border.left, y: y + f.y + border.top, width: std.num.max(f.width - border.across(), 0), height: std.num.max(f.height - border.down(), 0) }
+}
+
+/// How far `position: relative` moves something in the box `p`, whose content has this height if it is known.
+priv fn shift_of(s: Style, p: Placed, height: Option<i64>) -> (i64, i64) {
+    let i = s.inset
+    let width = p.width - p.border.across() - p.padding.across()
+    (offset(i.d, width) ?? -(offset(i.b, width) ?? 0), offset_in(i.a, height) ?? -(offset_in(i.c, height) ?? 0))
+}
+
+/// Moves the inline elements with `position: relative` in the lines of a box, and what is in them.
+priv fn shift_elements(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) {
+    let p = boxes[at].paragraph
+    if !p.looks.any({ k => k.is_moved }) { return }
+    let shifts: Vec<(i64, i64)> = [(0, 0)]
+    for look in 1..p.looks.len() {
+        let k = p.looks[look]
+        let (x, y) = shifts[k.parent]
+        let own = if k.style.position == .Relative { shift_of(k.style, l.placed[at], l.heights[at]) } else { (0i64, 0i64) }
+        shifts.push((x + own.0, y + own.1))
+        check_reach(boxes, at, shifts[look].0.abs(), mut l)
+        check_reach(boxes, at, shifts[look].1.abs(), mut l)
+    }
+    for piece in mut l.lines[at].pieces {
+        let (x, y) = shifts[piece.look]
+        piece.x += x
+        piece.baseline += y
+        piece.line += y
+        piece.top = piece.top.map({ move top => top + y })
+    }
+    for f in mut l.lines[at].fragments {
+        let (x, y) = shifts[f.look]
+        f.x += x
+        f.y += y
+        f.baseline += y
+    }
+    for part in p.parts {
+        let .Image { look, box, nth, .. } = part else { continue }
+        if nth >= l.lines[at].images.len() { continue }
+        let (x, y) = shifts[look]
+        l.lines[at].images[nth].x += x
+        l.lines[at].images[nth].y += y
+        l.lines[at].images[nth].baseline += y
+        l.placed[box].x += x
+        l.placed[box].y += y
     }
 }
 
@@ -53,6 +116,10 @@ priv fn solve(room: i64, before: Option<i64>, after: Option<i64>, size: i64, mar
 
 priv fn place_absolute(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64, x: i64, y: i64, area: Area, mut l: Layout) -> () fails { TooComplex } {
     let s = boxes[at].style
+    if area.is_split {
+        l.found.error("BV5001", "position: absolute", "a box that is placed in an inline element with `position: relative` is supported only if that element is on one line and does not start with a space", boxes[at].source, "Set `display: inline-block` or `white-space: nowrap` on the element around it.")
+        return
+    }
     let border = borders(s)
     let padding = paddings(s, area.width)
     let margin = margins(s, area.width)
@@ -74,7 +141,7 @@ priv fn place_absolute(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at:
         .None
     } else if set_width is .Some(w) {
         .Some(fit_width(s, w, .Some(area.width), across))
-    } else if left.is_some() && right.is_some() {
+    } else if left.is_some() && right.is_some() && s.width == .Auto {
         .Some(fit_width(s, free, .Some(area.width), across))
     } else {
         let inner = if height is .Some(h) { Option.Some(h - down) } else { height_for(boxes, parent, at, .Some(area.height), area.width) }
@@ -86,7 +153,7 @@ priv fn place_absolute(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at:
             let room = if boxes[parent].content == .Flex { space_alone(boxes[parent].style, start, p.width - p.border.across() - p.padding.across(), s.align_self, area) } else { area.width - (start - area.x) }
             free = std.num.max(room, 0) - margin.across()
         }
-        .Some(fit_width(s, shrink_to_fit(widths, free), .Some(area.width), across))
+        .Some(fit_width(s, by_contents(if s.width is .Content(fit) { fit } else { .Room }, widths, free), .Some(area.width), across))
     }
     let done = flow(boxes, faces, at, Space { width, height, base: area.width, base_height: .Some(area.height) }, true, mut l)?
 

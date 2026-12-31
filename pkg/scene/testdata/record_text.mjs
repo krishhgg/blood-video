@@ -6,7 +6,9 @@
 //   node pkg/scene/testdata/record_text.mjs spacing 5 260 > pkg/scene/testdata/spacing.txt
 //   node pkg/scene/testdata/record_text.mjs tags 9 360 > pkg/scene/testdata/tags.txt
 //   node pkg/scene/testdata/record_text.mjs lists 6 400 > pkg/scene/testdata/lists.txt
+//   node pkg/scene/testdata/record_text.mjs isolates 901 400 > new.txt
 //   node pkg/scene/testdata/record_text.mjs buttons 4 300 > pkg/scene/testdata/labels.txt
+//   node pkg/scene/testdata/record_text.mjs button-lines 12 400 > pkg/scene/testdata/buttons-in-lines.txt
 //   node pkg/scene/testdata/record_text.mjs again pkg/scene/testdata/lines.txt > new.txt
 //
 // The last one records the layouts of a file again. The others take the seed and the number of
@@ -17,8 +19,12 @@
 // paragraphs and other tags with styles of the browser's own, first some chosen layouts and then random ones.
 // "lists" has lists without markers, links, and italic and small text. Its italic Poppins is PT Serif, so that a wrong
 // choice shows. "ranges" is "random" with several files of one family. Files whose names start with "ranges" are
-// recorded with those fonts, too.
+// recorded with those fonts, too. "isolates" has the layouts of "random" and of "edges" in turn, in which some of the
+// <span> are an element with `unicode-bidi: isolate`: a block element with `display: inline`, or one with `dir`.
+// isolates.txt has 124 layouts from its seeds 901 and 902, among them all that differ, and 12 chosen ones.
 // "buttons" is "random" where many boxes are a <button>, without the browser's own border and background.
+// "button-lines" has buttons between the words of a text, as the inline blocks that they are without a `display`,
+// and some as blocks in an inline block.
 //
 // Each layout takes three lines, all with lengths in 1/64 px: the HTML, then x,y,width,height of the
 // border box of every element as in record_boxes.mjs, and then the pieces of text. A piece is a part
@@ -109,6 +115,20 @@ function block(depth, inButton = false) {
 const edgeWords = ["AV", "V", "P.", "To", "T", "ab", "x", "-", "x-y", "\u201cA\u201d", "\u2026", "a\u2014b", "W,", "Ty", "F.", "11", "the", "A-V", "Yo", "ab V"];
 const space = () => pick(["", " ", " "]);
 
+const isIsolates = process.argv[2] === "isolates";
+
+/** Makes some of the <span> elements that isolate their text. */
+function isolate(html) {
+  const open = [];
+  return html.replace(/<span style="|<\/span>/g, (found) => {
+    if (found === "</span>") return `</${open.pop()}>`;
+    open.push(some(0.4) ? "span" : pick(["div", "div", "section", "article", "footer", "ltr"]));
+    const tag = open[open.length - 1];
+    if (tag === "ltr") open[open.length - 1] = "span";
+    return tag === "span" ? found : tag === "ltr" ? '<span dir="ltr" style="' : `<${tag} style="display: inline; `;
+  });
+}
+
 function edgeText(most) {
   let out = "";
   for (let n = 1 + Math.floor(next() * most); n > 0; n--) out += pick(edgeWords) + (n > 1 ? pick([" ", " ", " ", ""]) : "");
@@ -140,6 +160,10 @@ function edgeBlock() {
   add(0.4, "text-align", ["center", "right"]);
   let inner = "";
   for (let n = 2 + Math.floor(next() * 3); n > 0; n--) inner += some(0.55) ? edgeSpan(0) : space() + edgeText(2) + space();
+  if (isIsolates) {
+    inner = isolate(inner);
+    add(0.2, "text-transform", ["capitalize"]);
+  }
   return (width) => `<div style="${out.join("; ")}${width}">${inner}</div>`;
 }
 
@@ -291,11 +315,43 @@ function listLayouts() {
   return out;
 }
 
+/** Lines of text with buttons in them. */
+function buttonLines() {
+  const text = (most) => Array.from({ length: Math.floor(next() * (most + 1)) }, () => pick(words)).join(" ");
+  const button = () => {
+    const out = [pick(resets), ...look(false)];
+    const add = (chance, name, list) => some(chance) && out.push(`${name}: ${pick(list)}`);
+    if (!out.some((one) => one.startsWith("font-family") || one.includes("font: inherit"))) out.push("font-family: inherit");
+    add(0.3, "display", ["inline-flex", "inline-block"]);
+    add(0.35, "width", ["60px", "133.3px", "50%", "20px"]);
+    add(0.35, "height", ["40px", "61.5px", "10px"]);
+    add(0.4, "padding", ["5px", "3.3px 12px", "0 1em"]);
+    add(0.3, "margin", ["4px", "0 7.5px", "-3px 0"]);
+    add(0.25, "vertical-align", ["middle", "top", "bottom", "4px", "text-bottom", "sub"]);
+    add(0.2, "text-align", ["left", "right"]);
+    add(0.1, "overflow", ["hidden"]);
+    add(0.1, "white-space", ["nowrap"]);
+    const inner = some(0.1) ? "" : some(0.1) ? `<div style="width: 9px; height: ${pick(["9px", "33px"])}"></div>` : some(0.15) ? `<div>${text(2)}</div><div>${text(2)}</div>` : some(0.2) ? `${text(2)} <span style="${look(false).join("; ")}">${text(2)}</span>` : text(4);
+    // As a block in an inline block, it gives that its baseline.
+    if (some(0.12)) return `<span style="display: inline-block"><button style="${out.join("; ")}; display: ${pick(["block", "flex"])}">${inner}</button></span>`;
+    return `<button style="${out.join("; ")}">${inner}</button>`;
+  };
+  return Array.from({ length: Number(process.argv[4] ?? 400) }, () => {
+    let inner = "";
+    for (let n = 1 + Math.floor(next() * 4); n > 0; n--) inner += `${text(3)}${gap()}${some(0.15) ? `<span style="${look(false).join("; ")}">${text(1)} ${button()}</span>` : button()}${gap()}`;
+    const style = [...look(true), `width: ${pick(["100px", "200px", "301.7px", "500px"])}`];
+    if (some(0.3)) style.push(`text-align: ${pick(["center", "right"])}`);
+    return `<div style="position: relative; width: 640px; height: 360px"><div style="${style.join("; ")}">${inner}${text(3)}</div></div>`.replaceAll("\n", "&#10;");
+  });
+}
+
 const layouts = [];
 if (process.argv[2] === "again") layouts.push(...readFileSync(process.argv[3], "utf8").split("\n").filter((line) => line.startsWith("<")));
 else if (process.argv[2] === "spacing") layouts.push(...spacingLayouts());
 else if (process.argv[2] === "tags") layouts.push(...tagLayouts());
+else if (process.argv[2] === "button-lines") layouts.push(...buttonLines());
 else if (process.argv[2] === "lists") layouts.push(...listLayouts());
+else if (isIsolates) for (let n = Number(process.argv[4] ?? 400) / 2; n > 0; n--) layouts.push(`<div style="position: relative; width: 640px; height: 360px">${isolate(block(0))}</div>`.replaceAll("\n", "&#10;"));
 else if (process.argv[2] !== "edges") for (let n = Number(process.argv[4] ?? 400); n > 0; n--) layouts.push(`<div style="position: relative; width: 640px; height: 360px${withButtons ? "; font: 20px/1.4 'Poppins'; letter-spacing: 0.4px; color: red" : ""}">${block(0)}</div>`.replaceAll("\n", "&#10;"));
 
 const browser = await launch();
@@ -309,9 +365,9 @@ async function open() {
   return page;
 }
 
-if (process.argv[2] === "edges") {
+if (process.argv[2] === "edges" || isIsolates) {
   const page = await open();
-  for (let n = Number(process.argv[4] ?? 150); n > 0; n--) {
+  for (let n = isIsolates ? Number(process.argv[4] ?? 400) / 2 : Number(process.argv[4] ?? 150); n > 0; n--) {
     const block = edgeBlock();
     const ends = await page.evaluate((html) => {
       document.body.innerHTML = html;

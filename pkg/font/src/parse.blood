@@ -38,6 +38,7 @@ pub struct Font {
     priv ascent: i64
     priv descent: i64
     priv line_gap: i64
+    priv x_height: Option<i64>
     priv chars: CharMap
     priv hmtx: Table
     priv loca: Table
@@ -49,6 +50,8 @@ pub struct Font {
     priv hvar: Option<Widths>
     priv gvar: Option<Table>
     priv axis: Option<Axis>
+    /// Pictures in colour that glyphs have instead of an outline.
+    priv pictures: Option<Pictures>
 }
 
 pub fn Font.family(f: Font) -> view str { f.family }
@@ -86,8 +89,9 @@ pub fn parse(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
 priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
     let d = data.view_of()
     let dir = directory(d)?
-    for tag in [0x434F4C52u32, 0x73626978, 0x53564720, 0x43424454, 0x45424454, 0x62646174] {
-        if dir.find(tag).is_some() {
+    let has_pictures = dir.find(CBDT).is_some() && dir.find(CBLC).is_some()
+    for tag in [0x434F4C52u32, 0x73626978, 0x53564720, CBDT, 0x45424454, 0x62646174] {
+        if dir.find(tag).is_some() && !(tag == CBDT && has_pictures) {
             let feature: Feature = if tag == 0x45424454 || tag == 0x62646174 { .BitmapGlyphs } else { .ColorGlyphs }
             fail Unsupported { feature, tag: tag_text(tag) }
         }
@@ -123,11 +127,23 @@ priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
     let hmtx = dir.require(HMTX)?
     need(hmtx, 0, long_metrics * 4 + (glyphs - long_metrics) * 2)?
 
-    let loca = dir.require(LOCA)?
-    need(loca, 0, (glyphs + 1) * (if loca_format == 1 { 4 } else { 2 }))?
-    let glyf = dir.require(GLYF)?
-    let outlines = Glyphs { glyf, loca, long_loca: loca_format == 1, count: glyphs }
-    check_glyphs(outlines, d)?
+    let pictures: Option<Pictures> = .None
+    if dir.find(CBLC) is .Some(index) && dir.find(CBDT) is .Some(images) { pictures = .Some(read_pictures(d, index, images)?) }
+    // A font of pictures may have no outlines at all. Then both tables stay empty, and `outline_at` does not read them.
+    let has_outlines = pictures.is_none() || dir.find(LOCA).is_some() || dir.find(GLYF).is_some()
+    if !has_outlines {
+        // Then its letters would be empty without a word.
+        for tag in [0x43464620u32, 0x43464632] {
+            if dir.find(tag).is_some() { fail Unsupported { feature: .CffOutlines, tag: tag_text(tag) } }
+        }
+    }
+    let (loca, glyf) = if has_outlines { (dir.require(LOCA)?, dir.require(GLYF)?) } else {
+        (Table { tag: LOCA, at: 0, len: 0 }, Table { tag: GLYF, at: 0, len: 0 })
+    }
+    if has_outlines {
+        need(loca, 0, (glyphs + 1) * (if loca_format == 1 { 4 } else { 2 }))?
+        check_glyphs(Glyphs { glyf, loca, long_loca: loca_format == 1, count: glyphs }, d)?
+    }
 
     let hvar: Option<Widths> = .None
     // A font without an axis has no use for it.
@@ -152,6 +168,12 @@ priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
     if stated >= 1 && stated <= 1000 { weight = stated }
     let selection = u16_at(d, os2, 62)?
     let italic = selection & 1 != 0
+    let x_height: Option<i64> = .None
+    // Chromium takes a value that is not above 0 as missing, and measures the letter x.
+    if u16_at(d, os2, 0)? >= 2 && os2.len >= 88 {
+        let height = i16_at(d, os2, 86)?
+        if height > 0 { x_height = .Some(height) }
+    }
     // The flag for the typographic values exists since version 4.
     line = choose_line(d, os2, line, selection & 128 != 0 && u16_at(d, os2, 0)? >= 4)?
 
@@ -167,8 +189,8 @@ priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
     Font {
         family: names.family, style: names.style, weight, italic
         units: units.to_i64(), glyphs, long_metrics, long_loca: loca_format == 1
-        ascent: line.ascent, descent: -line.descent, line_gap: line.gap
-        chars, hmtx, loca, glyf, kern, gpos, gsub, gdef, hvar, gvar, axis
+        ascent: line.ascent, descent: -line.descent, line_gap: line.gap, x_height
+        chars, hmtx, loca, glyf, kern, gpos, gsub, gdef, hvar, gvar, axis, pictures
         data: move data
     }
 }
