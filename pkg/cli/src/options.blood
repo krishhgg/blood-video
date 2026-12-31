@@ -2,16 +2,16 @@
 /// not follow: https://www.remotion.dev/docs/cli/render.
 namespace bvideo.cli
 
-pub const USAGE: str = r#"Renders a video project to a WebM file or to PNG files.
+pub const USAGE: str = r#"Renders a video project to a video file or to PNG files.
 
   blood-video render [<entry>] [<composition>] [<output>] [options]
 
 <entry>        The project's entry file, or a folder with a bundle.json. Without it, the entry file is looked for
                at the usual places, such as src/index.ts.
 <composition>  Its id. It can be left out if the project has only one.
-<output>       A video such as film.webm, with VP9. Only on Linux. A film with sound stops.
+<output>       A video: film.webm with VP9 on Linux, film.mp4 with H.264 on a Mac. A film with sound stops.
                Or a folder for PNG frames. It has to end with a slash, such as frames/.
-               This version cannot write .mp4 files yet.
+               This version cannot write .mp4 files on Linux yet.
 
   --props <JSON or file.json>   props over the composition's defaultProps
   --frames <first>-<last>       only these frames, both included. 100- goes on to the end, and 5 is one frame
@@ -65,6 +65,8 @@ pub struct Options {
     pub with_pictures: str = ""
     /// The same with a WebM file.
     pub with_webm: str = ""
+    /// The same with an MP4 file.
+    pub with_mp4: str = ""
 }
 
 /// More would only wait for each other.
@@ -343,6 +345,7 @@ pub fn parse(args: Vec<str>) -> Options needs { std.sys.Fs } fails { BadUsage } 
     }
     r.o.with_pictures = with_output(args, r.output, "${without_ending(r.o.output)}/")
     r.o.with_webm = with_output(args, r.output, "${without_ending(r.o.output)}.webm")
+    r.o.with_mp4 = with_output(args, r.output, "${without_ending(r.o.output)}.mp4")
     if !r.wrong.is_empty() { fail BadUsage { wrong: r.wrong } }
     r.o
 }
@@ -451,10 +454,10 @@ test "each command that is shown can be read again" {
     for (args, webm) in [
         (["A", "a.mp4", "--codec=h264"].to_vec(), "a.webm"), (["my film.ts", "A", "it's here/a b.mp4"].to_vec(), "it's here/a b.webm"), (["A", "--output=my a.mp4", "--frames=0-9"].to_vec(), "my a.webm")
         (["A", "a.mp4", "--props", "it's \"mine\".json"].to_vec(), "a.webm"), (["A", "a.mp4", "--props={\"name\": \"it's a b\"}"].to_vec(), "a.webm"), (["A", "a.mp4", "--props", "{\"name\": \"it's a b\"}", "--json"].to_vec(), "a.webm")
-        (["A"].to_vec(), "out/A.webm")
+        (["A"].to_vec(), "out/A.webm"), (["A", "a.webm", "--codec=vp9"].to_vec(), "a.webm"), (["A", "--codec", "vp9", "--output=my a.webm"].to_vec(), "my a.webm")
     ] {
         let o = read(args)?
-        for (command, kind, output) in [(o.with_webm, Kind.Webm, webm.clone()), (o.with_pictures, Kind.Png, without_ending(webm))] {
+        for (command, kind, output) in [(o.with_webm, Kind.Webm, webm.clone()), (o.with_mp4, Kind.Mp4, "${without_ending(webm)}.mp4"), (o.with_pictures, Kind.Png, without_ending(webm))] {
             let words = typed(command)
             assert words[0..2] == ["blood-video", "render"]
             let again = read(words.slice(2, words.len()))?
@@ -473,7 +476,7 @@ test "the command with pictures can be typed, and shows no props" {
     assert read(["A", "a.mp4", "--props=a.json"])?.with_pictures == "blood-video render A a/ --props=a.json"
     for args in [["A", "a.mp4", "--codec", "h264", "--json"].to_vec(), ["A", "--codec=h264", "a.mp4", "--json"].to_vec()] {
         let o = read(args)?
-        assert o.with_webm == "blood-video render A a.webm --json" && o.with_pictures == "blood-video render A a/ --json"
+        assert o.with_webm == "blood-video render A a.webm --json" && o.with_mp4 == "blood-video render A a.mp4 --json" && o.with_pictures == "blood-video render A a/ --json"
     }
     assert wrong(["A", "f/", "x", "{\"key\":\"SECRET\"}"])? == ["x", "argument"]
 }

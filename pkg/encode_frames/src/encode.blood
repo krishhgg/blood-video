@@ -1,8 +1,9 @@
-/// Turns finished pictures and sound into a WebM file with VP9 and Opus, on Linux. It is the shortest complete use of
-/// `pkg/video_file`.
+/// Turns finished pictures and sound into a video: WebM with VP9 and Opus on Linux, and MP4 with H.264 on a Mac. It is the
+/// shortest complete use of `pkg/video_file`.
 namespace bvideo.encode_frames
 
-priv const USAGE: str = r#"Makes a WebM video from raw pictures on standard input.
+priv const USAGE: str = r#"Makes a video from raw pictures on standard input: WebM with VP9 and Opus on Linux, MP4 with
+H.264 and AAC on a Mac.
 
   encode_frames OUTPUT WIDTH HEIGHT RATE [SOUND CHANNELS]
 
@@ -95,7 +96,7 @@ priv fn Sound.close(move s: Sound) needs { std.sys.Fs } {
 }
 
 /// Adds up to this many samples of each channel from the start.
-priv fn Sound.add_to(mut s: Sound, wanted: u64, mut v: bvideo.video_file.VideoFile) -> () needs { bvideo.codecs.OpusLib, std.sys.Fs } fails { BadInput, bvideo.contract.MediaError, std.sys.IoError } {
+priv fn Sound.add_to(mut s: Sound, wanted: u64, mut v: bvideo.video_file.VideoFile) -> () needs { bvideo.video_file.Encoders, std.Unsafe, std.sys.Fs } fails { BadInput, bvideo.contract.MediaError, std.sys.IoError } {
     let end = std.num.min(wanted, s.count)
     while s.at < end {
         let want = std.num.min(end - s.at, SOUND_PART) * s.size
@@ -120,7 +121,7 @@ priv fn samples_of(data: [u8]) -> Vec<f32> {
     out
 }
 
-priv fn encode(o: Options) -> Timing needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { BadInput, bvideo.contract.MediaError, std.sys.IoError } {
+priv fn encode(o: Options) -> Timing needs { bvideo.video_file.Encoders, std.Unsafe, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { BadInput, bvideo.contract.MediaError, std.sys.IoError } {
     let Options { output, width, height, rate, sound: file } = o
     let sound = Sound.open(file)?
     defer sound.close()
@@ -156,7 +157,7 @@ priv fn encode(o: Options) -> Timing needs { bvideo.codecs.OpusLib, bvideo.codec
 priv fn milliseconds(ns: u64) -> str { "${ns / 1000000}.${ns / 100000 % 10}${ns / 10000 % 10}" }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, bvideo.codecs.OpusLib, bvideo.codecs.Vpx } {
+    provide { std.sys.Host, bvideo.video_file.Encoders, std.Unsafe } {
         try {
             let Timing { report, add, finish } = encode(options(std.os.args())?)?
             std.sys.Stdio.write_out("${report.encoder}: ${report.frames} pictures, ${report.packets} packets. Adding ${milliseconds(add / report.frames)} ms each, finishing ${milliseconds(finish)} ms.\n")?
@@ -204,7 +205,7 @@ test "raw samples are little-endian floating point" {
 
 @target(os: "linux")
 test "a sound file must hold whole samples" {
-    provide { std.sys.MemFs, bvideo.codecs.OpusLib } {
+    provide { std.sys.MemFs } {
         for (len, fits) in [(0u64, false), (4, false), (7, false), (8, true), (12, false), (16, true)] {
             std.sys.Fs.write("a.raw", Vec.filled<u8>(len, 0))?
             let opened = try {

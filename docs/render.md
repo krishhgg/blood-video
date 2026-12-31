@@ -24,7 +24,7 @@ The packages of the project have to be installed too, in its own folder.
 
 | Works today | Stops with an error today |
 |---|---|
-| On Linux a WebM file with VP9, and one PNG file for each frame everywhere | An `.mp4` file, and on a Mac any video file (BV6005) |
+| On Linux a WebM file with VP9, on a Mac an MP4 file with H.264, and one PNG file for each frame everywhere | An `.mp4` file on Linux, and a `.webm` file on a Mac (BV6005) |
 | Inline styles with the properties in [css.md](css.md) | Style sheets and classes (BV2005, BV2003), other properties and values (BV2001, BV2002) |
 | Blocks, flex boxes and absolute boxes | `display: grid` (BV2002) |
 | Text in a font file that the project loads | Text in a font of the computer (BV4004) |
@@ -43,13 +43,15 @@ The arguments are those of [Remotion's `render`](https://www.remotion.dev/docs/c
 
 `<output>` ends with `/`, for example `frames/`. It becomes a folder with one PNG file for each frame, `000000.png` and up. The number is the number of the frame in the composition.
 
-A name that ends with `.webm` gives a video, only on Linux: VP9 in BT.709 with the frame rate of the composition. [vp9.md](vp9.md) says how close its colours are.
+A name that ends with `.webm` gives a video on Linux, with VP9. One that ends with `.mp4` gives a video on a Mac, with H.264 from the encoder built into macOS. Both have the frame rate of the composition and colours in BT.709. [vp9.md](vp9.md) and [h264.md](h264.md) say how close the colours are.
 
 - **It has no sound yet.** A film with a sound that is heard stops with an error (BV7001) before the first frame is drawn. It never becomes a silent video.
 - **It is not transparent.** Behind a frame that one can see through it is black, as in Remotion's video without transparency. PNG files keep the transparency.
 - The encoder takes only even sizes. Another size is an error before any frame is made (BV6024).
 
-**This version writes no `.mp4`.** For such a name, or without a name, it stops before any work with BV6005, and shows the command that works here. Any other name is an error.
+- On a Mac, a call to the encoder can get stuck. After 60 seconds in one call, without the time that the Mac slept, the command deletes its temporary files and ends with BV6025. An older file stays. Ctrl-C has no effect while such a call hangs, so the end can come up to 60 seconds later, and then with BV6025.
+
+For the video of the other system it stops before any work with BV6005, and shows what works here. Without a name, the output is an `.mp4`. Any other name is an error.
 
 An option is written as `--name value` or `--name=value`.
 
@@ -129,12 +131,12 @@ CI runs this on Linux x86-64 and Linux arm64.
 - Both projects in `fixtures/refusals` must stop with the features, first frames, files and lines in their `expected.json`, and with a code and a fix. No file may appear, and a video that had the name must stay as it was.
 - The title card must stop with exactly the problems in `fixtures/title-card/unsupported.json`. If that list is empty, it must render without a warning, twice with the same bytes. Whether its frames look like the reference is not part of this check.
 - Ctrl-C while frames are written must end with 130 and leave the older frames as they were. A whole render must replace them.
-- A folder with something else than frames, and any folder with `--overwrite=false`, must be refused and stay as it was. The name of an `.mp4` file must stop before any work.
+- A folder with something else than frames, and any folder with `--overwrite=false`, must be refused and stay as it was. The name of a video that this system does not write, `.mp4` on Linux and `.webm` on a Mac, must stop before any work.
 
-On Linux it also makes videos, and compares each with its PNG files by `tools/check-video`:
+On Linux and on a Mac it also makes videos, and compares each with its PNG files by `tools/check-video`:
 
-- A small film in which every frame clearly moves must pass every line, also the one for the order of the pictures. The same frames with two of them swapped, and with one of them doubled, must miss that line in exactly those pictures.
-- The title card must have the same bytes with 1 and with 4 workers, and the same bytes as the file that `encode_frames`, a program without workers, makes from the PNG files in their order. It must pass every line but the order.
+- A small film in which every frame clearly moves must pass every line, also the one for the order of the pictures. The same frames with two of them swapped, and with one of them doubled, must miss that line in exactly those pictures. On a Mac 0.00007 % of its flat pixels miss the line for flat colours. The check allows only that, names it at the end, and [h264.md](h264.md#a-missed-line-flat-colours) says more.
+- On Linux the title card must have the same bytes with 1 and with 4 workers, and the same bytes as the file that `encode_frames`, a program without workers, makes from the PNG files in their order. It must pass every line but the order. The encoder of a Mac gives other bytes each time, so there the bytes are not compared, and both files must pass every line.
 - A film with sound must stop with BV7001, and leave no file.
 - An older video must stay as it was after Ctrl-C and with `--overwrite=false`, also if it gets its name only during the render. A whole render must replace it.
 

@@ -1,0 +1,132 @@
+/// What makes a video on each system: VP9 and Opus in WebM on Linux, and H.264 and AAC in MP4 on a Mac, with the encoders
+/// that are built into macOS. Only the code of its own system is in a program, because the libraries of the other are not there. The compiler leaves
+/// a branch out only if [[std.os.target_os]] is compared with a plain number. 1 is a Mac.
+namespace bvideo.video_file
+
+/// The libraries of both systems. The encoders also need `std.Unsafe`, which no bundle can hold.
+pub bundle Encoders = { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.encode_mac.Apple }
+
+/// Bits for a hundred pixels: 40 Mbit/s for 1080p with 30 pictures a second. The encoder uses fewer if the pictures are
+/// simple. `docs/h264.md` says why.
+priv const BITS_FOR_100_PIXELS: u64 = 64
+/// Very small videos still get this many bits a second.
+priv const LEAST_BIT_RATE: u64 = 1000000
+/// The most that level 5.2 of H.264 allows in every profile. 4K with 60 pictures a second would get more.
+priv const MOST_BIT_RATE: u64 = 240000000
+
+/// Always exactly one encoder, in the list of its system.
+linear struct Pictures {
+    vp9: Vec<bvideo.codecs.Vp9Encoder>
+    apple: Vec<bvideo.encode_mac.Encoder>
+}
+
+priv fn bit_rate(c: VideoConfig) -> i32 {
+    // A picture has at most 2^28 or so pixels, so only a wild frame rate can make this overflow.
+    let pixels = std.u64.checked_mul(c.width.to_u64() * c.height.to_u64() / 100 * BITS_FOR_100_PIXELS, c.rate.num()) ?? std.u64.MAX
+    std.num.min(std.num.max(pixels / c.rate.den(), LEAST_BIT_RATE), MOST_BIT_RATE).to_i32()
+}
+
+fn Pictures.open(c: VideoConfig, calls: bvideo.encode_mac.CallTime) -> Pictures needs { Encoders, std.Unsafe } fails { bvideo.contract.MediaError } {
+    let vp9 = Vec.new_linear<bvideo.codecs.Vp9Encoder>()
+    let apple = Vec.new_linear<bvideo.encode_mac.Encoder>()
+    let p = Pictures { vp9: move vp9, apple: move apple }
+    errdefer p.close()
+    if std.os.target_os() == 1 {
+        let time = bvideo.contract.FrameTime.of(c.rate, 0)?
+        p.apple.push_linear(bvideo.encode_mac.Encoder.open_timed(bvideo.encode_mac.Config {
+            width: c.width, height: c.height, timescale: time.timescale, frame_duration: time.duration, bit_rate: bit_rate(c), cpu_frames: true,
+        }, calls)?)
+    } else {
+        p.vp9.push_linear(bvideo.codecs.Vp9Encoder.open(bvideo.codecs.Vp9Config { width: c.width, height: c.height, rate: c.rate })?)
+    }
+    p
+}
+
+fn Pictures.close(move p: Pictures) needs { Encoders, std.Unsafe } {
+    let Pictures { vp9, apple } = move p
+    vp9.drain_with({ move e => e.close() })
+    apple.drain_with({ move e => e.close() })
+}
+
+fn Pictures.encode(mut p: Pictures, frame: bvideo.contract.Frame, time: bvideo.contract.FrameTime, mut out: Vec<bvideo.contract.Packet>) -> () needs { Encoders, std.Unsafe } fails { bvideo.contract.MediaError } {
+    if std.os.target_os() == 1 {
+        p.apple[0].encode(frame, time.pts, time.duration, mut out)?
+    } else {
+        p.vp9[0].encode(frame, time.pts, time.duration, mut out)?
+    }
+}
+
+fn Pictures.finish(mut p: Pictures, mut out: Vec<bvideo.contract.Packet>) -> bvideo.contract.EncodeReport needs { Encoders, std.Unsafe } fails { bvideo.contract.MediaError } {
+    if std.os.target_os() == 1 { p.apple[0].finish(mut out)? } else { p.vp9[0].finish(mut out)? }
+}
+
+/// Known once there is a packet.
+fn Pictures.track(p: Pictures) -> bvideo.contract.Track fails { bvideo.contract.MediaError } {
+    if std.os.target_os() == 1 { p.apple[0].track()? } else { p.vp9[0].track()? }
+}
+
+/// One encoder if there is sound, in the list of its system.
+linear struct Sounds {
+    opus: Vec<bvideo.codecs.OpusEncoder>
+    aac: Vec<bvideo.encode_mac.SoundEncoder>
+}
+
+fn Sounds.open(channels: u16, calls: bvideo.encode_mac.CallTime) -> Sounds needs { Encoders, std.Unsafe } fails { bvideo.contract.MediaError } {
+    if channels > 2 { fail bvideo.contract.MediaError.Unsupported { why: "a video can have one or two channels of sound" } }
+    let opus = Vec.new_linear<bvideo.codecs.OpusEncoder>()
+    let aac = Vec.new_linear<bvideo.encode_mac.SoundEncoder>()
+    let s = Sounds { opus: move opus, aac: move aac }
+    errdefer s.close()
+    if channels > 0 {
+        if std.os.target_os() == 1 {
+            s.aac.push_linear(bvideo.encode_mac.SoundEncoder.open_timed(bvideo.encode_mac.SoundConfig.of(channels), calls)?)
+        } else {
+            s.opus.push_linear(bvideo.codecs.OpusEncoder.open(bvideo.codecs.OpusConfig.of(channels))?)
+        }
+    }
+    s
+}
+
+fn Sounds.close(move s: Sounds) needs { Encoders, std.Unsafe } {
+    let Sounds { opus, aac } = move s
+    opus.drain_with({ move e => e.close() })
+    aac.drain_with({ move e => e.close() })
+}
+
+fn Sounds.write(mut s: Sounds, samples: [f32], mut out: Vec<bvideo.contract.Packet>) -> () needs { Encoders, std.Unsafe } fails { bvideo.contract.MediaError } {
+    if std.os.target_os() == 1 { s.aac[0].write(samples, mut out)? } else { s.opus[0].write(samples, mut out)? }
+}
+
+fn Sounds.finish(mut s: Sounds, mut out: Vec<bvideo.contract.Packet>) -> () needs { Encoders, std.Unsafe } fails { bvideo.contract.MediaError } {
+    if std.os.target_os() == 1 { s.aac[0].finish(mut out)? } else { s.opus[0].finish(mut out)? }
+}
+
+fn Sounds.track(s: Sounds) -> bvideo.contract.Track {
+    if std.os.target_os() == 1 { s.aac[0].track() } else { s.opus[0].track() }
+}
+
+/// The file format of the system. The muxer of the other one stays empty.
+struct Container { mp4: bvideo.mp4.Muxer, webm: bvideo.webm.Muxer }
+
+fn Container.new() -> Container { Container { mp4: bvideo.mp4.Muxer.new(), webm: bvideo.webm.Muxer.new() } }
+
+impl bvideo.contract.Muxer for Container {
+    fn add_track(mut c: Self, move track: bvideo.contract.Track) -> u32 fails { bvideo.contract.MediaError } {
+        if std.os.target_os() == 1 { c.mp4.add_track(move track)? } else { c.webm.add_track(move track)? }
+    }
+    fn write(mut c: Self, track: u32, packet: bvideo.contract.Packet, mut media: std.bytes.Bytes) -> () fails { bvideo.contract.MediaError } {
+        if std.os.target_os() == 1 { c.mp4.write(track, packet, mut media)? } else { c.webm.write(track, packet, mut media)? }
+    }
+    fn finish(mut c: Self, mut media: std.bytes.Bytes, mut file: Vec<bvideo.contract.Piece>) -> () fails { bvideo.contract.MediaError } {
+        if std.os.target_os() == 1 { c.mp4.finish(mut media, mut file)? } else { c.webm.finish(mut media, mut file)? }
+    }
+}
+
+test "the bit rate follows the pixels in a second, between two limits" {
+    let c = VideoConfig { width: 1920, height: 1080, rate: timeline.Timebase.new(30, 1)? }
+    assert bit_rate(c) == 39813120
+    assert bit_rate(VideoConfig { rate: timeline.Timebase.NTSC_29_97, ..c }) == 39773346
+    assert bit_rate(VideoConfig { width: 64, height: 36, ..c }) == 1000000
+    assert bit_rate(VideoConfig { width: 16384, height: 16384, rate: timeline.Timebase.new(4000000000, 1)?, ..c }) == 240000000
+    assert bit_rate(VideoConfig { width: 3840, height: 2160, rate: timeline.Timebase.new(60, 1)?, ..c }) == 240000000
+}

@@ -9,6 +9,7 @@
 | Tracks | Any number of H.264 (`avc1`) and AAC (`mp4a`) tracks. Others are refused |
 | B-frames | `ctts` holds the time from decoding to showing. Left out when it is always zero. |
 | Start times | An edit list, when a track starts late, starts before zero, or decodes before it shows. What lies before zero is decoded and not shown, such as the start-up samples of AAC. |
+| Start-up of AAC | A `roll` sample group (`sgpd` and `sbgp`): each packet needs the one before it. Without it, [Apple's players assume](https://developer.apple.com/documentation/quicktime-file-format/using_track_structures_to_represent_encode_delay_explictly) that the edit list still contains 2112 start-up samples and cut off that many more. |
 | Colour | `colr` says BT.709 primaries, transfer and matrix, in limited range |
 | Key frames | `stss`. Left out when every packet is a key packet. |
 | Large files | 64-bit positions (`co64`) and media size, only when 32 bits are too few. Durations and edit times do the same. |
@@ -19,7 +20,7 @@ The film's timescale is one in which every track's times are exact: 240000 for 3
 
 The same packets always give the same bytes. Creation times are zero.
 
-`ctts` is always version 0, because the contract has no `dts` later than its `pts`. An encoder that reports one, such as VideoToolbox, shifts its decode times first.
+`ctts` is always version 0, because the contract has no `dts` later than its `pts`. An encoder that reports one, such as [VideoToolbox](h264.md), shifts its decode times first.
 
 ## No gaps and no overlaps
 

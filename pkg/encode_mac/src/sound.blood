@@ -1,0 +1,382 @@
+/// AAC sound from the encoder built into macOS, through the audio converter of AudioToolbox. `docs/aac.md` describes it.
+namespace bvideo.encode_mac
+
+/// A converter is a `Ref` here, but it is not an object that can be retained.
+pub extern service Audio {
+    fn open(from: std.ffi.Ptr<u8>, to: std.ffi.Ptr<u8>, mut out: Option<Ref>) -> i32 = "AudioConverterNew"
+    fn close(converter: Ref) -> i32 = "AudioConverterDispose"
+    fn set(converter: Ref, property: u32, size: u32, value: std.ffi.Ptr<u8>) -> i32 = "AudioConverterSetProperty"
+    fn get(converter: Ref, property: u32, size: std.ffi.MutPtr<u8>, value: std.ffi.MutPtr<u8>) -> i32 = "AudioConverterGetProperty"
+    fn fill(
+        converter: Ref, input: std.ffi.CFn<fn(Ref, std.ffi.MutPtr<u32>, std.ffi.MutPtr<u8>, Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>) -> i32>, context: std.ffi.MutPtr<u8>,
+        packets: std.ffi.MutPtr<u8>, out: std.ffi.MutPtr<u8>, description: std.ffi.MutPtr<u8>,
+    ) -> i32 = "AudioConverterFillComplexBuffer"
+    @c_symbol("bvideo_encode_mac_sound") fn input() -> std.ffi.CFn<fn(Ref, std.ffi.MutPtr<u32>, std.ffi.MutPtr<u8>, Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>) -> i32>
+}
+
+/// Samples of each channel in a packet.
+priv const SOUND_PACKET: u64 = 1024
+priv const SOUND_RATE: u32 = 48000
+/// The largest packet that is taken. AAC allows 768 bytes for a channel.
+priv const SOUND_ROOM: u64 = 4096
+
+// Four letters each, as in Apple's AudioConverter.h and CoreAudioBaseTypes.h.
+priv const LINEAR_PCM: u32 = 0x6C70636D
+priv const MPEG4_AAC: u32 = 0x61616320
+priv const ENCODE_BIT_RATE: u32 = 0x62726174
+priv const PRIME_INFO: u32 = 0x7072696D
+priv const LARGEST_PACKET: u32 = 0x786F7073
+/// 32-bit floating point, without gaps.
+priv const FLOAT_PACKED: u32 = 9
+/// What our callback answers when it has no samples for now. Any number but 0 would do: 0 means the end of the sound.
+priv const NO_MORE_NOW: i32 = 0x6D6F7265
+
+// One block of memory, in 8-byte words. First what the callback reads.
+priv const SND_BYTES: u64 = 0
+priv const SND_FRAME: u64 = 1
+priv const SND_ENDED: u64 = 2
+// Two `AudioStreamBasicDescription`, an `AudioBufferList` with one buffer, an `AudioStreamPacketDescription`.
+priv const SND_FROM: u64 = 3
+priv const SND_TO: u64 = 8
+priv const SND_LIST: u64 = 13
+priv const SND_PACKET: u64 = 16
+priv const SND_SIZE: u64 = 18
+priv const SND_VALUE: u64 = 19
+priv const SND_SAMPLES: u64 = 20
+priv const SND_OUT: u64 = 1044
+priv const SND_WORDS: u64 = 1556
+
+@derive(Copy)
+pub struct SoundConfig {
+    /// 1 or 2.
+    pub channels: u16
+    /// Bits in a second, on average.
+    pub bit_rate: u32
+}
+
+pub fn SoundConfig.of(channels: u16) -> SoundConfig { SoundConfig { channels, bit_rate: if channels == 1 { 96000 } else { 192000 } } }
+
+/// Needs `defer e.close()` right after `open`.
+pub linear struct SoundEncoder {
+    priv config: SoundConfig
+    priv converter: Ref
+    priv memory: std.ffi.MutPtr<u64>
+    /// The decoder gives this many samples before the first one of ours.
+    priv skip: u64
+    /// Samples that do not fill a packet yet, one of each channel in turn.
+    priv held: Vec<f32>
+    /// Samples of each channel so far.
+    priv samples: u64
+    priv packets: u64
+    priv calls: CallTime
+    /// After the end, or after an error.
+    priv stopped: bool
+}
+
+/// The address of a word, for a call that takes any pointer.
+priv fn word(memory: std.ffi.MutPtr<u64>, at: u64) -> std.ffi.MutPtr<u8> needs { std.Unsafe } { std.ffi.MutPtr.from_raw<u8>(memory.add(at).raw()) }
+
+/// Writes 32-bit numbers from a word on.
+priv fn put(memory: std.ffi.MutPtr<u64>, at: u64, values: [u32]) needs { std.Unsafe } {
+    let to = std.ffi.MutPtr.from_raw<u32>(memory.add(at).raw())
+    for i in 0..values.len() { to.write_at(i, values[i]) }
+}
+
+priv fn half(memory: std.ffi.MutPtr<u64>, at: u64, i: u64) -> u32 needs { std.Unsafe } { std.ffi.MutPtr.from_raw<u32>(memory.add(at).raw()).read_at(i) }
+
+/// Reads one or two 32-bit numbers.
+priv fn property(converter: Ref, memory: std.ffi.MutPtr<u64>, name: u32, count: u32) -> (u32, u32) needs { Audio, std.Unsafe } fails { bvideo.contract.MediaError } {
+    memory.write_at(SND_VALUE, 0)
+    put(memory, SND_SIZE, [count * 4])
+    check("read a setting of the sound encoder", Audio.get(converter, name, word(memory, SND_SIZE), word(memory, SND_VALUE)))?
+    (half(memory, SND_VALUE, 0), half(memory, SND_VALUE, 1))
+}
+
+pub fn SoundEncoder.open(config: SoundConfig) -> SoundEncoder needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    let calls = CallTime.new()
+    defer calls.close()
+    SoundEncoder.open_timed(config, calls)?
+}
+
+/// Like `open`, and another thread can see in `calls` whether this function or a later one is stuck inside Apple's encoder.
+pub fn SoundEncoder.open_timed(config: SoundConfig, calls: CallTime) -> SoundEncoder needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    let SoundConfig { channels, bit_rate } = config
+    if channels != 1 && channels != 2 { fail unsupported("the AAC encoder takes one or two channels") }
+    if bit_rate == 0 { fail invalid("bit rate must be above zero") }
+    let raw = System.allocate(std.ffi.CSize.from_u64(SND_WORDS), std.ffi.CSize.from_u64(8))
+    if raw.is_null() { fail failed("out of memory") }
+    errdefer System.free(raw)
+    let memory = std.ffi.MutPtr.from_raw<u64>(raw.raw())
+    let frame = channels.to_u32() * 4
+    memory.write_at(SND_FRAME, frame.to_u64())
+    let rate = std.f64.to_bits(SOUND_RATE.to_f64())
+    memory.write_at(SND_FROM, rate)
+    put(memory, SND_FROM + 1, [LINEAR_PCM, FLOAT_PACKED, frame, 1, frame, channels.to_u32(), 32, 0])
+    memory.write_at(SND_TO, rate)
+    put(memory, SND_TO + 1, [MPEG4_AAC, 0, 0, SOUND_PACKET.to_u32(), 0, channels.to_u32(), 0, 0])
+
+    calls.begin_sound(awake_ms())
+    defer calls.end()
+    let created: Option<Ref> = .None
+    let status = Audio.open(std.ffi.Ptr.from_raw<u8>(word(memory, SND_FROM).raw()), std.ffi.Ptr.from_raw<u8>(word(memory, SND_TO).raw()), mut created)
+    let .Some(converter) = created else { fail failed("open the sound encoder: status $status") }
+    errdefer { let _ = Audio.close(converter) }
+    check("open the sound encoder", status)?
+    put(memory, SND_VALUE, [bit_rate])
+    check("bit rate of the sound", Audio.set(converter, ENCODE_BIT_RATE, 4, std.ffi.Ptr.from_raw<u8>(word(memory, SND_VALUE).raw())))?
+    let (largest, _) = property(converter, memory, LARGEST_PACKET, 1)?
+    if largest == 0 || largest.to_u64() > SOUND_ROOM { fail failed("the sound encoder makes packets of $largest bytes") }
+    let (skip, _) = property(converter, memory, PRIME_INFO, 2)?
+    // Every AAC encoder is late. Without the number the sound would start at the wrong time.
+    if skip == 0 { fail failed("the sound encoder does not say how late it is") }
+    SoundEncoder { config, converter, memory, skip: skip.to_u64(), held: [], samples: 0, packets: 0, calls: CallTime.of(calls.flag()), stopped: false }
+}
+
+pub fn SoundEncoder.close(move e: SoundEncoder) needs { Apple, std.Unsafe } {
+    let SoundEncoder { converter, memory, calls, .. } = move e
+    defer calls.close()
+    // Linux has no library to call, and this must still compile there for `pkg/video_file`.
+    if std.os.target_os() == 1 {
+        calls.begin_sound(awake_ms())
+        let _ = Audio.close(converter)
+        calls.end()
+        System.free(std.ffi.MutPtr.from_raw<u8>(memory.raw()))
+    }
+}
+
+/// The AudioSpecificConfig of ISO/IEC 14496-3: AAC-LC (2) in 5 bits, 48000 a second (3) in 4, the channels in 4, and three zeros.
+priv fn sound_track(channels: u16) -> bvideo.contract.Track {
+    bvideo.contract.Track { timescale: SOUND_RATE, format: .Aac { sample_rate: SOUND_RATE, channels, config: [0x11, 0x80 | (channels.to_u8() << 3)] } }
+}
+
+/// The track is known at once, because it depends only on the settings.
+pub fn SoundEncoder.track(e: SoundEncoder) -> bvideo.contract.Track { sound_track(e.config.channels) }
+
+/// Takes any number of samples at 48000 a second, one of each channel in turn. 1 is full volume.
+/// The first one is heard at time zero. Louder ones are allowed, and a player may cut them off.
+pub fn SoundEncoder.write(mut e: SoundEncoder, samples: [f32], mut out: Vec<bvideo.contract.Packet>) -> () needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    if e.stopped { fail invalid("the sound encoder has failed or finished") }
+    errdefer { e.stopped = true }
+    let channels = e.config.channels.to_u64()
+    if samples.len() % channels != 0 { fail invalid("the sound ends between two channels") }
+    if !samples.all({ s => s.is_finite() }) { fail invalid("a sound sample is not a number") }
+    e.samples += samples.len() / channels
+    for s in samples {
+        e.held.push(s)
+        if e.held.len() == SOUND_PACKET * channels { e.send(mut out)? }
+    }
+}
+
+/// Makes the last packets. What they hold after the last sample is marked as not to be played.
+pub fn SoundEncoder.finish(mut e: SoundEncoder, mut out: Vec<bvideo.contract.Packet>) -> () needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    if e.stopped { fail invalid("the sound encoder has failed or finished") }
+    e.stopped = true
+    if e.samples == 0 { fail invalid("the sound has no samples") }
+    if !e.held.is_empty() { e.send(mut out)? }
+    e.memory.write_at(SND_ENDED, 1)
+    e.drain(mut out)?
+    e.calls.begin_sound(awake_ms())
+    defer e.calls.end()
+    let (skip, _) = property(e.converter, e.memory, PRIME_INFO, 2)?
+    if skip.to_u64() != e.skip { fail failed("the sound encoder changed how late it is, from ${e.skip} to $skip samples") }
+    if e.packets * SOUND_PACKET < e.samples + e.skip { fail failed("the sound encoder left out the end: ${e.packets} packets for ${e.samples} samples") }
+}
+
+/// Encodes the held samples.
+priv fn SoundEncoder.send(mut e: SoundEncoder, mut out: Vec<bvideo.contract.Packet>) -> () needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    // The converter has asked for more since it got the last ones, so it does not read this memory any more.
+    let to = std.ffi.MutPtr.from_raw<f32>(e.memory.add(SND_SAMPLES).raw())
+    for i in 0..e.held.len() { to.write_at(i, e.held[i]) }
+    e.memory.write_at(SND_BYTES, e.held.len() * 4)
+    e.held.clear()
+    e.drain(mut out)?
+}
+
+/// Takes packets until the converter wants more samples, or until the end.
+priv fn SoundEncoder.drain(mut e: SoundEncoder, mut out: Vec<bvideo.contract.Packet>) -> () needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    let ended = e.memory.read_at(SND_ENDED) != 0
+    while true {
+        put(e.memory, SND_LIST, [1, 0, e.config.channels.to_u32(), SOUND_ROOM.to_u32()])
+        e.memory.write_at(SND_LIST + 2, e.memory.add(SND_OUT).raw())
+        put(e.memory, SND_SIZE, [1])
+        e.calls.begin_sound(awake_ms())
+        let status = Audio.fill(e.converter, Audio.input(), word(e.memory, 0), word(e.memory, SND_SIZE), word(e.memory, SND_LIST), word(e.memory, SND_PACKET))
+        e.calls.end()
+        if status != 0 && (ended || status != NO_MORE_NOW) { fail failed("encode sound: status $status") }
+        let count = half(e.memory, SND_SIZE, 0)
+        if count == 1 {
+            let (start, size) = (e.memory.read_at(SND_PACKET), half(e.memory, SND_PACKET + 1, 1).to_u64())
+            if size == 0 || start > SOUND_ROOM || size > SOUND_ROOM - start { fail failed("the sound encoder gave a damaged packet") }
+            let bytes = word(e.memory, SND_OUT)
+            e.take([bytes.read_at(start + i) for i in 0..size], ended, mut out)
+        } else if count != 0 { fail failed("the sound encoder gave $count packets") }
+        if status == NO_MORE_NOW || count == 0 { break }
+    }
+    if !ended && e.memory.read_at(SND_BYTES) != 0 { fail failed("the sound encoder left samples") }
+}
+
+/// Gives a packet its time. While samples can still come, it is whole.
+priv fn SoundEncoder.take(mut e: SoundEncoder, move data: Vec<u8>, ended: bool, mut out: Vec<bvideo.contract.Packet>) {
+    let start = e.packets * SOUND_PACKET
+    e.packets += 1
+    let duration = if ended { played(start, e.samples + e.skip) } else { SOUND_PACKET }
+    // The encoder can add packets in which nothing is left to play.
+    if duration == 0 { return }
+    let pts = start.to_i64() - e.skip.to_i64()
+    out.push(bvideo.contract.Packet { pts, dts: pts, duration, key: true, data })
+}
+
+/// How many samples of the packet at `start` belong to a sound of `total` samples, with those that are skipped.
+priv fn played(start: u64, total: u64) -> u64 { if start >= total { 0 } else { std.num.min(SOUND_PACKET, total - start) } }
+
+/// The converter calls this when it wants samples. It gets all that wait, and may ask again.
+@target(os: "macos")
+@c_fn("bvideo_encode_mac_sound")
+priv fn sound_input(_converter: Ref, count: std.ffi.MutPtr<u32>, list: std.ffi.MutPtr<u8>, _description: Option<std.ffi.Ptr<u8>>, context: Option<std.ffi.Ptr<u8>>) -> i32 {
+    provide { std.Unsafe } {
+        let .Some(raw) = context else { return -50 }
+        give_samples(std.ffi.MutPtr.from_raw<u64>(raw.raw()), count, std.ffi.MutPtr.from_raw<u64>(list.raw()))
+    }
+}
+
+priv fn give_samples(memory: std.ffi.MutPtr<u64>, count: std.ffi.MutPtr<u32>, list: std.ffi.MutPtr<u64>) -> i32 needs { std.Unsafe } {
+    let (bytes, frame) = (memory.read_at(SND_BYTES), memory.read_at(SND_FRAME))
+    memory.write_at(SND_BYTES, 0)
+    count.write_at(0, (bytes / frame).to_u32())
+    put(list, 0, [1, 0, (frame / 4).to_u32(), bytes.to_u32()])
+    list.write_at(2, memory.add(SND_SAMPLES).raw())
+    if bytes == 0 && memory.read_at(SND_ENDED) == 0 { NO_MORE_NOW } else { 0 }
+}
+
+test "the sound track says AAC-LC, 48000 a second and its channels" {
+    for (channels, second) in [(1u16, 0x88u8), (2, 0x90)] {
+        let bvideo.contract.Track { timescale, format } = sound_track(channels)
+        assert timescale == 48000
+        let .Aac { sample_rate, channels: said, config } = format else { assert false; return }
+        assert sample_rate == 48000 && said == channels && config == [0x11u8, second]
+    }
+}
+
+test "the last packets end with the last sample" {
+    // 2112 samples are skipped and 1000 played: 3112 in all.
+    assert [played(at, 3112) for at in [0u64, 1024, 2048, 3072, 4096]] == [1024u64, 1024, 1024, 40, 0]
+    assert played(1024, 2048) == 1024 && played(2048, 2048) == 0
+}
+
+@target(os: "macos")
+test "the converter gets each sample once, then hears that there are no more for now, and at last the end" {
+    provide { System, std.Unsafe } {
+        let raw = System.allocate(std.ffi.CSize.from_u64(SND_WORDS), std.ffi.CSize.from_u64(8))
+        defer System.free(raw)
+        let memory = std.ffi.MutPtr.from_raw<u64>(raw.raw())
+        memory.write_at(SND_FRAME, 8)
+        memory.write_at(SND_BYTES, 80)
+        let count = std.ffi.MutPtr.from_raw<u32>(memory.add(SND_SIZE).raw())
+        let list = memory.add(SND_LIST)
+        assert give_samples(memory, count, list) == 0 && count.read_at(0) == 10
+        assert half(list, 0, 0) == 1 && half(list, 1, 0) == 2 && half(list, 1, 1) == 80 && list.read_at(2) == memory.add(SND_SAMPLES).raw()
+        assert give_samples(memory, count, list) == NO_MORE_NOW && count.read_at(0) == 0 && half(list, 1, 1) == 0
+        memory.write_at(SND_ENDED, 1)
+        assert give_samples(memory, count, list) == 0 && count.read_at(0) == 0
+    }
+}
+
+/// Encodes a quiet ramp, `part` samples of each channel at a time.
+priv fn encode_ramp(config: SoundConfig, samples: u64, part: u64) -> (u64, Vec<bvideo.contract.Packet>) needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    let e = SoundEncoder.open(config)?
+    defer e.close()
+    let out: Vec<bvideo.contract.Packet> = []
+    let at = 0u64
+    while at < samples {
+        let end = std.num.min(at + part, samples)
+        let some: Vec<f32> = []
+        for i in at..end { for _ in 0..config.channels { some.push((i % 100).to_f32() / 400.0) } }
+        e.write(some, mut out)?
+        at = end
+    }
+    e.finish(mut out)?
+    // Nothing can follow the end.
+    if (try e.write([0.0f32, 0.0], mut out)).is_ok() || (try e.finish(mut out)).is_ok() { fail failed("the encoder went on after its end") }
+    (e.skip, out)
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "the packets hold exactly the samples that went in, from time zero on" {
+    provide { Apple, std.Unsafe } {
+        for channels in [1u16, 2] {
+            for samples in [1u64, 1023, 1024, 1025, 48123] {
+                let (skip, packets) = encode_ramp(SoundConfig.of(channels), samples, 48123)?
+                let next = -skip.to_i64()
+                for p in packets {
+                    assert p.pts == next && p.dts == next && p.duration > 0 && p.duration <= 1024 && !p.data.is_empty()
+                    next += p.duration.to_i64()
+                }
+                assert next == samples.to_i64()
+                assert packets[..packets.len() - 1].all({ p => p.duration == 1024 })
+            }
+            // It does not matter in which parts the samples come.
+            let (_, whole) = encode_ramp(SoundConfig.of(channels), 5000, 5000)?
+            let (_, parts) = encode_ramp(SoundConfig.of(channels), 5000, 77)?
+            assert whole.len() == parts.len()
+            for i in 0..whole.len() { assert whole[i].data == parts[i].data }
+        }
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "another thread sees the calls about sound, and that none runs after them" {
+    provide { Apple, std.Unsafe, std.tasks.PoolTasks } {
+        let calls = CallTime.new()
+        defer calls.close()
+        // For this time, each call of the next 20 seconds is one that takes too long.
+        let later = awake_ms() + STUCK_MS + 20000
+        let flag = calls.flag()
+        defer std.sync.Shared.release_atomic(move flag)
+        let over: std.sync.Atomic<bool> = std.sync.Atomic.new(false)
+        let seen = scope {
+            let watching = fork {
+                let other = CallTime.of(flag.share())
+                defer other.close()
+                let seen = false
+                while !seen && !over.load(.SeqCst) { if other.stuck(later) is .Some(call) { seen = call.sound } }
+                seen
+            }
+            let done = try {
+                let e = SoundEncoder.open_timed(SoundConfig.of(2), calls)?
+                defer e.close()
+                assert calls.stuck(later).is_none()
+                let out: Vec<bvideo.contract.Packet> = []
+                for _ in 0..30 {
+                    e.write([0.1f32 for _ in 0..96000], mut out)?
+                    assert calls.stuck(later).is_none()
+                }
+                e.finish(mut out)?
+            }
+            over.store(true, .SeqCst)
+            let seen = std.tasks.Task.join_ok(move watching)
+            done?
+            seen
+        }
+        assert seen && calls.stuck(later).is_none()
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "the sound encoder refuses what is not sound" {
+    provide { Apple, std.Unsafe } {
+        for channels in [0u16, 3] { assert (try { let e = SoundEncoder.open(SoundConfig { channels, bit_rate: 96000 })?; e.close() }).is_err() }
+        let out: Vec<bvideo.contract.Packet> = []
+        let wrongs: Vec<Vec<f32>> = [[0.5], [0.5, std.f32.INFINITY]]
+        for wrong in wrongs {
+            let e = SoundEncoder.open(SoundConfig.of(2))?
+            defer e.close()
+            assert (try e.write(wrong, mut out)).is_err() && (try e.write([0.5f32, 0.5], mut out)).is_err()
+        }
+        let e = SoundEncoder.open(SoundConfig.of(2))?
+        defer e.close()
+        assert (try e.finish(mut out)).is_err() && out.is_empty()
+    }
+}

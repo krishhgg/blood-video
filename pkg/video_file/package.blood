@@ -3,9 +3,13 @@ Package {
     deps: [
         Dep { name: "bvideo.codecs", allow_ffi: true }
         Dep { name: "bvideo.contract" }
+        Dep { name: "encode_mac", source: .Path { path: "../encode_mac" }, allow_ffi: true }
         Dep { name: "bvideo.file", caps: [.Fs] }
+        Dep { name: "bvideo.mp4" }
         Dep { name: "bvideo.webm" }
         Dep { name: "timeline", source: .Blood }
     ]
     caps: [.Fs]
+    // For `std.Unsafe`, which the calls to Apple need.
+    ffi: Ffi {}
 }

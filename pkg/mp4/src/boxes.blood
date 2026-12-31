@@ -276,7 +276,28 @@ priv fn push_stbl(mut b: Vec<u8>, t: TrackState, positions: Vec<u64>, long: bool
     b.push_u32_be(positions.len().to_u32())
     for p in positions { if long { b.push_u64_be(p) } else { b.push_u32_be(p.to_u32()) } }
     end_box(mut b, stco)
+    if t.track.format is .Aac { .. } { push_roll(mut b, t.sizes.len().to_u32()) }
     end_box(mut b, stbl)
+}
+
+/// Says that each AAC packet needs the one before it to decode. Apple's players also take it as the sign that the
+/// edit list already leaves out the start-up samples. Without it they cut off 2112 more, and the sound is early.
+priv fn push_roll(mut b: Vec<u8>, packets: u32) {
+    let sgpd = start_full(mut b, "sgpd", 1, 0)
+    b.push_str("roll")
+    // One entry of 2 bytes: a roll distance of -1, for one packet back. ISO/IEC 14496-12, 8.9 and 10.1, and for AAC
+    // https://developer.apple.com/documentation/quicktime-file-format/sample_group_description_atom
+    b.push_u32_be(2)
+    b.push_u32_be(1)
+    b.push_u16_be(0xFFFF)
+    end_box(mut b, sgpd)
+    let sbgp = start_full(mut b, "sbgp", 0, 0)
+    b.push_str("roll")
+    // One run: all packets have the first entry.
+    b.push_u32_be(1)
+    b.push_u32_be(packets)
+    b.push_u32_be(1)
+    end_box(mut b, sbgp)
 }
 
 priv fn push_avc1(mut b: Vec<u8>, width: u32, height: u32, config: Vec<u8>) {

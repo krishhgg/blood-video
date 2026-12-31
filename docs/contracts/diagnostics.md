@@ -143,6 +143,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV6022 | The thread of a worker cannot be started |
 | BV6023 | Argument of the render command that is wrong, not known or not followed. An error if another film would come out. A warning if it is the same film. |
 | BV6024 | The video encoder does not take this size, frame rate or frame |
+| BV6025 | The video or the sound encoder of a Mac has not answered one call for 60 seconds. The command has ended itself |
 | BV7001 | Sound not supported |
 | BV9001 | Message larger than the contract allows |
 | BV9002 | Scene message does not fit the element tree |

@@ -1,4 +1,4 @@
-/// From finished pictures and sound to a WebM file with VP9 and Opus. Linux only, because `pkg/codecs` is.
+/// From finished pictures and sound to a file. `systems.blood` has the encoders and the file format of each system.
 namespace bvideo.video_file
 
 @derive(Copy)
@@ -14,10 +14,9 @@ pub struct VideoConfig {
 /// After an error nothing can be added any more.
 pub linear struct VideoFile {
     priv config: VideoConfig
-    priv video: bvideo.codecs.Vp9Encoder
-    /// Gets no samples if the video is silent.
-    priv sound: bvideo.codecs.OpusEncoder
-    priv writer: bvideo.file.Writer<bvideo.webm.Muxer>
+    priv video: Pictures
+    priv sound: Sounds
+    priv writer: bvideo.file.Writer<Container>
     priv count: u64
     priv pictures: Vec<bvideo.contract.Packet>
     priv sounds: Vec<bvideo.contract.Packet>
@@ -27,30 +26,46 @@ pub linear struct VideoFile {
 }
 
 /// Refuses what the encoder cannot take, such as an odd size. Call it before any picture is drawn.
-pub fn VideoConfig.check(c: VideoConfig) -> () needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx } fails { bvideo.contract.MediaError } {
-    let (video, sound) = open_encoders(c)?
+pub fn VideoConfig.check(c: VideoConfig) -> () needs { Encoders, std.Unsafe } fails { bvideo.contract.MediaError } {
+    let calls = bvideo.encode_mac.CallTime.new()
+    defer calls.close()
+    c.check_timed(calls)?
+}
+
+/// Like `check`, and another thread can see in `calls` whether this one is stuck in the encoder of the system.
+pub fn VideoConfig.check_timed(c: VideoConfig, calls: bvideo.encode_mac.CallTime) -> () needs { Encoders, std.Unsafe } fails { bvideo.contract.MediaError } {
+    let (video, sound) = open_encoders(c, calls)?
     video.close()
     sound.close()
 }
 
-priv fn open_encoders(c: VideoConfig) -> (bvideo.codecs.Vp9Encoder, bvideo.codecs.OpusEncoder) needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx } fails { bvideo.contract.MediaError } {
-    let video = bvideo.codecs.Vp9Encoder.open(bvideo.codecs.Vp9Config { width: c.width, height: c.height, rate: c.rate })?
-    errdefer video.close()
-    let sound = bvideo.codecs.OpusEncoder.open(bvideo.codecs.OpusConfig.of(if c.channels == 0 { 1 } else { c.channels }))?
+priv fn open_encoders(c: VideoConfig, calls: bvideo.encode_mac.CallTime) -> (Pictures, Sounds) needs { Encoders, std.Unsafe } fails { bvideo.contract.MediaError } {
+    let sound = Sounds.open(c.channels, calls)?
+    errdefer sound.close()
+    let video = Pictures.open(c, calls)?
     (video, sound)
 }
 
 /// The folder of `path` must exist. A file with that name stays as it is until `finish` replaces it. `finish_new` never does.
-pub fn VideoFile.create(path: str, config: VideoConfig) -> VideoFile needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, std.sys.Fs } fails { bvideo.contract.MediaError } {
-    let (video, sound) = open_encoders(config)?
+pub fn VideoFile.create(path: str, config: VideoConfig) -> VideoFile needs { Encoders, std.Unsafe, std.sys.Fs } fails { bvideo.contract.MediaError } {
+    let calls = bvideo.encode_mac.CallTime.new()
+    defer calls.close()
+    VideoFile.create_timed(path, config, calls)?
+}
+
+/// Like `create`, and another thread can see in `calls` whether this function or a later one is stuck in the encoder of the
+/// system. `close` would wait there too, so only the end of the process helps. That thread first calls
+/// [[bvideo.file.remove_temporary_files]].
+pub fn VideoFile.create_timed(path: str, config: VideoConfig, calls: bvideo.encode_mac.CallTime) -> VideoFile needs { Encoders, std.Unsafe, std.sys.Fs } fails { bvideo.contract.MediaError } {
+    let (video, sound) = open_encoders(config, calls)?
     errdefer video.close()
     errdefer sound.close()
-    let writer = bvideo.file.Writer.create(path, bvideo.webm.Muxer.new())?
+    let writer = bvideo.file.Writer.create(path, Container.new())?
     VideoFile { config, video, sound, writer, count: 0, pictures: [], sounds: [], has_tracks: false, stopped: false }
 }
 
 /// Without `finish` or `finish_new` before it, this cancels the video and deletes the temporary files.
-pub fn VideoFile.close(move v: VideoFile) needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, std.sys.Fs } {
+pub fn VideoFile.close(move v: VideoFile) needs { Encoders, std.Unsafe, std.sys.Fs } {
     let VideoFile { video, sound, writer, .. } = move v
     writer.close()
     sound.close()
@@ -58,18 +73,18 @@ pub fn VideoFile.close(move v: VideoFile) needs { bvideo.codecs.OpusLib, bvideo.
 }
 
 /// Adds the next picture, from the first one on without a gap. It must be opaque.
-pub fn VideoFile.add(mut v: VideoFile, frame: bvideo.contract.Frame) -> () needs { bvideo.codecs.Vpx, std.sys.Fs } fails { bvideo.contract.MediaError } {
+pub fn VideoFile.add(mut v: VideoFile, frame: bvideo.contract.Frame) -> () needs { Encoders, std.Unsafe, std.sys.Fs } fails { bvideo.contract.MediaError } {
     v.check_open()?
     errdefer { v.stopped = true }
     let time = bvideo.contract.FrameTime.of(v.config.rate, v.count)?
-    v.video.encode(frame, time.pts, time.duration, mut v.pictures)?
+    v.video.encode(frame, time, mut v.pictures)?
     v.count += 1
     v.store()?
 }
 
 /// Adds sound: 48000 samples a second, one of each channel in turn. The first one is heard with the first picture. It can
 /// come before or after its pictures, but what comes long before them waits in memory.
-pub fn VideoFile.add_sound(mut v: VideoFile, samples: [f32]) -> () needs { bvideo.codecs.OpusLib, std.sys.Fs } fails { bvideo.contract.MediaError } {
+pub fn VideoFile.add_sound(mut v: VideoFile, samples: [f32]) -> () needs { Encoders, std.Unsafe, std.sys.Fs } fails { bvideo.contract.MediaError } {
     v.check_open()?
     errdefer { v.stopped = true }
     if v.config.channels == 0 { fail bvideo.contract.MediaError.Invalid { why: "the video was made without sound" } }
@@ -78,21 +93,21 @@ pub fn VideoFile.add_sound(mut v: VideoFile, samples: [f32]) -> () needs { bvide
 }
 
 /// Completes the file and gives it its name, replacing a file that was there.
-pub fn VideoFile.finish(mut v: VideoFile) -> bvideo.contract.EncodeReport needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, std.sys.Fs } fails { bvideo.contract.MediaError } {
+pub fn VideoFile.finish(mut v: VideoFile) -> bvideo.contract.EncodeReport needs { Encoders, std.Unsafe, std.sys.Fs } fails { bvideo.contract.MediaError } {
     let report = v.end()?
     v.writer.finish()?
     report
 }
 
 /// Like `finish`, but fails if anything has the name by now, and leaves that as it is.
-pub fn VideoFile.finish_new(mut v: VideoFile) -> bvideo.contract.EncodeReport needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, std.sys.Fs } fails { bvideo.contract.MediaError } {
+pub fn VideoFile.finish_new(mut v: VideoFile) -> bvideo.contract.EncodeReport needs { Encoders, std.Unsafe, std.sys.Fs } fails { bvideo.contract.MediaError } {
     let report = v.end()?
     v.writer.finish_new()?
     report
 }
 
 /// Takes the last packets from the encoders.
-priv fn VideoFile.end(mut v: VideoFile) -> bvideo.contract.EncodeReport needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, std.sys.Fs } fails { bvideo.contract.MediaError } {
+priv fn VideoFile.end(mut v: VideoFile) -> bvideo.contract.EncodeReport needs { Encoders, std.Unsafe, std.sys.Fs } fails { bvideo.contract.MediaError } {
     v.check_open()?
     v.stopped = true
     if v.count == 0 { fail bvideo.contract.MediaError.Invalid { why: "the video has no pictures" } }

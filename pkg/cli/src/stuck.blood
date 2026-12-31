@@ -1,0 +1,25 @@
+/// Ends the command if an encoder of macOS never answers. A call to it cannot be cancelled, and closing the video
+/// would wait for the same encoder. So nothing but the end of the process helps.
+namespace bvideo.cli
+
+priv fn no_answer(o: Options, call: bvideo.encode_mac.StuckCall) -> bvideo.render.Found {
+    let which = if call.sound { "sound" } else { "video" }
+    let place = if call.sound { "" } else if call.picture is .Some(n) { ", at picture $n of the video" } else { ", when it was opened" }
+    let diagnostic = bvideo.render.problem("BV6025", o.output, "the $which encoder of this Mac has not answered for ${call.ms / 1000} seconds$place", .Some("Render again. If it happens again, restart the Mac, or render a folder of PNG files: ${o.with_pictures}"))
+    bvideo.render.Found { frame: .None, diagnostic }
+}
+
+/// Does nothing while the encoder answers. Otherwise it claims the call, so that the thread of the encoder touches no file
+/// any more even if the answer comes now, and ends the process. The output has what it had before.
+fn end_if_stuck(o: Options, folder: str, calls: bvideo.encode_mac.CallTime, now: u64) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    if calls.claim(now) is .Some(call) { end(o, folder, call) }
+}
+
+/// Deletes the temporary files, of the video and in `folder`, says what happened, and ends the process with 1. That runs
+/// no `defer` of any thread, so everything has to be deleted here.
+priv fn end(o: Options, folder: str, call: bvideo.encode_mac.StuckCall) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    bvideo.file.remove_temporary_files(o.output)
+    remove_all(folder)
+    bvideo.render.print([no_answer(o, call)], o.json)
+    std.sys.Process.exit(1)
+}

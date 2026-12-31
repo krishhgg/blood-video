@@ -73,9 +73,9 @@ priv fn encode(args: Vec<str>) needs { bvideo.encode_mac.Apple, std.Unsafe, Draw
     let bit_rate = (count(args, 4)? * 1000000).to_i32()
     let .Some(path) = args.get_view(5) else { fail Usage {} }
 
-    let began = bvideo.encode_mac.System.nanoseconds(8)
+    let began = bvideo.encode_mac.Clock.nanoseconds(8)
     let done = encode_scene(size, frames, bit_rate, source == "cpu", args.len() > 6)?
-    let seconds = (bvideo.encode_mac.System.nanoseconds(8) - began).to_f64() / 1000000000.0
+    let seconds = (bvideo.encode_mac.Clock.nanoseconds(8) - began).to_f64() / 1000000000.0
 
     let sets = annexb.sets(done.config)?
     let stream = std.bytes.Bytes.new()

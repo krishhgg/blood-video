@@ -70,7 +70,12 @@ pub extern service System {
     fn deadline(base: u64, nanoseconds: i64) -> u64 = "dispatch_time"
     fn lock(l: std.ffi.MutPtr<u32>) = "os_unfair_lock_lock"
     fn unlock(l: std.ffi.MutPtr<u32>) = "os_unfair_lock_unlock"
+}
+
+/// Any thread may read a clock, and wait.
+pub shareable extern service Clock {
     fn nanoseconds(clock: u32) -> u64 = "clock_gettime_nsec_np"
+    fn sleep_us(microseconds: u32) -> i32 = "usleep"
 }
 
 pub extern service Metal {
@@ -89,7 +94,6 @@ pub extern service Metal {
     @objc("commandBuffer") fn command_buffer(queue: Ref) -> Option<Ref>
     @objc("computeCommandEncoder") fn compute_encoder(commands: Ref) -> Option<Ref>
     @objc("setComputePipelineState:") fn set_compute_pipeline(encoder: Ref, pipeline: Ref)
-    @objc("setBytes:length:atIndex:") fn set_flag(encoder: Ref, @ptr flag: [i32], length: u64, index: u64)
     @objc("setTexture:atIndex:") fn set_texture(encoder: Ref, texture: Ref, index: u64)
     @objc("dispatchThreads:threadsPerThreadgroup:") fn dispatch(encoder: Ref, move grid: GpuSize, move group: GpuSize)
     @objc("endEncoding") fn end_encoding(encoder: Ref)
@@ -183,4 +187,4 @@ pub extern service Video {
 }
 
 /// Every Apple service this package needs, for `needs` rows and `provide`.
-pub bundle Apple = { Foundation, System, Metal, CoreVideo, Video }
+pub bundle Apple = { Audio, Clock, Foundation, System, Metal, CoreVideo, Video }
