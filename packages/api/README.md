@@ -339,7 +339,8 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | `new Path2D()` | An object with `addPath()`. Nothing can draw it, because there is no canvas |
 | Anything else that a browser has and we do not, such as `window.localStorage` | `"localStorage" in window` is `true`, and reading it is BV3007. Without `window.` it is still missing: `typeof localStorage` is `"undefined"` |
 | `window.x = 1` | Kept for all later frames, also as `x`. An error for names where a browser would do something, such as `window.onresize` and `window.location` |
-| `Object.keys(window)` and the like | BV3007 |
+| `Object.getOwnPropertyNames(window)` | The names that Chrome has there, and those of the project, in another order. `Object.keys(window)` and the like are BV3007 |
+| `new VTTCue()` | A cue with its parts, as in Chrome. Nothing shows it, because there is no track. A listener and `getCueAsHTML()` are BV3007 |
 | `reportError()` | An error of the frame (BV3001) with its text |
 
 - **`getComputedStyle(ref.current)` knows `transform` and `opacity`**, as properties and with `getPropertyValue()`, where it is certain what a browser says: `"none"` and `"1"` if nothing gives the element a value, and `transform: none` or a number for `opacity` from its `style`. Anything else is BV3007 with its name, such as `getComputedStyle().height`. It is also an error if a rule of a style sheet may match, because only the renderer knows which rule wins. For that, the host gives the text of all sheets as `bloodVideo.styles`, or `""` if there is none. Without it, every answer is an error. The cases are in `test/fixtures/computed/`.
