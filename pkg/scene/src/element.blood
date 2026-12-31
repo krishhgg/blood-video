@@ -57,7 +57,6 @@ priv fn is_known(tag: str, a: Named) -> bool {
         "lang" | "id" | "title" | "alt" | "role" | "tabindex" | "draggable" | "loading" | "decoding" | "fetchpriority" | "crossorigin" | "spellcheck" => true,
         "src" => tag == "img",
         "width" | "height" => tag == "canvas",
-        "width" | "height" => tag == "canvas",
         // An empty one leads to the page itself. That one counts as visited, and has another colour (`testdata/links.tsv`).
         "href" => tag == "a" && !is_empty_address(a.value),
         "target" | "rel" | "download" | "hreflang" | "referrerpolicy" => tag == "a",

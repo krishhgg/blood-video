@@ -31,6 +31,13 @@ priv fn canvas_drawn(attributes: str, shapes: Vec<bvideo.contract.CanvasShape>, 
     (words, ["${d.code} ${d.feature}" for d in painted.found.list])
 }
 
+/// The first letters of the segments, and where the path begins.
+priv fn size_of(path: Vec<bvideo.contract.Segment>) -> str {
+    let out = ""
+    for s in path { out.push(match s { .Move { to } => "${to.x},${to.y}:M", .Line { .. } => "L", .Quad { .. } => "Q", .Cubic { .. } => "C", .Conic { .. } => "O", .Close => "Z" }) }
+    out
+}
+
 priv const SIZE: str = "width=\"40\" height=\"30\""
 priv fn one() -> Vec<bvideo.contract.CanvasShape> { [.Rectangle { color: 0, x: 1.0, y: 2.0, width: 3.0, height: 4.0 }] }
 
