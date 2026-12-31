@@ -38,6 +38,7 @@ priv struct Tracer {
     /// The last corner of the subpath, rounded.
     last: Option<Spot>
     edges: Vec<Edge>
+    surface: Bounds
 }
 
 /// The path on a surface of `width` by `height` pixels, with subpaths that are open closed. `room` is as for `outline`.
@@ -62,7 +63,7 @@ priv fn trace_path(path: Vec<bvideo.contract.Segment>, rule: bvideo.contract.Fil
     let around = bounds_of_area(room)
     let is_inside = box.from.x >= around.from.x && box.from.y >= around.from.y && box.to.x <= around.to.x && box.to.y <= around.to.y
     let inside: Option<Bounds> = if is_inside { .None } else { .Some(around) }
-    let t = Tracer { pen: Pen { spots: [], room: inside, at: .None, first: .None, size: around }, last: .None, edges: [] }
+    let t = Tracer { pen: Pen { spots: [], room: inside, at: .None, first: .None, size: around }, last: .None, edges: [], surface }
     let (start, at) = (Spot { x: 0.0, y: 0.0 }, Spot { x: 0.0, y: 0.0 })
     for segment in path {
         match segment {
@@ -158,10 +159,25 @@ priv fn Tracer.close(mut t: Tracer, start: Spot, at: Spot, mut all: Edges, comma
 /// Makes edges between the corners that the pen has collected.
 priv fn Tracer.flush(mut t: Tracer, mut all: Edges, command: u64) -> () fails { Error } {
     for p in t.pen.spots {
-        if t.last is .Some(q) { put_edge(mut all, mut t.edges, q, p, command)? }
+        if t.last is .Some(q) { t.add_line(q, p, mut all, command)? }
         t.last = .Some(p)
     }
     t.pen.spots.clear()
+}
+
+/// A straight piece of the outline. The pieces of a curve can reach a little over its box, because some of their ends move along the piece to a whole row.
+/// What is left or right of the surface goes along that side, so that it still counts for the pixels beside it.
+priv fn Tracer.add_line(mut t: Tracer, p: Spot, q: Spot, mut all: Edges, command: u64) -> () fails { Error } {
+    let (left, right) = (t.surface.from.x, t.surface.to.x)
+    if std.f64.min(p.x, q.x) >= left && std.f64.max(p.x, q.x) <= right { return put_edge(mut all, mut t.edges, p, q, command)? }
+    let from = into(p, t.surface)
+    for x in (if p.x < q.x { [left, right] } else { [right, left] }) {
+        if !((p.x - x) * (q.x - x) < 0.0) { continue }
+        let cut = into(Spot { x, y: p.y + (q.y - p.y) * ((x - p.x) / (q.x - p.x)) }, t.surface)
+        put_edge(mut all, mut t.edges, from, cut, command)?
+        from = cut
+    }
+    put_edge(mut all, mut t.edges, from, into(q, t.surface), command)?
 }
 
 /// Counts a straight piece, and keeps it if it is not level.
