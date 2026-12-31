@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>ring-beams</title>
+    <link rel="stylesheet" href="fonts.css" />
+    <script>
+      // Chromium leaves a new element where a holder without a size would have it, until its style changes once.
+      addEventListener("load", () => {
+        for (const { style } of document.querySelectorAll("#root div div div")) {
+          const distance = style.offsetDistance;
+          style.offsetDistance = "7px";
+          document.body.getBoundingClientRect();
+          style.offsetDistance = distance;
+        }
+      });
+    </script>
+  </head>
+  <body>
+    <!-- What border beams look like in single frames: a gradient goes around on a path, and two masks leave only a ring of it. -->
+    <div id="root" style="position: relative; width: 640px; height: 360px; background-color: #f6f1e7; overflow: hidden">
+      <div style="position: absolute; left: 40px; top: 30px; width: 110px; height: 130px; border-radius: 16px; background-color: #ffffff">
+        <div style="position: absolute; inset: 0; border: 1px solid transparent; border-radius: 16px; mask: linear-gradient(#000, #000) padding-box, linear-gradient(#000, #000); mask-composite: exclude">
+          <div style="position: absolute; width: 60px; height: 60px; background-image: linear-gradient(to left, #ffaa40, #9c40ff, rgba(255, 255, 255, 0)); offset-path: rect(0 auto auto 0 round 60px); offset-distance: 6.3%"></div>
+        </div>
+      </div>
+      <div style="position: absolute; left: 190px; top: 30px; width: 110px; height: 130px; border-radius: 10px; background-color: #ffffff">
+        <div style="position: absolute; inset: 0; border: 2px solid transparent; border-radius: 10px; mask-image: linear-gradient(transparent, transparent), linear-gradient(#000, #000); mask-clip: padding-box, border-box; mask-composite: intersect">
+          <div style="position: absolute; width: 60px; height: 60px; background-image: linear-gradient(to left, #c0566a, #18282e, rgba(255, 255, 255, 0)); offset-path: rect(0 auto auto 0 round 60px); offset-distance: 18.9%"></div>
+        </div>
+      </div>
+      <div style="position: absolute; left: 340px; top: 30px; width: 110px; height: 130px; border-radius: 24px; background-color: #ffffff">
+        <div style="position: absolute; inset: 0; border: 3px solid transparent; border-radius: 24px; -webkit-mask: linear-gradient(#000, #000) padding-box, linear-gradient(#000, #000); -webkit-mask-composite: xor; mask-composite: exclude">
+          <div style="position: absolute; width: 60px; height: 60px; background-image: linear-gradient(to left, #2f7f79, #e0a030, rgba(255, 255, 255, 0)); offset-path: rect(0 auto auto 0 round 60px); offset-distance: 31.7%"></div>
+        </div>
+      </div>
+      <div style="position: absolute; left: 490px; top: 30px; width: 110px; height: 130px; border-radius: 0px; background-color: #ffffff">
+        <div style="position: absolute; inset: 0; padding: 2px; border-radius: 0px; mask: linear-gradient(#000, #000) content-box, linear-gradient(#000, #000); mask-composite: subtract">
+          <div style="position: absolute; width: 60px; height: 60px; background-image: linear-gradient(to left, #ffaa40, #9c40ff, rgba(255, 255, 255, 0)); offset-path: rect(0 auto auto 0 round 60px); offset-distance: 43.2%"></div>
+        </div>
+      </div>
+      <div style="position: absolute; left: 40px; top: 195px; width: 110px; height: 130px; border-radius: 16px; background-color: #ffffff">
+        <div style="position: absolute; inset: 0; border: 1px solid transparent; border-radius: 16px; mask: linear-gradient(#000, #000) padding-box, linear-gradient(#000, #000); mask-composite: exclude">
+          <div style="position: absolute; width: 50px; height: 50px; background-image: linear-gradient(to left, #c0566a, #18282e, rgba(255, 255, 255, 0)); offset-path: rect(0 auto auto 0 round 50px); offset-distance: 55.4%"></div>
+        </div>
+      </div>
+      <div style="position: absolute; left: 190px; top: 195px; width: 110px; height: 130px; border-radius: 10px; background-color: #ffffff">
+        <div style="position: absolute; inset: 0; border: 2px solid transparent; border-radius: 10px; mask-image: linear-gradient(transparent, transparent), linear-gradient(#000, #000); mask-clip: padding-box, border-box; mask-composite: intersect">
+          <div style="position: absolute; width: 50px; height: 50px; background-image: linear-gradient(to left, #2f7f79, #e0a030, rgba(255, 255, 255, 0)); offset-path: rect(0 auto auto 0 round 50px); offset-distance: 68.1%"></div>
+        </div>
+      </div>
+      <div style="position: absolute; left: 340px; top: 195px; width: 110px; height: 130px; border-radius: 24px; background-color: #ffffff">
+        <div style="position: absolute; inset: 0; border: 3px solid transparent; border-radius: 24px; -webkit-mask: linear-gradient(#000, #000) padding-box, linear-gradient(#000, #000); -webkit-mask-composite: xor; mask-composite: exclude">
+          <div style="position: absolute; width: 50px; height: 50px; background-image: linear-gradient(to left, #ffaa40, #9c40ff, rgba(255, 255, 255, 0)); offset-path: rect(0 auto auto 0 round 50px); offset-distance: 80.6%"></div>
+        </div>
+      </div>
+      <div style="position: absolute; left: 490px; top: 195px; width: 110px; height: 130px; border-radius: 0px; background-color: #ffffff">
+        <div style="position: absolute; inset: 0; padding: 2px; border-radius: 0px; mask: linear-gradient(#000, #000) content-box, linear-gradient(#000, #000); mask-composite: subtract">
+          <div style="position: absolute; width: 50px; height: 50px; background-image: linear-gradient(to left, #c0566a, #18282e, rgba(255, 255, 255, 0)); offset-path: rect(0 auto auto 0 round 50px); offset-distance: 93.5%"></div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

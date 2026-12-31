@@ -1,0 +1,215 @@
+{
+  "name": "ring-beams",
+  "width": 640,
+  "height": 360,
+  "elements": [
+    {
+      "path": "root",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 0, "width": 640, "height": 360 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 40, "y": 30, "width": 110, "height": 130 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 40, "y": 30, "width": 110, "height": 130 },
+      "padding": [0, 0, 0, 0],
+      "border": [1, 1, 1, 1]
+    },
+    {
+      "path": "root.0.0.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 41, "y": 31, "width": 60, "height": 60 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 78.54042053222656, "y": -4.673206329345703, "width": 79.86941528320312, "height": 79.86941528320312 }
+    },
+    {
+      "path": "root.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 190, "y": 30, "width": 110, "height": 130 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.1.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 190, "y": 30, "width": 110, "height": 130 },
+      "padding": [0, 0, 0, 0],
+      "border": [2, 2, 2, 2]
+    },
+    {
+      "path": "root.1.0.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 192, "y": 32, "width": 60, "height": 60 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 261.99530029296875, "y": 35.31829071044922, "width": 72.73855590820312, "height": 72.73856353759766 }
+    },
+    {
+      "path": "root.2",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 340, "y": 30, "width": 110, "height": 130 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.2.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 340, "y": 30, "width": 110, "height": 130 },
+      "padding": [0, 0, 0, 0],
+      "border": [3, 3, 3, 3]
+    },
+    {
+      "path": "root.2.0.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 343, "y": 33, "width": 60, "height": 60 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 410.50604248046875, "y": 83.28506469726562, "width": 74.50677490234375, "height": 74.50677490234375 }
+    },
+    {
+      "path": "root.3",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 490, "y": 30, "width": 110, "height": 130 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.3.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 490, "y": 30, "width": 110, "height": 130 },
+      "padding": [2, 2, 2, 2],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.3.0.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 492, "y": 32, "width": 60, "height": 60 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 529.7890625, "y": 113.4756851196289, "width": 80.8226318359375, "height": 80.82263946533203 }
+    },
+    {
+      "path": "root.4",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 40, "y": 195, "width": 110, "height": 130 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.4.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 40, "y": 195, "width": 110, "height": 130 },
+      "padding": [0, 0, 0, 0],
+      "border": [1, 1, 1, 1]
+    },
+    {
+      "path": "root.4.0.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 41, "y": 196, "width": 50, "height": 50 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 48.92348861694336, "y": 293.8038635253906, "width": 59.8803825378418, "height": 59.88037109375 }
+    },
+    {
+      "path": "root.5",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 190, "y": 195, "width": 110, "height": 130 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.5.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 190, "y": 195, "width": 110, "height": 130 },
+      "padding": [0, 0, 0, 0],
+      "border": [2, 2, 2, 2]
+    },
+    {
+      "path": "root.5.0.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 192, "y": 197, "width": 50, "height": 50 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 160.96104431152344, "y": 259.86663818359375, "width": 63.905609130859375, "height": 63.9056396484375 }
+    },
+    {
+      "path": "root.6",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 340, "y": 195, "width": 110, "height": 130 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.6.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 340, "y": 195, "width": 110, "height": 130 },
+      "padding": [0, 0, 0, 0],
+      "border": [3, 3, 3, 3]
+    },
+    {
+      "path": "root.6.0.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 343, "y": 198, "width": 50, "height": 50 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 314.0628967285156, "y": 217.02972412109375, "width": 51.953704833984375, "height": 51.95367431640625 }
+    },
+    {
+      "path": "root.7",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 490, "y": 195, "width": 110, "height": 130 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.7.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 490, "y": 195, "width": 110, "height": 130 },
+      "padding": [2, 2, 2, 2],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.7.0.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 492, "y": 197, "width": 50, "height": 50 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 481.4690246582031, "y": 167.36741638183594, "width": 68.08175659179688, "height": 68.081787109375 }
+    }
+  ]
+}
