@@ -14,7 +14,7 @@ pub enum SystemFonts {
 
 /// A font file for one entry of a list. See `bvideo.scene.Answer`.
 @derive(Eq, Show)
-priv struct InstalledFont { nth: u64, path: str, sha256: [u8; 32], family: str, weight: u32, italic: bool }
+priv struct InstalledFont { nth: u64, path: str, sha256: [u8; 32], family: str, weight: u32, italic: bool, is_coloured: bool = false }
 
 /// Everything that is known about a list. `gaps` has the entries whose font cannot be used, and why.
 @derive(Eq, Show)
@@ -88,10 +88,9 @@ priv fn reason(e: bvideo.sysfont.Error) -> str {
     }
 }
 
-/// Why a font that the computer names cannot be used, if so.
+/// Why a font that the computer names cannot be used, if so. `installed_at` says it for coloured ones, whose tables decide.
 priv fn refusal(doubt: Option<str>, f: bvideo.sysfont.Font) -> Option<str> {
     if doubt is .Some(d) { return .Some("we do not know whether a browser takes it: $d") }
-    if f.is_coloured { return .Some("it has coloured letters, which are not supported") }
     if f.is_variable { return .Some("it is a variable font, which is not supported") }
     if f.format != "TrueType" { return .Some("it has ${f.format} outlines, which are not supported") }
     if f.index != 0 { return .Some("it is in a file with several fonts, which is not supported") }
@@ -117,7 +116,7 @@ priv fn installed_font(nth: u64, doubt: Option<str>, font: bvideo.sysfont.Font) 
     if refusal(doubt, font) is .Some(w) { return .Err("the computer's font \"$family\" (${font.path}) cannot be used: $w") }
     let bytes = std.sys.Fs.read(font.path) catch { std.sys.IoError { kind, .. } => return .Err("the computer's font \"$family\" (${font.path}) cannot be read: ${kind.message()}") }
     // 180 is what fontconfig calls the weight 600.
-    .Ok(InstalledFont { nth, path: font.path.clone(), sha256: std.crypto.sha256(bytes), family, weight: if font.weight >= 180.0 { 700 } else { 400 }, italic: font.slant > 0 })
+    .Ok(InstalledFont { nth, path: font.path.clone(), sha256: std.crypto.sha256(bytes), family, weight: if font.weight >= 180.0 { 700 } else { 400 }, italic: font.slant > 0, is_coloured: font.is_coloured })
 }
 
 /// Asks the computer for characters that no font of the list has.
@@ -268,6 +267,8 @@ priv fn Worker.installed_at(mut w: Worker, f: InstalledFont) -> u64 needs { std.
         font.Unsupported { feature, at, codepoint, tag } => fail NotLoaded { why: font.Unsupported { feature, at, codepoint, tag }.message() },
         font.Malformed { table, at, .. } => fail NotLoaded { why: "it is damaged at byte $at of the table \"$table\"" },
     }
+    // Only pictures (`CBDT`) are drawn. `font.parse` refuses the other kinds that it knows.
+    if f.is_coloured && !parsed.has_pictures() { fail NotLoaded { why: "it has coloured letters of a kind that is not supported" } }
     if !w.fonts.any({ l => l.sha256 == f.sha256 }) { w.drawer.add_font(f.sha256, 0, parsed.clone()) }
     w.fonts.push(LoadedFont { url, sha256: f.sha256, font: move parsed })
     w.fonts.len() - 1
