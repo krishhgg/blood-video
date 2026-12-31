@@ -1,1 +1,1 @@
-globalThis.width = window.innerWidth;
+globalThis.width = window.outerWidth;

@@ -133,7 +133,7 @@ priv struct Pen {
 }
 
 /// A line from where the outline is.
-priv fn Pen.line(mut pen: Pen, to: Spot) {
+priv fn line_to(mut pen: Pen, to: Spot) {
     let .Some(room) = pen.room else {
         pen.spots.push(to_quarter(to))
         return
@@ -175,7 +175,7 @@ priv fn draw_curve(mut pen: Pen, a: Spot, c: Spot, b: Spot) {
         add_curve(mut pen.spots, a, c, b)
         return
     }
-    pen.line(a)
+    line_to(mut pen, a)
     // Chromium cuts it where it turns up, down, left or right, and only then at the box. Each part has its own pieces.
     let parts: Vec<(Spot, Spot, Spot)> = [(a, c, b)]
     for upright in [true, false] {
@@ -335,7 +335,7 @@ priv fn trace(r: Frame, m: Matrix, width: u32, height: u32, fine: bool, line: Op
     add_corner(mut pen, m, Spot { x: x1, y: y0 }, c.top_right, -1.0, 1.0, true, exact, line)
     add_corner(mut pen, m, Spot { x: x1, y: y1 }, c.bottom_right, -1.0, -1.0, false, exact, line)
     add_corner(mut pen, m, Spot { x: x0, y: y1 }, c.bottom_left, 1.0, -1.0, true, exact, line)
-    if inside is .Some(_) && start is .Some(p) { pen.line(p) }
+    if inside is .Some(_) && start is .Some(p) { line_to(mut pen, p) }
     joined(move pen.spots, size, false)
 }
 
@@ -578,7 +578,7 @@ priv fn to_256th(p: Spot) -> Spot { Spot { x: to_step(p.x, 256.0), y: to_step(p.
 priv fn add_corner(mut pen: Pen, m: Matrix, at: Spot, radius: bvideo.contract.Point, inward_x: f64, inward_y: f64, flip: bool, exact: bool, line: Option<f64>) {
     if is_square(radius) {
         let p = place(m, at)
-        if exact { pen.spots.push(to_256th(p)) } else { pen.line(p) }
+        if exact { pen.spots.push(to_256th(p)) } else { line_to(mut pen, p) }
         return
     }
     let ex = inward_x * radius.x.to_f64()
@@ -615,8 +615,8 @@ priv fn add_arc(mut pen: Pen, corner: Matrix, u: Spot, v: Spot, curves: u64) {
     if is_beyond(a, c, b, pen.size) {
         // Only its ends matter, for the lines that go on from there. A huge corner costs no more than
         // the part of it that is on the surface.
-        pen.line(a)
-        pen.line(b)
+        line_to(mut pen, a)
+        line_to(mut pen, b)
         return
     }
     if curves == 1 {
@@ -642,8 +642,8 @@ priv fn add_line_arc(mut pen: Pen, corner: Matrix, from: f64, to: f64, flip: boo
     let c = arc_spot(corner, Spot { x: (u.x + v.x) / k, y: (u.y + v.y) / k })
     let b = arc_spot(corner, v)
     if is_beyond(a, c, b, pen.size) {
-        pen.line(a)
-        pen.line(b)
+        line_to(mut pen, a)
+        line_to(mut pen, b)
         return
     }
     if is_one_curve(from, to, radius) {
@@ -813,10 +813,10 @@ priv fn cover(s: Shape, y: u64, mut cells: Vec<i64>, mut out: Vec<u8>) -> Span {
         if e.by <= row_top { continue }
         let y0 = std.num.max(e.ay, row_top)
         let y1 = std.num.min(e.by, row_end)
-        let x0 = e.at(y0)
-        let x1 = e.at(y1)
+        let x0 = place_at(e, y0)
+        let x1 = place_at(e, y1)
         let touched = add_edge(mut cells, x0, x1, (y1 - y0) * e.sign)
-        if e.sign > 0 { down.include(touched) } else { up.include(touched) }
+        if e.sign > 0 { include_cells(mut down, touched) } else { include_cells(mut up, touched) }
     }
     // Between the left and the right edges of a convex shape the coverage does not change.
     let left = if down.from <= up.from { down } else { up }
@@ -867,7 +867,7 @@ priv fn add_row(mut cells: Vec<i64>, mut touched: Touched, shape: Shape, row_top
         if e.by <= row_top { continue }
         let y0 = std.num.max(e.ay, row_top)
         let y1 = std.num.min(e.by, row_top + ONE)
-        touched.include(add_edge(mut cells, e.at(y0), e.at(y1), (y1 - y0) * e.sign * sign))
+        include_cells(mut touched, add_edge(mut cells, place_at(e, y0), place_at(e, y1), (y1 - y0) * e.sign * sign))
     }
 }
 
@@ -875,14 +875,14 @@ priv fn add_row(mut cells: Vec<i64>, mut touched: Touched, shape: Shape, row_top
 priv struct Touched { from: u64, to: u64 }
 
 @inline
-priv fn Touched.include(mut t: Touched, more: Touched) {
+priv fn include_cells(mut t: Touched, more: Touched) {
     t.from = std.num.min(t.from, more.from)
     t.to = std.num.max(t.to, more.to)
 }
 
 /// Where the edge crosses height `y`.
 @inline
-priv fn Edge.at(e: Edge, y: i64) -> i64 {
+priv fn place_at(e: Edge, y: i64) -> i64 {
     if y == e.ay || e.ax == e.bx { return e.ax }
     if y == e.by { return e.bx }
     e.ax + floor_div((e.bx - e.ax) * (y - e.ay), e.by - e.ay)
