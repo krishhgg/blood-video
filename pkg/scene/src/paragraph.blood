@@ -35,6 +35,9 @@ priv struct Look {
     is_framed: bool = false
     /// Whether it has `position: relative`. The box around the lines does not count.
     is_moved: bool = false
+    /// Whether it starts with a space without effect and is not at the start of the text. For Chromium, that can
+    /// still be on the line before.
+    starts_blank: bool = false
     /// Place in the list of faces of the first file that is for the space. It gives the element its
     /// height.
     face: u64 = 0
@@ -60,7 +63,8 @@ priv struct Look {
 priv enum Part {
     /// Text of one node. After an absolute box it `is_apart`: glyphs do not reach across.
     Text { node: u64, look: u64, from: u64, to: u64, is_apart: bool },
-    /// An image, its place in the list of boxes and among the images here. The text has an `OBJECT` for it.
+    /// An image, or an inline block, which behaves like one in its line: its place in the list of boxes and among
+    /// the images here. The text has an `OBJECT` for it.
     Image { look: u64, from: u64, to: u64, box: u64, nth: u64 },
     /// An absolute box, its place in `box_sources` and in the list of boxes.
     Box { at: u64, source: u64, box: u64 },
@@ -131,13 +135,11 @@ priv fn refuse_in_text(s: Style, source: Option<bvideo.contract.SourcePos>, mut 
     }
 }
 
-/// An absolute box is placed in the nearest element around it with `position: relative`.
-priv fn refuse_in_moved(p: Paragraph, look: u64, source: Option<bvideo.contract.SourcePos>, mut found: Findings) {
+/// The nearest element with `position: relative` from `look` outwards, or 0.
+priv fn holder_of(p: Paragraph, look: u64) -> u64 {
     let at = look
     while at > 0 && !p.looks[at].is_moved { at = p.looks[at].parent }
-    if at > 0 {
-        found.error("BV5001", "position: absolute", "a box that is placed in an inline element with `position: relative` is not supported", source, "Make the element around it a flex item, or remove its `position: relative`.")
-    }
+    at
 }
 
 /// Reads the inline elements and text nodes of the box at `at`. If there are no more than `texts` text nodes before
@@ -149,6 +151,7 @@ priv fn paragraph(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, t
     // Without text there is no line, and the fonts do not matter.
     if !p.text.is_empty() && !prepare(faces, mut p, mut b.choices, mut b.found) { p = Paragraph {} }
     p.after = after_elements(p.parts)
+    find_blank_starts(mut p)
     check_images(p, mut b)
     check_frames(p, mut b.found)
     b.boxes[at].paragraph = move p
@@ -170,6 +173,21 @@ priv fn after_elements(parts: Vec<Part>) -> Vec<u64> {
     }
     for start in open { out[start] = parts.len() }
     out
+}
+
+/// Finds the elements that start with a space without effect.
+priv fn find_blank_starts(mut p: Paragraph) {
+    // The open elements with nothing in them so far.
+    let fresh: Vec<u64> = []
+    for part in p.parts.clone() {
+        match part {
+            .Open { look, .. } => fresh.push(look),
+            .Blank { at } => for look in std.mem.take(mut fresh) { p.looks[look].starts_blank = at > 0 },
+            .Text { .. } | .Image { .. } => fresh = [],
+            .Close { .. } => { let _ = fresh.pop() ?? 0 },
+            .Box { .. } => {},
+        }
+    }
 }
 
 /// Reports what is not supported for an image in a line and depends on the text around it.
@@ -331,9 +349,10 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
     if s.display == .None { return }
     if s.position == .Absolute {
         refuse_in_text(s, n.source, mut b.found)
-        refuse_in_moved(p, look, n.source, mut b.found)
-        place_box(n, b.boxes.len(), mut p)
+        let box = b.boxes.len()
+        place_box(n, box, mut p)
         add(t, images, faces, at, place, move s, mut b)
+        b.boxes[box].holder = holder_of(p, look)
         return
     }
     start_flow(mut p, mut b)
@@ -343,11 +362,12 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
         b.last = 0
         return
     }
-    if n.text == "img" && s.display == .Inline {
+    if s.display == .InlineBlock || s.display == .InlineFlex || (n.text == "img" && s.display == .Inline) {
         let box = b.boxes.len()
         place_image(box, look, mut p)
         add(t, images, faces, at, place, move s, mut b)
         b.boxes[box].is_in_element = look > 0
+        b.boxes[box].holder = holder_of(p, look)
         return
     }
     if !is_supported(n, s, p, mut b.found) { return }
@@ -383,10 +403,10 @@ priv fn is_nothing(s: Size) -> bool { match s { .Auto => true, .Set(.Px(n)) | .S
 /// Whether this element can be in a line. Reports what is not supported.
 priv fn is_supported(n: Node, s: Style, p: Paragraph, mut found: Findings) -> bool {
     if s.display != .Inline {
-        found.error("BV5001", "<${n.text}> among text", "only text, images and inline elements can be in a line of text", n.source, "Put the text beside it in an element of its own.")
+        found.error("BV5001", "<${n.text}> among text", "only text, images, inline elements and inline blocks can be in a line of text", n.source, "Set `display: inline-block` on it, or put the text beside it in an element of its own.")
         return false
     }
-    if s.vertical_align != .Baseline { found.error("BV5001", "vertical-align", "it is supported only for images", n.source, "Remove it, or make the element a flex item.") }
+    if s.vertical_align != .Baseline { found.error("BV5001", "vertical-align", "it is supported only for images and inline blocks", n.source, "Set `display: inline-block` too, or remove it.") }
     if s.text.wraps != p.looks[0].style.text.wraps {
         found.error("BV5001", "white-space", "a part of a text that wraps in another way is not supported", n.source, "Set `white-space` on the element around the whole text.")
     }
@@ -788,7 +808,7 @@ priv fn char_end(text: str, at: u64) -> u64 {
     end
 }
 
-/// The text as the scripts are found in it. An image changes none, as a line feed does not: `scripts-boxes.txt` in
+/// The text as the scripts are found in it. An image or an inline block changes none, as a line feed does not: `scripts-boxes.txt` in
 /// `testdata`. A U+FFFC that the text itself has stays, and is reported. The places of all bytes are the same.
 priv fn text_for_scripts(p: Paragraph) -> str {
     let out = ""

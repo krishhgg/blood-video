@@ -37,8 +37,11 @@ priv struct LayoutBox {
     is_decorated: bool = false
     /// Its width is surely the same in every pass of a browser. See `mark_widths`.
     knows_width: bool = false
-    /// An image in a line that is not right in the box around the line, but in an inline element.
+    /// An image or inline block in a line that is not right in the box around the line, but in an inline element.
     is_in_element: bool = false
+    /// The nearest inline element around it in its line that has `position: relative`, as its place in the `looks`
+    /// of the paragraph. 0 if there is none. Absolute boxes refer to that element.
+    holder: u64 = 0
     source: Option<bvideo.contract.SourcePos>
     style: Style
     content: Content
@@ -105,9 +108,9 @@ priv fn fill(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut b:
         }
         let style = style_of(n, b.boxes[at].style.text, mut b.found)
         if style.display == .None { continue }
-        if is_flex && n.text != "br" && style.position != .Absolute && style.display == .Inline { style.display = .Block }
+        if is_flex && n.text != "br" && style.position != .Absolute { style.display = style.display.out_of_line() }
         if style.position != .Absolute {
-            if style.display == .Inline { has_line = true } else { has_block = true }
+            if style.display.is_in_line() { has_line = true } else { has_block = true }
         }
         made.push((place, move style))
     }
@@ -124,7 +127,7 @@ priv fn fill(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut b:
         let is_out = style.position == .Absolute
         if is_out && !is_flex && has_line { refuse_in_text(style, t.node(place).source, mut b.found) }
         // In a flex box, text before and after an absolute box is two items.
-        if if is_out { !is_flex && !run.is_empty() } else { style.display == .Inline } {
+        if if is_out { !is_flex && !run.is_empty() } else { style.display.is_in_line() } {
             run.push((place, move style))
             continue
         }
@@ -163,8 +166,8 @@ priv fn close_run(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, t
 priv fn add(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, parent: u64, place: u64, move style: Style, mut b: Builder) {
     let n = t.node(place)
     // Every absolute box is a block, but its place in the flow is still that of what it was.
-    let was_inline = style.display == .Inline
-    if was_inline { style.display = .Block }
+    let was_inline = style.display.is_in_line()
+    style.display = style.display.out_of_line()
     if style.is_list_item && (style.text.has_marker || style.text.has_marker_image) {
         b.found.error("BV5001", "<${n.text}> with a list marker", "bullets and numbers of lists are not supported", n.source, "Give the list `list-style: none`, and write the bullet or the number as text.")
     }
@@ -172,7 +175,7 @@ priv fn add(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, parent: u64, pla
     if style.align_content.is_some() && content == .Blocks {
         b.found.error("BV5001", "align-content", "it is supported only in a flex box", n.source, "Add `display: flex`, or remove it.")
     }
-    let isolated = style.clips || style.position == .Absolute || b.boxes[parent].content == .Flex
+    let isolated = style.clips || was_inline || style.position == .Absolute || b.boxes[parent].content == .Flex
     let at = b.boxes.len()
     if style.position != .Absolute { b.last = 0 }
     b.boxes[parent].children.push(at)

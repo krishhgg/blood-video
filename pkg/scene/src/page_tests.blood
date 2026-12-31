@@ -219,7 +219,7 @@ test "the layout pages are as in Chromium" {
                 let lines: Vec<TextLine> = []
                 for node in e.text { for l in node.lines { lines.push(l.clone()) } }
                 // A browser gives the text as it is in the page. The place of every letter still tells which one is drawn.
-                let has_case = name == "letter-case"
+                let has_case = name == "letter-case" || name == "inline-blocks"
                 if has_case { for l in mut lines { lower_line(mut l) } }
                 assert [written(if has_case { lowered(s.piece.text) } else { s.piece.text.clone() }, s.x, s.baseline - s.piece.ascent, s.piece.width, s.piece.ascent + s.piece.descent, s.baseline) for s in mine] == [written(l.text, units_of(l.x), units_of(l.y), units_of(l.width), units_of(l.height), units_of(l.baseline)) for l in lines]
                 for n in 0..lines.len() {
@@ -238,7 +238,7 @@ test "the layout pages are as in Chromium" {
             }
         }
         assert refused == []
-        assert letters == 4740
+        assert letters == 5430
     }
 }
 
@@ -361,7 +361,7 @@ priv fn deep_page(open: str, levels: u64) -> str {
 test "the deepest tree fits on the stack of a thread" {
     provide { std.tasks.PoolTasks } {
         // An absolute box after white space or text takes the most stack.
-        for style in ["position: absolute", "", "display: flex", "position: absolute; overflow: hidden; opacity: 0.9; transform: scale(1)"] {
+        for style in ["position: absolute", "", "display: flex", "display: inline-block", "display: inline-flex", "position: absolute; overflow: hidden; opacity: 0.9; transform: scale(1)"] {
             for before in ["", " ", "a"] {
                 // Text beside a block has a box of its own.
                 if before == "a" && !style.contains("absolute") { continue }
@@ -379,14 +379,15 @@ test "the deepest tree fits on the stack of a thread" {
 test "the deepest inline elements fit on the stack of a thread" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let fonts = faces()?
-        for style in ["position: relative; z-index: 1; opacity: 0.99; padding: 1px", "position: relative; border: 1px solid #000; border-radius: 9px; box-shadow: 0 0 3px #000"] {
+        for style in ["position: relative; z-index: 1; opacity: 0.99; padding: 1px", "position: relative; border: 1px solid #000; border-radius: 9px; box-shadow: 0 0 3px #000", "display: inline-block; opacity: 0.99; overflow: hidden; padding: 1px", "display: inline-flex; border: 1px solid #000; vertical-align: middle"] {
             let html = "<div style=\"font-family: 'Poppins'; width: 90px\">${repeated("a <span style=\"$style\">", 253)}b${repeated("</span>", 253)}</div>"
             for found in std.tasks.for_n_bounded(4, 4, { _ =>
                 let (_, laid) = lay_out_page(fonts, html, 640, 360) catch { e => return "not read: $e" }
+                if laid.found.list.len() > 0 { return laid.found.list[0].code.clone() }
                 let pieces = laid.lines.fold(0u64, { n, l => n + l.pieces.len() })
                 let _ = paint(laid, [], fonts, 640, 360)
                 "$pieces"
-            }) { assert found == "254" }
+            }) { assert found == if style.contains("flex") { "BV5002" } else { "254" } }
         }
     }
 }
@@ -490,17 +491,31 @@ test "the work of a line grows evenly with the sides of its elements" {
     }
 }
 
+test "the work of a line grows evenly with inline blocks" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let block = "<div style=\"display: inline-block; padding: 1px\">b</div>"
+        for one in ["$block", "a $block", "<span>$block</span>", "<span style=\"position: relative\">a$ONE_BOX</span> "] {
+            assert_grows_evenly(fonts, "width: 90px", one)?
+            assert_grows_evenly(fonts, "white-space: nowrap", one)?
+        }
+        // All in one element with as many parts.
+        for one in ["$block<br />", "a $block", "<div style=\"display: inline-block; position: relative\">b$ONE_BOX</div><br />"] {
+            assert_grows_evenly_in(fonts, "width: 90px", "<span style=\"position: relative\">", one, "</span>")?
+        }
+    }
+}
+
 test "images that are missing are reported" {
     assert page("<img src=\"river.png\" style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
 }
 
-priv const PAGES: [str; 75] = [
-    "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins",
-    "block-min-max", "border-widths", "border-widths-2", "box-sizing", "boxes-in-moved-text", "boxes-in-text", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
+priv const PAGES: [str; 77] = [
+    "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins", "block-min-max", "border-widths", "border-widths-2", "box-sizing", "boxes-in-moved-text", "boxes-in-text", "boxes-in-words", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
     "flex-column", "flex-column-full", "flex-gap", "flex-grow", "flex-justify", "flex-min-max", "flex-nested",
     "flex-reverse", "flex-row", "flex-shrink", "flex-wrap", "flex-wrap-reverse", "fractions", "gradients",
-    "image-fixed", "image-opacity", "image-scaled", "image-translucent", "images-in-moved-text", "images-in-text", "inline-opacity", "letter-case", "near-one-scales", "one-way-borders", "one-way-scales", "one-way-scales-2", "opacity", "order-clips", "order-flex",
+    "image-fixed", "image-opacity", "image-scaled", "image-translucent", "images-in-moved-text", "images-in-text", "inline-blocks", "inline-opacity", "letter-case", "near-one-scales", "one-way-borders", "one-way-scales", "one-way-scales-2", "opacity", "order-clips", "order-flex",
     "order-layers", "order-opacity", "own-clips", "padding-border", "padding-shorthand", "percentages", "rounded-clip",
     "pure-scales", "rounded-corners", "scaled-clips", "shadow-edges", "shadows", "stretched-shadows", "text-align", "text-breaks", "text-colours", "text-in-flex",
     "text-inherited", "text-kerning", "text-letter-spacing", "text-line-height", "text-sizes", "text-spans",
