@@ -49,6 +49,8 @@ pub struct Font {
     priv hvar: Option<Widths>
     priv gvar: Option<Table>
     priv axis: Option<Axis>
+    /// Pictures in colour that glyphs have instead of an outline.
+    priv pictures: Option<Pictures>
 }
 
 pub fn Font.family(f: Font) -> view str { f.family }
@@ -86,8 +88,9 @@ pub fn parse(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
 priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
     let d = data.view_of()
     let dir = directory(d)?
-    for tag in [0x434F4C52u32, 0x73626978, 0x53564720, 0x43424454, 0x45424454, 0x62646174] {
-        if dir.find(tag).is_some() {
+    let has_pictures = dir.find(CBDT).is_some() && dir.find(CBLC).is_some()
+    for tag in [0x434F4C52u32, 0x73626978, 0x53564720, CBDT, 0x45424454, 0x62646174] {
+        if dir.find(tag).is_some() && !(tag == CBDT && has_pictures) {
             let feature: Feature = if tag == 0x45424454 || tag == 0x62646174 { .BitmapGlyphs } else { .ColorGlyphs }
             fail Unsupported { feature, tag: tag_text(tag) }
         }
@@ -123,11 +126,23 @@ priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
     let hmtx = dir.require(HMTX)?
     need(hmtx, 0, long_metrics * 4 + (glyphs - long_metrics) * 2)?
 
-    let loca = dir.require(LOCA)?
-    need(loca, 0, (glyphs + 1) * (if loca_format == 1 { 4 } else { 2 }))?
-    let glyf = dir.require(GLYF)?
-    let outlines = Glyphs { glyf, loca, long_loca: loca_format == 1, count: glyphs }
-    check_glyphs(outlines, d)?
+    let pictures: Option<Pictures> = .None
+    if dir.find(CBLC) is .Some(index) && dir.find(CBDT) is .Some(images) { pictures = .Some(read_pictures(d, index, images)?) }
+    // A font of pictures may have no outlines at all. Then both tables stay empty, and `outline_at` does not read them.
+    let has_outlines = pictures.is_none() || dir.find(LOCA).is_some() || dir.find(GLYF).is_some()
+    if !has_outlines {
+        // Then its letters would be empty without a word.
+        for tag in [0x43464620u32, 0x43464632] {
+            if dir.find(tag).is_some() { fail Unsupported { feature: .CffOutlines, tag: tag_text(tag) } }
+        }
+    }
+    let (loca, glyf) = if has_outlines { (dir.require(LOCA)?, dir.require(GLYF)?) } else {
+        (Table { tag: LOCA, at: 0, len: 0 }, Table { tag: GLYF, at: 0, len: 0 })
+    }
+    if has_outlines {
+        need(loca, 0, (glyphs + 1) * (if loca_format == 1 { 4 } else { 2 }))?
+        check_glyphs(Glyphs { glyf, loca, long_loca: loca_format == 1, count: glyphs }, d)?
+    }
 
     let hvar: Option<Widths> = .None
     // A font without an axis has no use for it.
@@ -168,7 +183,7 @@ priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
         family: names.family, style: names.style, weight, italic
         units: units.to_i64(), glyphs, long_metrics, long_loca: loca_format == 1
         ascent: line.ascent, descent: -line.descent, line_gap: line.gap
-        chars, hmtx, loca, glyf, kern, gpos, gsub, gdef, hvar, gvar, axis
+        chars, hmtx, loca, glyf, kern, gpos, gsub, gdef, hvar, gvar, axis, pictures
         data: move data
     }
 }

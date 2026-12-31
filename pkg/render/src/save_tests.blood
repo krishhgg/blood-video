@@ -22,7 +22,7 @@ priv fn red_of(folder: str, n: u32) -> u8 needs { std.sys.Fs } fails { image.Err
 priv fn stored(p: Project, video: Composition, first: u32, last: u32, workers: u64, output: str) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
     let stop = Stop.new()
     defer stop.close()
-    p.save_pngs(video, "{}", first, last, workers, stop, output)?
+    p.save_pngs(video, "{}", first, last, workers, stop, output, false)?
 }
 
 test "every frame has its own pixels and its place, also if some take longer" {
@@ -55,6 +55,60 @@ test "the files of a frame that one can see through have the colours that CSS sa
             let pixels = image.decode(std.sys.Fs.read(png_name(out, n))?, image.Caps.default())?.pixels
             assert pixels.len() == 16 * 16 * 4
             for i in 0..256u64 { assert pixels[i * 4..i * 4 + 4] == wanted }
+        }
+    }
+}
+
+test "the pictures that a worker keeps change no pixel, with any number of workers" {
+    // Two of five pictures in each frame, one of them made smaller.
+    let place: fn(u64, str) -> str = { id, side => element(id, "img", [("position", "absolute"), ("left", "${id * 8 - 8}px"), ("width", side.clone()), ("height", side.clone())], [("src", "good0.png")]) }
+    let build = std.text.join([place(1, "8px"), place(2, "3px")], "")
+    let body = "writer.setAttribute(1, 'src', 'good' + frame % 5 + '.png'); writer.setAttribute(2, 'src', 'good' + frame * 3 % 5 + '.png')"
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let bundle = dir.join("bundle")?
+        write_bundle(bundle, std.bytes.of_str(scripted(build, body)), some_pictures(5)?)?
+        let p = open_project(bundle)?
+        defer Project.close(move p)
+        let stop = Stop.new()
+        defer stop.close()
+        let video = small_film(20)?
+        let wanted: Vec<Vec<u8>> = []
+        for (i, limit, workers) in [(0u64, 1_000_000u64, 1u64), (1, 0, 1), (2, 0, 4), (3, 0, 8), (4, 300, 4), (5, 1_000_000, 4), (6, 1_000_000, 8)] {
+            let out = dir.join("out$i")?
+            Job { project: p.content, video, props: "{}", first: 0, last: 19, workers, stop, pictures: limit }.save(out)?
+            for n in 0u32..20u32 {
+                let bytes = std.sys.Fs.read(png_name(out, n))?
+                if i == 0 { wanted.push(bytes) } else { assert bytes == wanted[n.to_u64()] }
+            }
+        }
+        assert wanted[0] != wanted[1]
+    }
+}
+
+test "a picture that is read again has to be the same file" {
+    provide { std.sys.Host, bvideo.js.Engine } {
+        for is_gone in [false, true] {
+            let dir = std.test.TempDir.new()?
+            defer dir.close_quiet()
+            write_bundle(dir.path(), std.bytes.of_str(scripted("", "")), some_pictures(1)?)?
+            let p = open_project(dir.path())?
+            defer Project.close(move p)
+            let show: fn([bvideo.scene.ImageFacts]) -> bvideo.contract.DisplayList = { all => bvideo.contract.DisplayList { width: 8, height: 8, commands: [], resources: [bvideo.contract.Resource { kind: .Image, face: 0, sha256: i.sha256 } for i in all] } }
+            let good = [i.clone() for i in p.content.images if i.url == "good0.png"]
+            let w = new_worker(0)
+            w.load_pictures(p.content, show(good))?
+            assert w.drawer.picture_bytes() == 256
+            // It is dropped with the next frame.
+            w.load_pictures(p.content, show([]))?
+            assert w.drawer.picture_bytes() == 0
+            let .Some(a) = p.content.assets.find_index({ a => a.url == "good0.png" }) else { fail std.NotFound {} }
+            let file = dir.join(p.content.assets[a].file.path)?
+            if is_gone { std.sys.Fs.remove(file)? } else { std.sys.Fs.write(file, [1, 2, 3])? }
+            match try w.load_pictures(p.content, show(good)) { .Ok(_) => assert false, .Err(s) => {
+                assert reasons(s) == ["BV1030 -"] && s.list[0].diagnostic.feature == p.content.assets[a].file.path
+            } }
         }
     }
 }
@@ -92,7 +146,7 @@ test "an error or a stop leaves nothing, and nothing takes the name of something
         let stop = Stop.new()
         defer stop.close()
         stop.ask()
-        match try p.save_pngs(video, "{}", 0, 6, 3, stop, out) { .Ok(_) => assert false, .Err(s) => assert reasons(s) == ["BV6021 -"] }
+        match try p.save_pngs(video, "{}", 0, 6, 3, stop, out, false) { .Ok(_) => assert false, .Err(s) => assert reasons(s) == ["BV6021 -"] }
         assert left_over(v)?.is_empty()
         std.sys.Fs.write(out, [7])?
         match try stored(p, video, 0, 6, 3, out) { .Ok(_) => assert false, .Err(s) => assert reasons(s) == ["BV6020 -"] }
@@ -130,7 +184,7 @@ test "a stop between the frames ends a render, and leaves nothing" {
                     while !over.load(.SeqCst) && !is_third_there(v) { let _ = pause.recv_timeout(1_000_000) }
                     its_stop.ask()
                 }
-                let done = try p.save_pngs(video, "{}", 0, 299, workers, stop, out)
+                let done = try p.save_pngs(video, "{}", 0, 299, workers, stop, out, false)
                 over.store(true, .SeqCst)
                 std.tasks.Task.join_ok(move asking)
                 done

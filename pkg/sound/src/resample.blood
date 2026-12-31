@@ -1,0 +1,64 @@
+/// The filter that finds the sound between two samples: a sinc under a Kaiser window, from the textbook formulas
+/// `sin(pi x) / (pi x)` and `I0(b sqrt(1 - (x / n)^2)) / I0(b)`. The table is made with `+ - * /` only, so that
+/// every processor gets the same numbers.
+namespace bvideo.sound
+
+/// Zeros of the sinc on each side. More of them make the step from what is kept to what is not narrower.
+priv const ZEROS: u64 = 32
+/// Rows of the table from one zero to the next. Between two rows lies a straight line, which is then off by
+/// less than 0.000005.
+priv const ROWS: u64 = 512
+/// Shapes the window. 10 puts the rest at about 100 dB below the tone.
+priv const BETA: f64 = 10.0
+priv const PI: f64 = 3.141592653589793
+
+/// The filter at `i / ROWS` for `i` from 0 to `ZEROS * ROWS`, then a zero.
+priv struct Kernel { priv table: Vec<f64> }
+
+priv fn new_kernel() -> Kernel {
+    let table: Vec<f64> = []
+    let whole = bessel(BETA * BETA / 4.0)
+    for i in 0..ZEROS * ROWS {
+        let x = i.to_f64() / ROWS.to_f64()
+        let part = x / ZEROS.to_f64()
+        table.push(sinc(i) * bessel(BETA * BETA / 4.0 * (1.0 - part * part)) / whole)
+    }
+    table.push(0.0)
+    table.push(0.0)
+    Kernel { table }
+}
+
+/// The filter at `x`, which is 0 or more.
+priv fn weight_at(f: Kernel, x: f64) -> f64 {
+    let place = x * ROWS.to_f64()
+    let i = place.to_u64()
+    if i >= ZEROS * ROWS { return 0.0 }
+    f.table[i] + (f.table[i + 1] - f.table[i]) * (place - i.to_f64())
+}
+
+/// `sin(pi x) / (pi x)` for `x = i / ROWS`. It is exactly 0 at every whole number but 0, so a sound that needs no
+/// change gets none.
+priv fn sinc(i: u64) -> f64 {
+    if i == 0 { return 1.0 }
+    let (whole, rest) = (i / ROWS, i % ROWS)
+    // Up to a half turn, what the series leaves out is less than 0.000000000001.
+    let y = PI * rest.to_f64() / ROWS.to_f64()
+    let term = y
+    let sum = y
+    for k in 1u64..12 {
+        term = -term * y * y / ((2 * k) * (2 * k + 1)).to_f64()
+        sum += term
+    }
+    (if whole % 2 == 1 { -sum } else { sum }) / (PI * i.to_f64() / ROWS.to_f64())
+}
+
+/// The Bessel function I0 of `2 * sqrt(q)`, as its power series.
+priv fn bessel(q: f64) -> f64 {
+    let term = 1.0f64
+    let sum = 1.0f64
+    for k in 1u64..60 {
+        term = term * q / (k * k).to_f64()
+        sum += term
+    }
+    sum
+}
