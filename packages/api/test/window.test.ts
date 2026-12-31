@@ -51,7 +51,7 @@ const REFUSED: Record<string, [code: string, feature: string]> = {
   call: ["window.fetch('a')", "fetch()"],
   bound: ["window.requestIdleCallback.bind(window)(() => {})", "requestIdleCallback()"],
   called: ["window.scrollTo.call(window, 0, 0)", "scrollTo()"],
-  made: ["new IntersectionObserver(() => {})", "new IntersectionObserver()"],
+  made: ["new Worker('a.js')", "new Worker()"],
   extended: ["class extends window.Worker {}", "Worker.prototype"],
   part: ["window.Notification.permission", "Notification.permission"],
   mayBeOne: ["window.document instanceof Document", "instanceof Document"],

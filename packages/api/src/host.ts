@@ -25,6 +25,11 @@ interface Offered {
   usesTime?: () => void;
   /** The text of all style sheets of the project, or "" if it has none. Without it, getComputedStyle() is an error. */
   styles?: string;
+  /**
+   * The same for what is left of an element after everything around it has cut off its part: x, y, width and height of its border box after
+   * all transforms, from the corner of the video. The page itself does not cut. A width of -1 means that nothing is left. 0 is an edge.
+   */
+  visiblePart?: (changes: Uint8Array | null, node: number, fonts: string) => readonly number[];
 }
 const globals = globalThis as { bloodVideo?: Offered };
 const offered = globals.bloodVideo;
@@ -39,6 +44,7 @@ export const takeUndefinedNames = typeof offered?.takeUndefinedNames === "functi
 /** Must write the same bytes as the one in wire.ts. It is faster in an interpreter. */
 export const NativeWriter = offered?.SceneWriter;
 export const sizes = typeof offered?.sizes === "function" ? offered.sizes.bind(offered) : null;
+export const visiblePart = typeof offered?.visiblePart === "function" ? offered.visiblePart.bind(offered) : null;
 // Read once, because a getter could give another value the second time.
 const offeredProps: unknown = offered?.inputProps;
 /** Null for a host that gives the props only with a request. */
