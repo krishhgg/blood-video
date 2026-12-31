@@ -1,5 +1,6 @@
 // The element behind a ref, if the time follows the video. Then every frame is made after the one before, so what a project writes to an
 // element can stay there, as in a browser. If frames can come in any order, reconciler.ts refuses every use of a ref.
+import { contextMaker, isCanvas, isSide, sizeIn, sizeText } from "./canvas.ts";
 import { kindOf } from "./element-kinds.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { findElementsWith } from "./mutation-observer.ts";
@@ -287,12 +288,14 @@ function build(node: HostElement): object {
       if (/^style$/i.test(String(name))) return writeAll(String(value), 'setAttribute("style")');
       const own = attribute(name, "setAttribute");
       node.write(withAttribute(node.writable, own, String(value)));
+      if (isSide(own)) node.drawing?.reset();
       node.tell(own);
     },
     removeAttribute: (name: unknown): void => {
       const own = attribute(name, "removeAttribute");
       const isThere = node.watchers.length > 0 && read(own, "removeAttribute") !== null;
       node.write(withAttribute(node.writable, own, null));
+      if (isSide(own)) node.drawing?.reset();
       if (isThere) node.tell(own);
     },
     getAttribute: (name: unknown): string | null => read(name, "getAttribute"),
@@ -313,11 +316,18 @@ function build(node: HostElement): object {
     // Also of one that is not in the page. https://dom.spec.whatwg.org/#dom-node-ownerdocument
     ownerDocument: thePage,
   };
+  if (isCanvas(node)) {
+    const getContext = contextMaker(node, () => elementOfNode(node));
+    parts["getContext"] = () => getContext;
+    parts["width"] = () => sizeIn(node, "width");
+    parts["height"] = () => sizeIn(node, "height");
+  }
   const other = (part: string): unknown => {
     const found = layoutPart(node, part);
     return found === null ? report(part) : found.value;
   };
   const write = (part: string, value: unknown) => {
+    if (isCanvas(node) && isSide(part)) return methods.setAttribute(part, sizeText(part, value));
     if (part !== "textContent") report(part);
     node.writeText(value === null || value === undefined ? "" : String(value));
   };

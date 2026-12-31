@@ -58,7 +58,7 @@ writer.insert(1, 0, 0); // id, parent, before
 const ops = writer.finish(); // a new Uint8Array
 ```
 
-The other methods are `createText`, `remove`, `setText`, `setClass`, `removeStyle`, `setAttribute`, `removeAttribute` and `setSource`. Each writes the operation of that name in [SceneOps](../../docs/contracts/scene-ops.md). There is no method for audio yet, so the audio list is empty.
+The other methods are `createText`, `remove`, `setText`, `setClass`, `removeStyle`, `setAttribute`, `removeAttribute`, `setSource` and `setDrawing`. Each writes the operation of that name in [SceneOps](../../docs/contracts/scene-ops.md). `setDrawing(id, width, height, colors, shapes)` takes a `Uint32Array` and a `Float64Array` and copies both as they are, after it has checked every shape by the rules there. There is no method for audio yet, so the audio list is empty.
 
 - A wrong argument throws a `TypeError` and writes nothing: numbers that are not whole or out of range, NaN included, values that are not strings, empty names, and file names that are not relative with `/`. The writer does not know the tree, so it cannot tell whether a node exists.
 - `finish()` returns `null` if the message is larger than the contract allows. The calls before it do not throw for that. After `finish()`, every call throws.

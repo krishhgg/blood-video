@@ -35,6 +35,26 @@ pub enum Op {
     RemoveAttribute { id: u32, name: str },
     /// Replaces the source position, when another JSX element now renders this node.
     SetSource { id: u32, source: Option<SourcePos> },
+    /// Everything that is on a `canvas` now. It replaces what was there.
+    SetDrawing { id: u32, drawing: Drawing },
+}
+
+/// What a project has drawn on a `canvas`, in the pixels of the canvas. Later shapes are on top.
+@derive(Eq, Show)
+pub struct Drawing {
+    pub width: u32
+    pub height: u32
+    /// Red in the lowest byte, then green, blue and alpha. Not multiplied by alpha.
+    pub colors: Vec<u32>
+    pub shapes: Vec<CanvasShape>
+}
+
+/// `color` is a place in the colours of the drawing.
+@derive(Copy, Eq, Show)
+pub enum CanvasShape {
+    Rectangle { color: u32, x: f64, y: f64, width: f64, height: f64 },
+    /// `x` and `y` are its middle.
+    Circle { color: u32, x: f64, y: f64, radius: f64 },
 }
 
 /// One clip heard during this frame. Provisional: see `docs/contracts/audio-timeline.md`.
@@ -66,7 +86,7 @@ pub fn SceneOps.encode(scene: SceneOps) -> Vec<u8> fails { Error } {
     for op in scene.ops {
         let at = out.len()
         if !op_is_valid(op) { fail invalid(at, "operation breaks a rule") }
-        put_op(mut out, op)
+        put_op(mut out, op)?
     }
     put_count(mut out, scene.audio.len())?
     for clip in scene.audio {
@@ -103,10 +123,18 @@ priv fn op_is_valid(op: Op) -> bool {
     match op {
         .Create { id, tag, source } => id != 0 && !tag.is_empty() && source_is_valid(source),
         .SetSource { id, source } => id != 0 && source_is_valid(source),
+        .SetDrawing { id, drawing } => id != 0 && drawing.shapes.all({ s => canvas_shape_is_valid(s, drawing.colors.len()) }),
         .Insert { parent, id, before } => id != 0 && id != parent && id != before && (before == 0 || before != parent),
         .CreateText { id, .. } | .Remove { id } | .SetText { id, .. } | .SetClass { id, .. } => id != 0,
         .SetStyle { id, name, .. } | .RemoveStyle { id, name } => id != 0 && !name.is_empty(),
         .SetAttribute { id, name, .. } | .RemoveAttribute { id, name } => id != 0 && !name.is_empty(),
+    }
+}
+
+priv fn canvas_shape_is_valid(shape: CanvasShape, colors: u64) -> bool {
+    match shape {
+        .Rectangle { color, width, height, .. } => color.to_u64() < colors && width > 0.0 && height > 0.0,
+        .Circle { color, radius, .. } => color.to_u64() < colors && radius > 0.0,
     }
 }
 
@@ -117,7 +145,7 @@ priv fn clip_is_valid(c: AudioClip) -> bool {
     !c.clip.is_empty() && !c.asset.is_empty() && c.volume >= 0.0 && c.playback_rate > 0.0 && ends_later
 }
 
-priv fn put_op(mut out: std.bytes.Bytes, op: Op) {
+priv fn put_op(mut out: std.bytes.Bytes, op: Op) -> () fails { Error } {
     match op {
         .Create { id, tag, source } => {
             put_code(mut out, 1, id)
@@ -164,7 +192,52 @@ priv fn put_op(mut out: std.bytes.Bytes, op: Op) {
             put_code(mut out, 38, id)
             put_source(mut out, source)
         },
+        .SetDrawing { id, drawing } => {
+            put_code(mut out, 39, id)
+            put_drawing(mut out, drawing)?
+        },
     }
+}
+
+priv fn put_drawing(mut out: std.bytes.Bytes, d: Drawing) -> () fails { Error } {
+    out.push_u32_le(d.width)
+    out.push_u32_le(d.height)
+    put_count(mut out, d.colors.len())?
+    for color in d.colors { out.push_u32_le(color) }
+    put_count(mut out, d.shapes.len())?
+    for shape in d.shapes {
+        let (color, kind, numbers): (u32, u32, [f64; 4]) = match shape {
+            .Rectangle { color, x, y, width, height } => (color, 0, [x, y, width, height]),
+            .Circle { color, x, y, radius } => (color, 1, [x, y, radius, 0.0]),
+        }
+        out.push_u32_le(color)
+        out.push_u32_le(kind)
+        for n in numbers { put_f64(mut out, n)? }
+    }
+}
+
+priv fn get_drawing(mut r: std.bytes.Reader) -> Drawing fails { Error } {
+    let width = get_u32(mut r)?
+    let height = get_u32(mut r)?
+    let colors: Vec<u32> = []
+    for _ in 0..get_count(mut r, 4)? { colors.push(get_u32(mut r)?) }
+    let shapes: Vec<CanvasShape> = []
+    for _ in 0..get_count(mut r, 40)? {
+        let at = r.pos()
+        let color = get_u32(mut r)?
+        let kind = get_u32(mut r)?
+        let x = get_f64(mut r)?
+        let y = get_f64(mut r)?
+        let a = get_f64(mut r)?
+        let b = get_f64(mut r)?
+        shapes.push(match kind {
+            0 => CanvasShape.Rectangle { color, x, y, width: a, height: b },
+            1 if b == 0.0 => CanvasShape.Circle { color, x, y, radius: a },
+            1 => fail invalid(at, "a circle has a fourth number"),
+            _ => fail invalid(at, "unknown kind of shape"),
+        })
+    }
+    Drawing { width, height, colors, shapes }
 }
 
 priv fn put_source(mut out: std.bytes.Bytes, source: Option<SourcePos>) {
@@ -221,6 +294,7 @@ priv fn get_op(mut r: std.bytes.Reader) -> Op fails { Error } {
         },
         37 => Op.RemoveAttribute { id, name: get_str(mut r)? },
         38 => Op.SetSource { id, source: get_source(mut r)? },
+        39 => Op.SetDrawing { id, drawing: get_drawing(mut r)? },
         _ => fail invalid(at, "unknown operation number"),
     }
 }

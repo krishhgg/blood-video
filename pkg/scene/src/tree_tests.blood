@@ -68,6 +68,22 @@ test "names keep their place and values change" {
     assert t.node(place).source == .Some(at)
 }
 
+test "a drawing goes to a canvas and replaces the one before" {
+    let t = small()?
+    t.apply([.Create { id: 5, tag: "canvas", source: .None }, put(1, 5, 0)])?
+    let list = t.children(t.children(ROOT)[0])
+    let place = list[list.len() - 1]
+    assert t.node(place).text == "canvas" && t.node(place).drawing == .None
+    for width in [8u32, 9] {
+        let drawing = bvideo.contract.Drawing { width, height: 6, colors: [255], shapes: [.Circle { color: 0, x: 1.0, y: 2.0, radius: 3.0 }] }
+        t.apply([.SetDrawing { id: 5, drawing: drawing.clone() }])?
+        assert t.node(place).drawing == .Some(drawing)
+    }
+    let empty = bvideo.contract.Drawing { width: 8, height: 6, colors: [], shapes: [] }
+    let problem: Option<Problem> = try { t.apply([.SetDrawing { id: 2, drawing: empty }])?; .None } catch { BadScene { problem, .. } => .Some(problem) }
+    assert problem == .Some(Problem.WrongKind)
+}
+
 test "the tree does not depend on the way to it" {
     let direct = Tree.new()
     direct.apply([make(7), make(5), make(6), put(0, 7, 0), put(7, 5, 0), put(7, 6, 0)])?

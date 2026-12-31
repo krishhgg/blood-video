@@ -2,6 +2,7 @@
 //
 // Changes are found by comparing the two trees once per frame, not by recording what React did. React may build elements that it
 // throws away, or commit several times before a frame is complete, and none of that may reach the message.
+import { type Drawing, LARGEST } from "./canvas.ts";
 import { type Diagnostic, note, problem, type SourcePosition } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
 import { type Content, contentOf, hasId, hiddenContent, ID_PREFIX, type Texts } from "./style.ts";
@@ -23,6 +24,8 @@ interface Sent {
   content: Content;
   source: SourcePosition | null;
   children: readonly HostNode[];
+  /** The version of what is drawn on it. */
+  drawing: number;
 }
 
 /** One for all elements without children, because an empty list for each takes memory. Frozen, so that a write by mistake is an error. */
@@ -69,6 +72,8 @@ export class HostElement {
   mayComeFromValue = false;
   /** What a ref gets, once one has asked. */
   instance: object | null = null;
+  /** What is on a canvas, once the project has asked for its context. */
+  drawing: Drawing | null = null;
   /** Each is told the name of an attribute, once for each time that somebody writes it. See mutation-observer.ts. */
   watchers: readonly ((attribute: string) => void)[] = NO_WATCHERS;
 
@@ -91,6 +96,7 @@ export class HostElement {
     const before = this.props;
     this.props = props;
     this.source = sourceOf(props);
+    if (this.drawing !== null && (before["width"] !== props["width"] || before["height"] !== props["height"])) this.drawing.reset();
     const { written } = this;
     if (this.watchers.length > 0) {
       for (const name of writtenNames(this.writable, before, props, contentOf(this.tag, props, this.source))) this.tell(name);
@@ -237,6 +243,12 @@ export function pictureOf(nodes: readonly HostNode[], out: unknown[] = [], idNam
     else if (node.tag !== PROBLEM) {
       const { className, style, attributes } = stableContent(node.content, idNames);
       out.push(node.tag, className, style.names.length, ...style.names, ...style.values, attributes.size, ...[...attributes].flat());
+      if (node.drawing !== null) {
+        const { colors, shapes } = node.drawing;
+        out.push(colors.length);
+        for (const color of colors) out.push(color);
+        for (const number of shapes) out.push(number);
+      }
       pictureOf(node.shownChildren, out, idNames);
       out.push(END);
     }
@@ -432,14 +444,27 @@ export class Scene {
       node.id = ++this.#lastId;
       this.#writer.create(node.id, node.tag, source);
       this.#content(node.id, content, NO_CONTENT);
-      node.sent = { content, source, children: this.#children(node.id, node.shownChildren, NO_NODES) };
+      this.#drawing(node, -1);
+      node.sent = { content, source, drawing: node.drawing?.version ?? -1, children: this.#children(node.id, node.shownChildren, NO_NODES) };
       return;
     }
     if (!samePosition(sent.source, source)) this.#writer.setSource(node.id, source);
     if (sent.content !== content) this.#content(node.id, content, sent.content);
+    this.#drawing(node, sent.drawing);
+    sent.drawing = node.drawing?.version ?? -1;
     sent.source = source;
     sent.content = content;
     sent.children = this.#children(node.id, node.shownChildren, sent.children);
+  }
+
+  #drawing({ id, drawing, source }: HostElement, sent: number) {
+    if (drawing === null || drawing.version === sent) return;
+    if (typeof this.#writer.setDrawing !== "function") {
+      this.#problems.push(problem("elementAccess", "canvas", "whoever renders this video cannot draw what is on a canvas", "Use an <svg> instead.", source));
+    } else if (drawing.width > LARGEST || drawing.height > LARGEST) {
+      // It was smaller when the project asked for its context.
+      this.#problems.push(problem("elementAccess", "canvas", `it is larger than ${LARGEST} pixels`, "Use a smaller one.", source));
+    } else this.#writer.setDrawing(id, drawing.width, drawing.height, drawing.colors, drawing.shapes);
   }
 
   #content(id: number, content: Content, sent: Content) {
