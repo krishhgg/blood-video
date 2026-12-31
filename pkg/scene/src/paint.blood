@@ -928,8 +928,9 @@ fn Painter.items(p: Painter, at: u64) -> Vec<LineItem> {
     out
 }
 
-/// An open mask of two layers: where its commands start, how many clips there were, and why it cannot be drawn.
-priv struct OpenRing { start: u64, clips: u64, problem: Option<(str, str)>, is_round: bool }
+/// An open mask of two layers: where its commands start, how many clips there were, and why it cannot be drawn. `is_round` is about what
+/// they leave. `leaves_edges` says that they leave nothing but a thin line in Chromium.
+priv struct OpenRing { start: u64, clips: u64, problem: Option<(str, str)>, is_round: bool, leaves_edges: bool }
 
 /// Opens the mask of a box, and a clip at its border box. Chromium also cuts each drawing there, so an edge between two
 /// pixels counts twice.
@@ -942,12 +943,17 @@ fn Painter.open_mask(mut p: Painter, at: u64) {
     p.commands.push(.PushMask)
     if s.mask_layers.second is .Some(second) {
         let problem: Option<(str, str)> = .None
+        let is_round = p.shape(at).radii != SQUARE_RADII
+        let leaves_edges = false
         if even_alpha(first) is .Some(above) && even_alpha(second) is .Some(below) && layer_of(s.mask_layers.operators, 0, .Add) != .Add {
             if w > 0.0 && h > 0.0 { problem = p.draw_ring(at, left_by_masks(above, below, s.mask_layers)) }
+            // An edge that covers a part of a pixel does so in both masks, and one part less the other is not nothing: recorded for all
+            // operators. Without a lower mask there is nothing to take from.
+            leaves_edges = below && w > 0.0 && h > 0.0 && p.commands.len() == start + 1 && (is_round || p.is_between_pixels(at))
         } else {
             problem = .Some(("two masks are supported only if each has one colour, fully opaque or fully clear, and `mask-composite` is `exclude`, `subtract` or `intersect`", "Use one gradient, or two such masks."))
         }
-        p.rings.push(OpenRing { start, clips, problem, is_round: p.shape(at).radii != SQUARE_RADII && p.commands.len() > start + 1 })
+        p.rings.push(OpenRing { start, clips, problem, is_round: is_round && p.commands.len() > start + 1, leaves_edges })
     } else {
         if layer_of(s.mask_layers.clips, 0, .Border) != .Border || layer_of(s.mask_layers.origins, 0, .Border) != .Border { p.refuse(at, "mask-clip", "a mask in another box than the border box is supported only with two masks", "Remove it.") }
         if w > 0.0 && h > 0.0 { p.commands.push(gradient_command(first, square(p.shape(at)), x, y, w, h)) }
@@ -963,9 +969,8 @@ fn Painter.draw_ring(mut p: Painter, at: u64, left: [bool; 3]) -> Option<(str, s
     let from = if left[0] { 0u64 } else if left[1] { 1 } else if left[2] { 2 } else { return .None }
     let end = if left[2] { 3u64 } else if left[1] { 2 } else { 1 }
     let outer = p.mask_shape(at, from)
-    let map = p.map()
     let problem: Option<(str, str)> = .None
-    if p.sites[at].is_turned || map[4] != map[4].round() || map[5] != map[5].round() {
+    if p.is_between_pixels(at) {
         problem = .Some(("two masks are not supported on an element that is turned, scaled or moved by a part of a pixel", "Remove the transform, also from the elements around it, or move it by whole pixels."))
     }
     if end == 3 {
@@ -981,6 +986,12 @@ fn Painter.draw_ring(mut p: Painter, at: u64, left: [bool; 3]) -> Option<(str, s
     }
     p.commands.push(.FillRing { outer, inner, color: BLACK })
     problem
+}
+
+/// Whether a transform can put the edges of a box between two pixels.
+fn Painter.is_between_pixels(p: Painter, at: u64) -> bool {
+    let map = p.map()
+    p.sites[at].is_turned || map[4] != map[4].round() || map[5] != map[5].round()
 }
 
 /// The border box, the padding box or the content box with its round corners: CSS Backgrounds 3, section 4.2. Its edges are
@@ -1010,12 +1021,14 @@ fn Painter.close_mask(mut p: Painter, at: u64) {
     p.commands.push(.PopMask)
     p.layers -= 2
     if p.boxes[at].style.mask_layers.second.is_none() { return }
-    let .Some(OpenRing { start, clips, problem, is_round }) = p.rings.try_pop() else { return }
+    let .Some(OpenRing { start, clips, problem, is_round, leaves_edges }) = p.rings.try_pop() else { return }
     let use = start
     while p.commands[use] != .UseMask { use += 1 }
     if p.commands[use..].any({ c => is_drawing(c) }) {
         if problem is .Some((why, fix)) { p.refuse(at, "mask", why, fix) } else if is_round {
             p.found.warning("BV5013", "mask", "two masks cut a shape with round corners out of this element, so the picture may differ. Look at the corners: single pixels there can be lighter or darker", p.boxes[at].source.clone(), "Compare the corners, or use a `border` in one colour.")
+        } else if leaves_edges {
+            p.found.warning("BV5013", "mask", "two masks leave nothing of this element, but a browser keeps a thin line along its edges where they are round or between two pixels, so the picture may differ", p.boxes[at].source.clone(), "Remove the element, or give it a `padding` or a `border` that the masks leave.")
         }
     } else {
         // With nothing in it, a mask changes nothing, and nobody has to know about it.

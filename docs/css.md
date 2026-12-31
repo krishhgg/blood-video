@@ -46,7 +46,7 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 | `filter` | `none`, `blur()`, `brightness()`, `drop-shadow()`, `grayscale()`, `saturate()`, any number of them |
 | `mask`, `mask-image`, and both with `-webkit-` | `none`, one `linear-gradient()` as for `background-image`, or two of them that cut out a [ring](#rings). `mask` also takes boxes and an operator for each layer. |
 | `mask-clip`, `mask-origin`, and both with `-webkit-` | `border-box`, `padding-box`, `content-box` |
-| `mask-composite` | `add`, `exclude`, `subtract`, `intersect`. With `-webkit-` instead `source-over`, `xor`, `destination-out`. |
+| `mask-composite` | `add`, `exclude`, `subtract`, `intersect`. With `-webkit-` instead `source-over`, `xor`, `destination-out`. Not `source-in` and the other old words. |
 | `transform` | `none`, `translate`, `scale`, `rotate`, `skew` with their X, Y and `rotateZ` forms, `matrix` |
 | `transform-origin` | one or two values |
 | `color` | colour |
@@ -186,6 +186,7 @@ Two masks over each other can cut out a ring, as in `mask: linear-gradient(#000 
 - **The operator works only in the box of the upper mask** (`mask-clip`). Outside of it the lower mask stays as it is. For `subtract` and `intersect` that is not how we read [CSS Masking 1](https://www.w3.org/TR/css-masking-1/#the-mask-composite), section 7.8. We recorded it for every pair of boxes, opaque and clear, with all three operators: `ring-masks.html`.
 - **No transform but whole pixels.** On an element that is turned, scaled or moved by a part of a pixel, a ring is BV5010. So it is on round corners whose sides have different widths, or a width that is not in whole pixels.
 - **Round corners** have the warning BV5013, because single pixels there differ from Chromium. The numbers are in the table under [Painting](#painting).
+- **If the two masks leave nothing,** Chromium still keeps a thin line along round corners, and along straight edges that a transform puts between two pixels. We draw nothing there and give the warning BV5013.
 - An element with nothing to paint gets no report.
 
 ## Tags

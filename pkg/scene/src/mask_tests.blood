@@ -31,7 +31,8 @@ test "the operator of the upper mask works only in its own box" {
     assert left(false, true, .Padding, .Content, .Exclude) == "--x" && left(true, true, .Padding, .Content, .Exclude) == "-x-"
 }
 
-priv const RING: str = "width: 40px; height: 30px; box-sizing: border-box; padding: 1px; mask: linear-gradient(#000, #000) content-box, linear-gradient(#000, #000); mask-composite: exclude"
+priv const RING_BOX: str = "width: 40px; height: 30px; box-sizing: border-box; padding: 1px"
+priv const RING: str = "$RING_BOX; mask: linear-gradient(#000, #000) content-box, linear-gradient(#000, #000); mask-composite: exclude"
 
 priv fn ring_words(style: str) -> str fails { BadScene } { painted_words([], "<div style=\"$RING; $style\"></div>")? }
 
@@ -46,7 +47,25 @@ test "a ring is drawn as the mask, or reported" {
     // With nothing in it there is no mask, and no report.
     assert ring_words("")? == "" && ring_words("transform: scale(0.8); background-color: transparent")? == "move back"
     for round in ["border-radius: 9px", "border-radius: 999px", "border-radius: 9px; margin: 0.4px"] { assert "$round: ${ring_reports(round)?}" == "$round: BV5013 mask" }
-    for fine in ["", "padding: 0; border-radius: 9px", "padding: 0; border-radius: 9px; transform: scale(0.8)", "padding: 1.5px", "transform: translate(3px, -2px)", "margin: 0.4px"] { assert "$fine: ${ring_reports(fine)?}" == "$fine: " }
+    // Two masks that leave nothing still leave a line in Chromium, of up to 76 of 255, where an edge covers a part of a pixel. Recorded with
+    // Chromium 161 on Linux arm64 for these styles and masks. If the lower mask is clear, there is none.
+    let clear = "linear-gradient(transparent, transparent)"
+    for style in ["border-radius: 9px", "border-radius: 50%", "transform: scale(0.83)", "transform: rotate(5deg)", "transform: translate(0.5px, 0.5px)", "border-radius: 9px; transform: scale(0.83)"] {
+        assert "$style: ${ring_reports("padding: 0; $style")?}" == "$style: BV5013 mask"
+        for (masks, wanted) in [
+            ("$SOLID exclude, $SOLID", "BV5013 mask")
+            ("$SOLID subtract, $SOLID", "BV5013 mask")
+            ("$clear intersect, $SOLID", "BV5013 mask")
+            ("$clear subtract, $SOLID", "BV5013 mask")
+            ("$SOLID intersect, $clear", "")
+            ("$clear exclude, $clear", "")
+        ] {
+            // Not after `RING`: a name that is there keeps its place in the list, so the old `mask-composite` would win.
+            let found = std.text.join(painted_reports([], "<div style=\"$RING_BOX; background-color: #000; mask: $masks; $style\"></div>")?, " ")
+            assert "$masks; $style: $found" == "$masks; $style: $wanted"
+        }
+    }
+    for fine in ["", "padding: 0", "padding: 0; transform: translate(3px)", "padding: 1.5px", "transform: translate(3px, -2px)", "margin: 0.4px"] { assert "$fine: ${ring_reports(fine)?}" == "$fine: " }
     for wrong in ["transform: scale(0.8)", "transform: rotate(5deg)", "transform: translate(0.5px)", "padding: 1px 2px; border-radius: 9px", "padding: 1.5px; border-radius: 9px", "mask-composite: add", "mask: $SOLID content-box exclude, linear-gradient(#000, rgba(0, 0, 0, 0.5))", "mask: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.5)) exclude, $SOLID"] { assert "$wrong: ${ring_reports(wrong)?}" == "$wrong: BV5010 mask" }
     // Only the padding is left. The sums of border and padding are even, and the padding is not. Such a border has an error of its own.
     let inner = "border-style: solid; border-color: #000; border-radius: 9px; mask: $SOLID content-box, $SOLID padding-box; mask-composite: exclude"
