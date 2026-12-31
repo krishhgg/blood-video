@@ -27,8 +27,9 @@ priv const MAX_DEPTH: u64 = 8
 /// About a million font units, 32 times the largest coordinate a simple glyph can have.
 priv const MAX_COORDINATE: i64 = 1073741824
 
-/// The glyph's outline, empty for a space. Composite glyphs come back as one outline.
-pub fn Font.outline(f: Font, glyph: u32) -> Outline fails { Malformed } { f.outline_at(glyph, Weight.fixed())? }
+/// The glyph's outline at the font's own weight, empty for a space. Other packages must say the weight, with `outline_at`.
+/// Composite glyphs come back as one outline.
+fn Font.outline(f: Font, glyph: u32) -> Outline fails { Malformed } { f.outline_at(glyph, Weight.fixed())? }
 
 /// The glyph's outline at a weight from `Font.weight_at`. Fails for a glyph with a picture (`Font.picture`),
 /// because an empty outline would look like a space.

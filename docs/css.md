@@ -103,12 +103,17 @@ In random layouts all others are at most 1/64 px off. We have not found the reas
 Text goes into lines as in Chromium: breaks, kerning, line height, letter spacing and alignment, over any number of inline elements inside each other. The font must be loaded. The browser's own fonts are never used, because they differ between computers.
 
 - **BV4004:** the first name in `font-family` is not a loaded font, or the text has no `font-family`. A browser takes such a font from the computer if it is there, so the same video could look different elsewhere. This also holds for names such as `serif` and `system-ui`. Names after it matter only for characters that it does not have. It is also reported if no loaded file is for the space, which gives lines their height.
-- **BV4005:** the bold or the italic file is missing. Artificial bold and slanted text are not supported.
+- **BV4005:** the bold or the italic file is missing. Artificial bold and slanted text are not supported. It is also reported if a family has files for different ranges of weights that are equally near to the wanted one, such as `100 500` and `400 900` at 450. Chromium takes one of them by no rule that we could find.
 - **BV4006:** no font that is certain has a character, or the text needs a font feature that is not supported.
+
+A file can be for a range of weights, such as `weight: "100 900"` in `new FontFace(...)`. A variable font then gets the `font-weight` of each text, held inside the range and inside what the font has. Without a range it has the one weight that it was loaded for, or 400. All of this is as in our recordings of Chromium 161. Two limits:
+
+- The weight is the only axis. A font with another one, such as the width, is refused.
+- In 3 of 300 recorded layouts, lines are 1 px higher than in Chromium. The part of the font below the baseline is exactly half a pixel there. Chromium mostly rounds that up, as we do, and sometimes down. Static fonts have this too.
 
 A family can have several files with a `unicode-range`, as Google Fonts makes them. The file is chosen for each character, in this order. [CSS Fonts 4](https://www.w3.org/TR/css-fonts-4/#font-style-matching), 4.5 and 5.2, says so, and Chromium 161 does the same in our recordings:
 
-1. The files of the family with the right style, `normal` or `italic`, and of these the ones with the nearest weight. A character that the bold or the italic files do not have never comes from the others.
+1. The files of the family with the right style, `normal` or `italic`, and of these the ones with the nearest weight. For a range, its nearest weight counts. A character that the bold or the italic files do not have never comes from the others.
 2. Of these, the file declared last whose range has the character. If it has no glyph for it, the one declared before it. This also holds for two files with the same range, or with none, so loading a font twice does no harm.
 3. The same in the next family of `font-family`, if that is loaded. If it is not, or there is none, the character is refused.
 
@@ -236,6 +241,8 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 `page.txt` has 454 layouts of what can be outermost in a composition, inside elements with the styles that we recorded from the page of a video. It was recorded on Linux x86-64, and the same script gave the same file on arm64. Twelve more boxes in the tests come from that page itself.
 
 `record_tags.mjs` records every computed value of about 110 tags that differs from that of a `<span>`, also in parents of 25 different weights, with styles of their own, with attributes such as `href`, and lists in each other. Each tag must have exactly these values or be refused. `tags.txt` has 360 layouts with the tags above: chosen ones, such as headings in two sections, margins that touch and flex items, and random ones. All of them match. `lists.txt` has 400 with lists without markers, links and italic and small text. Its italic font is another one, so that a wrong choice shows. Eleven of them use `font`, which is not supported yet.
+
+`record_weights.mjs` records which of two or three files of one family a text gets, 600 times, each file with a weight or a range of weights. `record_text.mjs weights` records 300 layouts with a variable font. On Linux x86-64 and arm64 both gave the same files. In three of the layouts a line is 1 px off, because a descent of exactly half a pixel is rounded down there ([known difference](fonts.md#how-chromium-lays-out-a-line)).
 
 `record_lists.mjs` records what `list-style` and its parts mean with every pair of 30 words and other pieces, and with random longer values. `record_links.mjs` records which of 48 values of `href` are painted as visited, on five page addresses. `record_kerning.mjs` records whether two letters are kerned where the font size changes between them: only if both sizes are the same 32-bit number. All three were recorded on Linux x86-64, and the same scripts gave the same files on arm64.
 

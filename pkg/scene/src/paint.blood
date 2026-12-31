@@ -37,7 +37,7 @@ pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: 
 
 /// Whether a display list can hold all this. Counts at least the bytes that it takes.
 priv fn fits_a_message(commands: Vec<bvideo.contract.Command>, resources: u64) -> bool {
-    let bytes = 100 + resources * 40
+    let bytes = 100 + resources * 49
     for command in commands {
         let many = match command { .DrawGlyphs { glyphs, .. } => glyphs.len(), .FillLinearGradient { stops, .. } => stops.len(), _ => 0 }
         if many > bvideo.contract.MAX_RECORDS { return false }
@@ -56,7 +56,7 @@ priv struct Painter {
     commands: Vec<bvideo.contract.Command>
     resources: Vec<bvideo.contract.Resource>
     /// The number of each resource. An image and a font could have the same digest.
-    numbers: Map<(bvideo.contract.DigestKey, bool), u32>
+    numbers: Map<(bvideo.contract.DigestKey, bool, Option<i32>), u32>
     shown: Vec<ShownImage>
     /// The images in `shown`.
     is_shown: Set<u64>
@@ -812,7 +812,7 @@ fn Painter.image(mut p: Painter, images: Vec<ImageFacts>, at: u64, image: u64) {
         p.push_clip(at, "<img>", less(shape, inset(b.top + d.top), inset(b.right + d.right), inset(b.bottom + d.bottom), inset(b.left + d.left)))
     }
     if p.is_on_page(raw) { p.seen += 1 }
-    let number = p.resource(.Image, images[image].sha256)
+    let number = p.number_of(bvideo.contract.Resource { kind: .Image, face: 0, sha256: images[image].sha256 })
     if p.is_shown.insert(image) { p.shown.push(ShownImage { image, source: p.boxes[at].source.clone() }) }
     p.commands.push(.DrawImage {
         image: number
@@ -845,12 +845,12 @@ priv fn part_of_side(whole: (f64, f64), room: (f64, f64), side: u32) -> Option<(
 }
 
 /// The number of a font or an image in the list of what this picture uses.
-fn Painter.resource(mut p: Painter, kind: bvideo.contract.ResourceKind, sha256: [u8; 32]) -> u32 {
-    let key = (bvideo.contract.DigestKey.of(sha256), kind == .Image)
+fn Painter.number_of(mut p: Painter, r: bvideo.contract.Resource) -> u32 {
+    let key = (bvideo.contract.DigestKey.of(r.sha256), r.kind == .Image, r.weight)
     if p.numbers.lookup(key) is .Some(i) { return i }
     let number = p.resources.len().to_u32()
     p.numbers.insert(key, number)
-    p.resources.push(bvideo.contract.Resource { kind, face: 0, sha256 })
+    p.resources.push(r)
     number
 }
 
@@ -883,7 +883,7 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
         // Glyphs can reach out of their line, so for text the place does not count.
         if item.color.a > 0.0 { p.seen += 1 }
         let piece = p.lines[at].pieces[item.i].clone()
-        let font = p.resource(.Font, faces[piece.face].sha256)
+        let font = p.number_of(bvideo.contract.Resource { kind: .Font, face: 0, sha256: faces[piece.face].sha256, weight: piece.weight })
         // The baseline is on a whole pixel before any transform.
         let (left, baseline) = ((x + piece.x).to_f64() / 64.0, snap(y + piece.baseline).to_f64())
         let glyphs = [bvideo.contract.Glyph { id: g.id, x: f(left + g.x.to_f64() / 65536.0), y: f(baseline + g.y.to_f64() / 65536.0) } for g in piece.glyphs]

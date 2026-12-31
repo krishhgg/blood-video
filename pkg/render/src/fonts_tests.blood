@@ -30,11 +30,14 @@ test "a frame gets only its own fonts, and a file is read once" {
             for c in [0xB7u32, 0x304, 0x308, 0x331] { assert w.faces[0].font.glyph_id(c)? != 0 && w.faces[0].font.glyph_id(c)? == w.faces[1].font.glyph_id(c)? }
             assert w.faces[0].sha256 != w.faces[1].sha256
             let settings: Vec<bvideo.js.FontRequest> = [
-                bvideo.js.FontRequest { weight: "100 900", ..request("regular.ttf") }, bvideo.js.FontRequest { weight: "0", ..request("regular.ttf") }
+                bvideo.js.FontRequest { weight: "100 900 1000", ..request("regular.ttf") }, bvideo.js.FontRequest { weight: "bold 900", ..request("regular.ttf") }, bvideo.js.FontRequest { weight: "100 1001", ..request("regular.ttf") }, bvideo.js.FontRequest { weight: "0", ..request("regular.ttf") }
                 bvideo.js.FontRequest { style: "oblique 9deg", ..request("regular.ttf") }, bvideo.js.FontRequest { stretch: "75%", ..request("regular.ttf") }
                 bvideo.js.FontRequest { unicode_range: "latin", ..request("regular.ttf") }
             ]
-            assert codes(try w.load_fonts(p.content, move settings)) == ["BV4007", "BV4007", "BV4007", "BV4007", "BV4007"]
+            assert codes(try w.load_fonts(p.content, move settings)) == ["BV4007", "BV4007", "BV4007", "BV4007", "BV4007", "BV4007", "BV4007"]
+            // Two weights are a range, in any order.
+            w.load_fonts(p.content, [bvideo.js.FontRequest { weight: weight.clone(), ..request("regular.ttf") } for weight in ["100 900", "700  400", "300 300", " 250 "]])?
+            assert [(f.weight, f.up_to) for f in w.faces] == [(100, .Some(900)), (400, .Some(700)), (300, .Some(300)), (250, .None)]
             // Several files of a family keep their order, as the last one counts.
             let parts = [bvideo.js.FontRequest { unicode_range: range.clone(), ..request(url) } for (url, range) in [("regular.ttf", "U+0-FF, U+20AC"), ("bold.ttf", "u+1??")]]
             w.load_fonts(p.content, move parts)?

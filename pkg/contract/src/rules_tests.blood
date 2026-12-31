@@ -146,9 +146,14 @@ priv fn raw_display(resources: Vec<Resource>, commands: Vec<Command>) -> std.byt
     out.push_u16_le(0)
     put_count(mut out, resources.len())?
     for res in resources {
-        out.push_byte(kind_code(res.kind))
+        out.push_byte(kind_code(res))
         out.push_u32_le(res.face)
         out.push_bytes(res.sha256)
+        if res.weight is .Some(weight) {
+            out.push_u32_le(1)
+            out.push_bytes(b"wght")
+            out.push_u32_le(weight.to_u32())
+        }
     }
     put_count(mut out, commands.len())?
     for c in commands { put_command(mut out, c)? }
@@ -219,6 +224,23 @@ test "resources are listed once, in order of first use" {
     assert list_verdict([a, font("a"), a], [draw_image(0), draw_text(1), draw_image(2)])? == "a resource is listed twice"
     assert list_verdict([font("a"), second, font("a")], [draw_text(0), draw_text(1), draw_text(2)])? == "a resource is listed twice"
     assert list_verdict([Resource { face: 1, ..a }], [draw_image(0)])? == "image has a font face"
+}
+
+test "a font is listed once for each weight" {
+    let plain = font("a")
+    let light = Resource { weight: .Some(300 << 16), ..plain }
+    let bold = Resource { weight: .Some(700 << 16), ..plain }
+    assert list_verdict([bold, plain, light], [draw_text(0), draw_text(1), draw_text(2), draw_text(0)])? == "ok"
+    assert list_verdict([bold, light, bold], [draw_text(0), draw_text(1), draw_text(2)])? == "a resource is listed twice"
+    // An image has none, so its bytes would name a font.
+    let written = try DisplayList { width: 1, height: 1, resources: [Resource { weight: .Some(0), ..image("a") }], commands: [draw_image(0)] }.encode()
+    assert reason((move written).err()) == "image has a font weight"
+    let good = finish_message(raw_display([bold], [draw_text(0)])?)?
+    assert display_error(good) == .None
+    // The kind is at 28, the number of axes at 65, the tag at 69.
+    assert reason(display_error(patched(good, 28, 4))) == "unknown resource kind"
+    for n in [0u8, 2, 3] { assert reason(display_error(patched(good, 65, n))) == "a font of this kind sets one axis" }
+    assert reason(display_error(patched(good, 70, 100))) == "unknown font axis"
 }
 
 priv fn tiles(tile: Rect, to: Rect, across: bool, down: bool) -> Command { Command.TileImage { image: 0, tile, to, repeat_x: across, repeat_y: down } }
@@ -697,7 +719,7 @@ test "the DisplayList header is checked field by field" {
     }
     let kind = finish_message(raw_display([image("a")], [draw_image(0)])?)?
     assert display_error(kind) == .None
-    assert reason(display_error(patched(kind, 28, 3))) == "unknown resource kind"
+    assert reason(display_error(patched(kind, 28, 4))) == "unknown resource kind"
 }
 
 priv fn scaled(a: f32, b: f32, c: f32, d: f32, pure_scale: bool) -> Command {

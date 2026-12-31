@@ -185,6 +185,17 @@ test "DisplayList matches its golden bytes and hash both ways" {
     }
 }
 
+test "a font in two weights matches its golden bytes" {
+    provide { std.sys.Host } {
+        let want = std.sys.Fs.read("pkg/contract/golden/weights.bin")?
+        let file = Resource { kind: .Font, face: 0, sha256: std.crypto.sha256(b"font") }
+        let text: fn(u32) -> Command = { font => .DrawGlyphs { font, size: 64.0, color: Color.from_srgb8(255, 255, 255, 1.0), glyphs: [Glyph { id: 43, x: 0.0, y: 64.0 }] } }
+        let list = DisplayList { width: 64, height: 64, resources: [Resource { weight: .Some(700 << 16), ..file }, file, Resource { weight: .Some(-32768), ..file }], commands: [text(0), text(1), text(2)] }
+        assert list.encode()? == want
+        assert DisplayList.decode(want)? == list
+    }
+}
+
 test "Diagnostics match their golden text and JSON" {
     provide { std.sys.Host } {
         let json = std.sys.Fs.read_text("pkg/contract/golden/diagnostics.json")?

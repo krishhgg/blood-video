@@ -478,3 +478,50 @@ test "large moves that cancel each other keep the row of text" {
         }
     }
 }
+
+/// The same letters in each of these fonts, 100 px below each other.
+priv fn in_rows(fonts: [bvideo.contract.Resource]) -> bvideo.contract.DisplayList {
+    let glyphs = [bvideo.contract.Glyph { id: g, x: 10.0 + 50.0 * g.to_f32(), y: 80.0 } for g in 1..5u32]
+    let commands: Vec<bvideo.contract.Command> = [fill(box(0.0, 0.0, 300.0, 300.0), 0xffffff)]
+    for i in 0..fonts.len() {
+        commands.push(turn(1.0, 0.0, 0.0, 1.0, 0.0, 100.0 * i.to_f64(), 0.0, 0.0))
+        commands.push(.DrawGlyphs { font: i.to_u32(), size: 48.0, color: hex(0, 1.0), glyphs: glyphs.clone() })
+        commands.push(.PopTransform)
+    }
+    bvideo.contract.DisplayList { width: 300, height: 300, resources: fonts.to_vec(), commands }
+}
+
+test "two weights of one file never share a glyph" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // The outlines of its letters change with the weight.
+        let bytes = std.sys.Fs.read("pkg/font/testdata/moves.ttf")?
+        let sha256 = std.crypto.sha256(bytes)
+        let file = font.parse(move bytes)?
+        let (low, high) = file.weight_range() ?? (0, 0)
+        assert low < high
+        let own = bvideo.contract.Resource { kind: .Font, face: 0, sha256 }
+        let light = bvideo.contract.Resource { weight: .Some((low << 16).to_i32()), ..own }
+        let bold = bvideo.contract.Resource { weight: .Some((high << 16).to_i32()), ..own }
+        let alone: Vec<Vec<u8>> = []
+        for r in [own, light, bold] {
+            let d = Drawer.new(1000000, 0)
+            d.add_font(sha256, 0, file.clone())
+            alone.push(d.draw(in_rows([r]), [])?.bytes.clone())
+        }
+        assert alone[0] != alone[1] && alone[0] != alone[2] && alone[1] != alone[2]
+        // One drawer draws them one after the other, and again.
+        let d = Drawer.new(1000000, 0)
+        d.add_font(sha256, 0, move file)
+        for _ in 0..2 {
+            for (i, r) in [(0u64, own), (1, light), (2, bold)] { assert d.draw(in_rows([r]), [])?.bytes == alone[i] }
+        }
+        // All in one picture: each third is that of the list with only one of them.
+        let all = d.draw(in_rows([own, light, bold]), [])?.bytes.clone()
+        for i in 0..3u64 { assert all[i * 120000..(i + 1) * 120000] == alone[i][0..120000] }
+        // The weight must be on the axis.
+        for (value, good) in [((low << 16).to_i32() - 1, false), ((high << 16).to_i32() + 1, false), ((low << 16).to_i32() + 1, true)] {
+            let said = (try d.draw(in_rows([bvideo.contract.Resource { weight: .Some(value), ..own }]), [])).err()
+            assert said == (if good { .None } else { .Some(Error.Glyph { command: 2, why: "the font does not have the weight that the display list asks for" }) })
+        }
+    }
+}
