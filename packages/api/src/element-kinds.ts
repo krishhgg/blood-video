@@ -3,6 +3,7 @@
 // Who inherits from whom: https://dom.spec.whatwg.org/#node, #element, https://html.spec.whatwg.org/multipage/dom.html#htmlelement and
 // https://svgwg.org/svg2-draft/types.html#InterfaceSVGElement. EventTarget and the class of each tag, such as HTMLDivElement, are not here.
 // What Chrome answers is in test/fixtures/kinds/questions.mjs.
+import { animate } from "./animation.ts";
 import { addPagePart, pagePartName } from "./environment.ts";
 import { timeFollowsVideo } from "./host.ts";
 import { refuse } from "./problem.ts";
@@ -46,10 +47,11 @@ function isNodeOfPage(value: unknown, kind: string): boolean {
   return name === "document" ? kind === "Node" : name === "document.documentElement" && kind !== "SVGElement";
 }
 
-/** On the prototype of an element. `motion` looks whether it is there. It is not yet, so the package calculates each step itself. */
+/** On the prototype of an element. `motion` looks whether it is there. */
 const OF_ELEMENTS = ["animate"];
 
-function kind(name: string, parent: Kind | null): Kind {
+/** `own` is what this class adds to its prototype. */
+function kind(name: string, parent: Kind | null, own: PropertyDescriptorMap = {}): Kind {
   // In a browser too, nobody can make one: https://html.spec.whatwg.org/multipage/dom.html#html-element-constructors
   const target = {
     [name]: function () {
@@ -63,12 +65,16 @@ function kind(name: string, parent: Kind | null): Kind {
     return isOrdinaryOne.call(this as CallableFunction, value) || (this === made && isNodeOfPage(value, name));
   }
   const made: object = told(name, target, ["prototype", ...Object.getOwnPropertyNames(Function.prototype)], hasInstance);
-  const parts = Object.create(parent?.prototype ?? Object.prototype, { ...constants, constructor: { value: made, writable: true, configurable: true } }) as object;
+  const parts = Object.create(parent?.prototype ?? Object.prototype, { ...constants, ...own, constructor: { value: made, writable: true, configurable: true } }) as object;
   Object.defineProperty(target, "prototype", { value: told(`${name}.prototype`, parts, parent === null ? [] : OF_ELEMENTS), writable: false });
   return made as Kind;
 }
 const Node = kind("Node", null);
-const Element = kind("Element", Node);
+/** `element.animate()`. Packages look for it in the prototype, and use that of the element. */
+export function animateElement(this: unknown, keyframes: unknown, options?: unknown): object {
+  return animate(this, keyframes, options);
+}
+const Element = kind("Element", Node, { animate: { value: animateElement } });
 const HTMLElement = kind("HTMLElement", Element);
 const SVGElement = kind("SVGElement", Element);
 

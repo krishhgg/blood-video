@@ -1,0 +1,157 @@
+// element.animate(), Animation and KeyframeEffect, by themselves and as `motion` uses them, against Chrome. The recording says how it was made.
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { before, test } from "node:test";
+import { bareRealm, bundled, load } from "./bundle-host.ts";
+import { ask, Replayer, type ReplayedNode } from "./engine-host.ts";
+import { matrixOf } from "./matrix.ts";
+
+/** transform, opacity, filter, clip-path and the text. */
+type Look = [string, number, string, string, string];
+interface Recorded {
+  scenes: Record<string, Look[]>;
+  withItsOwnClock: { BeforeFrame: string; NextFrame: number[] };
+}
+const { scenes, withItsOwnClock } = JSON.parse(readFileSync(join(import.meta.dirname, "observed-animations.json"), "utf8")) as Recorded;
+const VIDEO = `globalThis.bloodVideo = { time: "video", styles: "" };\n`;
+const textOf = (node: ReplayedNode): string => ("text" in node ? (node.text ?? "") : (node.children ?? []).map(textOf).join(""));
+function lookOf([node]: ReplayedNode[]): Look {
+  const style = new Map(node!.style);
+  return [style.get("transform") ?? "none", Number(style.get("opacity") ?? 1), style.get("filter") ?? "none", style.get("clip-path") ?? "none", textOf(node!)];
+}
+async function framesOf(script: string, composition: string, count: number, only: (frame: number) => boolean = () => true) {
+  const host = await load(bareRealm(), script);
+  const replayer = new Replayer();
+  const all: Look[] = [];
+  const errors: string[] = [];
+  for (let frame = 0; frame < count; frame++) {
+    if (!only(frame)) continue;
+    const answer = await ask(host, { kind: "frame", composition, props: "{}", frame });
+    errors.push(...answer.diagnostics.filter(({ severity }) => severity === "error").map(({ code, feature, message }) => `${code} ${feature}: ${message}`));
+    if (answer.status !== "frame") break;
+    all.push(lookOf(replayer.apply(answer.bytes).tree()));
+  }
+  return { all, errors: [...new Set(errors)] };
+}
+
+let script = "";
+before(async () => {
+  script = VIDEO + (await bundled(join(import.meta.dirname, "fixtures/animations/src/index.tsx")));
+});
+const numbersOf = (text: string) => (text.match(/-?[\d.]+(e-?\d+)?/g) ?? []).map(Number);
+/** The largest distance of two lists. */
+const apart = (a: number[], b: number[]) => (a.length === b.length ? Math.max(0, ...a.map((one, i) => Math.abs(one - b[i]!))) : Infinity);
+
+test("an animation is in each frame where Chrome has it", async () => {
+  const far = { transform: 0, opacity: 0, others: 0 };
+  for (const [scene, theirs] of Object.entries(scenes)) {
+    const { all, errors } = await framesOf(script, scene, theirs.length);
+    assert.deepEqual(errors, [], scene);
+    for (const [frame, [transform, opacity, filter, clip, text]] of theirs.entries()) {
+      const ours = all[frame]!;
+      const found = { transform: apart(matrixOf(ours[0], 40), matrixOf(transform)), opacity: Math.abs(ours[1] - opacity), others: Math.max(...[[ours[2], filter], [ours[3], clip]].map(([a, b]) => apart(numbersOf(a!), numbersOf(b!)))) };
+      // Chrome draws some microseconds after the time of the frame. The fastest spring here makes the most of that: 0.017 px.
+      assert.ok(found.transform <= 0.02 && found.opacity <= 0.0003 && found.others <= 0.004, `${scene}, frame ${frame}: ${JSON.stringify(ours)} and not ${JSON.stringify(theirs[frame])}`);
+      assert.equal(ours[4], text, `${scene}, frame ${frame}`);
+      for (const key of ["transform", "opacity", "others"] as const) far[key] = Math.max(far[key], found[key]);
+    }
+  }
+  assert.ok(far.transform > 0, "nothing was compared");
+});
+
+test("between two frames of the video it is as in a page with its own clock", async () => {
+  const { all } = await framesOf(script, "BeforeFrame", 8);
+  assert.equal(all.at(-1)![4], withItsOwnClock.BeforeFrame);
+  const { all: next } = await framesOf(script, "NextFrame", 7);
+  for (const [i, opacity] of withItsOwnClock.NextFrame.entries()) assert.ok(Math.abs(next[4 + i]![1] - opacity) < 0.0001, `frame ${4 + i}: ${next[4 + i]![1]}`);
+});
+
+test("a frame is the same if those before it were not asked for", async () => {
+  for (const scene of ["NewGoals", "Rounds", "TwoOfOne", "Order", "Late"]) {
+    const { all } = await framesOf(script, scene, 24);
+    const { all: some } = await framesOf(script, scene, 24, (frame) => frame === 7 || frame === 20);
+    assert.deepEqual(some, [all[7], all[20]], scene);
+  }
+});
+
+test("what cannot be animated here is an error with its name", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
+  const cases: [code: string, said: string][] = [
+    [`e.animate({ width: ["1px", "2px"] }, 100)`, "BV3007 width in animate(): only opacity, transform, filter, clip-path are supported in it"],
+    [`e.animate({ backgroundColor: ["red", "blue"] }, 100)`, "BV3007 backgroundColor in animate(): only"],
+    [`e.animate([{ opacity: 0 }, { opacity: 1 }], 100)`, "BV3007 animate() with a list of keyframes"],
+    [`e.animate({ opacity: 1 }, 100)`, "BV3007 opacity in animate(): it needs a value at the start and one at the end"],
+    [`e.animate({ opacity: [0, 1], offset: [0, 0.5] }, 100)`, "BV3007 opacity in animate(): it needs a value at the start and one at the end"],
+    [`e.animate({ opacity: [0, 1], offset: [0.5, 0] }, 100)`, "BV3007 offset: 0.5,0: "],
+    [`e.animate({ transform: ["none", "scale(2)"] }, 100)`, "BV3007 transform from none to scale(2) in animate(): only values with the same functions"],
+    [`e.animate({ transform: ["translateX(0px)", "translateX(10%)"] }, 100)`, "BV3007 transform from translateX(0px) to translateX(10%) in animate()"],
+    [`e.animate({ transform: ["rotate(0deg) scale(1)", "scale(2) rotate(9deg)"] }, 100)`, "BV3007 transform from rotate(0deg) scale(1)"],
+    [`e.animate({ transform: ["matrix(1,0,0,1,0,0)", "matrix(2,0,0,2,0,0)"] }, 100)`, "BV3007 transform from matrix(1,0,0,1,0,0)"],
+    [`e.animate({ filter: ["drop-shadow(0px 0px 1px #000000)", "drop-shadow(0px 0px 1px #111111)"] }, 100)`, "BV3007 filter from drop-shadow"],
+    [`e.animate({ opacity: [0, 1] }, { duration: 100, easing: "steps(2)" })`, "BV3007 the easing steps(2)"],
+    [`e.animate({ opacity: [0, 1] }, { duration: 100, easing: "linear(0, 0.2 40%, 1)" })`, "BV3007 the easing linear(0, 0.2 40%, 1)"],
+    [`e.animate({ opacity: [0, 1] }, { duration: 100, composite: "add" })`, "BV3007 composite in animate()"],
+    [`e.animate({ opacity: [0, 1] }, { duration: 100, iterationStart: 0.5 })`, "BV3007 iterationStart in animate()"],
+    [`e.animate({ opacity: [0, 1] }, { duration: 100, pseudoElement: "::before" })`, "BV3007 pseudoElement in animate()"],
+    [`e.animate({ opacity: [0, 1] }, { duration: 100, timeline: {} })`, "BV3007 the timeline of an animation"],
+    [`e.animate({ opacity: [0, 1] }, { duration: -1 })`, "BV3001 component: it threw an error: TypeError: duration is not valid: -1"],
+    [`e.animate({ opacity: [0, 1] }, 100).pause()`, "BV3007 Animation.pause()"],
+    [`e.animate({ opacity: [0, 1] }, 100).finished.then(() => {})`, "BV3007 Animation.finished"],
+    [`e.animate({ opacity: [0, 1] }, 100).effect.getTiming()`, "BV3007 KeyframeEffect.getTiming()"],
+    [`e.animate({ opacity: [0, 1] }, 100).currentTime = 5`, "TypeError"],
+    [`new Animation(null)`, "BV3007 new Animation() without a KeyframeEffect"],
+    [`new KeyframeEffect(null, { opacity: [0, 1] }, 100)`, "BV3007 new KeyframeEffect() without an element"],
+  ];
+  // Fine, as in a browser: a look at a method, a name that no browser has, and one that is not in the page.
+  const fine = [
+    `if (typeof e.animate({ opacity: [0, 1] }, 100).pause !== "function") throw new Error("no pause")`,
+    `const a = e.animate({ opacity: [0, 1] }, 100); if (a.tracks !== undefined) throw new Error("tracks"); a.tracks = [1]; if (a.tracks[0] !== 1) throw new Error("not kept")`,
+    `document.createElement("div").animate({ opacity: 0 }, { easing: "linear(0, 1)" })`,
+    `if (!Object.hasOwn(Element.prototype, "animate") || e.animate !== Element.prototype.animate) throw new Error("animate is not where it is in a browser")`,
+    // An animation frame has come at 50 ms, although nobody asked for one.
+    `const a = e.animate({ opacity: [0, 1] }, 900); setTimeout(() => { if (Math.round(a.currentTime) !== 50) throw new Error("it is at " + a.currentTime); }, 60)`,
+    `const a = e.animate({ opacity: ["20%", 0.7] }, { duration: 100, fill: "both" }); if (getComputedStyle(e).opacity !== "0.2") throw new Error(getComputedStyle(e).opacity)`,
+    `const a = e.animate({ opacity: [0.2, 0.7] }, { duration: 100, fill: "both" }); if (getComputedStyle(e).opacity !== "0.2" || e.style.opacity !== "") throw new Error(getComputedStyle(e).opacity + " " + e.style.opacity); a.cancel(); if (getComputedStyle(e).opacity !== "1" || a.playState !== "idle") throw new Error("not cancelled")`,
+  ];
+  try {
+    writeFileSync(join(folder, "package.json"), "{}");
+    writeFileSync(join(folder, "index.ts"), `// @ts-nocheck
+      import { createElement as h, useEffect, useRef } from "react";
+      import { Composition, registerRoot } from "remotion";
+      const runs = [${[...cases.map(([code]) => code), ...fine].map((code) => `(e) => { ${code}; }`).join(",\n")}];
+      const Scene = (run) => () => { const ref = useRef(null); useEffect(() => run(ref.current), []); return h("p", { ref }); };
+      registerRoot(() => runs.map((run, i) => h(Composition, { key: i, id: "Case-" + i, component: Scene(run), width: 6, height: 4, fps: 30, durationInFrames: 9 })));
+    `);
+    const project = VIDEO + (await bundled(join(folder, "index.ts")));
+    for (const [i, [code, said]] of cases.entries()) {
+      const { errors } = await framesOf(project, `Case-${i}`, 3);
+      assert.ok(errors[0]?.includes(said), `${code}: ${errors.join(" | ")}`);
+    }
+    for (const [i, code] of fine.entries()) assert.deepEqual((await framesOf(project, `Case-${cases.length + i}`, 3)).errors, [], code);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test("an opacity in percent is the same as one from 0 to 1", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "opacity-"));
+  try {
+    writeFileSync(join(folder, "package.json"), "{}");
+    writeFileSync(join(folder, "index.ts"), `// @ts-nocheck
+      import { createElement as h, useEffect, useRef } from "react";
+      import { Composition, registerRoot } from "remotion";
+      const all = { Numbers: [0, 0.5, 1.2, 0.25], Percent: ["0%", "50%", "120%", "25%"], Both: ["0%", 0.5, " 120% ", 0.25] };
+      const Scene = (opacity) => () => { const ref = useRef(null); useEffect(() => void ref.current.animate({ opacity }, { duration: 200, fill: "forwards" }), []); return h("p", { ref }); };
+      registerRoot(() => Object.entries(all).map(([id, opacity]) => h(Composition, { key: id, id, component: Scene(opacity), width: 6, height: 4, fps: 30, durationInFrames: 9 })));
+    `);
+    const project = VIDEO + (await bundled(join(folder, "index.ts")));
+    const numbers = await framesOf(project, "Numbers", 9);
+    const seen = numbers.all.map(([, opacity]) => opacity);
+    assert.deepEqual([numbers.errors, seen[0], seen.at(-1), new Set(seen).size > 5], [[], 0, 0.25, true], String(seen));
+    for (const scene of ["Percent", "Both"]) assert.deepEqual(await framesOf(project, scene, 9), numbers, scene);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});

@@ -109,6 +109,32 @@ test("the layout has every change up to the question, and the message of the fra
   }
 });
 
+test("a size has the animations of the moment in which it is asked for, also right after one was cancelled", async () => {
+  const script = await scriptOf(`
+    const scenes = { One: () => {
+      const frame = useCurrentFrame();
+      const a = useRef(null), running = useRef(null);
+      useLayoutEffect(() => {
+        if (frame === 0) running.current = a.current.animate({ transform: ["scale(0)", "scale(1)"] }, { duration: 100 });
+        if (frame !== 1) return;
+        a.current.offsetWidth;
+        running.current.cancel();
+        a.current.offsetWidth;
+        a.current.style.transform = "none";
+        a.current.offsetWidth;
+      }, [frame]);
+      return h("i", { ref: a, style: { transform: "scale(0.5)" } });
+    } };`);
+  const show = await open(script);
+  await show("One", 0);
+  const { questions, trees, tree, errors } = await show("One", 1);
+  assert.deepEqual(errors, []);
+  assert.equal(questions.length, 3);
+  const scales = [...trees, tree].map((nodes) => (nodes === null ? "no change" : nodes[0]!.style!.map((one) => one.join(":")).join(";")));
+  assert.match(scales[0]!, /^transform:scale\(0\.3333/);
+  assert.deepEqual(scales.slice(1), ["transform:scale(0.5)", "transform:none", "transform:none"]);
+});
+
 test("a frame is the same, whichever frames were asked for before it", async () => {
   const script = await scriptOf(`
     const scenes = { Grows: () => {

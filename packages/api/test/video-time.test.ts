@@ -58,6 +58,25 @@ test("at every rate, an endless loop of animation frames has a fixed number of c
   }
 });
 
+test("a timer that ends exactly at a frame runs in that frame, whichever frame it was set in", () => {
+  for (const fps of [24, 25, 30, 50, 60]) {
+    for (const wait of [200, 500, 1000, 1500].filter((one) => (one * fps) % 1000 === 0)) {
+      const time = new VideoTime();
+      const ran: string[] = [];
+      let now = "";
+      for (let frame = 0; frame <= 90 + (wait * fps) / 1000; frame++) {
+        time.goTo(frame, fps);
+        now = `before ${frame}`;
+        while (time.before());
+        now = `in ${frame}`;
+        if (frame < 90) time.startTimer(false, () => ran.push(now), wait, []);
+        while (time.at());
+      }
+      assert.deepEqual(ran, Array.from({ length: 90 }, (_, start) => `in ${start + (wait * fps) / 1000}`), `${wait} ms at ${fps} fps`);
+    }
+  }
+});
+
 test("a cancelled animation frame does not run, also if one before it cancels it", () => {
   const seen = through(2, 60, (time, log) => {
     let second = 0;
