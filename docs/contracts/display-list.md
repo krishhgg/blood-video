@@ -28,6 +28,19 @@ A `Resource` is a kind (`u8`, 1 image or 2 font), a font face index (`u32`, 0 fo
 
 The origin is the top left and y points down. Sizes and radii are never negative. On each side, the two radii add up to no more than its length, compared as `f64`. The reader refuses radii that overlap. Use `RoundedRect.reduced` to make them fit. It shrinks all eight by one factor, as CSS does, and is the only place that does this, so equal shapes get equal bytes.
 
+Paths have three more types. A `Segment` begins where the one before it ends:
+
+| `Segment`, `u8` kind | Fields |
+|---|---|
+| 1 Move | `to: Point` |
+| 2 Line | `to: Point` |
+| 3 Quad | `control: Point`, `to: Point` |
+| 4 Cubic | `first: Point`, `second: Point`, `to: Point` |
+| 5 Conic | `control: Point`, `to: Point`, `weight: f32` |
+| 6 Close | |
+
+A `Path` is a `Segment[]`, and a `Paint` is a `u8` kind and its fields. The only kind so far is 1 Solid, with a `color: Color`. [Paths](#paths) has the rules.
+
 Colour channels are sRGB-encoded and already multiplied by alpha, so each is between 0 and `a`. All blending is source-over on these encoded values, as browsers do it. The surface starts fully transparent.
 
 ## Commands
@@ -47,20 +60,65 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 | 34 | FillLinearGradient | `shape: RoundedRect`, `start: Point`, `end: Point`, `stops: Stop[]` |
 | 35 | BoxShadow | `shape: RoundedRect`, `offset: Point`, `blur: f32`, `spread: f32`, `color: Color`, `opaque_box: bool`, `unrounded: Rect` |
 | 36 | FillRing | `outer: RoundedRect`, `inner: RoundedRect`, `color: Color` |
+| 37 | FillPath | `path: Path`, `rule: u8`, `smooth: bool`, `paint: Paint` |
+| 38 | StrokePath | `path: Path`, `width: f32`, `cap: u8`, `join: u8`, `miter_limit: f32`, `dashes: f32[]`, `dash_offset: f32`, `smooth: bool`, `paint: Paint` |
 | 64 | DrawImage | `image: u32`, `from: Rect`, `to: Rect` |
+| 65 | TileImage | `image: u32`, `tile: Rect`, `to: Rect`, `repeat_x: bool`, `repeat_y: bool` |
 | 96 | DrawGlyphs | `font: u32`, `size: f32`, `color: Color`, `glyphs: Glyph[]` |
 
 Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–127 text, 128–159 filters and effects. The rest are unassigned.
 
 - **Stacks.** Transforms, clips and layers share one stack. Each pop must match the last push still open, all pushes are closed at the end, and at most 1024 are open at once.
 - **PushTransform** applies to a point before the transforms already on the stack. All shapes, clips included, use the current transform. `pure_scale` says that the element is only scaled, and then what is in it is put together first. [Pure scales](#pure-scales) has the condition and the rule.
-- **PushClip** intersects with the clips already open. Its edges are anti-aliased. [drawing.md](../drawing.md#drawing-like-chromium) says how the edges of a clip that is a box are rounded. Two clips that cover a pixel partly either become one clip first, or their coverage is multiplied. [Clips inside each other](#clips-inside-each-other) says which.
-- **PushLayer** draws its contents to a clear surface, then composites that once with `opacity`, from 0 to 1. The transforms and clips that are open around it hold as for any other command. With an opacity of 1 it changes nothing, not even the rounding. If a layer holds only one FillRect, FillRoundedRect, FillLinearGradient, FillRing or DrawImage, a backend may give the opacity directly to it. Each of them colours a pixel at most once, so this can only round to another step of 255. DrawGlyphs always needs the layer, because letters can overlap. [drawing.md](../drawing.md#opacity) has the rules of Chromium, which `pkg/draw` follows.
+- **PushClip** intersects with the clips already open. Its edges are anti-aliased. [drawing.md](../drawing.md#drawing-like-chromium) says how the edges of a clip that is a box are rounded. That depends on whether more than one PushTransform is open, and not on what their product looks like. Chromium loses digits after each transform, and a backend that multiplies them exactly does not. So a side near the middle of two quarters can go the other way, also after moves that cancel each other out. `unsure_clip_steps` says so for any number of open transforms. Two clips that cover a pixel partly either become one clip first, or their coverage is multiplied. [Clips inside each other](#clips-inside-each-other) says which.
+- **PushLayer** draws its contents to a clear surface, then composites that once with `opacity`, from 0 to 1. The transforms and clips that are open around it hold as for any other command. With an opacity of 1 it changes nothing, not even the rounding. If a layer holds only one FillRect, FillRoundedRect, FillLinearGradient, FillRing, FillPath, StrokePath, DrawImage or TileImage, a backend may give the opacity directly to it. Each of them colours a pixel at most once, so this can only round to another step of 255. DrawGlyphs always needs the layer, because letters can overlap. [drawing.md](../drawing.md#opacity) has the rules of Chromium, which `pkg/draw` follows.
 - **FillLinearGradient.** A `Stop` is `offset: f32` and `color: Color`. `start` has offset 0 and `end` has offset 1. There are at least two stops, and offsets never decrease. They may be outside 0 to 1. Colours are interpolated premultiplied, and the first and last colours continue outside the stops. If `start` equals `end`, the last colour fills the shape.
 - **BoxShadow** is a CSS outer shadow of the box `shape`. `RoundedRect.outside` gives the shape that is blurred. Nothing is drawn inside `shape` itself, except along its edge if `opaque_box` is true. [Shadows](#shadows) says how it is blurred, and what `opaque_box` means. `unrounded` is the box from before `shape` was moved to whole pixels, in the same space, without the offset and the spread. If nothing was moved, it equals `shape.rect`. It only counts if `blur` is 0, and then only decides where the shadow is cut off in a group, see [Pure scales](#pure-scales). If `blur` is above 0, a backend ignores `unrounded` and takes `shape.rect` there. The writer sends the real box in both cases.
 - **FillRing** fills what is inside `outer` and outside `inner`, such as a rounded border of one colour. The coverage of a pixel is that of `outer` minus that of `inner`, and never below 0. Subtract first and then blend once, so that no seam shows. No edge of the rectangle of `inner` may lie outside that of `outer`: `inner.x >= outer.x` and `(inner.x - outer.x) + inner.width <= outer.width`, computed as `f64`, and the same for `y` and `height`. Equal edges are allowed, for a side without a border. `inner` may have no width or no height, and then the ring is all of `outer`. Use `RoundedRect.inside` to make `inner` from `outer` and the widths of the border. It is the only place that does this, and the reader accepts every result, also where `f32` cannot hold the exact edge. A width that is negative or not finite is an error. Report the border as unsupported if `RoundedRect.has_ring` says no. That is where a curve runs into the border on the side opposite, for example in a quarter circle. Browsers then paint a shape that no `RoundedRect` has. The curves are not checked: next to a side without a border the inner curve can reach outside the outer one, and the coverage is 0 there.
+- **FillPath** fills a path, and **StrokePath** draws a line along it. Each colours a pixel at most once, also where the path crosses itself. [Paths](#paths) says what they mean.
 - **DrawImage** scales the part `from`, in image pixels, to `to`. The drawing backend decodes the image to premultiplied sRGB. `from` must lie inside the image. A backend refuses a part that reaches more than 1/64 px outside, and takes less than that as rounding. [Scaling images](#scaling-images) says which colour each pixel gets.
+- **TileImage** fills `to` with copies of the whole image, side by side without gaps. `tile` is the place and size of one copy, and all others lie whole tiles away from it, in both directions. It may lie outside of `to`, and `to` often begins left of it or above it. `repeat_x` and `repeat_y` say in which directions there are more copies, and at least one is true. In a direction that does not repeat, `to` lies inside `tile`, and the reader takes up to 1/64 px outside as rounding. Clips, groups and the hash treat the command like a DrawImage whose box is `to`, and it colours a pixel at most once. [Repeated images](#repeated-images) says which colour each pixel gets, and what the limits are. Under a turn or a skew a backend may draw it, but the painter does not send it yet: turned ones [missed a limit](../drawing.md#known-differences).
 - **DrawGlyphs.** A `Glyph` is `id: u32`, then the baseline origin `x: f32`, `y: f32`. `size` is pixels per em. Anti-aliasing is greyscale, never subpixel.
+
+## Paths
+
+`pkg/draw` does not draw FillPath and StrokePath yet. It refuses a list that has one.
+
+**The path** has 2 to 65,536 segments. A `Move` begins a subpath. The first segment is a `Move`, and so is each one after a `Close`. No `Move` stands before another `Move` or at the end. The writer leaves such a move out, because nothing is drawn for it, and so equal shapes get equal bytes.
+
+- **Close** joins the end of the subpath to its start, with a join and no caps. A `Line` back to the start leaves two caps and no join.
+- **Conic** is `((1-t)² P0 + 2wt(1-t) P1 + t² P2) / ((1-t)² + 2wt(1-t) + t²)`, where `w` is `weight`. With `w = cos(angle / 2)` it is an exact arc of an ellipse, and it stays one under every transform. `weight` is at least 0.5 and below 1. The writer cuts an arc into `ceil(angle / 120°)` equal parts. With a weight of 1 it would be a `Quad`, and the writer sends that. An arc must not be sent as cubic curves: in Chromium 161 on Linux arm64 a filled circle with a radius of 40 px, as a path of two arcs and as one of four cubics (control points at 0.5522847498 of the radius), differs in 308 pixels by up to 78 steps of 255. With radii of 3, 8 and 20 px it is up to 44, 40 and 67.
+- **A subpath without a length** is allowed: `Move` and `Close`, or segments whose points are all the same. FillPath draws nothing for it. StrokePath draws its two caps: a circle if they are round, a square along the axes of the path's own space if they are square, and nothing if they are butt.
+
+**FillPath.** `rule` is 1 for nonzero and 2 for even-odd. A subpath that is not closed is closed for the fill.
+
+**StrokePath.**
+
+- `width` is above 0. The writer sends nothing for a width of 0. It is measured before the transforms, so a transform that stretches also stretches the line.
+- `cap` is 1 butt, 2 round or 3 square.
+- `join` is 1 miter, 2 round or 3 bevel. `theta` is the angle between the two sides of a corner, before the transforms. A miter is drawn if `1 / sin(theta / 2) <= miter_limit`. Else the join is a bevel, and also where the path goes straight back.
+- `miter_limit` is at least 1. It is 4 if `join` is not miter, so that equal strokes get equal bytes.
+- `dashes` has the lengths of a dash, a gap, the next dash and so on, and then begins again. It is empty for a line without gaps. Else it has an even number of lengths, at most 1,024, none is negative, and their sum is above 0. The writer sends a list with an odd number twice.
+- `dash_offset` is how far into the dashes the line begins. It is 0 if there are none. Else `0 <= dash_offset < sum`, where `sum` is taken in `f64` from the first to the last. The writer brings other values into that range, also negative ones. If the `f32` of the result is not below the sum any more, it sends 0. It can even lie above: for the dashes `1, 3 · 2^-25` and an offset of `-2^-27` it is 1.0000001192, and the sum is 1.0000000894.
+
+**Where the dashes lie** is defined by [SVG 2, "Computing the shape of the stroke"](https://www.w3.org/TR/SVG2/painting.html#StrokeShape) (13.5.7), with the four differences below.
+
+- Lengths are measured along the path, before the transforms.
+- The pattern begins again at every `Move`, `dash_offset` into it. What was left of a dash or gap at the end of a subpath is lost. For example, two open lines, each 3 units long, with the dashes `2, 2` and no offset are both drawn from 0 to 2. With an offset of 1 both are drawn from 0 to 1. If the pattern went on, the second line would be drawn from 1 to 3 without an offset.
+- The side that `Close` draws is a part of the subpath. A dash goes on over the corner where that side begins, and ends at the start of the subpath at the latest.
+- Every dash has a cap at both ends, and a join at each corner that it goes over.
+- A dash with a length of 0 in `dashes` is only its two caps: a circle if they are round, a square if they are square, and nothing if they are butt.
+
+Chromium differs from that text in four points, and this contract follows Chromium. Each was seen on Linux x86-64 and arm64, in pairs of pictures: one with dashes, and one with the pieces drawn by hand. The cells named here are recorded on x86-64 in `pkg/draw/testdata/dashes.png` and `dashes.tsv`, which come with the pull request that draws dashes (#143).
+
+- **An offset that is just the end of a dash.** The line begins with the gap after it. In the specification it begins with a dash of length 0, which would be a dot with round caps. Cells "ends, an offset of a gap" and "dots, at the offset".
+- **The square of a dash of length 0** lies along the axes of the path's own space, like that of a subpath without a length. In the specification it is turned with the path. Cells "dots, slanted".
+- **Dashes that meet at the start of a closed subpath.** If one ends there and another one begins there, they are one piece with a join. In the specification they are two dashes with caps. Cells "closed, over the start".
+- **One dash over all of a path that is only one box**, with its sides along the axes of its space, stays closed. In the specification it has two ends at the start, and every other closed path has them in Chromium too. Cells "closed, all in one dash" for the box, and "whole, …" for the others.
+
+**`smooth`** is true for edges as all other shapes have them. It is false for `shape-rendering: crispEdges`. How such edges are drawn is not decided yet, so a writer reports them, and a backend refuses `smooth: false`. The field is there already because the fields of a command cannot change later.
+
+A backend can have a limit for how far points reach on the surface, and must report a path beyond it.
 
 ## Pure scales
 
@@ -73,7 +131,7 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 | `scale(1.2) scale(0.9)`, `scale(1.2) translate(0px)` | all other turns, and skews |
 | `rotate(180deg)`, which is `scale(-1)` | |
 
-An element with `left`, `top` or another origin, or in another transform, has the same value as without. The half turn is measured in `fixtures/layout/pure-scales.html`: at a clip between two pixels Chromium gives it the pixels of `scaleX(-1)`, and not those of a box without a transform. A message with `pure_scale: true` and a `b` or `c` that is not 0, or with `a = d = 1`, is refused. A move in the matrix is allowed.
+An element with `left`, `top` or another origin, or in another transform, has the same value as without. `pure_scale` is false for every SVG element, also for a root `<svg>` with a CSS scale. An HTML element around it follows the table. The half turn is measured in `fixtures/layout/pure-scales.html`: at a clip between two pixels Chromium gives it the pixels of `scaleX(-1)`, and not those of a box without a transform. A message with `pure_scale: true` and a `b` or `c` that is not 0, or with `a = d = 1`, is refused. A move in the matrix is allowed.
 
 **What a backend does.** From this PushTransform to its PopTransform everything is a group: it is drawn to a clear surface, and that is then composited once, with an opacity of 1. The clips that are open around the element cover the result once, instead of each drawing. So a background and a border that end at such a clip inside of a pixel leave no seam there. This also holds without a clip around, because the steps of 255 are rounded in another way. A group in which only one drawing can be seen, and no transform, clip or layer is opened, needs no surface of its own. That drawing keeps its transform, also for the colours of a gradient.
 
@@ -94,11 +152,13 @@ The two shapes are intersected in their own space, before any transform and any 
 
 **All other clips multiply their coverage,** each rounded by itself: `(a * b + 127) / 255`, rounded down.
 
-**A drawing uses the clips** that are open around it if its box shares an area with them. That is the box before anything is rounded, in the space of the drawing. The clips and the frame count there as boxes too: a clip seen through a transform is the smallest upright box around it. That box is taken again at each PushTransform, from the box before, and not once from the product of all transforms. After a turn by 45 degrees and one back it is larger than the clip. These details matter:
+**A drawing uses the clips** that are open around it if its box shares an area with them. The box of the drawing is not rounded, and is taken in its own space. The clips and the frame count there as boxes too, together as the box that they share. At each PushTransform this box is taken again from the one before, and not once from the product of all transforms: it becomes the smallest upright box around it in the new space, **and then its sides go outwards to whole numbers of that space**. So a drawing up to 1 unit beside a clip can still use it. A side stays on a whole number if it is beyond it only by as much as the numbers of the list can be off, because each is the nearest `f32`: 2^-24 of the outer side, of the move and of each product of the matrix with the inner box, taken back through the transform. **So the box used here can lie inside of the computed clip, by up to that doubt,** and a drawing that shares only so much with the clip does not use it, although the two share an area. For 27 / 0.9 the side is computed as 30.0000008, the doubt is 0.0000036, and the side is 30. The reason is a recording, see [Drawings beside a clip](../drawing.md#clips). Without a PushTransform nothing is rounded. After a turn by 45 degrees and one back the box is larger than the clip. These details matter:
 
 - Here a group is a layer with an opacity below 1 or a [pure scale](#pure-scales).
-- A FillRect, FillRoundedRect or FillRing with an alpha byte of 0 only uses the clips around the innermost group that it is in, and none without a group. Text, shadows, gradients and images always count.
+- A FillRect, FillRoundedRect or FillRing with an alpha byte of 0 only uses the clips around the innermost group that it is in, and none without a group. Text, shadows, gradients, images and paths always count.
 - A shadow reaches `spread + 1.5 * blur` beyond the box, moved by its offset. Text has the box around its glyphs.
+- FillPath has the smallest upright box around its curves, not around their control points. The ends and the turning points of **every** part count, also those of a subpath that is only a `Move` and a `Close`. Only a path whose whole box has no width or no height shares no area with a clip.
+- StrokePath has the box that FillPath would have, larger on every side by `width / 2 * f`. `f` is the largest of 1, `sqrt(2)` if the caps are square, and `miter_limit` if the joins are miters. The caps count also if every subpath is closed, and the miter limit also if there is no corner. Only for a path of one `Move` and one `Line` the miter limit does not count.
 - Inside a group a PushClip counts like a drawing, also if nothing is drawn in it, but it only uses the clips around that group.
 - Nothing in a layer with an opacity below 0.0004 counts.
 - If clips became one, a drawing inside the inner one uses only that one clip and those around it, and not the outer one by itself. So the outer one can still become one with a later clip. But if a group is open between a clip and the drawing, all clips around that group are used.
@@ -125,6 +185,20 @@ Every backend scales images in this way. It is what Chromium does, as far as its
 8. **The edges** of the image are those of a FillRect of `to`. A pixel with a coverage of 0 keeps its bytes.
 
 **The level jumps.** An image that shrinks slowly is suddenly read from a copy with half its size. One of 101 px does that when it gets below 51.5 px. Its fine detail changes in that frame. Browsers show the same jump, so we keep it.
+
+### Repeated images
+
+A TileImage follows the steps above with `from` as the whole image and one copy as `to`, except for this:
+
+- **The copy to count from.** In a direction that repeats, it is the copy in which `to` begins, not `tile` itself: its start is `t + floor((b + q - t) / n) * n`, where `t` and `n` are the start and size of `tile` and `b` is the start of `to`. A copy that ends there only by rounding does not count: `q` is `0.001 min(1, l, 1 / s)` px, where `l` is the length of `to` and `s` is the length of 1 px on the surface, in this direction. So it can be seen neither in a narrow box nor under a large scale, and the copy always reaches into `to`. If the direction has a seam and the surface can show nothing before some place further inside `to`, count from the copy at that place. To find the place, take the corners of the surface through the inverse of the open transforms. So the offsets are small numbers, and `f32` is exact enough for them.
+- **Seams.** A direction has a seam if two copies meet inside `to`, more than `q` from its sides. A direction without a seam is read like a DrawImage: `U` or `V` stays between the first and the last pixel.
+- **The size on the surface** in step 3 comes from `tile.width` and `tile.height` and the open transforms, not from `sx` and `sy`.
+- **The place in a copy.** In a direction with a seam, `U` or `V` is not kept inside but becomes the remainder of the division by the side of the image, or of the smaller copy. This is the mathematical remainder, `U - floor(U / side) * side`, so it is never negative. `U` and `V` are often below 0, already in the left half of the first pixel. The pixel after the last one is the first one again.
+- **Weights of upright images.** With a seam in exactly one direction they are exact, and each channel is rounded once to the nearest whole number, halves up, as for turned images. With seams in both directions, or in none, they are in sixteenths, rounded down, as in step 7. The rounding to 1/16 comes before the remainder, and a place less than 1/10,000 of a sixteenth below one counts as on it.
+
+**Limits.** All numbers are finite, and `tile` has a width and a height above 0. In each direction that repeats, at most 1,048,576 copies fit between the start of `tile` and either side of `to`. The reader refuses a list beyond that as malformed, and also one that breaks the rules for `repeat_x` and `repeat_y`. Within the limit, the rounding of `f64` moves the start of a copy by far less than the `f32` numbers of the list do. The work for a pixel does not depend on the number of copies. A copy that is less than half a pixel wide or high on the surface is not drawn, as in step 3.
+
+A `background-repeat: space` leaves gaps between the copies. This command cannot say that.
 
 ## Shadows
 

@@ -29,7 +29,7 @@ export const isInside = (folder: string, path: string) => {
 export const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** Reads in pieces, because a video in public/ can be larger than memory. */
-function hashFile(path: string): { size: number; sha256: string } {
+export function hashFile(path: string): { size: number; sha256: string } {
   const hash = createHash("sha256");
   const buffer = Buffer.allocUnsafe(1 << 20);
   const file = openSync(path, "r");
@@ -71,23 +71,23 @@ export interface PublicFiles {
   folders: string[];
   /** Links that lead nowhere, and things that are not files. */
   unreadable: string[];
-  /** Folders that are links out of the root. Not read. */
+  /** Folders that are links to a place that may not be read. */
   outside: string[];
 }
 
-/** Every file below `folder`. Links are followed, except out of `root` or back into a folder that contains them. */
-export function walk(root: string, folder: string, found: PublicFiles = { files: [], folders: [], unreadable: [], outside: [] }, parents: readonly string[] = []): PublicFiles {
+/** Every file below `folder`. Links are followed, except out of the `readable` folders or back into a folder that contains them. */
+export function walk(readable: readonly string[], folder: string, found: PublicFiles = { files: [], folders: [], unreadable: [], outside: [] }, parents: readonly string[] = []): PublicFiles {
   const real = realPath(folder);
   if (parents.includes(real)) return found;
   found.folders.push(real);
-  if (!isInside(root, real)) {
+  if (!readable.some((one) => isInside(one, real))) {
     found.outside.push(folder);
     return found;
   }
   for (const name of readdirSync(folder)) {
     const path = join(folder, name);
     const target = statSync(path, { throwIfNoEntry: false });
-    if (target?.isDirectory()) walk(root, path, found, [...parents, real]);
+    if (target?.isDirectory()) walk(readable, path, found, [...parents, real]);
     else if (!target?.isFile()) found.unreadable.push(path);
     else found.files.push(path);
   }

@@ -4,7 +4,7 @@ namespace bvideo.js
 priv fn open_configured(config: Config, source: str) -> Runtime needs { Engine } fails { Error } {
     let rt = Runtime.open(config)?
     errdefer Runtime.close(move rt)
-    rt.load("test.js", source)?
+    rt.load_source("test.js", source)?
     rt
 }
 
@@ -184,7 +184,7 @@ test "after an error the runtime refuses every call" {
         assert failure_text(mut rt, 1).starts_with("Error: frame one\n")
         assert failure(mut rt, 2) == .Some(Error.Failed)
         assert failure(mut rt, 0) == .Some(Error.Failed)
-        assert try { rt.load("a.js", "1")?; false } catch { Error.Failed => true, e => fail e }
+        assert try { rt.load_source("a.js", "1")?; false } catch { Error.Failed => true, e => fail e }
         assert try { rt.compositions("{}")?; false } catch { Error.Failed => true, e => fail e }
         assert try { rt.evaluate("A", "{}", 0, 0.0)?; false } catch { Error.Failed => true, e => fail e }
         assert rt.stats().heap_used_bytes > 0

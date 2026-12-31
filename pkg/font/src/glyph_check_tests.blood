@@ -2,6 +2,10 @@ namespace font
 
 /// The sample font with other outlines. `size` is the number of bytes per entry in loca.
 priv fn with_outlines(count: u64, size: u64, offsets: [u64], move glyf: Vec<u8>) -> Vec<u8> {
+    assemble(outline_parts(count, size, offsets, move glyf))
+}
+
+priv fn outline_parts(count: u64, size: u64, offsets: [u64], move glyf: Vec<u8>) -> Vec<Part> {
     let loca = std.bytes.Bytes.new()
     for x in offsets {
         if size == 4 { loca.push_u32_be(x.to_u32()) } else { loca.push_u16_be((x / 2).to_u16()) }
@@ -10,8 +14,8 @@ priv fn with_outlines(count: u64, size: u64, offsets: [u64], move glyf: Vec<u8>)
     let widths: Vec<i64> = [600, 100, 600, 100, 400, 0, 450, 150]
     for _ in 4..count { widths.push(0) }
     let parts = replace(replace(sample_parts(), "loca", std.bytes.Bytes.into_vec(move loca)), "head", move head)
-    parts = replace(replace(parts, "maxp", words([1, 0, count.to_i64()])), "hmtx", words(widths))
-    assemble(replace(parts, "glyf", move glyf))
+    parts = replace(replace(parts, "maxp", words([0, 0x5000, count.to_i64()])), "hmtx", words(widths))
+    replace(parts, "glyf", move glyf)
 }
 
 test "damaged outlines are refused as in Chromium" {

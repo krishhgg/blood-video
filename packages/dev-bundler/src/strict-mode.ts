@@ -4,7 +4,7 @@
 // module.exports is a getter, so each require() gives exactly what the file itself gives at that moment, also in a circle.
 // A file is in one of the two bundles and never in both, so it runs once.
 import { posix } from "node:path";
-import { type Metafile, type Plugin, transform } from "esbuild";
+import { type Metafile, type Plugin, type PluginBuild, transform } from "esbuild";
 import type { Explanation } from "./diagnostics.ts";
 import { loaderOf } from "./loader.ts";
 
@@ -21,13 +21,17 @@ export interface Place {
 
 const MODES = "bloodVideoModes";
 const NAMESPACE = "blood-video-modes";
+const OFF = "blood-video-off";
 /** What esbuild calls the start of the loose bundle. */
 export const LOOSE_ENTRY = `${NAMESPACE}:entry`;
 
-/** The function around everything, and the strict one in it. `names` is what both bundles share. */
+/**
+ * The function around everything, and the strict one in it. `names` is what both bundles share. bundle() adds what closes the outermost
+ * function and the two `try`. The project can replace Object.defineProperty, so bundle() uses the one from before.
+ */
 export const FRAME = {
-  onlyStrict: (names: string) => ({ banner: `(() => { "use strict"; let ${names};`, footer: "})();" }),
-  loose: (names: string) => ({ banner: `(() => { let ${names}; const ${MODES} = { loose: {}, strict: {} };`, footer: "" }),
+  onlyStrict: (names: string) => ({ banner: `((bloodVideoDefine) => { try { try { (() => { "use strict"; let ${names};`, footer: "})();" }),
+  loose: (names: string) => ({ banner: `((bloodVideoDefine) => { try { try { (() => { let ${names}; const ${MODES} = { loose: {}, strict: {}, off: {} };`, footer: "" }),
   strict: { banner: '(() => { "use strict";', footer: "})();})();" },
 };
 
@@ -64,7 +68,7 @@ export class Sides {
 
   /** Files that the first build did not have. There must be none, because nobody would know their side. */
   unknown(bundle: Inputs): string[] {
-    return Object.keys(bundle).filter((input) => !Object.hasOwn(this.#inputs, input) && !input.startsWith(`${NAMESPACE}:`));
+    return Object.keys(bundle).filter((input) => !Object.hasOwn(this.#inputs, input) && !input.startsWith(`${NAMESPACE}:`) && !input.startsWith(`${OFF}:`));
   }
 
   /** The start of the loose bundle. It runs nothing. */
@@ -81,6 +85,7 @@ export class Sides {
           const { path: file, namespace } = this.#placeOf(path.slice(NAMESPACE.length + 1));
           return { path: file, namespace };
         });
+        this.#turnOff(build);
         build.onResolve({ filter: /.*/ }, ({ path, kind, importer, namespace }) => {
           const found = this.#inputs[this.#nameOf(namespace, importer)]?.imports.find((one) => one.original === path && one.kind === kind);
           if (found === undefined || !this.#isStrict(found.path)) return undefined;
@@ -119,6 +124,7 @@ export class Sides {
           const found = await build.resolve(original ?? this.#placeOf(file).path, { kind, importer, namespace, resolveDir: folder });
           return { ...found, warnings: [] };
         });
+        this.#turnOff(build);
         build.onLoad({ filter: /.*/ }, ({ path, namespace }) => {
           const input = this.#nameOf(namespace, path);
           if (!this.#loose.has(input)) return undefined;
@@ -132,6 +138,20 @@ export class Sides {
         });
       },
     };
+  }
+
+  /**
+   * Gives an empty module to each import that a package turns off for browsers. esbuild would do so too, but it asks for the
+   * file under its real path, and then a stand-in for that file would be there instead. As in esbuild, there is one object for
+   * each file, whoever turns it off. Both bundles have such modules, so they take the object from the function around them.
+   */
+  #turnOff(build: PluginBuild): void {
+    build.onResolve({ filter: /.*/ }, ({ path, kind, importer, namespace }) => {
+      const found = this.#inputs[this.#nameOf(namespace, importer)]?.imports.find((one) => one.original === path && one.kind === kind);
+      return found?.path.startsWith("(disabled):") ? { path: `${found.path}.cjs`, namespace: OFF } : undefined;
+    });
+    // As in esbuild, it is a CommonJS module.
+    build.onLoad({ filter: /.*/, namespace: OFF }, ({ path }) => ({ contents: this.#make(`module.exports = ${MODES}.off[${quote(path)}] ??= {}; // ${OFF}\n`), loader: "js" }));
   }
 
   #make(text: string): string {

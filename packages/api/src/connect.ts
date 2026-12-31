@@ -7,7 +7,12 @@ import { jsonOf } from "./text.ts";
 import { SceneWriter } from "./wire.ts";
 
 export interface Evaluation {
-  /** Always a whole SceneOps message. It changes nothing if there is no picture, and then `diagnostics` has an error. */
+  /**
+   * Whether there is a picture. If not, `diagnostics` has an error, and the tree of the caller stays as it was.
+   * A picture can have an error too, and then it is wrong.
+   */
+  made: boolean;
+  /** Always a whole SceneOps message. It changes nothing if there is no picture. */
   ops: Uint8Array;
   diagnostics: Diagnostic[];
   /**
@@ -18,9 +23,15 @@ export interface Evaluation {
   /** Of the error that the project threw, if there was one. */
   stack: string | null;
 }
+/** What is wrong with the project as a whole. It stands first in the list of compositions, and only if there is an error. */
+export interface ProjectProblems {
+  diagnostics: Diagnostic[];
+  /** Of the error that the project threw, if there was one. No composition has this field. */
+  stack: string | null;
+}
 export interface Project {
   /** The props change nothing until calculateMetadata is supported. */
-  compositions(request: { props: object }): Promise<CompositionInfo[]>;
+  compositions(request: { props: object }): Promise<(ProjectProblems | CompositionInfo)[]>;
   evaluate(request: { composition: string; frame: number; props: object }): Promise<Evaluation>;
   waitingFor(): string[];
 }
@@ -69,19 +80,18 @@ export function projectFor(afterJobs: (run: () => void) => void): Project {
     async compositions() {
       await settle({ kind: "list" });
       const result = takeAnswer();
-      if (result.status !== "compositions") throw new Error(texts(result.diagnostics));
-      const errors = result.diagnostics.filter(({ severity }) => severity === "error");
-      if (errors.length > 0) throw new Error(texts(errors));
-      defineProperty(result.compositions, "then", { __proto__: null, value: undefined } as PropertyDescriptor);
-      return result.compositions;
+      const { diagnostics } = result;
+      const list: (ProjectProblems | CompositionInfo)[] = result.status === "compositions" ? result.compositions : [];
+      // Warnings alone come again with each frame.
+      if (result.status !== "compositions" || diagnostics.some(({ severity }) => severity === "error")) list.unshift({ diagnostics, stack: result.status === "failed" ? result.stack : null });
+      defineProperty(list, "then", { __proto__: null, value: undefined } as PropertyDescriptor);
+      return list;
     },
     async evaluate({ composition, frame, props }) {
       await settle({ kind: "frame", composition, frame, props: jsonOf(props) });
       const result = takeAnswer();
-      if (result.status === "frame") return { __proto__: null, ops: result.bytes, diagnostics: result.diagnostics, fonts: result.fonts, stack: null };
-      return { __proto__: null, ops: new SceneWriter(frame).finish()!, diagnostics: result.diagnostics, fonts: [], stack: result.status === "failed" ? result.stack : null };
+      if (result.status === "frame") return { __proto__: null, made: true, ops: result.bytes, diagnostics: result.diagnostics, fonts: result.fonts, stack: null };
+      return { __proto__: null, made: false, ops: new SceneWriter(frame).finish()!, diagnostics: result.diagnostics, fonts: [], stack: result.status === "failed" ? result.stack : null };
     },
   };
 }
-
-const texts = (diagnostics: Diagnostic[]) => diagnostics.map(({ code, feature, message }) => `${code}: ${feature}: ${message}`).join("\n");
