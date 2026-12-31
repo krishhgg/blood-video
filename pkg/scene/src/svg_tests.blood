@@ -63,6 +63,8 @@ test "viewBox puts the drawing into the middle" {
     assert reports == [] && words == "move(1 0 0) clip(40 40) move(2 0 10) rect(0 0 20 10 a1) back end back"
     let (words, _) = drawn(rect, "viewBox=\"-5,-5 20 20\"")?
     assert words == "move(1 0 0) clip(40 40) move(2 10 10) rect(0 0 20 10 a1) back end back"
+    // These place an `<img>`, and do nothing here: `testdata/capture_svg_object_fit.mjs`.
+    for view in ["", "viewBox=\"0 0 20 10\""] { assert drawn(rect, "$view style=\"object-fit: none; object-position: 0 0\"")? == drawn(rect, view)? }
 }
 
 test "what an <svg> cannot have yet is reported" {

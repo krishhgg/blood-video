@@ -65,7 +65,7 @@ priv fn outer_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u
 }
 
 /// A width that follows from the contents, with this much space.
-priv fn by_contents(fit: Fit, widths: (i64, i64), available: i64) -> i64 {
+priv fn by_contents(fit: ContentSize, widths: (i64, i64), available: i64) -> i64 {
     match fit { .Least => widths.0, .Most => widths.1, .Room => shrink_to_fit(widths, available) }
 }
 
