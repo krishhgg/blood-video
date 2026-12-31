@@ -269,6 +269,18 @@ test "every rule that could change something is reported" {
     assert sheet_reports("$above #video-container { padding: inherit; margin: initial }")? == ""
 }
 
+test "overflow in one direction on the page around the video changes nothing" {
+    // The picture has the size of the page, so nothing can scroll there.
+    for css in ["body { overflow-x: hidden }", "html, body { overflow-x: hidden; overflow-y: auto }", "html, body, #video-container, #remotion-canvas { overflow-y: hidden }", "body { overflow-inline: hidden }"] {
+        assert "$css: ${sheet_reports(css)?}" == "$css: "
+    }
+    // The video itself is reported, and that the rule changes it too.
+    assert sheet_reports("#remotion-canvas > div { overflow-x: hidden }")? == "BV2002 overflow-x: hidden; BV2013 #remotion-canvas > div { overflow-x: hidden } (1.css:1)"
+    assert sheet_reports("#remotion-canvas { overflow-x: hidden } #remotion-canvas > div { overflow: inherit }")? == "BV2002 overflow-x: hidden; BV2013 #remotion-canvas > div { overflow: inherit } (1.css:1)"
+    // A page that shows something is refused as before.
+    assert sheet_reports("body { overflow-x: hidden; position: relative }")?.contains("BV2013")
+}
+
 /// The `display` of the element around the video.
 priv fn display_around(css: str) -> Display {
     let found = Findings { list: [] }
