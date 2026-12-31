@@ -190,10 +190,18 @@ priv fn moved(b: Bounds, m: Matrix) -> Bounds {
 }
 
 /// A box with its sides moved outwards to whole numbers. One that is on a whole number stays there, as far as the
-/// `f32` of a list can say so.
+/// `f32` of a list can say so. A box without an area stays empty, and one with an area never becomes empty.
 priv fn outwards(b: Bounds) -> Bounds {
+    if !has_area(b) { return EMPTY }
+    let ((left, right), (top, bottom)) = (whole_side(b.from.x, b.to.x), whole_side(b.from.y, b.to.y))
+    Bounds { from: Spot { x: left, y: top }, to: Spot { x: right, y: bottom } }
+}
+
+/// `from` is below `to`. A side that is hardly beyond a whole number goes back to it, unless nothing would be left between the two.
+priv fn whole_side(from: f64, to: f64) -> (f64, f64) {
     let near = 0.0001f64
-    Bounds { from: Spot { x: (b.from.x + near).floor(), y: (b.from.y + near).floor() }, to: Spot { x: (b.to.x - near).ceil(), y: (b.to.y - near).ceil() } }
+    let (low, high) = ((from + near).floor(), (to - near).ceil())
+    if low < high { (low, high) } else { (from.floor(), to.ceil()) }
 }
 
 priv fn bounds_of_area(a: Area) -> Bounds { Bounds { from: Spot { x: a.left.to_f64(), y: a.top.to_f64() }, to: Spot { x: a.right.to_f64(), y: a.bottom.to_f64() } } }
