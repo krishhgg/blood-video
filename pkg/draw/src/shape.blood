@@ -198,8 +198,9 @@ priv fn draw_curve(mut pen: Pen, a: Spot, c: Spot, b: Spot) {
     pen.at = .Some(b)
 }
 
-/// Behind this part of a curve its last tangent is off by up to 1e-18 of its size, and an `f64` by 1e-16.
-priv const NEAR_THE_END: f64 = 0.999999999
+/// Behind this part of a curve, places count from its end. There the steps of an `f64` from the start are too large: on a curve
+/// of 1e20 px they are thousands of pixels.
+priv const NEAR_THE_END: f64 = 0.9999
 
 /// The part in `room` of a curve that turns nowhere.
 priv fn Pen.cut_curve(mut pen: Pen, curve: (Spot, Spot, Spot), room: Bounds) {
@@ -225,26 +226,7 @@ priv fn Pen.cut_curve(mut pen: Pen, curve: (Spot, Spot, Spot), room: Bounds) {
     let done = 0.0
     for i in 0..places.len() {
         let (t, upright, border) = places[i]
-        // Near the end the last tangent is closer to the curve than the steps of an `f64` along it, which are thousands
-        // of pixels on a curve of 1e20. So what is left behind the first border is straight.
-        if t >= NEAR_THE_END {
-            let (a, c, b) = rest
-            // The part of the way from `b` back to `c`, and the place there.
-            let (back, near) = (0.0f64, b)
-            for (_, upright, border) in places.view_of()[i..places.len()] {
-                let (from, to) = if upright { (c.y, b.y) } else { (c.x, b.x) }
-                if from == to { continue }
-                let part = std.f64.min(1.0, (border - to) / (from - to))
-                if part > back {
-                    back = part
-                    let p = between(b, c, part)
-                    near = if part == 1.0 { c } else if upright { Spot { x: p.x, y: border } } else { Spot { x: border, y: p.y } }
-                }
-            }
-            pen.add_part((a, c, near), room)
-            pen.cut_line(near, b, room)
-            return
-        }
+        if t >= NEAR_THE_END { return pen.cut_end(curve, (rest.0, rest.1), 1.0 - done, places[i..].to_vec(), room) }
         let (part, after) = halves(rest, std.f64.min(1.0, std.f64.max(0.0, (t - done) / (1.0 - done))))
         let end = if upright { Spot { x: part.2.x, y: border } } else { Spot { x: border, y: part.2.y } }
         pen.add_part((part.0, part.1, end), room)
@@ -252,6 +234,51 @@ priv fn Pen.cut_curve(mut pen: Pen, curve: (Spot, Spot, Spot), room: Bounds) {
         done = t
     }
     pen.add_part(rest, room)
+}
+
+/// The part of a curve from `start` to its end, cut at the borders in `places`. `start` has the first point of that part and its
+/// control point. `from` is how far it is from the end, as a part of the curve.
+priv fn Pen.cut_end(mut pen: Pen, curve: (Spot, Spot, Spot), start: (Spot, Spot), from: f64, places: Vec<(f64, bool, f64)>, room: Bounds) {
+    let (a, c, b) = curve
+    // The borders again, but from the end. The farthest one comes first.
+    let cuts: Vec<(f64, bool, f64)> = []
+    for (_, upright, border) in places {
+        let cut = (if upright { place_of(b.y, c.y, a.y, border) } else { place_of(b.x, c.x, a.x, border) }, upright, border)
+        cuts.push(cut)
+        let k = cuts.len() - 1
+        while k > 0 && cuts[k].0 > cuts[k - 1].0 {
+            cuts.swap(k, k - 1)
+            k -= 1
+        }
+    }
+    let (at, control, before) = (start.0, start.1, from)
+    for (back, upright, border) in cuts {
+        let p = from_end(curve, back, back)
+        let end = if upright { Spot { x: p.x, y: border } } else { Spot { x: border, y: p.y } }
+        pen.add_end_part((at, between(control, at, back / before), end), room)
+        at = end
+        control = from_end(curve, back, 0.0)
+        before = back
+    }
+    pen.add_end_part((at, control, b), room)
+}
+
+/// A part that is less than 1/1000 px away from the line between its ends is that line. The middle of a curve is the farthest point, and it is a
+/// quarter of `length_of` away. So the limit for the length is 0.004.
+priv fn Pen.add_end_part(mut pen: Pen, part: (Spot, Spot, Spot), room: Bounds) {
+    if length_of(part.0, part.1, part.2) < 0.004 { pen.cut_line(part.0, part.2, room) } else { pen.add_part(part, room) }
+}
+
+/// The length of `a - 2 c + b`.
+priv fn length_of(a: Spot, c: Spot, b: Spot) -> f64 {
+    let (x, y) = (a.x - 2.0 * c.x + b.x, a.y - 2.0 * c.y + b.y)
+    std.f64.sqrt(x * x + y * y)
+}
+
+/// The point of a curve at `u` from its end, if both are the same. Else the control point of the part between them.
+priv fn from_end(curve: (Spot, Spot, Spot), u: f64, v: f64) -> Spot {
+    let (a, c, b) = curve
+    Spot { x: b.x + (u + v) * (c.x - b.x) + u * v * (a.x - 2.0 * c.x + b.x), y: b.y + (u + v) * (c.y - b.y) + u * v * (a.y - 2.0 * c.y + b.y) }
 }
 
 /// A curve that is on one side of each border.

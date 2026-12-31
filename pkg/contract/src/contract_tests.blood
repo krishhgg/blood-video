@@ -27,8 +27,8 @@ priv fn golden_scene() -> SceneOps {
             .Remove { id: 4 },
         ]
         audio: [
-            AudioClip { clip: "music", asset: "public/music.wav", local_frame: 30, volume: 0.8, playback_rate: 1.0, muted: false, looped: true, trim_start: 15, trim_end: .Some(315) },
-            AudioClip { clip: "click", asset: "public/click.wav", local_frame: 0, volume: 1.0, playback_rate: 1.5, muted: true, looped: false, trim_start: 0, trim_end: .None },
+            AudioClip { source: at(12, 7), asset: "public/music.wav", local_frame: 40, volume: 0.8, mono_volume: 0.7071, playback_rate: 1.0, looped: true, trim_start: 15.5, trim_end: .Some(315.0) },
+            AudioClip { source: .None, asset: "public/click.wav", local_frame: 0, volume: 1.0, mono_volume: 1.0, playback_rate: 1.5, looped: false, trim_start: 0.0, trim_end: .None },
         ]
     }
 }
@@ -205,17 +205,17 @@ priv fn draw_op(mut t: std.Tape) -> Op {
 }
 
 priv fn draw_clip(mut t: std.Tape) -> AudioClip {
-    let trim_start = t.pick(1000).to_u32()
+    let trim_start = t.pick(100000).to_f64() / 7.0
     AudioClip {
-        clip: draw_name(mut t)
+        source: draw_source(mut t)
         asset: draw_name(mut t)
         local_frame: draw_id(mut t)
         volume: t.pick(3000).to_f64() / 1000.0
+        mono_volume: t.pick(3000).to_f64() / 1000.0
         playback_rate: t.uint_span(1, 4000).to_f64() / 1000.0
-        muted: t.bool()
         looped: t.bool()
         trim_start
-        trim_end: if t.bool() { .Some(trim_start + 1 + t.pick(1000).to_u32()) } else { .None }
+        trim_end: if t.bool() { .Some(trim_start + (1 + t.pick(1000)).to_f64() / 3.0) } else { .None }
     }
 }
 

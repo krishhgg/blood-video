@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { arch, platform, release } from "node:os";
 import { chromium } from "playwright";
 import pngjs from "pngjs";
 import { sha256 } from "./files.mjs";
+import { system } from "./system.mjs";
 
 const require = createRequire(import.meta.url);
 
@@ -28,11 +28,7 @@ export async function environment(browser) {
   const flag = (name) => commandLine.find((arg) => arg.startsWith(`--${name}=`))?.split("=")[1] ?? null;
 
   return {
-    platform: platform(),
-    arch: arch(),
-    osRelease: release(),
-    linux: platform() === "linux" ? readFileSync("/etc/os-release", "utf8").match(/^PRETTY_NAME="?([^"\n]*)/m)?.[1] ?? null : null,
-    node: process.version,
+    ...system(),
     playwright: require("playwright/package.json").version,
     browser: version.product,
     browserRevision: version.revision,
