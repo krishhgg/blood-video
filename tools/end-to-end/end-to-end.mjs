@@ -392,7 +392,7 @@ async function looksForWindow() {
   mkdirSync(join(at, "node_modules/asks-window"), { recursive: true });
   writeFileSync(join(at, "package.json"), '{ "private": true }');
   writeFileSync(join(at, "node_modules/asks-window/package.json"), '{ "name": "asks-window", "main": "index.js" }');
-  writeFileSync(join(at, "node_modules/asks-window/index.js"), 'exports.looks = () => typeof window !== "undefined";\n');
+  writeFileSync(join(at, "node_modules/asks-window/index.js"), 'exports.looks = () => typeof window !== "undefined";\nexports.fills = () => (globalThis.window ??= { own: 1 }).own !== 1;\nexports.writes = () => { globalThis.window = { own: 1 }; return window.own !== 1; };\n');
   // Bundled once. The bundler leaves these questions to the render, and only speaks about Blob.
   const made = await run(process.execPath, [join(root, "packages/dev-bundler/src/cli.ts"), join(at, "index.ts"), "--out", join(at, "b"), "--json"]);
   const atBundling = JSON.parse(made.stdout).diagnostics.diagnostics.map((d) => `${d.code} ${d.feature}`);
@@ -412,8 +412,8 @@ async function looksForWindow() {
   if (yes.pictures.length !== 2 || no.pictures.length !== 2 || yes.pictures[0] === no.pictures[0]) return ["the two pictures to compare with are not there, or are the same"];
 
   const warned = (name) => ({ ...no, said: [`warning BV3018 ${name}`] });
-  const STRICT = { window: warned("window"), document: yes, canvas: warned("HTMLCanvasElement"), global: warned("window"), package: warned("window"), method: warned("document.createElement") };
-  for (const guard of ["window", "document", "canvas", "in", "global", "package", "create", "method"]) {
+  const STRICT = { window: warned("window"), document: yes, canvas: warned("HTMLCanvasElement"), global: warned("window"), package: warned("window"), method: warned("document.createElement"), key: warned("window"), fills: warned("window"), writes: no, frames: warned("requestAnimationFrame") };
+  for (const guard of ["window", "document", "canvas", "in", "global", "package", "create", "method", "key", "fills", "writes", "frames"]) {
     await Promise.all(["module", "body", "effect"].map(async (place) => {
       const props = `--props={"guard":"${guard}","place":"${place}"}`;
       const [usual, strict] = await Promise.all([film("Guard", props), film("Guard", props, "--strict-time")]);
@@ -427,6 +427,9 @@ async function looksForWindow() {
   const [never, blob] = await Promise.all([film("Made"), film("Blobs")]);
   if (never.status !== 0 || never.said.length > 0 || never.pictures.length !== 2 || never.pictures[0] !== never.pictures[1]) problems.push(`no look at all: the exit code is ${never.status}, with ${never.pictures.length} frames and "${never.said.join(", ")}"`);
   same("a look for Blob", blob, never);
+  const wrong = { status: 1, said: ["error BV3001 component"], pictures: [] };
+  same("a misspelled variable", await film("Misspelled"), wrong);
+  same("a misspelled variable with --strict-time", await film("Misspelled", "--strict-time"), wrong);
 
   const [one, four, eight, late] = await Promise.all([film("Late", "--workers=1"), film("Late", "--workers=4"), film("Late", "--workers=8"), film("Late", "--frames=7-11", "--workers=4")]);
   if (one.status !== 0 || one.said.length > 0 || new Set(one.pictures).size !== 12) problems.push(`a look in frame 5: the exit code is ${one.status}, with ${new Set(one.pictures).size} different frames of 12 and "${one.said.join(", ")}"`);

@@ -89,7 +89,7 @@ test("each form is found for each name, once in a file, with its own words", asy
   const code = [
     'if (typeof navigator === "undefined") out(1);',
     'if (!("sessionStorage" in globalThis)) out(2);',
-    'globalThis.requestAnimationFrame?.(draw); globalThis["localStorage"].getItem("a"); const a = globalThis.screen <= 5;',
+    'globalThis.requestIdleCallback?.(draw); globalThis["localStorage"].getItem("a"); const a = globalThis.screen <= 5;',
     'if (typeof globalThis.outerWidth.toFixed === "string" || globalThis.outerWidth) out(3);',
     'typeof navigator; "navigator" in globalThis; globalThis.navigator;',
   ].join("\n");
@@ -98,9 +98,9 @@ test("each form is found for each name, once in a file, with its own words", asy
   assert.deepEqual(found.map(({ code, severity, feature, message, source }) => [`${severity} ${code}`, feature, message, `${source?.file}:${source?.line}:${source?.column}`]), [
     ["warning BV1021", "typeof navigator", `there is no navigator here, so this gives "undefined" and ${gone}`, "src/index.ts:3:5"],
     ["warning BV1021", '"sessionStorage" in globalThis', `there is no sessionStorage here, so this gives false and ${gone}`, "src/index.ts:4:7"],
-    ["warning BV1021", "globalThis.requestAnimationFrame", `there is no requestAnimationFrame here, so this gives undefined, and ${gone} or stops with an error`, "src/index.ts:5:1"],
-    ["warning BV1021", "globalThis.localStorage", `there is no localStorage here, so this gives undefined, and ${gone} or stops with an error`, "src/index.ts:5:43"],
-    ["warning BV1021", "globalThis.screen", `there is no screen here, so this gives undefined, and ${gone} or stops with an error`, "src/index.ts:5:94"],
+    ["warning BV1021", "globalThis.requestIdleCallback", `there is no requestIdleCallback here, so this gives undefined, and ${gone} or stops with an error`, "src/index.ts:5:1"],
+    ["warning BV1021", "globalThis.localStorage", `there is no localStorage here, so this gives undefined, and ${gone} or stops with an error`, "src/index.ts:5:41"],
+    ["warning BV1021", "globalThis.screen", `there is no screen here, so this gives undefined, and ${gone} or stops with an error`, "src/index.ts:5:92"],
     ["warning BV1021", "globalThis.outerWidth", `there is no outerWidth here, so this gives undefined, and ${gone} or stops with an error`, "src/index.ts:6:5"],
     ["warning BV1021", "typeof navigator", `there is no navigator here, so this gives "undefined" and ${gone}`, "src/more.ts:1:13"],
   ]);
@@ -108,7 +108,7 @@ test("each form is found for each name, once in a file, with its own words", asy
 });
 
 test("a question that the render answers or reports itself is left to it, and one for another name is not", async () => {
-  for (const name of ["window", "self", "matchMedia", "innerWidth", "HTMLCanvasElement", "SVGElement", "Element"]) {
+  for (const name of ["window", "self", "matchMedia", "requestAnimationFrame", "cancelAnimationFrame", "innerWidth", "HTMLCanvasElement", "SVGElement", "Element"]) {
     assert.deepEqual(await places(`typeof ${name}; "${name}" in globalThis; globalThis.${name};`), [], name);
   }
   assert.deepEqual(await places('typeof window !== "undefined" && typeof fetch;'), ["1:34"]);

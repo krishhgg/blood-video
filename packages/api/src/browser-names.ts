@@ -53,7 +53,7 @@ const HERE = ["document", "MutationObserver", "atob", "btoa", "DOMException"];
  * Blob and getComputedStyle, because a package that only looks for them could stop there.
  */
 export const LOOKED_FOR: readonly string[] = [
-  ..."window self innerWidth innerHeight devicePixelRatio matchMedia addEventListener removeEventListener Window Document Node Element EventTarget".split(" "),
+  ..."window self innerWidth innerHeight devicePixelRatio matchMedia addEventListener removeEventListener requestAnimationFrame cancelAnimationFrame Window Document Node Element EventTarget".split(" "),
   ...BROWSER_NAMES.filter((name) => /^(?:HTML|SVG)\w*Element$/.test(name)),
 ];
 export const MISSING_NAMES: readonly string[] = BROWSER_NAMES.filter((name) => !HERE.includes(name));

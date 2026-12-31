@@ -187,7 +187,7 @@ test("a host can ask whether a project uses the time, without a change to anythi
       Timer: () => { useEffect(() => { setTimeout(() => {}, 5); }, []); return null; }, Looks: () => h("p", null, typeof requestAnimationFrame), Calls: () => { try { requestAnimationFrame(() => {}); } catch {} return null; },
       Late: () => { if (useCurrentFrame() === 2) performance.now(); return null; }, OwnDate: () => h("p", null, new Date(5).getTime()),
       ${LOOKS.map((code, i) => `Look${i}: () => h("p", null, String(${code}))`).join(", ")},
-      Blob: () => h("p", null, [typeof Blob, typeof Response, typeof getComputedStyle, typeof localStorage, typeof document, "head" in document].join()), Brings: () => { globalThis.window = { own: 1 }; return h("p", null, window.own); },
+      Blob: () => h("p", null, [typeof Blob, typeof Response, typeof getComputedStyle, typeof localStorage, typeof document, "head" in document].join()), Brings: () => { globalThis.matchMedia = () => 1; return h("p", null, matchMedia()); }, Replaces: () => { globalThis.window = { own: 1 }; return h("p", null, window.own); },
     };`);
   const seen = async (scene: string, frame: number, before: string) => {
     const realm = bareRealm();
@@ -201,8 +201,8 @@ test("a host can ask whether a project uses the time, without a change to anythi
   assert.deepEqual([await asked("Clock"), await asked("Caught"), await asked("Timer"), await asked("Looks"), await asked("Calls"), await asked("Late", 2)], ["1", "1", "1", "1", "1", "1"]);
   // They are there if the time follows the video. The others are an error then too, so a package that only looks for them can go on.
   for (const [i, code] of LOOKS.entries()) assert.equal(await asked(`Look${i}`), "1", code);
-  assert.deepEqual([await asked("Blob"), await asked("Brings")], ["0", "0"]);
-  for (const scene of ["Plain", "Blob", "Brings", "Look0", "Clock", "Caught", "Timer", "Looks"]) {
+  assert.deepEqual([await asked("Blob"), await asked("Brings"), await asked("Replaces")], ["0", "0", "1"]);
+  for (const scene of ["Plain", "Blob", "Brings", "Replaces", "Look0", "Clock", "Caught", "Timer", "Looks"]) {
     const { asked: _, ...without } = await seen(scene, 0, "");
     const { asked: __, ...withIt } = await seen(scene, 0, ASKS);
     assert.deepEqual(withIt, without, scene);

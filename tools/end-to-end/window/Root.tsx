@@ -1,4 +1,4 @@
-import { looks } from "asks-window";
+import { fills, looks, writes } from "asks-window";
 import { useEffect, useState } from "react";
 import { AbsoluteFill, Composition, getInputProps, useCurrentFrame } from "remotion";
 
@@ -12,6 +12,11 @@ const GUARDS: Record<string, () => boolean> = {
   package: () => looks(),
   create: () => typeof document !== "undefined" && typeof document.createElement === "function",
   method: () => "createElement" in document,
+  key: () => "window" in globalThis,
+  frames: () => typeof requestAnimationFrame !== "undefined",
+  // The package gives itself a window. In a browser it has the real one all the same.
+  fills: () => fills(),
+  writes: () => writes(),
 };
 const asked = getInputProps() as { guard?: string; place?: string };
 const ask = (place: string) => asked.place === place && GUARDS[asked.guard!]!();
@@ -45,12 +50,14 @@ const Late = () => {
 };
 /** Like shiki: it only looks for something that would be an error if it were used. */
 const Blobs = () => (typeof Blob === "undefined" ? <Made /> : <Box is={false} />);
+/** No name of a browser. It has to stay an error. */
+const Misspelled = () => <Box is={new Function("return mispelt")()} />;
 const Yes = () => <Box is />;
 const No = () => <Box is={false} />;
 
 export const Root = () => (
   <>
-    {Object.entries({ Guard, Late, Blobs, Made, Yes, No }).map(([id, component]) => (
+    {Object.entries({ Guard, Late, Blobs, Made, Misspelled, Yes, No }).map(([id, component]) => (
       <Composition key={id} id={id} component={component} width={80} height={30} fps={30} durationInFrames={id === "Late" ? 12 : 2} />
     ))}
   </>

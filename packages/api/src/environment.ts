@@ -1,5 +1,5 @@
 // What a plain JavaScript engine lacks. setup.ts puts it in place before React loads.
-import { answerLooks, isMissingPart, loadProblem, missingBrowserPart } from "./browser.ts";
+import { answerLooks, hearLooks, isMissingPart, loadProblem, missingBrowserPart } from "./browser.ts";
 import { LOOKED_FOR } from "./browser-names.ts";
 import { callingPackage, hasPackage, takePackageLines } from "./caller.ts";
 import { utcDates } from "./dates.ts";
@@ -330,11 +330,9 @@ export function handOverToProject(): void {
   }
   if (looksForTime) {
     // Code that looks for one would go another way if the time followed the video. Undefined, and no longer missing: whoever hears that the
-    // project asks makes its frames again anyway.
-    for (const name of ["requestAnimationFrame", "cancelAnimationFrame", ...LOOKED_FOR]) answerLooks(name, usesTime);
-  } else if (staysMissing !== null) {
-    for (const name of LOOKED_FOR) answerLooks(name, () => (staysMissing!() ? undefined : tellLook(name)));
-  }
+    // project asks makes its frames again anyway. A browser keeps its window if code writes another, so the answer is a different one then too.
+    for (const name of LOOKED_FOR) answerLooks(name, usesTime, name === "window" ? usesTime : undefined);
+  } else if (staysMissing !== null) hearLooks(LOOKED_FOR, staysMissing, tellLook);
   Object.assign(globals, { setTimeout: startTimer(false), clearTimeout: stopTimer, setInterval: startTimer(true), clearInterval: stopTimer });
   globals["performance"] = { now: () => clock("performance.now()") };
 }
