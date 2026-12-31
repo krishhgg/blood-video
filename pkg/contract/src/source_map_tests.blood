@@ -127,3 +127,28 @@ test "a source map stops at the size limit" {
     let read = try SheetMap.read(map_json("\"${long}a\"", ""), "a")
     assert (move read).err() == .Some(.TooLarge)
 }
+
+/// Like `place` for the script of a bundle with one line and one source.
+priv fn script_place(name: str) -> str fails { Error } {
+    let json = "{\"version\":3,\"sources\":[\"$name\",\"b.js\"],\"sourcesContent\":[null,null],\"names\":[],\"mappings\":\"AAAA,CCAA\"}"
+    let m = SheetMap.read_script(json, "ab")?
+    // One odd name leaves the places in the other files.
+    assert m.find(1)? == .Some(SourcePos { file: "b.js", line: 1, column: 1 })
+    if m.find(0)? is .Some(p) {
+        assert p.is_valid()
+        p.file.clone()
+    } else { "-" }
+}
+
+test "the map of a script may name files above the project, and one odd name does not spoil the rest" {
+    for good in ["a.js", "../a.js", "../../node_modules/dep/i.js", "blood-video:npm/react/index.js"] { assert script_place(good)? == good }
+    assert script_place("./a:b.js")? == "a:b.js" && script_place("%2e%2e/a.js")? == "../a.js"
+    for odd in ["", "..", "../..", "/etc/a.js", "a/../b.js", "../a/../b.js", ".././a.js", "a//b.js", "a%5Cb.js", "a%zz"] { assert (odd.clone(), script_place(odd)?) == (odd.clone(), "-") }
+}
+
+test "the map of a script may be larger than that of a sheet" {
+    let long = Vec.filled<u8>(MAX_SCRIPT_MAP + 1, ' ').to_str()?
+    assert (try SheetMap.read_script(long, "a")).err() == .Some(.TooLarge)
+    // Read, and then refused for what is in it.
+    assert (try SheetMap.read_script(long[0..MAX_JSON + 1], "a")).err() is .Some(.Invalid { .. })
+}

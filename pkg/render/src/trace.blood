@@ -1,0 +1,96 @@
+/// From the places in a JavaScript stack, which are in the bundle, to those in the files of the project.
+namespace bvideo.render
+
+/// What the names of our own files and of React in the source map start with.
+priv const OWN_FILES: str = "blood-video:"
+
+/// A line of a stack: the text around the place in the bundle, and the place in its file if the map has one.
+priv struct Step { before: str, after: str, place: Option<bvideo.contract.SourcePos> }
+
+/// Gives the stacks in the list the names and lines of the project's files, and each error without a place the first
+/// one in a file of the project. The bundle in `folder` has to be there still. If its map cannot be used, the stacks stay
+/// as they are, and the list also gets the reason.
+pub fn name_places(folder: str, mut list: Vec<Found>) needs { std.sys.Fs } {
+    if !list.any({ f => f.stack.contains("$SCRIPT_NAME:") }) { return }
+    let all = try { places_of(folder, [f.stack.clone() for f in list])? } catch { Stopped { list: more } => {
+        for f in more { list.push(f.clone()) }
+        return
+    } }
+    for i in 0..list.len() {
+        if list[i].diagnostic.source.is_none() { list[i].diagnostic.source = first_of_project(all[i]) }
+        list[i].stack = text_of_steps(all[i])
+    }
+}
+
+/// The steps of each stack.
+priv fn places_of(folder: str, stacks: Vec<str>) -> Vec<Vec<Step>> needs { std.sys.Fs } fails { Stopped } {
+    let text = std.sys.Fs.read_text(std.path.join(folder, "bundle.json")) catch { _ => fail unreadable("bundle.json", "the bundle's list of files cannot be read") }
+    let bundle = bvideo.contract.Bundle.from_json(text) catch { _ => fail unreadable("bundle.json", "the bundle's list of files is damaged") }
+    let script_bytes = read_listed(folder, bundle.script)?
+    let script = std.text.from_utf8(script_bytes) catch { std.Malformed { .. } => fail unreadable(bundle.script.path, "the script is not UTF-8") }
+    let json_bytes = read_listed(folder, bundle.source_map)?
+    let json = std.text.from_utf8(json_bytes) catch { std.Malformed { .. } => fail unreadable(bundle.source_map.path, "the source map is not UTF-8") }
+    let lines = [0u64].to_vec()
+    for i in 0..script.len() { if script.byte(i) == '\n' { lines.push(i + 1) } }
+    try {
+        let map = bvideo.contract.SheetMap.read_script(json, script)?
+        let all: Vec<Vec<Step>> = []
+        for stack in stacks {
+            let steps: Vec<Step> = []
+            for line in stack.split("\n") { if !line.trim().is_empty() { steps.push(step_of(line, script, lines, map)?) } }
+            all.push(steps)
+        }
+        all
+    } catch {
+        bvideo.contract.Error.TooLarge => fail unreadable(bundle.source_map.path, "the source map is over ${bvideo.contract.MAX_SCRIPT_MAP / 1048576} MiB, so the places of errors are those in the bundle"),
+        _ => fail unreadable(bundle.source_map.path, "the source map is damaged, so the places of errors are those in the bundle"),
+    }
+}
+
+priv fn step_of(line: str, script: str, lines: Vec<u64>, map: bvideo.contract.SheetMap) -> Step fails { bvideo.contract.Error } {
+    let whole = Step { before: line.clone(), after: "", place: .None }
+    let start = line.find("$SCRIPT_NAME:") ?? return whole
+    let (row, end) = number_at(line, start + SCRIPT_NAME.len() + 1) ?? return whole
+    if end >= line.len() || line.byte(end) != ':' { return whole }
+    let (column, end) = number_at(line, end + 1) ?? return whole
+    if row == 0 || column == 0 || row > lines.len() { return whole }
+    let at = lines[row - 1] + column - 1
+    // The bundler writes other characters than ASCII as escapes, so a column is a byte.
+    let limit = if row < lines.len() { lines[row] } else { script.len() }
+    if at >= limit { return whole }
+    let place = map.find(at)? ?? return whole
+    Step { before: line[0..start].clone(), after: line[end..line.len()].clone(), place: .Some(place) }
+}
+
+/// The number that starts at this byte, and where it ends. None without a digit or with too many.
+priv fn number_at(text: str, from: u64) -> Option<(u64, u64)> {
+    let (value, i) = (0u64, from)
+    while i < text.len() && text.byte(i) >= '0' && text.byte(i) <= '9' && i - from < 9 {
+        value = value * 10 + (text.byte(i) - '0').to_u64()
+        i += 1
+    }
+    if i == from { .None } else { .Some((value, i)) }
+}
+
+priv fn is_foreign(step: Step) -> bool { if step.place is .Some(p) { p.file.starts_with(OWN_FILES) } else { true } }
+
+priv fn first_of_project(steps: Vec<Step>) -> Option<bvideo.contract.SourcePos> {
+    for step in steps {
+        if step.place is .Some(p) && !is_foreign(step) && !p.file.starts_with("node_modules/") && !p.file.contains("/node_modules/") { return .Some(p.clone()) }
+    }
+    .None
+}
+
+/// Lines of React and of the writing API are left out, unless there is nothing else.
+priv fn text_of_steps(steps: Vec<Step>) -> str {
+    let all_foreign = steps.all({ step => is_foreign(step) })
+    let out: Vec<str> = []
+    for step in steps {
+        if !all_foreign && is_foreign(step) { continue }
+        out.push(match step.place {
+            .Some(p) => "${step.before}${p.file}:${p.line}:${p.column}${step.after}",
+            .None => step.before.clone(),
+        })
+    }
+    std.text.join(out, "\n")
+}

@@ -87,7 +87,7 @@ The API package, `packages/api` by default, describes itself in its `package.jso
 - `window.file` exports `pageWindow`. For each X in `window.names`, the bundler turns `window.X`, `globalThis.X`, `self.X` and `globalThis.window.X` into `pageWindow.X`, in the project and in packages. It also does so with writing to them, so `pageWindow` has to refuse that. Everything else stays as it is without a window: `typeof window`, `window` alone, `X` alone, `"X" in window`, `const { X } = window`, and a `window` that the code declares itself.
 - `provides` maps each exact import name to a file. Any other `remotion` or `@remotion/*` import is an error. It never falls through to the npm package.
 
-`react` always comes from the API package, for all code, because react-reconciler only works with the React version it was released with. The command prints the version that the project has installed.
+`react` always comes from the API package, for all code, because react-reconciler only works with the React version it was released with. The command prints the version that the project has installed. A project can force one React on every installed package, with `overrides` in npm and pnpm. Then the API package would get that one too, so another version than the one in its `package.json` is an error (BV1015).
 
 The API connects to the host, through `bloodVideo.connect`, when the project calls `registerRoot()`. The bundler adds no code for that.
 
@@ -188,6 +188,15 @@ All stylesheets are joined in `styles.css`, so the script cannot see when each w
 - If the tsconfig is strict, an octal number such as `010` in a CommonJS file of the project is accepted.
 - The npm package is not recognised behind a `compilerOptions.paths` alias that leads through a link in a `node_modules` folder which is not in or above the root or the importing file's folder, such as `src/sub/node_modules/remotion -> ../../../vendor/rem`. esbuild only reports the real path of the file, `vendor/rem/index.js`.
 - A file or folder with a backslash in its name cannot be imported.
+
+## As an npm package
+
+`node scripts/compile.ts <new folder>` makes one package from this one and `packages/api`, because Node runs no TypeScript below `node_modules`. Its name is a placeholder, and nothing is published. To run the tests against the compiled files:
+
+```sh
+node scripts/compile.ts dist
+NODE_OPTIONS="--import=$PWD/scripts/use-compiled.mjs" node --test packages/*/test/*.test.ts
+```
 
 ## Tests
 
