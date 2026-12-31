@@ -111,7 +111,10 @@ function sendPageEvents(mount: Mount, stage: HostElement, onlyFirst = false): bo
       calls = 2;
       return false;
     }
-    if (order !== null && !(putsOff && mount.container.hasMotion)) {
+    // A component with `layout` measures itself in each render, and starts anew from there. A browser has no such render. So what a listener
+    // writes into a module, where only another render shows it, is not found beside one.
+    const { hasMotion, hasLayout } = mount.container;
+    if (order !== null && !(putsOff && hasMotion) && !hasLayout) {
       if (!isRenderedAgain) return renderEverything(order.frame);
       pictured = pictureOf(stage.children);
       isRenderedAgain = false;
