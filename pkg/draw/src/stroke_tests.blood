@@ -20,10 +20,50 @@ test "thin lines differ from Chromium as far as the docs say" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let (totals, count, hash) = compare_recording("thin")?
         for (kind, cases, equal, pixels, largest) in [
-            ("line", 38u64, 5u64, 1851u64, 7u32), ("curve", 71, 0, 5147, 76), ("cap", 33, 3, 1993, 28), ("join", 24, 0, 3070, 121), ("transform", 16, 2, 1579, 79), ("cut", 23, 2, 1450, 37), ("color", 2, 1, 78, 1), ("group", 2, 0, 105, 3), ("reach", 8, 8, 0, 0)
+            ("line", 38u64, 5u64, 811u64, 2u32), ("curve", 71, 0, 2960, 74), ("cap", 33, 3, 1029, 2), ("join", 24, 0, 2056, 121), ("transform", 16, 2, 1242, 78), ("cut", 23, 2, 927, 40), ("color", 2, 1, 78, 1), ("group", 2, 0, 105, 3), ("reach", 8, 8, 0, 0)
         ] { assert totals.get(kind)? == Total { cases, equal, pixels, largest } }
         assert count == 217
-        assert hash == "14cb7005b58b16a89fb2d12e14d721cd9878fbf7d40cf10a3edf036f77767623"
+        assert hash == "ffb85662d1b08060e736de969f9c591568ee513872ea786df16eac447cd3bcd9"
+    }
+}
+
+/// The largest difference of each line that testdata/capture_thin_ends.mjs recorded, and a hash of all that we drew.
+priv fn differences_of_ends(file: str) -> (Vec<u32>, str) needs { std.sys.Fs, std.tasks.Tasks } fails { Error, std.sys.IoError, std.Malformed, image.Error } {
+    let want = image.decode(std.sys.Fs.read("pkg/draw/testdata/${file}.png")?, image.Caps.default())?
+    let (out, all): (Vec<u32>, Vec<u8>) = ([], [])
+    for line in std.sys.Fs.read_text("pkg/draw/testdata/${file}.tsv")?.lines() {
+        let field = line.split("\t")
+        let v = [std.num.parse_f64(w)?.to_f32() for w in field[1..7]]
+        let cap = match field[0].clone() { "round" => bvideo.contract.Cap.Round, "square" => bvideo.contract.Cap.Square, _ => bvideo.contract.Cap.Butt }
+        let scale = v[0] / 24.0
+        let got = draw_once(small(32, 32, [
+            fill(box(0.0, 0.0, 32.0, 32.0), 0xffffff)
+            transform(bvideo.contract.Transform { a: scale, b: 0.0, c: 0.0, d: scale, e: 4.0, f: 4.0 })
+            .StrokePath { path: [.Move { to: at(v[2], v[3]) }, .Line { to: at(v[4], v[5]) }], width: v[1], cap, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint: .Solid { color: hex(0x000000, 1.0) } }
+            .PopTransform
+        ]), [])?.bytes
+        let n = out.len()
+        out.push(compare(got, crop(want.pixels, want.w.to_u64(), [n % 40 * 32, n / 40 * 32, 32, 32]), 32, 32).largest)
+        all.push_bytes(got)
+    }
+    (out, std.enc.hex_str(std.crypto.sha256(all)))
+}
+
+test "thin lines end where they do in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (all, hash) = differences_of_ends("thin_ends")?
+        assert all.len() == 2000
+        // One is 3 steps off, the others at most 2.
+        assert [d for d in all if d > 2] == [3]
+        assert hash == "128dce08dfbeee715c54ff934eefc495d4f397e8e5ea9ef69e7418a3f03f17a2"
+    }
+}
+
+test "a thin line at exactly 45 degrees goes by rows" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (all, hash) = differences_of_ends("thin_diagonals")?
+        assert all.len() == 400 && all.all({ d => d <= 2 })
+        assert hash == "d1e729e33d45133361804ea092cff0a250d3e2727d1aa163873904eae27e6d7f"
     }
 }
 

@@ -149,7 +149,7 @@ test "a pixel of a gradient does not depend on where its row or band begins" {
             }
         }
         // The number of threads comes from BLOOD_THREADS, and the machine from CI.
-        assert std.enc.hex_str(std.crypto.sha256(whole)) == "0472cc0b0657bff5085e7bf1df0b8e25ea06b1ab1fd5dd53dc15f216e2d4febf"
+        assert std.enc.hex_str(std.crypto.sha256(whole)) == "6d696bf40af0c3067235a4163a2ccc36f041944a2fad23f3c23cb2ed4cc97496"
     }
     for command in many_gradients().commands {
         let paint = match command { .FillPath { paint, .. } | .StrokePath { paint, .. } => paint_of(paint, IDENTITY, 1.0), _ => continue }

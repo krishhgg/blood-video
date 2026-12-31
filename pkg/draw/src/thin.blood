@@ -146,13 +146,17 @@ priv fn Threader.add_points(mut t: Threader, arm: Arm, n: u64, mut all: Edges) -
     }
 }
 
+/// Where a straight piece begins or ends: the next 1/64 px above and to the left.
+priv fn end_of_piece(p: Spot) -> Spot { Spot { x: (p.x * 64.0).floor() / 64.0, y: (p.y * 64.0).floor() / 64.0 } }
+
 /// Counts a straight piece, and keeps it if it can be seen.
-priv fn Threader.add(mut t: Threader, a: Spot, b: Spot, mut all: Edges) -> () fails { Error } {
+priv fn Threader.add(mut t: Threader, first: Spot, last: Spot, mut all: Edges) -> () fails { Error } {
+    let (a, b) = (end_of_piece(first), end_of_piece(last))
     if a == b { return }
     all.pieces += 1
     if all.pieces > MAX_PIECES { fail Error.TooManyEdges { command: t.command } }
     let way = less(b, a)
-    let steep = way.y.abs() > way.x.abs()
+    let steep = way.y.abs() >= way.x.abs()
     // Places along the longer way first, and then across it.
     let (p, q) = if steep { (Spot { x: a.y, y: a.x }, Spot { x: b.y, y: b.x }) } else { (a, b) }
     if p.x > q.x { std.mem.swap(mut p, mut q) }
