@@ -1,0 +1,6 @@
+Package {
+    name: "bvideo.clip"
+    deps: []
+    caps: []
+    test_caps: [.Clock, .Fs]
+}

@@ -1,0 +1,172 @@
+/// Damaged files at random, from a seed. Whatever a file says, the reader must answer with an `Error` or with an index
+/// that fits the file, soon and in little memory. `blood test pkg/clip -k "damaged at random" --seeds N` tries more.
+namespace bvideo.clip
+
+priv const FILES: u64 = 200
+/// Far more than these files of a few KB need, and far less than somebody would notice in a render.
+priv const MOST_TIME: u64 = 1_000_000_000
+priv const MOST_MEMORY: u64 = 256 * 1024
+
+priv fn next_random(mut state: u64) -> u64 {
+    state = state ^ (state << 13)
+    state = state ^ (state >> 7)
+    state = state ^ (state << 17)
+    state
+}
+
+/// Boxes that hold only boxes, and those that our reader opens.
+priv fn holds_boxes(name: u32) -> bool {
+    for n in ["moov", "trak", "mdia", "minf", "stbl", "edts", "dinf"] { if name == code(n) { return true } }
+    false
+}
+
+/// Where each box starts, from the outside to the inside, and the boxes around it.
+priv struct Found { at: u64, size: u64, around: Vec<u64> }
+
+priv fn boxes_of(b: [u8]) -> Vec<Found> {
+    let found: Vec<Found> = []
+    let at: u64 = 0
+    while at + 8 <= b.len() {
+        let size = be(b, at, 4)
+        found.push(Found { at, size, around: [] })
+        at += size
+    }
+    let i: u64 = 0
+    while i < found.len() {
+        let (start, size) = (found[i].at, found[i].size)
+        if holds_boxes(be32(b, start + 4)) {
+            let around = found[i].around.clone()
+            around.push(start)
+            let inner = start + 8
+            while inner + 8 <= start + size {
+                let n = be(b, inner, 4)
+                found.push(Found { at: inner, size: n, around: around.clone() })
+                inner += n
+            }
+        }
+        i += 1
+    }
+    found
+}
+
+priv fn put32(mut b: Vec<u8>, at: u64, v: u64) {
+    for i in 0..4u64 { if at + i < b.len() { b[at + i] = (v >> (24 - i * 8) & 255).to_u8() } }
+}
+
+/// A number that hurts: at the end of a range, or one beside the right one.
+priv fn hurtful(mut state: u64, now: u64, len: u64) -> u64 {
+    match next_random(mut state) % 12 {
+        0 => 0,
+        1 => 1,
+        2 => 0xffff_ffff,
+        3 => 0x7fff_ffff,
+        4 => 0x8000_0000,
+        5 => now + 1 & 0xffff_ffff,
+        6 => if now == 0 { 0xffff_ffff } else { now - 1 },
+        7 => len,
+        8 => len + 1,
+        9 => MAX_PICTURES,
+        10 => now * 2 & 0xffff_ffff,
+        _ => next_random(mut state) & 0xffff_ffff,
+    }
+}
+
+/// Puts a copy of one box into another, and makes the boxes around it larger, so that a reader gets there.
+priv fn put_inside(b: [u8], from: Found, into: Found) -> Vec<u8> {
+    let copy = b[from.at..from.at + from.size].to_vec()
+    let at = into.at + 8
+    let out = b[0..at].to_vec()
+    out.append_cloned(copy)
+    out.append_cloned(b[at..b.len()].to_vec())
+    put32(mut out, into.at, into.size + from.size)
+    for a in into.around { put32(mut out, a, be(b, a, 4) + from.size) }
+    out
+}
+
+priv fn damage(whole: Vec<u8>, boxes: Vec<Found>, mut state: u64) -> Vec<u8> {
+    let b = whole.clone()
+    // The copy comes first, because the places in `boxes` are those of the whole file.
+    let kind = next_random(mut state) % 8
+    if kind == 0 {
+        let from = next_random(mut state) % boxes.len()
+        let into = next_random(mut state) % boxes.len()
+        return put_inside(b, boxes[from], boxes[into])
+    }
+    for _ in 0..1 + next_random(mut state) % 4 {
+        let box = boxes[next_random(mut state) % boxes.len()]
+        match next_random(mut state) % 5 {
+            // The size of a box.
+            0 => put32(mut b, box.at, hurtful(mut state, box.size, b.len())),
+            // A count or another number near the start of a box, or an entry of its table.
+            1 | 2 => {
+                let words = if box.size / 4 > 2 { box.size / 4 - 2 } else { 1 }
+                let near = if words > 6 && next_random(mut state) % 2 == 0 { 6 } else { words }
+                let at = box.at + 8 + next_random(mut state) % near * 4
+                if at + 4 <= b.len() { put32(mut b, at, hurtful(mut state, be(b, at, 4), b.len())) }
+            },
+            // A box with the name of another.
+            3 => {
+                let other = boxes[next_random(mut state) % boxes.len()].at
+                put32(mut b, box.at + 4, be(whole, other + 4, 4))
+            },
+            _ => {
+                let at = box.at + next_random(mut state) % box.size
+                b[at] = next_random(mut state).to_u8()
+            },
+        }
+    }
+    if kind == 1 { b[0..next_random(mut state) % b.len()].to_vec() } else { b }
+}
+
+/// What must be true of every index that the reader gives.
+priv fn fits(info: Info, len: u64) -> bool {
+    if info.samples.is_empty() || info.pictures.is_empty() || info.samples.len() > MAX_PICTURES || info.timescale == 0 { return false }
+    if info.width == 0 || info.height == 0 || info.width.to_u64() * info.height.to_u64() > MAX_PIXELS { return false }
+    if !info.samples[0].is_key { return false }
+    for s in info.samples { if s.offset + s.size.to_u64() > len { return false } }
+    for i in 0..info.pictures.len() {
+        if info.pictures[i].sample.to_u64() >= info.samples.len() { return false }
+        if i > 0 && info.pictures[i - 1].start >= info.pictures[i].start { return false }
+    }
+    true
+}
+
+/// The most memory that this process ever had, in KiB. 0 on a system that does not tell: only Linux has this file.
+priv fn most_memory() -> u64 needs { std.sys.Fs } fails { std.Malformed, std.sys.IoError } {
+    if !std.sys.Fs.exists("/proc/self/status")? { return 0 }
+    let text = std.sys.Fs.read_text("/proc/self/status")?
+    for line in text.lines() {
+        if line.starts_with("VmHWM:") {
+            let v: u64 = 0
+            for c in std.bytes.of_str(line) { if c >= 48 && c <= 57 { v = v * 10 + (c - 48).to_u64() } }
+            return v
+        }
+    }
+    0
+}
+
+test "files damaged at random get an answer" (seed: u64) {
+    provide { std.sys.Host } {
+        let state = 0x9E37_79B9_7F4A_7C15 ^ (seed + 1)
+        let wholes: Vec<Vec<u8>> = []
+        let boxes: Vec<Vec<Found>> = []
+        for name in ["plain.mp4", "sound.mp4", "cut.mp4", "late.mp4", "shape.mp4", "varying.mp4", "tagged.mp4", "fragments.mp4"] {
+            let whole = file(name)?
+            boxes.push(boxes_of(whole))
+            wholes.push(whole)
+        }
+        let refused: u64 = 0
+        for _ in 0..FILES {
+            let k = next_random(mut state) % wholes.len()
+            let bad = damage(wholes[k], boxes[k], mut state)
+            let start = std.sys.Clock.now()
+            match try read_mp4(bad) {
+                .Ok(info) => assert fits(info, bad.len()),
+                .Err(_) => refused += 1,
+            }
+            assert std.sys.Clock.now() - start < MOST_TIME
+        }
+        assert refused > FILES / 4
+        assert most_memory()? < MOST_MEMORY
+    }
+}
