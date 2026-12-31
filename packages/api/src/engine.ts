@@ -10,6 +10,7 @@ import { callPageListeners, hasPageListeners } from "./page-events.ts";
 import { commitCount, finishReactWork, isChanging, Mount } from "./reconciler.ts";
 import { countsByItself, couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE, writeCount } from "./tree.ts";
 import { measureWith } from "./sizes.ts";
+import { forgetObservers, isTelling, resizeStep } from "./resize-observer.ts";
 import { isSameSnapshot } from "./snapshot.ts";
 import { inputProps, tellLoaded } from "./host.ts";
 import { listKey } from "./text.ts";
@@ -201,6 +202,7 @@ function forget() {
   resetHolds();
   dropTimers();
   videoTime?.endWait();
+  forgetObservers();
   try {
     undoChanges();
   } catch (error) {
@@ -378,6 +380,11 @@ function poll(): Result {
     runs(() => (isBetween ? videoTime!.before() : videoTime!.at()));
     return waiting([], []);
   }
+  if (order !== null && isTelling() && thrown === null) {
+    const { frame } = order;
+    runs(() => resizeStep(frame));
+    return waiting([], []);
+  }
   const before = commitCount();
   settles &&= finishReactWork();
   collect();
@@ -409,6 +416,11 @@ function poll(): Result {
   // Whatever React has just done may have started a promise.
   if (commitCount() !== before) return waiting(on, fonts);
   if (on.length > 0) frameStillWaits();
+  // What the frame waits for may be the call of an observer. With a font or a component on its way, there is no layout to look at yet.
+  if (order !== null && on.length > 0 && fonts.length === 0 && !isLoading) {
+    const { frame } = order;
+    if (runs(() => resizeStep(frame))) return waiting(on, []);
+  }
   try {
     const goesOn = () => {
       if (videoTime !== null) return on.length > 0 && (fonts.length > 0 || videoTime.early());
@@ -452,6 +464,8 @@ function poll(): Result {
     if (frame >= MOST_FRAMES_IN_ORDER) return fail(problem("tooLate", named, `frame ${frame} would need all frames before it, because the time follows the video, and that works only for the first ${MOST_FRAMES_IN_ORDER}`, "Make the video shorter. If the project does not use the time, render it without this."));
     videoTime!.endWait();
     if (runs(() => videoTime!.at())) return waiting([], pendingFonts());
+    const now = order.frame;
+    if (runs(() => resizeStep(now))) return waiting([], pendingFonts());
     if (order.frame < frame && !(Number.isFinite(fps) && fps > 0)) {
       // Nothing of the project runs in it, and there is no time to go through. It shows only what is wrong with it.
       order.frame = frame;
