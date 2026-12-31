@@ -1,0 +1,312 @@
+/// These tests ask a small server on this computer, never the web.
+namespace bvideo.net
+
+priv fn ok(extra: str, body: str) -> str { "HTTP/1.1 200 OK\r\n$extra\r\n\r\n$body" }
+
+/// The answer for one path. `times` says how often this path was asked before.
+priv fn answer_for(path: str, port: u16, times: u64) -> str {
+    match path {
+        "/ok" => ok("X-One: a\r\nSet-Cookie: secret=1\r\nx-one:  b ", "hello"),
+        "/early" => "HTTP/1.1 100 Continue\r\nX-Early: 1\r\n\r\n${ok("X-Late: 2", "late")}",
+        "/empty" => ok("Content-Length: 0", ""),
+        "/missing" => "HTTP/1.1 404 Not Found\r\nX-A: b\r\n\r\ngone",
+        "/redirect" => "HTTP/1.1 302 Found\r\nLocation: ../ok?key=1\r\n\r\nmoved",
+        "/away" => "HTTP/1.1 307 Temporary\r\nLocation: http://localhost:$port/ok\r\n\r\n",
+        "/loop" => "HTTP/1.1 301 Moved\r\nLocation: /loop\r\n\r\n",
+        "/file" => "HTTP/1.1 302 Found\r\nLocation: file:///etc/passwd\r\n\r\n",
+        "/private" => "HTTP/1.1 302 Found\r\nLocation: https://127.0.0.1:$port/ok\r\n\r\n",
+        "/plain" => "HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:1/ok\r\n\r\n",
+        "/304" => "HTTP/1.1 304 Not Modified\r\nLocation: /ok\r\n\r\n",
+        "/big" => ok("X: y", "0123456789".repeat(20)),
+        "/closed" => "",
+        "/once" => if times == 0 { "" } else { ok("X: y", "again") },
+        "/busy" => if times < 2 { "HTTP/1.1 503 Busy\r\n\r\nwait" } else { ok("X: y", "third") },
+        "/cut" => ok("Content-Length: 100", "short"),
+        "/wrong" => "no HTTP at all\r\n\r\n",
+        "/headers" => ok("X: ${"y".repeat(1000)}\r\n".repeat(300).trim_end(), ""),
+        _ => ok("X: y", path),
+    }
+}
+
+/// Answers until somebody asks for "/stop", and returns the head of every other request.
+priv fn serve(listener: std.os.Fd, port: u16) -> Vec<str> needs { std.sys.Net } {
+    let heads: Vec<str> = []
+    loop {
+        let client = std.sys.Net.accept(listener) catch { std.sys.IoError { .. } => return heads }
+        defer std.sys.Net.close_quiet(move client)
+        let got = std.bytes.Bytes.new()
+        while !std.text.from_utf8_lossy(got.view_of()).contains("\r\n\r\n") {
+            let n = std.sys.Net.recv_upto(client, mut got, 65536) catch { std.sys.IoError { .. } => 0 }
+            if n == 0 { break }
+        }
+        let head = std.text.from_utf8_lossy(got.view_of())
+        let words = head.split(" ")
+        if words.len() < 2 { continue }
+        let target = words[1].clone()
+        if target == "/stop" { return heads }
+        let path = target[0..position(target, '?') ?? target.len()].clone()
+        let times = 0u64
+        for h in heads { if h.starts_with("GET $target ") { times += 1 } }
+        heads.push(head)
+        if path == "/slow" { continue }
+        std.sys.Net.send(client, answer_for(path, port, times)) catch { std.sys.IoError { .. } => continue }
+    }
+}
+
+priv fn end_server(port: u16) needs { std.sys.Net } {
+    let fd = std.sys.Net.connect(std.sys.SocketAddr.localhost(port), .None) catch { std.sys.IoError { .. } => return }
+    defer std.sys.Net.close_quiet(move fd)
+    std.sys.Net.send(fd, "GET /stop HTTP/1.1\r\n\r\n") catch { std.sys.IoError { .. } => return }
+}
+
+/// Runs `body` with a server and a loader that may ask it. Returns what the server was sent.
+@inline
+priv fn with_server(move config: Config, body: (mut Loader, u16) -> () from { body }) -> Vec<str> needs { Curl, std.sys.Net, std.tasks.Tasks } fails { std.sys.IoError } {
+    let listener = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {})?
+    defer std.sys.Net.close_quiet(move listener)
+    let port = std.sys.Net.local_port(listener)?
+    if config.allow_hosts.is_empty() { config.allow_hosts = ["127.0.0.1:$port", "LOCALHOST:$port"] }
+    scope {
+        let serving = fork { serve(listener, port) }
+        let loader = Loader.new(move config)
+        body(mut loader, port)
+        loader.close()
+        end_server(port)
+        std.tasks.Task.join_ok(move serving)
+    }
+}
+
+priv fn go_on() -> bool { false }
+
+/// Short: "200 hello", or the reason and how often it was tried.
+priv fn brief(loader: Loader, place: u64) -> str {
+    match loader.get(place) {
+        .Loaded(a) => "${a.status} ${std.text.from_utf8_lossy(a.body)}",
+        .Failed(f) => "${"${f.reason}".replace("Reason.", "")} ${f.tries}",
+    }
+}
+
+priv fn with_header(url: str, name: str, value: str) -> Request { Request { url: url.clone(), headers: [Header { name: name.clone(), value: value.clone() }] } }
+
+priv fn message(loader: Loader, place: u64) -> str {
+    match loader.get(place) { .Loaded(a) => "status ${a.status}", .Failed(f) => f.message.clone() }
+}
+
+priv fn asked(port: u16, paths: [str]) -> Vec<Request> { [Request { url: "http://127.0.0.1:$port$p" } for p in paths] }
+
+test "an answer has its status, headers, bytes and hash, and every request comes once" {
+    provide { Curl, std.sys.Net.Live, std.tasks.PoolTasks } {
+        let heads = with_server(Config {}, { mut loader, port =>
+            let places = loader.load(asked(port, ["/ok", "/missing", "/ok", "/early", "/empty"]), go_on)
+            assert places == [0, 1, 0, 2, 3]
+            assert [brief(loader, p) for p in places] == ["200 hello", "404 gone", "200 hello", "200 late", "200 "]
+            match loader.get(0) {
+                .Loaded(a) => {
+                    assert a.headers == [Header { name: "x-one", value: "a" }, Header { name: "x-one", value: "b" }]
+                    assert a.header("x-one") == .Some("a")
+                    assert a.header("set-cookie").is_none()
+                    assert a.url == "http://127.0.0.1:$port/ok"
+                    assert a.status_text == "OK" && !a.redirected
+                    assert a.sha256 == "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+                }
+                .Failed(_) => assert false
+            }
+            match loader.get(2) { .Loaded(a) => assert a.status_text == "OK" && a.header("x-early").is_none() && a.header("x-late") == .Some("2"), .Failed(_) => assert false }
+            match loader.get(1) { .Loaded(a) => assert a.status_text == "Not Found", .Failed(_) => assert false }
+            assert loader.load(asked(port, ["/missing", "/new"]), go_on) == [1, 4]
+            let s = loader.summary()
+            assert s.requests == 5
+            assert s.bytes == 5 + 4 + 4 + 4
+            assert s.hosts == ["127.0.0.1"]
+        })?
+        assert heads.len() == 5
+        assert heads[0].contains("User-Agent: blood-video\r\n")
+    }
+}
+
+test "headers are sent, and other headers are another request" {
+    provide { Curl, std.sys.Net.Live, std.tasks.PoolTasks } {
+        let heads = with_server(Config {}, { mut loader, port =>
+            let r = Request { url: "http://127.0.0.1:$port/ok", headers: [Header { name: "Authorization", value: "Bearer key" }, Header { name: "X-Empty", value: "" }] }
+            let turned = Request { headers: [Header { name: "x-empty", value: "" }, Header { name: "authorization", value: "Bearer key" }], ..r.clone() }
+            assert loader.load([r.clone(), turned, Request { headers: [], ..r }], go_on) == [0, 0, 1]
+        })?
+        assert heads.len() == 2
+        let with_key = [h.clone() for h in heads if h.contains("Authorization: Bearer key\r\n")]
+        assert with_key.len() == 1
+        assert with_key[0].contains("X-Empty:\r\n")
+    }
+}
+
+test "a redirect is followed, and a key does not go to another place" {
+    provide { Curl, std.sys.Net.Live, std.tasks.PoolTasks } {
+        let keys: Vec<Header> = [Header { name: "Authorization", value: "a" }, Header { name: "Cookie", value: "b" }, Header { name: "X-Other", value: "c" }]
+        let heads = with_server(Config {}, { mut loader, port =>
+            let all: Vec<Request> = [Request { url: "http://127.0.0.1:$port$p", headers: keys.clone() } for p in ["/redirect", "/away"]]
+            for p in loader.load(all, go_on) { assert brief(loader, p) == "200 hello" }
+            match loader.get(0) { .Loaded(a) => assert a.redirected && a.url == "http://127.0.0.1:$port/ok?key=1", .Failed(_) => assert false }
+            match loader.get(1) { .Loaded(a) => assert a.url == "http://localhost:$port/ok", .Failed(_) => assert false }
+            assert loader.summary().hosts == ["127.0.0.1", "localhost"]
+            assert loader.summary().requests == 4
+        })?
+        for h in heads {
+            let is_away = h.contains("Host: localhost")
+            assert h.contains("Authorization: a") == !is_away
+            assert h.contains("Cookie: b") == !is_away
+            assert h.contains("X-Other: c")
+        }
+        assert heads.len() == 4
+    }
+}
+
+test "a redirect that cannot be followed is an error" {
+    provide { Curl, std.sys.Net.Live, std.tasks.PoolTasks } {
+        let heads = with_server(Config {}, { mut loader, port =>
+            let places = loader.load(asked(port, ["/loop", "/file", "/plain", "/304"]), go_on)
+            assert [brief(loader, p) for p in places] == ["TooManyRedirects 1", "BadAddress 1", "NotSecure 1", "304 "]
+            assert message(loader, 1) == "127.0.0.1 leads to an address that cannot be loaded: only https:// addresses can be loaded"
+            assert message(loader, 2).contains("--allow-host 127.0.0.1:1")
+        })?
+        assert heads.len() == 11 + 3
+    }
+}
+
+test "the own computer and http:// need the user's word" {
+    provide { Curl, std.sys.Net.Live, std.tasks.PoolTasks } {
+        // An allowed host may still not lead to another port.
+        let heads = with_server(Config { allow_hosts: ["127.0.0.2"] }, { mut loader, port =>
+            let all: Vec<Request> = [Request { url: url.clone() } for url in ["http://127.0.0.1:$port/ok", "https://127.0.0.1:$port/ok", "https://localhost:$port/ok", "https://127.1:$port/ok", "https://[::1]:$port/ok", "https://[::ffff:127.0.0.1]:$port/ok"]]
+            let got = [brief(loader, p) for p in loader.load(all, go_on)]
+            assert got[0..5] == ["NotSecure 0", "PrivateNetwork 1", "PrivateNetwork 1", "PrivateNetwork 1", "PrivateNetwork 1"]
+            assert got[5].starts_with("PrivateNetwork") || got[5].starts_with("NoConnection")
+            assert message(loader, 1) == "127.0.0.1 is in a private network. If you trust the project, allow it with --allow-host 127.0.0.1:$port"
+        })?
+        assert heads.is_empty()
+    }
+}
+
+test "an address is loaded once, however it is written" {
+    provide { Curl, std.sys.Net.Live, std.tasks.PoolTasks } {
+        let heads = with_server(Config {}, { mut loader, port =>
+            let all: Vec<Request> = [Request { url: url.clone() } for url in ["http://localhost:$port/a?b", "http://localhost:$port/a?b#one", "HTTP://LocalHost:$port/x/../a?b#two", "http://localhost:$port/A?b", "http://localhost:$port/a?B", "http://localhost:$port/a"]]
+            assert loader.load(all, go_on) == [0, 0, 0, 1, 2, 3]
+        })?
+        assert heads.len() == 4
+    }
+}
+
+test "a computer without trusted certificates is told so" {
+    provide { Curl, std.sys.Net.Live, std.tasks.PoolTasks } {
+        let heads = with_server(Config { ca_file: "/nowhere/certificates" }, { mut loader, port =>
+            let place = loader.load([Request { url: "https://127.0.0.1:$port/ok" }], go_on)[0]
+            assert brief(loader, place) == "Certificate 1"
+            assert message(loader, place).contains("ca-certificates")
+        })?
+        // libcurl 8.5.0 greets the server before it looks for the certificates, but no request follows.
+        assert !heads.any({ h => h.contains("GET") })
+    }
+}
+
+test "limits hold for one file and for all of them" {
+    provide { Curl, std.sys.Net.Live, std.tasks.PoolTasks } {
+        let _ = with_server(Config { most_bytes: 420, most_addresses: 5 }, { mut loader, port =>
+            let url = "http://127.0.0.1:$port/big"
+            assert brief(loader, loader.load([Request { url: url.clone(), most_bytes: 199 }], go_on)[0]) == "TooLarge 1"
+            assert message(loader, 0) == "the file is larger than 199 bytes"
+            for name in ["?1", "?2", "?3"] { let _ = loader.load([Request { url: "$url$name", most_bytes: 200 }], go_on) }
+            assert brief(loader, 2).starts_with("200 0123456789")
+            assert brief(loader, 3) == "FilmTooLarge 1"
+            assert loader.load(asked(port, ["/headers", "/a", "/b", "/a", "/headers"]), go_on) == [4, 5, 5, 5, 4]
+            assert brief(loader, 4) == "BadAnswer 3"
+            assert brief(loader, 5) == "TooManyAddresses 0"
+        })?
+    }
+}
+
+test "what can pass is tried three times, and a page hears only the last answer" {
+    provide { Curl, std.sys.Net.Live, std.tasks.PoolTasks } {
+        let heads = with_server(Config { answer_ms: 400 }, { mut loader, port =>
+            let all = asked(port, ["/closed", "/once", "/busy", "/cut", "/wrong", "/slow"])
+            all[2].tries_again = true
+            all.push(Request { url: "http://127.0.0.1:$port/busy?plain" })
+            all.push(Request { url: "http://127.0.0.1:$port/missing", tries_again: true })
+            let got = [brief(loader, p) for p in loader.load(all, go_on)]
+            assert got[0] == "Other 3"
+            assert got[1..4] == ["200 again", "200 third", "Other 3"]
+            assert got[4].ends_with(" 3")
+            assert got[5] == "200 /slow" || got[5] == "Other 3"
+            assert got[6..8] == ["503 wait", "404 gone"]
+        })?
+        for (path, times) in [("/closed", 3u64), ("/once", 2), ("/busy", 3), ("/busy?plain", 1), ("/missing", 3)] {
+            let n = 0u64
+            for h in heads { if h.starts_with("GET $path ") { n += 1 } }
+            assert n == times
+        }
+    }
+}
+
+test "a server that never answers ends in time, and a stop ends everything at once" {
+    provide { Curl, std.sys.Net.Live, std.sys.Clock.Live } {
+        // It accepts connections in the kernel, but nobody ever reads them.
+        let listener = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {})?
+        defer std.sys.Net.close_quiet(move listener)
+        let port = std.sys.Net.local_port(listener)?
+        let loader = Loader.new(Config { allow_hosts: ["127.0.0.1:$port"], answer_ms: 100 })
+        defer loader.close()
+        assert brief(loader, loader.load(asked(port, ["/a"]), go_on)[0]) == "Timeout 3"
+        loader.config.answer_ms = 30000
+        let before = std.sys.Clock.now()
+        let places = loader.load(asked(port, ["/1", "/2", "/3", "/4", "/5", "/6", "/7", "/8"]), { => std.sys.Clock.now() - before > 200_000_000 })
+        assert std.sys.Clock.now() - before < 5_000_000_000
+        for p in places { assert brief(loader, p).starts_with("Stopped") }
+        // Something that is never sent.
+        assert brief(loader, loader.load(asked(port, ["/9"]), { => true })[0]) == "Stopped 0"
+    }
+}
+
+test "a server that closes a connection does not end the program" {
+    provide { Curl, std.sys.Net.Live, std.tasks.PoolTasks } {
+        let heads = with_server(Config {}, { mut loader, port =>
+            // "/empty" says how long it is, so its connection is kept. But the server has closed it when the next request comes.
+            for p in loader.load(asked(port, ["/empty?1"]), go_on) { assert brief(loader, p) == "200 " }
+            for p in loader.load(asked(port, ["/empty?2"]), go_on) { assert brief(loader, p) == "200 " }
+            for p in loader.load(asked(port, ["/empty?3", "/closed", "/empty?4"]), go_on) { assert brief(loader, p) == "200 " || brief(loader, p) == "Other 3" }
+            for p in loader.load(asked(port, ["/empty?5"]), go_on) { assert brief(loader, p) == "200 " }
+        })?
+        assert heads.len() >= 5 + 3
+    }
+}
+
+test "nothing is sent for a request that is not valid, or without the network" {
+    provide { Curl } {
+        let loader = Loader.new(Config {})
+        defer loader.close()
+        let url = "https://example.com/"
+        let all: Vec<Request> = [Request { url: "a.png" }, with_header(url, "", "a"), with_header(url, "a b", "c"), with_header(url, "a", "b\r\nc: d"), with_header(url, "a", "b\u{0}"), with_header(url, "Host", "other"), with_header(url, "content-length", "1")]
+        let got = [brief(loader, p) for p in loader.load(all, go_on)]
+        assert got == ["BadAddress 0", "BadHeader 0", "BadHeader 0", "BadHeader 0", "BadHeader 0", "BadHeader 0", "BadHeader 0"]
+        assert loader.handle == 0
+        let off = Loader.new(Config { is_off: true, allow_hosts: ["example.com"] })
+        defer off.close()
+        assert brief(off, off.load([Request { url }], go_on)[0]) == "Off 0"
+        assert off.summary().requests == 0
+    }
+}
+
+test "no message has what follows a question mark or a header" {
+    provide { Curl, std.sys.Net.Live, std.tasks.PoolTasks } {
+        let _ = with_server(Config { answer_ms: 100 }, { mut loader, port =>
+            let all = [with_header("http://127.0.0.1:$port$p?k=SECRET", "Authorization", "SECRET") for p in ["/loop", "/file", "/plain", "/wrong"]]
+            all.push(Request { url: "http://example.com/?k=SECRET" })
+            all.push(Request { url: "https://x:SECRET@example.com/" })
+            all.push(Request { url: "https://example.com/", headers: [Header { name: "a", value: "SECRET\n" }] })
+            for p in loader.load(all, go_on) { assert !message(loader, p).contains("SECRET") }
+        })?
+    }
+}
+
+test "a host that can be allowed has no scheme and no path" {
+    for text in ["localhost:3000", "LOCALHOST", "192.168.0.7:80", "[::1]:3000", "[::1]", "files.example.com:"] { assert allow_host_problem(text).is_none() }
+    for text in ["", ":80", "http://localhost:3000", "localhost:3000/a", "localhost:0", "localhost:65536", "localhost:x", "::1", "a b", "*"] { assert allow_host_problem(text).is_some() }
+    assert !(allow_host_problem("http://me:SECRET@localhost:3000") ?? "SECRET").contains("SECRET")
+}

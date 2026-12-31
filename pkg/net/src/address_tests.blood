@@ -1,0 +1,104 @@
+namespace bvideo.net
+
+priv fn text_of(address: str) -> str { match parse_address(address) { .Ok(a) => address_text(a), .Err(why) => why } }
+
+test "an address is written in one form" {
+    assert text_of("https://Example.COM") == "https://example.com/"
+    assert text_of(" HTTPS://example.com:443/a b?q=\u{e9} '#part\n") == "https://example.com/a%20b?q=%C3%A9%20%27"
+    assert text_of("http://example.com:80") == "http://example.com/"
+    assert text_of("http://localhost:3000/a%20b/{x}") == "http://localhost:3000/a%20b/%7Bx%7D"
+    assert text_of("https://example.com/a/./b/../c/..?x=/../y") == "https://example.com/a/?x=/../y"
+    assert text_of("https://example.com/../../a/%2E%2e/b") == "https://example.com/b"
+    assert text_of("https:\\\\example.com\\a?b\\c") == "https://example.com/a?b\\c"
+    assert text_of("https://example.com?q") == "https://example.com/?q"
+    assert text_of("https://[2606:4700::1]:8443/x") == "https://[2606:4700::1]:8443/x"
+}
+
+test "an address that cannot be loaded says why" {
+    for address in ["", "a.png", "/a.png", "//example.com/a.png"] { assert text_of(address) == "the address has no https:// at its start" }
+    for address in ["file:///etc/passwd", "ftp://example.com/", "data:,a", "blob:https://example.com/1"] { assert text_of(address) == "only https:// addresses can be loaded" }
+    assert text_of("https:example.com") == "the address has no // after its scheme"
+    for address in ["https://user@example.com/", "https://user:pw@example.com/", "https://example.com@127.0.0.1/"] { assert text_of(address).contains("user name") }
+    for address in ["https://", "https:///a", "https://b\u{fc}cher.example/", "https://a b/", "https://a%2eb/", "https://example.com:0/", "https://example.com:65536/", "https://example.com:8x/", "https://[::1", "https://[]/", "https://[::1]a/", "https://a\u{0}b/"] {
+        assert text_of(address).starts_with("the host is not valid")
+    }
+}
+
+test "people do not see what follows a question mark" {
+    assert shown_address("https://example.com:8443/a?key=secret") == "https://example.com:8443/a?…"
+    assert shown_address("https://example.com/a") == "https://example.com/a"
+    assert shown_address("wrong?key=secret") == "wrong?…"
+    assert shown_address("https://bad host/a#access_token=secret") == "https://bad host/a#…"
+}
+
+test "people never see a password, a control character or a very long address" {
+    // Each of these is refused, so nothing took it apart.
+    let cases = [
+        ("https://user:secret@example.com/a", "https://…example.com/a"), ("HTTP://user:secret@example.com/a?b", "HTTP://…example.com/a?…"),
+        ("https://user:sec/ret@example.com", "https://…example.com"), ("https://user:secret@x@example.com", "https://…example.com"),
+        ("https://user:sec?ret@example.com/a", "https://…"), ("https://user:sec#ret@example.com/a", "https://…"),
+        ("user:secret@example.com/a", "…example.com/a"), ("https://bad host/a?mail=secret@secret.org", "https://…"),
+        ("ftp://user:secret@example.com", "…example.com"), ("a\u{1b}[2J\nb\u{7f}\u{9b}\u{202e}c", "a\u{fffd}[2J\u{fffd}b\u{fffd}\u{fffd}\u{fffd}c"), ("", ""),
+    ]
+    for (text, shown) in cases {
+        assert parse_address(text) is .Err(_)
+        assert shown_address(text) == shown
+    }
+    let long = shown_address("data:image/png;base64,${"ä".repeat(5000)}")
+    assert long.starts_with("data:image/png;base64,ä") && long.ends_with("ä…") && long.len() < 210
+    assert shown_address("https://example.com/${"a".repeat(5000)}").len() < 210
+}
+
+/// RFC 3986, 5.4, without the examples that have a ";", another scheme or no scheme of the web.
+test "a redirect leads where RFC 3986 says" {
+    let base = match parse_address("http://a/b/c/d;p?q") { .Ok(a) => a, .Err(_) => { assert false; return } }
+    let cases = [
+        ("g", "http://a/b/c/g"), ("./g", "http://a/b/c/g"), ("g/", "http://a/b/c/g/"), ("/g", "http://a/g"), ("//g", "http://g/"),
+        ("?y", "http://a/b/c/d;p?y"), ("g?y", "http://a/b/c/g?y"), ("#s", "http://a/b/c/d;p?q"), ("g#s", "http://a/b/c/g"), ("", "http://a/b/c/d;p?q"),
+        (".", "http://a/b/c/"), ("./", "http://a/b/c/"), ("..", "http://a/b/"), ("../g", "http://a/b/g"), ("../..", "http://a/"), ("../../g", "http://a/g"),
+        ("../../../g", "http://a/g"), ("/../g", "http://a/g"), ("g.", "http://a/b/c/g."), ("..g", "http://a/b/c/..g"), ("./g/.", "http://a/b/c/g/"),
+        ("g/../h", "http://a/b/c/h"), ("g?y/../x", "http://a/b/c/g?y/../x"), ("https://other.example/x?a:b", "https://other.example/x?a:b"),
+        ("x?next=https://b/", "http://a/b/c/x?next=https://b/"),
+    ]
+    for (location, expected) in cases {
+        let got = match follow(base, location) { .Ok(a) => address_text(a), .Err(why) => why }
+        assert got == expected
+    }
+    assert follow(base, "file:///etc/passwd").is_err()
+}
+
+/// The bytes C3 A9 are "é", and Latin-1 makes two letters of them.
+test "a redirect with bytes that are not ASCII keeps these bytes" {
+    let base = match parse_address("https://a.example/b/c") { .Ok(a) => a, .Err(_) => { assert false; return } }
+    for (location, expected) in [
+        ("/\u{c3}\u{a9}", "https://a.example/%C3%A9"), ("\u{e9}?\u{c3}\u{a9}", "https://a.example/b/%E9?%C3%A9"),
+        ("https://b.example/\u{c3}\u{a9}/%C3%A9", "https://b.example/%C3%A9/%C3%A9"), ("/\u{85}\u{a0}", "https://a.example/%85%A0"),
+    ] {
+        let got = match follow(base, location) { .Ok(a) => address_text(a), .Err(why) => why }
+        assert got == expected
+    }
+    assert follow(base, "https://\u{c3}\u{a9}.example/").is_err()
+    // "à" ends with the byte A0, which is a space in Latin-1.
+    let headers = parse_headers(["HTTP/1.1 302 Found", "Location: /\u{c3}\u{a0}\r"])
+    match follow(base, headers[0].value) { .Ok(a) => assert address_text(a) == "https://a.example/%C3%A0", .Err(_) => assert false }
+}
+
+test "a very long path with dots takes time by its length" {
+    let n = 60000u64
+    let base = match parse_address("https://a.example/") { .Ok(a) => a, .Err(_) => { assert false; return } }
+    match follow(base, "/${"a/".repeat(n)}${"../".repeat(n)}b") { .Ok(a) => assert a.path == "/b", .Err(_) => assert false }
+}
+
+priv fn v4(text: str) -> bool needs { Curl } fails { std.Malformed } { Curl.is_public(std.sys.Ipv4Addr.parse(text)?.octets()) == 1 }
+priv fn v6(text: str) -> bool needs { Curl } fails { std.Malformed } { Curl.is_public(std.sys.Ipv6Addr.parse(text)?.octets()) == 1 }
+
+/// The first and last address of each block of IANA's lists, and their neighbours.
+test "only addresses of the public internet are public" {
+    provide { Curl } {
+        for text in ["1.0.0.0", "9.255.255.255", "11.0.0.0", "100.63.255.255", "100.128.0.0", "126.255.255.255", "128.0.0.0", "169.253.255.255", "169.255.0.0", "172.15.255.255", "172.32.0.0", "192.0.1.0", "192.167.255.255", "192.169.0.0", "198.17.255.255", "198.20.0.0", "223.255.255.255"] { assert v4(text)? }
+        for text in ["0.0.0.0", "0.255.255.255", "10.0.0.0", "10.255.255.255", "100.64.0.0", "100.127.255.255", "127.0.0.1", "127.255.255.255", "169.254.169.254", "172.16.0.0", "172.31.255.255", "192.0.0.0", "192.0.2.1", "192.88.99.1", "192.168.0.0", "192.168.255.255", "198.18.0.0", "198.19.255.255", "198.51.100.1", "203.0.113.1", "224.0.0.1", "255.255.255.255"] { assert !v4(text)? }
+        for text in ["2001:200::1", "2606:4700::1", "2a00:1450::1", "3ffe::1", "::ffff:8.8.8.8", "64:ff9b::808:808"] { assert v6(text)? }
+        for text in ["::", "::1", "fe80::1", "fc00::1", "fd12::1", "ff02::1", "2001::1", "2001:db8::1", "2002:7f00:1::1", "3fff::1", "::ffff:127.0.0.1", "::ffff:192.168.1.1", "64:ff9b::7f00:1", "64:ff9b:1::1", "100::1", "4000::1"] { assert !v6(text)? }
+        assert Curl.is_public([8u8, 8, 8]) == 0
+    }
+}

@@ -1,0 +1,207 @@
+/// Web addresses: what a request needs of one, how it is printed, and where a redirect leads.
+namespace bvideo.net
+
+/// A web address, taken apart. `host` is in small letters, and an IPv6 address keeps its brackets. `path` begins with "/" and has the
+/// query, but not what follows a "#".
+@derive(Eq, Show)
+priv struct Address { is_secure: bool, host: str, port: u32, path: str }
+
+priv const HTTP_PORT: u32 = 80
+priv const HTTPS_PORT: u32 = 443
+/// Browsers allow much more, but servers do not.
+priv const MOST_ADDRESS_BYTES: u64 = 65536
+
+priv fn usual_port(is_secure: bool) -> u32 { if is_secure { HTTPS_PORT } else { HTTP_PORT } }
+
+priv fn address_origin(a: Address) -> str {
+    let port = if a.port == usual_port(a.is_secure) { "" } else { ":${a.port}" }
+    let scheme = if a.is_secure { "https" } else { "http" }
+    "$scheme://${a.host}$port"
+}
+
+priv fn address_text(a: Address) -> str { "${address_origin(a)}${a.path}" }
+
+priv fn position(s: str, byte: u8) -> Option<u64> { std.text.find_byte_from(s, 0, { b => b == byte }) }
+
+/// More of an address does not help anybody.
+priv const MOST_SHOWN_BYTES: u64 = 200
+
+/// Characters that move the cursor of a terminal or turn the direction of the text around.
+priv fn is_control(c: u32) -> bool {
+    c < 0x20 || c >= 0x7f && c <= 0x9f || c == 0x061c || c >= 0x200b && c <= 0x200f || c >= 0x2028 && c <= 0x202e || c >= 0x2066 && c <= 0x2069 || c == 0xfeff
+}
+
+/// Safe to print, and at most about 200 bytes long.
+priv fn printable(text: str) -> str {
+    let out = std.text.with_capacity(MOST_SHOWN_BYTES + 8)
+    for c in text.chars() {
+        if out.len() >= MOST_SHOWN_BYTES { out.push("…"); break }
+        let _ = out.push_scalar(if is_control(c) { 0xfffd } else { c })
+    }
+    out
+}
+
+/// For people. What follows a "?" can hold a key, so it is left out.
+priv fn address_shown(a: Address) -> str {
+    let path = if position(a.path, '?') is .Some(at) { "${a.path[0..at]}?…" } else { a.path.clone() }
+    printable("${address_origin(a)}$path")
+}
+
+/// The same for a text that is no address of ours, so nobody knows for sure where its parts begin. A user name and a password end with "@",
+/// and can have any other sign in them. So with an "@" after the first "?" or "#", only the scheme is left.
+priv fn text_shown(text: str) -> str {
+    let end = std.text.find_byte_from(text, 0, { b => b == '?' || b == '#' }) ?? text.len()
+    let head = text[0..end].clone()
+    let start = 0u64
+    for scheme in ["https://", "http://"] { if head.ascii_lower_str().starts_with(scheme) { start = scheme.len() } }
+    let after = Option<u64>.None
+    for i in 0..text.len() { if text.byte(i) == '@' { after = .Some(i + 1) } }
+    let cut = if end == text.len() { "" } else if text.byte(end) == '#' { "#…" } else { "?…" }
+    match after {
+        .None => printable("$head$cut"),
+        .Some(at) => if at > end { printable("${head[0..start]}…") } else { printable("${head[0..start]}…${head[at..end]}$cut") },
+    }
+}
+
+/// The URL Standard, "path percent-encode set" and "special-query percent-encode set", without the bytes that end the part.
+priv fn must_be_coded(b: u8, is_query: bool) -> bool {
+    if b <= 0x20 || b >= 0x7f || b == '"' || b == '<' || b == '>' { return true }
+    if is_query { b == '\'' } else { b == '`' || b == '{' || b == '}' || b == '^' }
+}
+
+/// The path without "." and "..", as RFC 3986, 5.2.4 and the URL Standard say.
+priv fn without_dots(path: str) -> str {
+    let kept: Vec<str> = []
+    let parts = path[1..path.len()].clone().split("/")
+    let last = parts.len() - 1
+    for i in 0..parts.len() {
+        let plain = parts[i].ascii_lower_str().replace("%2e", ".")
+        if plain == ".." { let _ = kept.pop() ?? "" } else if plain != "." { kept.push(parts[i].clone()) }
+        if i == last && (plain == "." || plain == "..") { kept.push("") }
+    }
+    "/${std.text.join(kept, "/")}"
+}
+
+priv fn coded_path(path: str) -> str {
+    let raw = if position(path, '#') is .Some(at) { path[0..at].clone() } else { path.clone() }
+    let query_at = position(raw, '?') ?? raw.len()
+    let out = std.text.with_capacity(raw.len() + 1)
+    if raw.is_empty() || raw.byte(0) != '/' && raw.byte(0) != '\\' { out.push("/") }
+    for i in 0..raw.len() {
+        let b = raw.byte(i)
+        if i == query_at { out = without_dots(out) }
+        if must_be_coded(b, i > query_at) {
+            out.push("%")
+            out.push_scalar(std.enc.hex_digit_upper((b >> 4).to_u64()).to_u32())
+            out.push_scalar(std.enc.hex_digit_upper((b & 15).to_u64()).to_u32())
+        } else if b == '\\' && i < query_at { out.push("/") } else { out.push_scalar(b.to_u32()) }
+    }
+    if query_at == raw.len() { without_dots(out) } else { out }
+}
+
+priv fn is_host(host: str) -> bool {
+    if host.is_empty() || host.len() > 255 { return false }
+    if host.starts_with("[") {
+        if !host.ends_with("]") { return false }
+        for i in 1..host.len() - 1 {
+            let b = host.byte(i)
+            if !(b >= '0' && b <= '9' || b >= 'a' && b <= 'f' || b == ':' || b == '.') { return false }
+        }
+        return host.len() > 3
+    }
+    for i in 0..host.len() {
+        let b = host.byte(i)
+        if !(b >= '0' && b <= '9' || b >= 'a' && b <= 'z' || b == '.' || b == '-' || b == '_') { return false }
+    }
+    true
+}
+
+priv fn port_of(text: str) -> Option<u32> {
+    if text.is_empty() || text.len() > 5 { return .None }
+    let port = 0u32
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        if b < '0' || b > '9' { return .None }
+        port = port * 10 + (b - '0').to_u32()
+    }
+    if port == 0 || port > 65535 { .None } else { .Some(port) }
+}
+
+/// "host" or "host:port". `usual` is the port if there is none.
+priv fn host_and_port(written: str, usual: u32) -> Option<(str, u32)> {
+    let text = written.ascii_lower_str()
+    let after = if text.starts_with("[") { (position(text, ']') ?? return .None) + 1 } else { position(text, ':') ?? text.len() }
+    let host = text[0..after].clone()
+    if !is_host(host) { return .None }
+    if after == text.len() { return .Some((host, usual)) }
+    if text.byte(after) != ':' { return .None }
+    let rest = text[after + 1..text.len()].clone()
+    if rest.is_empty() { return .Some((host, usual)) }
+    .Some((host, port_of(rest)?))
+}
+
+/// Tabs and line ends count for nothing, and neither do spaces around it (URL Standard, "basic URL parser").
+priv fn cleaned(text: str) -> str {
+    text.replace("\t", "").replace("\n", "").replace("\r", "").trim()
+}
+
+/// A whole address, or what is wrong with it.
+priv fn parse_address(written: str) -> Result<Address, str> {
+    let text = cleaned(written)
+    if text.len() > MOST_ADDRESS_BYTES { return .Err("the address is longer than $MOST_ADDRESS_BYTES bytes") }
+    let colon = position(text, ':') ?? return .Err("the address has no https:// at its start")
+    let is_secure = match text[0..colon].clone().ascii_lower_str() {
+        "https" => true,
+        "http" => false,
+        _ => return .Err("only https:// addresses can be loaded"),
+    }
+    let rest = text[colon + 1..text.len()].clone()
+    if !(rest.starts_with("//") || rest.starts_with("\\\\")) { return .Err("the address has no // after its scheme") }
+    let rest = rest[2..rest.len()].clone()
+    let end = std.text.find_byte_from(rest, 0, { b => b == '/' || b == '\\' || b == '?' || b == '#' }) ?? rest.len()
+    let place = rest[0..end].clone()
+    if position(place, '@').is_some() { return .Err("a user name or a password in an address is not supported") }
+    let .Some((host, port)) = host_and_port(place, usual_port(is_secure)) else {
+        return .Err("the host is not valid. Write other letters than a to z in its xn-- form")
+    }
+    .Ok(Address { is_secure, host, port, path: coded_path(rest[end..rest.len()].clone()) })
+}
+
+/// A header was read byte by byte as Latin-1. This gives each byte that is not ASCII back as "%C3", as an address needs it.
+priv fn coded_bytes(header: str) -> str {
+    let out = std.text.with_capacity(header.len())
+    for c in header.chars() {
+        if c < 0x80 { out.push_scalar(c) } else {
+            out.push("%")
+            out.push_scalar(std.enc.hex_digit_upper(((c >> 4) & 15).to_u64()).to_u32())
+            out.push_scalar(std.enc.hex_digit_upper((c & 15).to_u64()).to_u32())
+        }
+    }
+    out
+}
+
+/// Where a redirect from `from` leads (RFC 3986, 5.2.2). `location` is the header as [[latin]] gives it.
+priv fn follow(from: Address, location: str) -> Result<Address, str> {
+    let to = cleaned(coded_bytes(location))
+    let scheme = std.text.find_byte_from(to, 0, { b => b == ':' || b == '/' || b == '\\' || b == '?' || b == '#' })
+    if scheme is .Some(at) { if to.byte(at) == ':' { return parse_address(to) } }
+    if to.starts_with("//") || to.starts_with("\\\\") {
+        let name = if from.is_secure { "https" } else { "http" }
+        return parse_address("$name:$to")
+    }
+    let old = from.path[0..position(from.path, '?') ?? from.path.len()].clone()
+    let path = if to.is_empty() || to.starts_with("#") {
+        from.path.clone()
+    } else if to.starts_with("/") || to.starts_with("\\") {
+        to
+    } else if to.starts_with("?") {
+        "$old$to"
+    } else {
+        // A path always starts with "/".
+        let slash = 0u64
+        for i in 0..old.len() { if old.byte(i) == '/' { slash = i } }
+        let folder = old[0..slash + 1].clone()
+        "$folder$to"
+    }
+    .Ok(Address { path: coded_path(path), ..from.clone() })
+}
