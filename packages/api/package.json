@@ -23,6 +23,7 @@
     "window": { "file": "./src/window.ts", "names": ["innerWidth", "innerHeight", "devicePixelRatio", "addEventListener", "removeEventListener", "matchMedia"] },
     "provides": {
       "remotion": "./src/index.ts",
+      "@remotion/media": "./src/remotion-media.ts",
       "@remotion/transitions": "./src/transitions.ts",
       "@remotion/transitions/fade": "./src/transitions-fade.ts",
       "@remotion/transitions/none": "./src/transitions-none.ts",

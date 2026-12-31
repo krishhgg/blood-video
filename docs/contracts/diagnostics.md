@@ -150,7 +150,8 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV6021 | Stopped by the user |
 | BV6022 | The thread of a worker cannot be started |
 | BV6023 | Argument of the render command that is wrong, not known or not followed. An error if another film would come out. A warning if it is the same film. |
-| BV7001 | Sound not supported |
+| BV7001 | Sound not supported. A warning, once for the film, if the output is a folder of pictures, which has no place for sound. Else an error. |
+| BV7002 | Sound file that the project does not have |
 | BV7003 | Setting of a sound that is not supported or not valid, named in the feature. If the output is a folder of pictures, it is part of the one warning BV7001 |
 | BV7004 | Sound file that cannot be read, because it is damaged or cut off |
 | BV7005 | Sound file in a format, or with a property, that is not supported yet. The message names it |

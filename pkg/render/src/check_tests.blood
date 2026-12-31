@@ -291,7 +291,7 @@ test "a frame that was not made is not looked at, and the next one is as if noth
         for workers in [16u64, 1, 2, 4, 8] {
             let dir = std.test.TempDir.new()?
             defer dir.close_quiet()
-            write_bundle(dir.path(), std.bytes.of_str(recorded(workers)?), [("damaged.png", damaged.clone())])?
+            write_bundle(dir.path(), std.bytes.of_str(recorded(workers)?), [("a.mp3", [0]), ("damaged.png", damaged.clone())])?
             let p = open_project(dir.path())?
             defer Project.close(move p)
             let found = looked(p, video, 0, 15, workers)?

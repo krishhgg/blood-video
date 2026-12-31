@@ -28,6 +28,8 @@ struct Job {
     engine: bvideo.js.Config = ENGINE
     /// `PICTURE_CACHE`, or less in a test. It changes no pixel.
     pictures: u64 = PICTURE_CACHE
+    /// For pictures alone, which have no place for a sound. Then a sound is a warning, and else an error.
+    leaves_out_sound: bool = false
 }
 
 struct Worker {
@@ -116,7 +118,8 @@ fn cannot_draw(e: bvideo.draw.Error) -> bvideo.contract.Diagnostic {
 fn Worker.look(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, n: u32, mut found: Vec<Found>) -> Option<bvideo.scene.Painted> needs { bvideo.js.Engine, std.sys.Fs } fails { bvideo.js.Error } {
     let out = rt.evaluate(job.video.id, job.props, n, n.to_f64() * 1000.0 / job.video.fps)?
     let reported = std.json.decode<Vec<bvideo.contract.Diagnostic>>(out.diagnostics) catch { std.json.Bad { .. } => [problem("BV9004", "diagnostics", "the project reported a problem in a form that is not known", .None)].to_vec() }
-    for d in move reported {
+    for one in move reported {
+        let d = about_sound(job.project, one, job.leaves_out_sound)
         let stack = if d.severity == .Error { (out.stack ?? "").clone() } else { "" }
         found.push(Found { frame: .Some(n), frames: 1, diagnostic: d, stack })
     }
@@ -196,6 +199,7 @@ linear struct Seat {
     workers: u64
     engine: bvideo.js.Config
     pictures: u64
+    leaves_out_sound: bool
     k: u64
     stop: Stop
     /// The first frame known to fail while drawing. Those after it do not matter.
@@ -204,9 +208,9 @@ linear struct Seat {
     folder: str
 }
 
-fn Job.seat(job: Job, k: u64, folder: str, failed: std.sync.Shared<std.sync.Atomic<u64>>) -> Seat { Seat { project: job.project.to_owned(), video: job.video.to_owned(), props: job.props.to_owned(), first: job.first, last: job.last, workers: job.workers, engine: job.engine, pictures: job.pictures, k, stop: job.stop.share(), failed: failed.share(), folder: folder.clone() } }
+fn Job.seat(job: Job, k: u64, folder: str, failed: std.sync.Shared<std.sync.Atomic<u64>>) -> Seat { Seat { project: job.project.to_owned(), video: job.video.to_owned(), props: job.props.to_owned(), first: job.first, last: job.last, workers: job.workers, engine: job.engine, pictures: job.pictures, leaves_out_sound: job.leaves_out_sound, k, stop: job.stop.share(), failed: failed.share(), folder: folder.clone() } }
 
-fn Seat.job(s: Seat) -> Job { Job { project: s.project, video: s.video, props: s.props, first: s.first, last: s.last, workers: s.workers, stop: s.stop, engine: s.engine, pictures: s.pictures } }
+fn Seat.job(s: Seat) -> Job { Job { project: s.project, video: s.video, props: s.props, first: s.first, last: s.last, workers: s.workers, stop: s.stop, engine: s.engine, pictures: s.pictures, leaves_out_sound: s.leaves_out_sound } }
 
 fn Seat.close(move s: Seat) {
     let Seat { stop, failed, .. } = move s
