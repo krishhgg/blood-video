@@ -61,7 +61,8 @@ test "an ellipse has its turn, and a shape with four corners is one path" {
 test "numbers that a display list cannot hold are cut at the canvas" {
     let far: Vec<bvideo.contract.CanvasShape> = [
         .Rectangle { color: 0, x: -1e200, y: 2.0, width: 2e200, height: 4.0 }, .Rectangle { color: 0, x: 1e200, y: 2.0, width: 1.0, height: 4.0 }
-        .Circle { color: 0, x: -1e200, y: 0.0, radius: 5.0 }
+        .Circle { color: 0, x: -1e200, y: 0.0, radius: 5.0 }, .Circle { color: 0, x: 0.0, y: 0.0, radius: 1e-50 }
+        .Ellipse { color: 0, x: 20.0, y: 20.0, radius_x: 5.0, radius_y: 1e-50, turn: 0.0 }, .Ellipse { color: 0, x: 20.0, y: 20.0, radius_x: 1e-50, radius_y: 5.0, turn: 0.0 }
     ]
     assert canvas_drawn(SIZE, far)? == ("move(1 0 0) clip(40 30) group rect(-1 2 42 4 255,0,0,255) flat end back", [])
     assert canvas_drawn(SIZE, [.Circle { color: 0, x: 0.0, y: 0.0, radius: 1e200 }])?.1 == ["BV5010 <canvas> with a circle that is too large"]
@@ -69,11 +70,14 @@ test "numbers that a display list cannot hold are cut at the canvas" {
 
 test "the attributes of a canvas are its natural size" {
     for (attributes, size) in [
-        ("", (300u32, 150u32)), ("width=\"40\"", (40, 150)), ("width=\" +40.9px\" height=\"-3\"", (40, 150)), ("width=\"4e1\" height=\"030\"", (4, 30)), ("width=\"2147483648\" height=\"30\"", (300, 30))
+        ("", (300u32, 150u32)), ("width=\"40\"", (40, 150)), ("width=\" +40.9px\" height=\"-3\"", (40, 150)), ("width=\"4e1\" height=\"030\"", (4, 30)), ("width=\"2147483648\" height=\"30\"", (300, 30)), ("width=\"-01\" height=\"30\"", (300, 30))
     ] {
         let (words, reports) = canvas_drawn(attributes, one(), "align-items: flex-start", size.0, size.1)?
         assert reports == [] && words.contains("clip(${size.0} ${size.1})")
     }
+    // 0 with a sign is 0, so nothing is there to draw.
+    assert canvas_drawn("width=\"-0\" height=\"30\"", [], "", 0, 30)? == ("", [])
+    assert canvas_drawn("width=\"-0\" height=\"30\"", one(), "", 0, 30)?.1 == []
 }
 
 test "a canvas whose pixels are not those of the video is an error" {

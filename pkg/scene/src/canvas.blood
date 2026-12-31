@@ -16,7 +16,8 @@ priv fn canvas_side(n: Node, name: str, without: i64) -> i64 {
         let b = std.bytes.of_str(a.value)
         let at = 0u64
         while is_space(peek_byte(b, at)) { at += 1 }
-        if peek_byte(b, at) == '+' { at += 1 }
+        let is_negative = peek_byte(b, at) == '-'
+        if is_negative || peek_byte(b, at) == '+' { at += 1 }
         if !is_digit(peek_byte(b, at)) { return without }
         let value = 0i64
         while is_digit(peek_byte(b, at)) {
@@ -24,7 +25,7 @@ priv fn canvas_side(n: Node, name: str, without: i64) -> i64 {
             if value > 2_147_483_647 { return without }
             at += 1
         }
-        return value
+        return if is_negative && value > 0 { without } else { value }
     }
     without
 }
@@ -68,6 +69,7 @@ fn Painter.canvas(mut p: Painter, at: u64) {
                     p.refuse(at, "<canvas> with a circle that is too large", "its radius is more than $MAX_LENGTH pixels", "Draw a smaller one.")
                     continue
                 }
+                if f(radius) == 0.0 { continue } // It covers nothing, and a path of it has no segments.
                 let path = [segment_of(s) for s in bvideo.svg.circle(f(middle_x), f(middle_y), f(radius)).segments]
                 p.commands.push(.FillPath { path, rule: .NonZero, smooth: true, paint: .Solid { color: colors[color.to_u64()] } })
             },
@@ -79,6 +81,7 @@ fn Painter.canvas(mut p: Painter, at: u64) {
                     p.refuse(at, "<canvas> with an ellipse that is too large", "one of its radii is more than $MAX_LENGTH pixels", "Draw a smaller one.")
                     continue
                 }
+                if f(radius_x) == 0.0 || f(radius_y) == 0.0 { continue }
                 let path = [segment_of(s) for s in bvideo.svg.ellipse(0.0, 0.0, .Some(f(radius_x)), .Some(f(radius_y))).segments]
                 let (cos, sin) = (turn.cos(), turn.sin())
                 p.commands.push(.PushTransform { matrix: matrix_of([cos, sin, -sin, cos, middle_x, middle_y]), pure_scale: false })
