@@ -295,7 +295,7 @@ fn Painter.open_filter(mut p: Painter, at: u64, functions: Vec<bvideo.contract.F
 }
 
 /// `blur(0)` changes no pixel, but Chromium still draws what is in it upright and turns the finished picture. We draw it turned. Mirrored, or
-/// turned by 180 degrees, both are the same. To be called when all of the element is in the list.
+/// turned by 180 degrees, both are the same but for a few pixels at round corners. To be called when all of the element is in the list.
 fn Painter.look_at_empty_blur(mut p: Painter, at: u64) {
     let (functions, m) = (p.boxes[at].style.filters.clone(), p.map())
     if reach_of(functions) > 0.0 || !functions.any({ f => f is .Blur { .. } }) || m[0] * m[3] == m[1] * m[2] || m[1] == 0.0 && m[2] == 0.0 { return }
