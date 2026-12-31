@@ -125,6 +125,70 @@ test("a frame is the same, whichever frames were asked for before it", async (t)
   assert.deepEqual(diagnostics.filter(({ code }) => code === "BV3007").map(({ feature }) => feature.replace(' for "de"', "")), ["Number.toLocaleString()", "String.localeCompare()"]);
 });
 
+/** `Four` holds each frame until the fourth animation frame. In `Loop` another one never stops. */
+const HELD = `const four = (use) => () => {
+    const frame = useCurrentFrame();
+    const [text, setText] = useState("nothing");
+    use(() => {
+      const handle = delayRender("four of them");
+      const times = [];
+      const next = (time) => { times.push([time, performance.now(), Date.now() % 1000000].map((n) => Math.round(n * 10) / 10)); if (times.length < 4) return requestAnimationFrame(next); setText(JSON.stringify(times)); continueRender(handle); };
+      requestAnimationFrame(next);
+    }, [frame]);
+    return h("p", null, text);
+  };
+  const loop = (hold) => () => {
+    const frame = useCurrentFrame();
+    const [calls, setCalls] = useState([0, 0]);
+    useEffect(() => { let id; const next = (time) => { setCalls(([n]) => [n + 1, Math.round(time)]); id = requestAnimationFrame(next); }; id = requestAnimationFrame(next); return () => cancelAnimationFrame(id); }, []);
+    useLayoutEffect(() => { if (frame === 2) hold(delayRender("the data")); }, [frame]);
+    return h("p", null, calls.join(" at "));
+  };
+  const scenes = {
+    Four: four(useEffect), FourInLayout: four(useLayoutEffect),
+    Loop: loop((handle) => setTimeout(() => continueRender(handle), 200)), Never: loop(() => {}),
+    Cancels: () => { const [text, setText] = useState(""); useEffect(() => {
+      const handle = delayRender("x"); let other;
+      requestAnimationFrame(() => { cancelAnimationFrame(other); setTimeout(() => { setText((t) => t + "timer "); continueRender(handle); }, 20); requestAnimationFrame(() => setText((t) => t + "next ")); });
+      other = requestAnimationFrame(() => setText("wrong")); }, []); return h("p", null, text); },
+  };`;
+
+test("animation frames come one after the other while delayRender() holds a frame", async (t) => {
+  const script = await scriptOf(HELD);
+  for (const [engine, realm] of await engines(t)) {
+    const show = viewer(await load(realm, FOLLOWS + script));
+    for (const [frame, now] of [[0, 0], [3, 100]] as const) {
+      const times = [0, 16.7, 33.3, 50].map((n) => [n + now, n + now, Math.floor(600_000 + n + now)]);
+      for (const scene of ["Four", "FourInLayout"]) assert.deepEqual(JSON.parse((await viewer(await open(script))(scene, frame)).text!), times, `${engine} ${scene} ${frame}`);
+    }
+    assert.equal((await show("Cancels", 0)).text, "next timer ", engine);
+  }
+});
+
+test("a loop of animation frames goes on in the wait, and never makes it endless", async () => {
+  const script = await scriptOf(HELD);
+  const show = viewer(await open(script));
+  // Two for each frame of the video. The wait has those at 67, 83 … and 250 ms, and its first one belongs to the frame.
+  const texts = ["1 at 0", "3 at 33", "16 at 250", "18 at 100", "20 at 133"];
+  for (const [frame, text] of texts.entries()) assert.equal((await show("Loop", frame)).text, text);
+  const { status, diagnostics } = await viewer(await open(script))("Never", 2);
+  assert.deepEqual([status, errors(diagnostics)], ["failed", ["BV3009"]]);
+  assert.match(diagnostics.map(({ feature }) => feature).join(), /the data/);
+});
+
+test("with 1, 4 and 8 workers, frames that wait for animation frames are the same", async () => {
+  const script = await scriptOf(HELD);
+  for (const scene of ["Four", "Loop"]) {
+    const alone = viewer(await open(script));
+    const pictures = [];
+    for (let frame = 0; frame < 16; frame++) pictures.push(await alone(scene, frame));
+    for (const workers of [4, 8]) {
+      const shows = await Promise.all(Array.from({ length: workers }, async () => viewer(await open(script))));
+      for (let frame = 0; frame < 16; frame++) assert.deepEqual(await shows[frame % workers]!(scene, frame), pictures[frame], `${workers}: ${scene} ${frame}`);
+    }
+  }
+});
+
 test("the list of compositions changes nothing in the frames", async () => {
   for (const scene of ["Clock", "Random", "Module", "Roots"]) {
     const host = await open();
