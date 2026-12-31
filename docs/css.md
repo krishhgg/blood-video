@@ -257,13 +257,13 @@ An `<svg>` is laid out like an `<img>`: as a flex item, as a block and as an abs
 | Step | What it may have |
 |---|---|
 | `<feGaussianBlur>` | one `stdDeviation` above 0 |
-| `<feColorMatrix>` | `type` as `matrix`, `saturate`, `hueRotate` or `luminanceToAlpha`, with their `values`. The last number of a `matrix` is 0 or less. |
+| `<feColorMatrix>` | `type` as `matrix`, `saturate` or `hueRotate`, with their `values`. The last number of a `matrix` is 0 or less. |
 | `<feComposite in="SourceGraphic" in2="…" operator="over">` | once. It puts the element over the result so far. |
 
 - **Names and colours.** `in`, `in2` and `result` may only name the element itself or the result just before. `color-interpolation-filters` counts, on the `<filter>` or on all of its steps alike. Without it a filter counts in linear light, as SVG says.
 - **The region may not cut anything.** `x`, `y`, `width` and `height` are parts of the box, and the usual ones are a tenth more on each side. A browser measures them from the box of all that is in the element, and moves edges between two pixels outwards. We do not know that box, but it is never smaller than the border box of the element. So the filter is drawn if the region goes far enough beyond the border box on all four sides, and is reported if not. Far enough is 3 times each `stdDeviation` of the `<filter>` and of the functions before it, and 3 pixels. A filter that only changes colours needs 1 pixel.
 - **The CSS functions after a filter in linear light count in linear light too.** Chromium does this, and CSS does not say it. `saturate(2)` after such a filter gives another colour than alone. We do the same.
-- **What is reported.** Every other step and attribute, `filterUnits="userSpaceOnUse"`, two colour spaces in one filter, a `drop-shadow()` after a filter in linear light, and such a filter on an inline element, on an `<svg>` or on a shape. An element that is turned, skewed or mirrored can have only a filter that changes colours in sRGB.
+- **What is reported.** Every other step and attribute, `type="luminanceToAlpha"`, `filterUnits="userSpaceOnUse"`, two colour spaces in one filter, a `drop-shadow()` after a filter in linear light, and such a filter on an inline element, on an `<svg>` or on a shape. An element that is turned, skewed or mirrored can have only a filter that changes colours in sRGB.
 - **It is drawn with a warning** (BV5013), once for each element. [What it can differ by](drawing.md#filters-of-an-svg) says why.
 
 ### Dashes on curves

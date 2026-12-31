@@ -119,10 +119,17 @@ A blur and a drop shadow read other pixels too, Keep and SourceOver need the con
 
 A [`<filter>` on an element](css.md#a-filter-on-an-element) becomes functions of the display list. A picture with a filter in linear light can differ from Chromium for two reasons, so it is drawn with a warning (BV5013):
 
-- **8 bits in linear light.** Where a blur, or a surface that is kept, needs whole numbers, linear light has 8 bits in Chromium, and here too. The recordings `glow-050`, `list-009` and `list-029` in `pkg/scene/testdata/svg_filters/` show it. One step there is 13 steps of sRGB near black. A blur differs from Chromium by one step in some pixels, so single dark pixels were **13 steps** off, and **22** with a `saturate()` above 1 or a hard edge after the blur.
+- **8 bits in linear light.** Where a blur, or a surface that is kept, needs whole numbers, linear light has 8 bits in Chromium, and here too. The recordings `glow-050`, `list-009` and `list-059` in `pkg/scene/testdata/svg_filters/` show it. One step there is 13 steps of sRGB near black. A blur differs from Chromium by one step in some pixels, so single dark pixels were **13 steps** off, and **22** with a `saturate()` above 1 or a hard edge after the blur.
 - **Hard edges.** A matrix with `255 -140` in its last row makes 255 steps of one step of alpha. After a blur, one step of alpha is often different. So single pixels at such an edge can have any other colour.
 
-@FRESH@
+**A new set of 400 pages** (`capture_svg_filters.mjs 8102 400`) was recorded on Linux x86-64 and judged once. Its line is in the head of that file, and was written before the recording: an SSIM of at least 0.985, and no pixel more than 16 steps off, except where the page is off without the filter too, and at edges that a matrix makes hard, of which at most 2 % may be. **The line was missed: 376 of 400 pages hold.** 13 were refused by name, because the blur could reach the edge of the region, and 11 were drawn and missed. Nothing was changed after that to make them hold.
+
+Three of the 11 had a `feColorMatrix` with `luminanceToAlpha`. Pixels at the edges of letters were 18 to 44 steps off there without a clear reason, so this type is an error by name now. That takes 41 pages of the set away. Of the 346 that are still drawn, **338 hold and 8 miss**:
+
+- **4 pages at hard edges** (`melt-081`, `melt-186`, `melt-251`, `goo-303`): 2.2 to 3.2 % of the pixels on these edges are more than 16 steps off. Over all 139 pages with such edges it is 869 of 232,007 pixels, 0.4 %, with up to 255 steps. One step of alpha before the matrix is up to 255 after it.
+- **4 pages with stronger colours,** at letters and round corners (`colours-012`, `list-254`, `colours-332`, `list-389`): 11 pixels that are 12 to 16 steps off without the filter, and 17 to 23 with it.
+
+The lowest SSIM is 0.9970. In 44 pages 187 pixels are more than 16 steps off with and without the filter, and the filter changes these differences by -25 to +13 steps. 153 of the 346 pages have no pixel more than 2 steps off outside of hard edges.
 
 **Where these rules come from.** The matrices: Filter Effects 1, [feColorMatrix](https://www.w3.org/TR/filter-effects-1/#feColorMatrixElement). Linear light: the two curves in [CSS Color 4](https://www.w3.org/TR/css-color-4/#color-conversion-code). The box that the region is a part of, and its default: [filter region](https://www.w3.org/TR/filter-effects-1/#FilterEffectsRegion). Read from recordings, each against other forms: that colour matrices in a row are rounded once, that a blur in linear light has 8 bits, that the CSS functions after a filter in linear light stay in it, and what is in the box of the region. `node pkg/scene/testdata/capture_svg_filters.mjs` makes the pages.
 

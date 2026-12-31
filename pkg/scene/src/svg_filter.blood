@@ -97,8 +97,10 @@ priv fn functions_of(steps: Vec<Node>, is_srgb: bool, mut found: Findings) -> (V
                 for name in ["in", "in2"] { if value_of(step, name).is_none() { refuse_missing(step, name, mut found) } }
                 if is_over || i == 0 { found.error("BV3020", "<feComposite>", if i == 0 { "there is no result before it" } else { "more than one in a <filter> is not supported" }, step.source, LINK_HINT) }
                 is_over = true
-                out.insert(0, .Keep) catch { std.NotFound { .. } => {} }
-                out.push(.SourceOver)
+                let whole: Vec<bvideo.contract.Filter> = [.Keep]
+                for f in out { whole.push(f) }
+                whole.push(.SourceOver)
+                out = whole
             },
             _ => found.error("BV3020", "<${step.text}>", "this step of a <filter> is not supported on an element", step.source, LINK_HINT),
         }
@@ -124,16 +126,20 @@ priv fn color_function(n: Node, mut found: Findings) -> Option<bvideo.contract.F
     let kind = value_of(n, "type") ?? "matrix"
     let source = value_of(n, "values")
     let list = numbers_in(source ?? "")
-    let wanted = match kind { "matrix" => 20u64, "saturate" | "hueRotate" => 1, "luminanceToAlpha" => 0, _ => {
+    let wanted = match kind { "matrix" => 20u64, "saturate" | "hueRotate" => 1, "luminanceToAlpha" => {
+        // Single pixels at the edges of letters were 18 to 44 steps off, without a clear reason.
+        found.error("BV3021", "type=\"luminanceToAlpha\"", "this type of <feColorMatrix> is not supported on an element", n.source, "Use `saturate`, `hueRotate` or a `matrix`.")
+        return .None
+    }, _ => {
         for a in n.attributes { if a.name == "type" { refuse_attribute(a, n, mut found) } }
         return .None
     } }
-    if source.is_none() && wanted > 0 {
+    if source.is_none() {
         refuse_missing(n, "values", mut found)
         return .None
     }
     // Values that are not valid were not recorded. Neither was a saturation below 0.
-    if list.len() != wanted || source.is_some() && wanted == 0 || kind == "saturate" && list[0] < 0.0 || list.any({ v => v.abs() > 1.0e30 }) {
+    if list.len() != wanted || kind == "saturate" && list[0] < 0.0 || list.any({ v => v.abs() > 1.0e30 }) {
         for a in n.attributes { if a.name == "values" { refuse_attribute(a, n, mut found) } }
         return .None
     }
@@ -151,11 +157,7 @@ priv fn color_function(n: Node, mut found: Findings) -> Option<bvideo.contract.F
             for i in 0..9u64 { m[i / 3 * 5 + i % 3] = f(rows[i]) }
             m[18] = 1.0
         },
-        _ => {
-            m[15] = 0.2125
-            m[16] = 0.7154
-            m[17] = 0.0721
-        },
+        _ => {},
     }
     if m[19] > 0.0 {
         found.error("BV3021", "values=\"${source ?? ""}\"", "the last number is above 0, so the matrix also fills the clear pixels of the whole region, which is not supported", n.source, "Use 0 or less for the last number.")

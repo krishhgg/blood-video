@@ -47,7 +47,6 @@ test "steps become functions, with the element over them" {
     assert words(named, "url(#f)", "$IN_SRGB filterUnits=\"objectBoundingBox\" x=\"-0.5\" y=\"-0.5\" width=\"2\" height=\"2\"")? == glowing
     assert words(GLOWING.replace(" operator=\"over\"", ""))? == glowing
     assert words(HARD)? == "matrix 1.0 1.0 0.0 255.0 -140.0"
-    assert words("<feColorMatrix type=\"luminanceToAlpha\"></feColorMatrix>")? == "matrix 0.0 0.0 0.2125 0.0 0.0"
     assert words("<feColorMatrix type=\"hueRotate\" values=\"0\"></feColorMatrix>")? == "matrix 1.0 1.0 0.0 1.0 0.0"
     // A quarter turn: 0.213 - 0.213 for red, and 0.715 + 0.140 for green.
     assert words("<feColorMatrix type=\"hueRotate\" values=\"90\"></feColorMatrix>")? == "matrix 0.0 0.855 0.0 1.0 0.0"
@@ -107,7 +106,7 @@ test "every other filter on an element is reported" {
         (AROUND, changed("stdDeviation=\"4\"", "stdDeviation=\"4 5\""), "BV3021 stdDeviation=\"4 5\""), (AROUND, changed("\"4\"", "\"0\""), "BV3021 stdDeviation=\"0\""), (AROUND, changed("stdDeviation=\"4\"", ""), "BV3021 <feGaussianBlur> without stdDeviation")
         (AROUND, changed("stdDeviation", "edgeMode=\"none\" stdDeviation"), "BV3021 edgeMode=\"none\""), (AROUND, changed("stdDeviation", "in=\"SourceAlpha\" stdDeviation"), "BV3021 in=\"SourceAlpha\"")
         (AROUND, matrix("type=\"wild\" values=\"1\""), "BV3021 type=\"wild\""), (AROUND, matrix("type=\"saturate\" values=\"-1\""), "BV3021 values=\"-1\""), (AROUND, matrix("type=\"saturate\""), "BV3021 <feColorMatrix> without values"), (AROUND, matrix(""), "BV3021 <feColorMatrix> without values")
-        (AROUND, matrix("values=\"1 0 0 0 0\""), "BV3021 values=\"1 0 0 0 0\""), (AROUND, matrix("type=\"luminanceToAlpha\" values=\"1\""), "BV3021 values=\"1\""), (AROUND, matrix("type=\"hueRotate\" values=\"1e31\""), "BV3021 values=\"1e31\"")
+        (AROUND, matrix("values=\"1 0 0 0 0\""), "BV3021 values=\"1 0 0 0 0\""), (AROUND, matrix("type=\"luminanceToAlpha\""), "BV3021 type=\"luminanceToAlpha\""), (AROUND, matrix("type=\"hueRotate\" values=\"1e31\""), "BV3021 values=\"1e31\"")
         (AROUND, matrix("values=\"1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0.1\""), "BV3021 values=\"1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0.1\"")
         (AROUND, changed("type", "in=\"SourceGraphic\" type"), "BV3021 in=\"SourceGraphic\""), (AROUND, changed("\"over\"", "\"in\""), "BV3021 operator=\"in\"")
         (AROUND, changed("in2=\"a\"", "in2=\"b\""), "BV3021 in2=\"b\""), (AROUND, changed("in2=\"a\"", ""), "BV3021 <feComposite> without in2"), (AROUND, changed("in=\"SourceGraphic\"", "in=\"a\""), "BV3021 in=\"a\""), (AROUND, changed("operator", "x=\"3\" operator"), "BV3021 x=\"3\"")
@@ -132,9 +131,9 @@ priv const RECORDED: [(str, str); 10] = [
     ("glow-050", "40, 10"), ("glow-055", "3, 5")
     // Two texts that melt into each other, with `url(#f) blur(0.6px)`.
     ("melt-026", "8, 164"), ("melt-031", "57, 5")
-    ("colours-057", "0, 1"), ("colours-072", "0, 0"), ("goo-023", "24, 169")
-    // CSS functions after a filter in linear light: `blur(1.5px)`, and `saturate(1.5) blur(2.7px)`. Then one with functions on both sides, in sRGB.
-    ("list-009", "0, 1"), ("list-029", "0, 2"), ("list-034", "0, 1")
+    ("colours-057", "0, 1"), ("colours-037", "16, 60"), ("goo-023", "24, 169")
+    // CSS functions after a filter in linear light: `blur(1.5px)`, and `grayscale(0.9) brightness(1.1)`. Then one with functions on both sides, in sRGB.
+    ("list-009", "0, 1"), ("list-059", "2, 4"), ("list-034", "0, 1")
 ]
 
 test "filters of an SVG on elements are near those of Chromium" {
