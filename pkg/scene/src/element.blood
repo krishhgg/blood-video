@@ -9,14 +9,17 @@ pub struct Findings {
     pub families: Vec<str> = []
     /// The lists of families that need a font of the computer, and for which no `Face` has an answer.
     pub wishes: Vec<FontWish> = []
+    pub missing: Vec<Missing> = []
     /// Places in the list of faces: the fonts of the computer that the text uses.
     pub used: Vec<u64> = []
     /// The `font-family` of each `@font-face` in a `<style>` of the frame. These fonts are not loaded.
     pub not_loaded: Vec<str> = []
 }
 
+priv fn wish_of(s: TextStyle) -> FontWish { FontWish { families: s.families.clone(), weight: s.weight, italic: s.italic } }
+
 fn Findings.wish(mut f: Findings, s: TextStyle) {
-    let wish = FontWish { families: s.families.clone(), weight: s.weight, italic: s.italic }
+    let wish = wish_of(s)
     if !f.wishes.contains(wish) { f.wishes.push(move wish) }
 }
 

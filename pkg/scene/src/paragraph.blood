@@ -8,7 +8,8 @@ namespace bvideo.scene
 pub struct FontWish { pub families: Vec<str>, pub weight: u32, pub italic: bool }
 
 /// The font of the computer that a browser takes for an entry of a list, which stands at `nth`. The browser's own font after
-/// the list has the length of the list. A name without an answer is not installed.
+/// the list has the length of the list. A font after that one is only for characters that none of these has, and has them as its
+/// `ranges`. A name without an answer is not installed.
 pub struct Answer {
     pub wish: FontWish
     pub nth: u64
@@ -16,7 +17,22 @@ pub struct Answer {
     pub gaps: Vec<(u64, str)> = []
     /// Families of the list that the style sheets have. Nothing after one of them counts before its files are loaded.
     pub sheets: Vec<str> = []
+    /// Characters that no font of the list has and no other font of the computer can set, and why.
+    pub lacks: Vec<(u32, Lack)> = []
 }
+
+/// Why no font of the computer sets a character.
+@derive(Eq, Show)
+pub enum Lack {
+    /// It is certain that no font of the project or of the computer has it. A browser draws a box.
+    Nowhere
+    /// A font may have it, but cannot be used, or could not be asked for, or it is not certain which one a browser takes.
+    Unknown { why: str }
+}
+
+/// A character that no font of a list has, although the fonts of the computer are known for it.
+@derive(Eq)
+pub struct Missing { pub wish: FontWish, pub character: u32 }
 
 /// A font file that text may use.
 pub struct Face {
@@ -567,6 +583,8 @@ priv fn options_of(k: Look) -> font.ShapeOptions {
 /// Shapes text of one font, and gives the glyphs to the nodes from `first` on.
 priv fn shape_run(p: Paragraph, faces: Vec<Face>, look: u64, from: u64, to: u64, line: End, first: u64, mut out: Vec<Shaped>, mut found: Findings) -> bool {
     let k = p.looks[look]
+    // The file to name if the text cannot be set.
+    let used = k.face
     let message = try {
         let run = set_text(p, faces, k, from, to)?
         // The next glyph, and where it is without letter spacing.
@@ -592,11 +610,14 @@ priv fn shape_run(p: Paragraph, faces: Vec<Face>, look: u64, from: u64, to: u64,
         }
         return true
     } catch {
-        font.Unsupported { feature, at, codepoint, tag } => font.Unsupported { feature, at, codepoint, tag: tag.clone() }.message(),
+        font.Unsupported { feature, at, codepoint, tag } => {
+            if from + at < to { used = p.files[from + at].to_u64() }
+            font.Unsupported { feature, at, codepoint, tag: tag.clone() }.message()
+        },
         font.Malformed { .. } => "the font file is damaged",
         font.OutOfRange.Size | font.OutOfRange.Offset | font.OutOfRange.Position | font.OutOfRange.Mask => "the text is too long or too large",
     }
     let text = p.text[from..to]
-    found.error("BV4006", "text \"${text.trim_view()}\"", "${first_family(k.style.text)} cannot set it${if faces[k.face].answer is .Some(_) { " (here with the computer's font \"${faces[k.face].family}\")" } else { "" }}: $message", k.source, "Change the text or the font.")
+    found.error("BV4006", "text \"${text.trim_view()}\"", "${first_family(k.style.text)} cannot set it${if faces[used].answer is .Some(_) { " (here with the computer's font \"${faces[used].family}\")" } else { "" }}: $message", k.source, "Change the text or the font.")
     false
 }

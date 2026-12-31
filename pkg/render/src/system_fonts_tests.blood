@@ -171,3 +171,34 @@ test "the style sheets and the computer are asked for the families that a text n
         assert told_with_sheets(dir, "refused", "'Spaceless, PT Serif'", .Refused, 2)? == ["BV4004 font-family: Spaceless, PT Serif"]
     }
 }
+
+/// Each frame has other letters, so with several workers each finds only some of them.
+priv fn film_of(families: str) -> str {
+    scripted("${element(1, "div", [("font-size", "20px"), ("font-family", families.clone())], [])}writer.createText(2, ''); writer.insert(2, 1, 0)", "writer.setText(2, ['aЖb', 'ЯaД', 'ab', 'Ш', 'ЖЯ', 'Щ'][frame])")
+}
+
+@target(os: "linux")
+test "a character that the fonts of a list lack comes from another font of the computer" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.sysfont.Library, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let _ = private_fonts(dir)?
+        // The browser's own font is Poppins here, which has no Cyrillic letters.
+        let path = dir.join("fonts.conf")?
+        std.sys.Fs.write(path, std.bytes.of_str(std.sys.Fs.read_text(path)?.replace("</fontconfig>", "<alias binding=\"same\"><family>sans</family><prefer><family>Poppins</family></prefer></alias></fontconfig>")))?
+        let fonts = SystemFonts.Computer { settings: path }
+        for workers in [1u64, 4, 8] {
+            let told = told_with(dir, "x$workers", film_of("Poppins"), fonts, workers)?
+            assert std.text.join(told, "\n") == "BV4011 Severity.Warning fonts of this computer: the project does not load \"PT Serif\" for `font-family: Poppins`, \"Poppins\" for `font-family: Poppins`. Another computer can draw the text differently, and so can Chrome on this one, because it can fit the letters of such fonts to the pixels"
+            for n in 0..6u32 { assert std.sys.Fs.read(png_name(dir.join("x$workers-out")?, n))? == std.sys.Fs.read(png_name(dir.join("x1-out")?, n))? }
+        }
+        // The same picture as with that font in the list.
+        let _ = told_with(dir, "named", film_of("Poppins, PT Serif"), fonts, 2)?
+        for n in 0..6u32 { assert std.sys.Fs.read(png_name(dir.join("named-out")?, n))? == std.sys.Fs.read(png_name(dir.join("x1-out")?, n))? }
+        let none = told_with(dir, "box", text_film("['Poppins']", "a漢"), fonts, 2)?
+        // The letter before it was set, so there is the warning too.
+        let errors = [m.clone() for m in none if m.contains(" Severity.Error ")]
+        assert errors.len() == 1 && none.len() == 2 && none.any({ m => m.starts_with("BV4011 Severity.Warning") })
+        assert errors[0].starts_with("BV4006 Severity.Error text \"a漢\": no font of the project or of the computer has it. A browser draws a box, which is not supported (at byte 1, U+6F22)")
+    }
+}

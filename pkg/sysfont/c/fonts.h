@@ -1,4 +1,4 @@
-/* C side of bvideo.sysfont: the installed fonts, as the computer's own fontconfig library lists them.
+/* C side of bvideo.sysfont: the installed fonts, as the computer's own fontconfig library lists and sorts them.
  * The library is loaded while the program runs, so the program also starts without it. One lock guards every call. */
 #ifndef BVSF_FONTS_H
 #define BVSF_FONTS_H
@@ -52,5 +52,9 @@ int32_t bvsf_has(uint64_t handle, uint32_t font, uint32_t character);
 
 /* The best font for a family, as `fc-match FAMILY:weight=W:slant=S:scalable=true` finds it. A negative weight is not asked for, nor its slant. */
 int64_t bvsf_match(uint64_t handle, const uint8_t *family, size_t family_len, int32_t weight, int32_t slant, int32_t color);
+/* The fonts sorted for a family, without those that add no character, as `fc-match -s FAMILY:scalable=true` prints them. The family may be empty.
+ * Returns how many there are. bvsf_sorted has their numbers until the next bvsf_sort. */
+int64_t bvsf_sort(uint64_t handle, const uint8_t *family, size_t family_len);
+int64_t bvsf_sorted(uint64_t handle, uint64_t place);
 
 #endif

@@ -30,8 +30,11 @@ priv struct Recording {
     fonts: Vec<SeenFont>
     /// Fontconfig's best font for each pattern that `rules.mjs` asked.
     answers: Map<str, Option<SeenAnswer>>
+    sorted: Vec<SeenAnswer>
+    emoji: Vec<SeenAnswer>
     /// By file and index: which of the asked characters the font has.
     characters: Map<str, str>
+    made_of: Map<str, Vec<str>>
     choices: Vec<SeenChoice>
 }
 
@@ -95,6 +98,8 @@ layer Source.Recorded(replay: Replay): Source {
             _ => false,
         }
     }
+    // The recorder notes slanted fonts without the mark. This recording has none.
+    fn is_marked_slanted(font: u32) -> bool fails { Error } { true }
 }
 
 /// The entries of a `font-family` in the recording. The project has loaded Poppins.
@@ -117,19 +122,20 @@ priv fn listed(families: str, poppins: Set<u32>, c: u32, made_of: Vec<Vec<u32>>)
     out
 }
 
-/// The letters with marks in the recording that a later font of a list has and an earlier one has only in parts.
-priv const IN_PARTS: [(str, str); 6] = [("ẑ", "z\u{302}"), ("ǵ", "g\u{301}"), ("Ṓ", "O\u{304}\u{301}"), ("ĕ", "e\u{306}"), ("Ǜ", "U\u{308}\u{300}"), ("ẉ", "w\u{323}")]
-
-test "the rules for a list choose the fonts that Chromium chose on the reference machine" {
+test "the rules choose the fonts that Chromium chose on the reference machine" {
     provide { std.sys.Host } {
         let rec = std.json.decode<Recording>(std.sys.Fs.read_text("pkg/sysfont/testdata/reference.json")?)?
         let replay = replay_of(rec)?
+        let sorted = Vec.new<u32>()
+        for f in rec.sorted { sorted.push(replay.numbers.get("${f.file} ${f.index}")?) }
+        let emoji = Vec.new<u32>()
+        for f in rec.emoji { emoji.push(replay.numbers.get("${f.file} ${f.index}")?) }
         let poppins = chars_of(rec.characters.get("Poppins-Regular.ttf 0")?)
-        let (right, unsure, lacking, wrong) = (0u64, 0u64, 0u64, Vec.new<str>())
+        let (right, unsure, wrong) = (0u64, 0u64, Vec.new<str>())
         provide { Source.Recorded(replay) } {
             for row in rec.choices {
                 let names = Vec.new<str>()
-                let (is_unsure, is_lacking) = (false, false)
+                let is_unsure = false
                 let seen = Set.new<u32>()
                 for char in row.text.chars() {
                     let c: u32 = char
@@ -137,21 +143,22 @@ test "the rules for a list choose the fonts that Chromium chose on the reference
                     let made_of = Vec.new<Vec<u32>>()
                     let one = ""
                     std.text.push_char(mut one, char)
-                    for (letter, way) in IN_PARTS {
-                        if letter != one { continue }
-                        let parts = Vec.new<u32>()
-                        for part in way.chars() {
-                            let p: u32 = part
-                            parts.push(p)
+                    if rec.made_of.get_view(one) is .Some(ways) {
+                        for way in ways.view_of() {
+                            let parts = Vec.new<u32>()
+                            for part in way.chars() {
+                                let p: u32 = part
+                                parts.push(p)
+                            }
+                            made_of.push(parts)
                         }
-                        made_of.push(parts)
                     }
                     let families = listed(row.family, poppins, c, made_of)
                     let q = Question { families, weight: row.weight, is_slanted: row.style == "italic", character: c, made_of }
-                    let place = match choose(q, replay.fonts)? {
+                    let place = match choose(q, replay.fonts, sorted, emoji)? {
                         .Has { place } => place,
+                        .Box { place } => place,
                         .Unsure { .. } => { is_unsure = true; continue },
-                        .Lacking => { is_lacking = true; continue },
                         .NoFont => { names.push("no font"); continue },
                     }
                     let name = match place {
@@ -161,7 +168,6 @@ test "the rules for a list choose the fonts that Chromium chose on the reference
                     if !names.contains(name) { names.push(name) }
                 }
                 if is_unsure { unsure += 1; continue }
-                if is_lacking { lacking += 1; continue }
                 // fontconfig leaves out the spaces in a PostScript name.
                 let expected = Vec.new<str>()
                 for f in row.chosen { expected.push(f.name.replace(" ", "")) }
@@ -171,7 +177,7 @@ test "the rules for a list choose the fonts that Chromium chose on the reference
             }
         }
         assert std.text.join(wrong, "\n") == ""
-        assert (right, unsure, lacking) == (2745u64, 59u64, 1456u64)
+        assert (right, unsure) == (4196u64, 64u64)
     }
 }
 
@@ -186,4 +192,20 @@ test "CSS weights on fontconfig's scale" {
 
 test "the CSS weight of a font file" {
     for (own, css) in [(-1.0f64, 100u32), (0.0, 100), (50.0, 300), (80.0, 400), (99.0, 400), (100.0, 500), (180.0, 600), (199.5, 600), (200.0, 700), (205.0, 800), (210.0, 900), (300.0, 1000)] { assert css_weight(own) == css }
+}
+
+test "a slanted font says so in its file" {
+    provide { std.sys.Host } {
+        let upright = std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Regular.ttf")?
+        assert marked_slanted(upright, 0) == .Some(false)
+        // The mark in `macStyle`, the second bit of the 46th byte of `head`.
+        let slanted = upright.clone()
+        let at = 12u64
+        while std.bytes.of_str("head") != slanted.slice(at, at + 4) { at += 16 }
+        let head = slanted[at + 8].to_u64() << 24 | slanted[at + 9].to_u64() << 16 | slanted[at + 10].to_u64() << 8 | slanted[at + 11].to_u64()
+        slanted[head + 45] = slanted[head + 45] | 2u8
+        assert marked_slanted(slanted, 0) == .Some(true)
+        assert marked_slanted(upright.slice(0, 40), 0) is .None
+        assert marked_slanted([], 0) is .None
+    }
 }
