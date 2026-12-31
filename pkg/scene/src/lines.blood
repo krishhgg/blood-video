@@ -116,7 +116,6 @@ fn Images.frame(m: Images, look: u64) -> Frame { if m.frames.is_empty() { Frame 
 
 /// The size with margins, and the margins at the left and the top. `raise` is the distance that
 /// `vertical-align` has, if it has one, less what an inline block has below its own baseline.
-@derive(Copy)
 priv struct ImageSize { width: i64, height: i64 = 0, left: i64 = 0, top: i64 = 0, align: Alignment = .Baseline, raise: i64 = 0 }
 
 /// How far an image reaches up from the baseline, or none if it depends on the rest of the line. `k` is the
