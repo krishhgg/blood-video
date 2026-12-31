@@ -113,7 +113,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3010 | Composition missing or not valid, or its id is there twice. Also one that is larger than a picture can be (`MAX_SIDE`), or whose frame rate is no fraction that a video can hold |
 | BV3011 | Style value that is not valid CSS |
 | BV3012 | HTML text as content |
-| BV3013 | Component that changes its state without end |
+| BV3013 | Component that changes its state without end, or a `ResizeObserver` whose calls change sizes for more than 10 rounds in one frame |
 | BV3014 | Timer still running when the frame was complete. An error in the project's own code. A warning if an npm package set it, or if it was set while the project loaded: the picture may differ. |
 | BV3015 | Built-in object of JavaScript, such as `Array.prototype`, that changed after the project was loaded |
 | BV3016 | Component of `motion` or `framer-motion` that moves by real time |
