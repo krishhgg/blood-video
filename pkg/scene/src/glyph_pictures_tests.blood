@@ -86,13 +86,13 @@ priv fn painted_runs(faces: Vec<Face>, style: str, text: str) -> (Vec<(Vec<u32>,
     (runs, reports)
 }
 
-test "glyphs with a picture are drawn by themselves, at the size that is not cut" {
+test "glyphs with a picture are drawn by themselves, and all at the size that is not cut" {
     let faces = picture_faces()?
     let whole = (font.page_size(20.3).to_f64() / 65536.0).to_f32()
     let cut = (font.drawn_size(font.page_size(20.3)).to_f64() / 65536.0).to_f32()
     assert whole > cut
     let (runs, reports) = painted_runs(faces, "font-size: 20.3px", "ABCA")?
-    assert reports == [] && runs == [([1u32], cut), ([2, 3], whole), ([1], cut)]
+    assert reports == [] && runs == [([1u32], whole), ([2, 3], whole), ([1], whole)]
 }
 
 test "a picture of a glyph has a warning or an error under a transform where it can differ" {

@@ -7,6 +7,9 @@ priv const SCRIPT_NAME: str = "bundle.js"
 /// What one JavaScript runtime may use. A first choice, not a measured one.
 priv const ENGINE: bvideo.js.Config = bvideo.js.Config { memory_limit_bytes: 1073741824 }
 
+/// The script of a bundle can be this large. Workers load it compiled, and need no limit of this size for `eval`.
+priv const MAX_SCRIPT: u64 = 16_777_216
+
 /// An opened bundle. End it with [[Project.close]].
 pub linear struct Project {
     /// The script, compiled by this process. It never comes from a file, because the engine trusts it.
@@ -105,7 +108,7 @@ priv fn explain(e: bvideo.js.Error) -> Found {
     Found { frame: .None, diagnostic: problem("BV3030", "JavaScript", message, .Some(fix)), stack }
 }
 
-/// The script and every asset are checked here, so that nothing can be missing later.
+/// Every file that the bundle lists is checked here, so that nothing can be missing later.
 pub fn open_project(folder: str) -> Project needs { bvideo.js.Engine, std.sys.Fs } fails { Stopped } {
     let (script, assets) = read_bundle(folder)?
     let (images, unreadable) = read_facts(folder, assets)?
@@ -120,7 +123,7 @@ pub fn Project.close(move p: Project) needs { bvideo.js.Engine } {
 }
 
 priv fn compile(script: str) -> bvideo.js.Cache needs { bvideo.js.Engine } fails { bvideo.js.Error } {
-    let rt = bvideo.js.Runtime.open(ENGINE)?
+    let rt = bvideo.js.Runtime.open(bvideo.js.Config { max_source_bytes: MAX_SCRIPT, ..ENGINE })?
     defer bvideo.js.Runtime.close(move rt)
     rt.compile(SCRIPT_NAME, script)?
 }
@@ -147,7 +150,23 @@ priv fn read_bundle(folder: str) -> (str, Vec<bvideo.contract.Asset>) needs { st
     let bundle = bvideo.contract.Bundle.from_json(text) catch { _ => fail unreadable("bundle.json", "the bundle's list of files is damaged") }
     let source = read_listed(folder, bundle.script)?
     let script = std.text.from_utf8(source) catch { std.Malformed { .. } => fail unreadable(bundle.script.path, "the script is not UTF-8") }
+    // Nothing reads the source maps yet, but a bundle with a wrong one is not the bundle that was made.
+    let _ = read_listed(folder, bundle.source_map)?
+    refuse_sheets(folder, bundle.stylesheets)?
     (script, bundle.assets.clone())
+}
+
+/// A rule for `*` changes a page in which no element has a class, so layout cannot see that a sheet is missing. Only one
+/// without any text is of no interest.
+priv fn refuse_sheets(folder: str, sheets: Vec<bvideo.contract.Stylesheet>) -> () needs { std.sys.Fs } fails { Stopped } {
+    let list: Vec<Found> = []
+    for sheet in sheets {
+        let bytes = read_listed(folder, sheet.file)?
+        let _ = read_listed(folder, sheet.source_map)?
+        if bytes.all({ b => b == ' ' || (b >= 9 && b <= 13) }) { continue }
+        list.push(Found { frame: .None, diagnostic: problem("BV2005", sheet.file.path, "style sheets are not applied yet", .Some("Remove the import of the CSS file. Write the styles on the elements, and add font files in the code.")) })
+    }
+    if !list.is_empty() { fail Stopped { list: move list } }
 }
 
 /// What layout has to know about the pictures. Any file can be one, whatever its name. Files that are

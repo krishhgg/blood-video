@@ -608,7 +608,7 @@ fn Painter.fill(mut p: Painter, x: f64, y: f64, w: f64, h: f64, color: bvideo.co
 fn Painter.is_covered(p: Painter, images: Vec<ImageFacts>, at: u64) -> bool {
     let s = p.boxes[at].style
     let is_solid = has_solid_border(s)
-    if p.boxes[at].content is .Image { image, .. } { return is_solid && images[image].opaque && p.content_box(at) == p.padding_box(at) }
+    if p.boxes[at].content is .Image { image, .. } { return is_solid && image < images.len() && images[image].opaque && p.content_box(at) == p.padding_box(at) }
     s.shadows.is_empty() && p.is_hidden(images, at, p.raw(at, if is_solid { p.placed[at].border } else { Edges {} }, Edges {}), COVER_DEPTH)
 }
 
@@ -625,7 +625,7 @@ fn Painter.is_hidden(p: Painter, images: Vec<ImageFacts>, at: u64, area: Extent,
         if s.corners == SQUARE {
             let is_filled = is_opaque(s.background) || (if s.gradient is .Some(g) { is_opaque_gradient(g) } else { false })
             if is_filled && encloses(p.raw(child, Edges {}, Edges {}), area) { return true }
-            if p.boxes[child].content is .Image { image, .. } { if images[image].opaque && encloses(p.raw(child, p.placed[child].border, p.placed[child].padding), area) { return true } }
+            if p.boxes[child].content is .Image { image, .. } { if image < images.len() && images[image].opaque && encloses(p.raw(child, p.placed[child].border, p.placed[child].padding), area) { return true } }
         }
         if p.is_hidden(images, child, area, depth - 1) { return true }
     }
@@ -751,6 +751,8 @@ fn Painter.is_decoration_seen(mut p: Painter, at: u64, has_background: bool) -> 
 
 fn Painter.image(mut p: Painter, images: Vec<ImageFacts>, at: u64, image: u64) {
     let (x, y, w, h) = p.content_box(at)
+    // Without a file there is an error already.
+    if image >= images.len() { return }
     let (width, height) = (images[image].width, images[image].height)
     if w == 0 || h == 0 || width == 0 || height == 0 { return }
     p.clip_to(p.sites[at].clips.clone(), at)
@@ -828,7 +830,7 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
                     .Refused => p.refuse(at, "transform", "a character is a picture in colour, and it is mirrored, stretched or skewed, which is not supported", "Use an image instead of the character, or scale it by the same factor in both directions."),
                 }
             }
-            p.commands.push(.DrawGlyphs { font, size: f(run.size.to_f64() / 65536.0), color: item.color, glyphs: glyphs[run.from..run.to].to_vec() })
+            p.commands.push(.DrawGlyphs { font, size: f(piece.size.to_f64() / 65536.0), color: item.color, glyphs: glyphs[run.from..run.to].to_vec() })
         }
     }
 }
@@ -898,7 +900,7 @@ fn Painter.items(p: Painter, at: u64) -> Vec<LineItem> {
                     if fragment.look == look { out.push(LineItem { baseline: fragment.y + k.ascent, part, is_text: false, i, color: s.background }) }
                 }
             },
-            .Close { .. } | .Blank { .. } => {},
+            .Close { .. } | .Blank { .. } | .Box { .. } => {},
         }
     }
     out.sort_by { a, b => a.baseline.cmp(b.baseline).then(a.part.cmp(b.part)) }

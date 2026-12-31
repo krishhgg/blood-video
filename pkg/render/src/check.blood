@@ -24,18 +24,25 @@ struct Job {
     first: u32
     last: u32
     workers: u64
+    stop: view Stop
     engine: bvideo.js.Config = ENGINE
 }
 
 struct Worker {
     tree: bvideo.scene.Tree
     drawer: bvideo.draw.Drawer
+    /// Every font that this worker has read.
+    fonts: Vec<LoadedFont> = []
+    /// What the last frame asked for, and the same as faces for layout. A frame gets only its own fonts,
+    /// because others would make it depend on the frames that this worker had before.
+    asked: Vec<bvideo.js.FontRequest> = []
+    faces: Vec<bvideo.scene.Face> = []
     pictures: Vec<Tried>
 }
 
 /// A picture that was decoded once, and what is wrong with it. Its pixels are not kept: a video can show a thousand
 /// pictures, and the check needs only the answer.
-priv struct Tried { sha256: [u8; 32], wrong: Vec<bvideo.contract.Diagnostic> }
+struct Tried { sha256: [u8; 32], wrong: Vec<bvideo.contract.Diagnostic> }
 
 priv fn new_worker() -> Worker { Worker { tree: bvideo.scene.Tree.new(), drawer: bvideo.draw.Drawer.new(GLYPH_CACHE, PICTURE_CACHE), pictures: [] } }
 
@@ -78,11 +85,11 @@ fn Worker.prove(mut w: Worker, p: Content, painted: bvideo.scene.Painted, n: u32
 }
 
 /// The text names no command, so that one cause in many frames is one problem.
-priv fn cannot_draw(e: bvideo.draw.Error) -> bvideo.contract.Diagnostic {
+fn cannot_draw(e: bvideo.draw.Error) -> bvideo.contract.Diagnostic {
     let (feature, why, fix) = match e {
         .TooLarge { .. } => ("transform", "transforms inside each other make something too large", "Use smaller scales, moves and shadows.")
         .Size { width, height } => ("size of the video", "$width x $height pixels cannot be drawn", "Use sides from 1 to 32768 pixels.")
-        .Unsupported { .. } => ("display list", "it has a command that cannot be drawn yet", "")
+        .Unsupported { why, .. } => ("display list", "it has something that cannot be drawn: $why", "Remove it from the frame, or show a picture in its place.")
         .TooManyClips { .. } => ("overflow", "too many elements inside each other cut off their content, for a video of this width", "Use fewer of them inside each other, or a smaller width.")
         .Missing { .. } => ("display list", "it names a font or a picture that was not loaded", "")
         .Glyph { why, .. } => ("text", "a letter cannot be drawn: $why", "Use another font or a smaller size.")
@@ -99,7 +106,7 @@ priv fn cannot_draw(e: bvideo.draw.Error) -> bvideo.contract.Diagnostic {
 /// finds all of it. The display list has what could be painted, and is only right if nothing here is an error.
 /// If JavaScript made no frame, there is none: the tree is still that of an earlier frame of this worker, and stays so,
 /// because the next message builds on it.
-fn Worker.look(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, n: u32, mut found: Vec<Found>) -> Option<bvideo.scene.Painted> needs { bvideo.js.Engine } fails { bvideo.js.Error } {
+fn Worker.look(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, n: u32, mut found: Vec<Found>) -> Option<bvideo.scene.Painted> needs { bvideo.js.Engine, std.sys.Fs } fails { bvideo.js.Error } {
     let out = rt.evaluate(job.video.id, job.props, n, n.to_f64() * 1000.0 / job.video.fps)?
     let reported = std.json.decode<Vec<bvideo.contract.Diagnostic>>(out.diagnostics) catch { std.json.Bad { .. } => [problem("BV9004", "diagnostics", "the project reported a problem in a form that is not known", .None)].to_vec() }
     for d in move reported {
@@ -110,13 +117,12 @@ fn Worker.look(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, n: u32, mut f
         if errors_in(found) == 0 { found.push(at_frame(n, problem("BV9004", "frame", "the project made none and did not say why", .None))) }
         return .None
     }
-    for f in out.fonts { found.push(at_frame(n, problem("BV4002", "font ${f.family}", "${f.url} cannot be loaded, because font files of a project are not supported yet", .None))) }
+    try { w.load_fonts(job.project, move out.fonts)? } catch { Stopped { list } => for f in list { found.push(at_frame(n, f.diagnostic.clone())) } }
     let scene = bvideo.contract.SceneOps.decode(out.ops) catch { e => { found.push(at_frame(n, problem("BV9004", "scene message", "$e", .None))); return .None } }
     if !scene.audio.is_empty() { found.push(at_frame(n, problem("BV7001", "sound", "sound is not supported yet", .Some("Remove it.")))) }
     w.tree.apply(scene.ops) catch { e => { found.push(at_frame(n, e.to_diagnostic())); return .None } }
-    let faces: Vec<bvideo.scene.Face> = []
-    let laid = bvideo.scene.lay_out(w.tree, job.project.images, faces, job.video.width, job.video.height)
-    let painted = bvideo.scene.paint(move laid, job.project.images, faces, job.video.width, job.video.height)
+    let laid = bvideo.scene.lay_out(w.tree, job.project.images, w.faces, job.video.width, job.video.height)
+    let painted = bvideo.scene.paint(move laid, job.project.images, w.faces, job.video.width, job.video.height)
     for d in painted.found.list { found.push(at_frame(n, say_why(job.project, d))) }
     .Some(painted)
 }
@@ -126,6 +132,7 @@ fn Worker.look(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, n: u32, mut f
 fn Worker.check(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, from: u32, mut found: Vec<Found>) -> Option<u32> needs { bvideo.js.Engine, std.sys.Fs } {
     let at: Option<u32> = .Some(from)
     while at is .Some(n) {
+        if job.stop.is_asked() { return .None }
         let new: Vec<Found> = []
         let failure: Option<bvideo.js.Error> = try {
             if w.look(mut rt, job, n, mut new)? is .Some(painted) { w.prove(job.project, painted, n, mut new) }
@@ -173,7 +180,7 @@ priv fn check_with(mut w: Worker, job: Job, k: u64) -> Vec<Found> needs { bvideo
 }
 
 /// What the thread of worker `k` owns. A thread cannot borrow from the one that starts it.
-struct Seat {
+linear struct Seat {
     project: Content
     video: Composition
     props: str
@@ -182,22 +189,38 @@ struct Seat {
     workers: u64
     engine: bvideo.js.Config
     k: u64
+    stop: Stop
+    /// The first frame known to fail while drawing. Those after it do not matter.
+    failed: std.sync.Shared<std.sync.Atomic<u64>>
+    /// Where the pictures go, if they are stored.
+    folder: str
 }
 
-fn Job.seat(job: Job, k: u64) -> Seat { Seat { project: job.project.to_owned(), video: job.video.to_owned(), props: job.props.to_owned(), first: job.first, last: job.last, workers: job.workers, engine: job.engine, k } }
+fn Job.seat(job: Job, k: u64, folder: str, failed: std.sync.Shared<std.sync.Atomic<u64>>) -> Seat { Seat { project: job.project.to_owned(), video: job.video.to_owned(), props: job.props.to_owned(), first: job.first, last: job.last, workers: job.workers, engine: job.engine, k, stop: job.stop.share(), failed: failed.share(), folder: folder.clone() } }
 
-fn Seat.job(s: Seat) -> Job { Job { project: s.project, video: s.video, props: s.props, first: s.first, last: s.last, workers: s.workers, engine: s.engine } }
+fn Seat.job(s: Seat) -> Job { Job { project: s.project, video: s.video, props: s.props, first: s.first, last: s.last, workers: s.workers, stop: s.stop, engine: s.engine } }
+
+fn Seat.close(move s: Seat) {
+    let Seat { stop, failed, .. } = move s
+    stop.close()
+    std.sync.Shared.release_atomic(move failed)
+}
 
 /// The answers of all workers, in their order. Each worker has a thread of its own, with a known stack. A job of the
-/// pool can also run on the thread that waits for it, and that one may have a small stack.
-fn Job.on_threads<T: std.Portable>(job: Job, start: |move Seat, std.sys.Thread.Options| -> Result<std.sys.Thread<T>, std.sys.Thread.SpawnError<Seat>>) -> Vec<T> fails { Stopped } {
+/// pool can also run on the thread that waits for it, and that one may have a small stack. If one cannot start, the others stop.
+fn Job.on_threads<T: std.Portable>(job: Job, folder: str, start: |move Seat, std.sys.Thread.Options| -> Result<std.sys.Thread<T>, std.sys.Thread.SpawnError<Seat>>) -> Vec<T> fails { Stopped } {
     let threads: Vec<std.sys.Thread<T>> = []
     let failure: Option<Stopped> = .None
+    let failed = std.sync.Shared.new_atomic(std.u64.MAX)
+    defer std.sync.Shared.release_atomic(move failed)
     for k in 0..job.workers {
-        match start(job.seat(k), std.sys.Thread.Options { name: .Some("render $k"), stack_bytes: .Some(STACK) }) {
+        match start(job.seat(k, folder, failed), std.sys.Thread.Options { name: .Some("render $k"), stack_bytes: .Some(STACK) }) {
             .Ok(t) => threads.push(move t),
             .Err(e) => {
-                failure = .Some(stopped(problem("BV6022", "worker ${k + 1} of ${job.workers}", "its thread cannot be started: ${e.error.kind.message()}", .Some("Use fewer workers."))))
+                let std.sys.Thread.SpawnError { arg, error } = move e
+                Seat.close(move arg)
+                job.stop.ask()
+                failure = .Some(stopped(problem("BV6022", "worker ${k + 1} of ${job.workers}", "its thread cannot be started: ${error.kind.message()}", .Some("Use fewer workers."))))
                 break
             }
         }
@@ -210,14 +233,20 @@ fn Job.on_threads<T: std.Portable>(job: Job, start: |move Seat, std.sys.Thread.O
 
 /// What is wrong in the frames from `first` to `last`, in a fixed order. The answer does not depend on `workers`, as
 /// long as every frame was checked. `props` is JSON. Warnings alone do not stop a render.
-pub fn Project.check(p: Project, video: Composition, props: str, first: u32, last: u32, workers: u64) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { Stopped } {
-    // A worker without a frame would look at one after the last.
-    let count = std.num.clamp(workers, 1, std.num.max(last, first).to_u64() - first.to_u64() + 1)
-    Job { project: p.content, video, props, first, last, workers: count }.check()?
+pub fn Project.check(p: Project, video: Composition, props: str, first: u32, last: u32, workers: u64, stop: Stop) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { Stopped } {
+    Job { project: p.content, video, props, first, last, workers: useful(workers, first, last), stop }.check()?
 }
 
+/// A worker without a frame would look at one after the last.
+priv fn useful(workers: u64, first: u32, last: u32) -> u64 { std.num.clamp(workers, 1, std.num.max(last, first).to_u64() - first.to_u64() + 1) }
+
 fn Job.check(job: Job) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { Stopped } {
-    let parts = job.on_threads({ move seat, options => std.sys.Thread.spawn(move seat, options, { move s => check_part(s.job(), s.k) }) })?
+    let parts = job.on_threads("", { move seat, options => std.sys.Thread.spawn(move seat, options, { move s => {
+        let found = check_part(s.job(), s.k)
+        Seat.close(move s)
+        found
+    } }) })?
+    if job.stop.is_asked() { fail interrupted() }
     let found: Vec<Found> = []
     for part in move parts { collect(mut found, move part) }
     limit(mut found)
