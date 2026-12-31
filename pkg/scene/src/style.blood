@@ -120,6 +120,8 @@ pub struct TextStyle {
     /// `-webkit-text-stroke-width` in px, and `-webkit-text-stroke-color`, which is none for `currentcolor`.
     pub stroke_width: f64 = 0.0
     pub stroke: Option<bvideo.contract.Color> = .None
+    /// `paint-order`: whether the line around the letters is drawn before their fill.
+    pub stroke_first: bool = false
     pub align: TextAlign = .Left
     pub wraps: bool = true
     /// `font-kerning`: none for `auto`. A browser kerns then too, but not together with `normal`.
@@ -154,6 +156,11 @@ pub enum Stroke { None, Clear, Seen }
 fn TextStyle.stroke_look(t: TextStyle) -> Stroke {
     if t.stroke_width <= 0.0 { return .None }
     if channel((t.stroke ?? t.color).a.to_f64() * 255.0) == 0 { .Clear } else { .Seen }
+}
+
+fn TextStyle.letter_line(t: TextStyle) -> Option<LetterLine> {
+    if t.stroke_look() != .Seen { return .None }
+    .Some(LetterLine { width: t.stroke_width, color: t.stroke ?? t.color, is_first: t.stroke_first })
 }
 
 @derive(Eq, Show)

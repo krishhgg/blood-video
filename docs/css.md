@@ -110,7 +110,8 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 | `font-variant-numeric`, `font-variant` | `normal`, `tabular-nums`. See [Tabular numbers](fonts.md#tabular-numbers). |
 | `line-height` | `normal`, number, length, `%` |
 | `letter-spacing` | `normal`, length, `%` of the size of the letters. Children inherit the `%`, and an `em` as px. |
-| `-webkit-text-stroke`, `-width`, `-color` | a length or `thin`, `medium` and `thick`, which are 1, 3 and 5 of 48 parts of the font size, and a colour. A line that would be seen is refused when it is painted. |
+| `paint-order` | `normal`, or some of `fill`, `stroke` and `markers` in any order. It says whether the line around the letters is drawn before their fill. |
+| `-webkit-text-stroke`, `-width`, `-color` | a length or `thin`, `medium` and `thick`, which are 1, 3 and 5 of 48 parts of the font size, and a colour. See [Lines around letters](#lines-around-letters). |
 | `text-align` | `left`, `right`, `center`, `start`, `end` |
 | `white-space` | `normal`, `nowrap` |
 
@@ -248,7 +249,8 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 | Round corners on a border whose sides have different widths, or whose curves do not fit into the box | Use one width, and a smaller radius. |
 | Content of a box with `overflow: hidden` that is thinner than half a pixel, if it has both a border and round corners, or if a box ends exactly at its edge under a scale or rotation | Round its size to whole pixels. |
 | A gradient with a `background-size` that is not the whole box, with a `background-position` that moves it, or with `space` or `round`. In a box between two pixels a share such as `center` moves it too. Without a gradient none of them does anything. | Remove them, or put the gradient on an element of that size. |
-| `-webkit-text-stroke` with a width above 0 and a colour that is not clear. A clear line changes nothing: `letters.tsv` has pictures in five sizes, also turned, translucent and with a shadow. But a background with `background-clip: text` shows under a clear line too, so there it is refused as well. | Remove it, or give it a clear colour. |
+| `-webkit-text-stroke` around letters of more than 256 px on the frame, with all transforms around them | Make the letters smaller, or remove the line. |
+| `-webkit-text-stroke` together with `background-clip: text`. The background shows under the line too, also under a clear one. | Remove one of them. |
 | A background with `background-clip: text` | Remove it, and give the text a `color`. |
 | A gradient under a translucent border | Make the border opaque, or put the gradient on an element inside. |
 | A gradient, a radius with a background, a shadow, an opacity or a `z-index` on an inline element. The opacity also if only an absolute box is in the element. | Make the element a flex item. |
@@ -260,10 +262,20 @@ Drawn with the warning BV5013:
 | What | How far it can be off |
 |---|---|
 | A blurred shadow whose element is stretched by more than 4 to 1, with all transforms around it | In 121 shadows with stretches of 4.2 to 50 to 1, single pixels were up to 78 of 255 off, on Linux arm64. That was at 50 to 1, where the shadow ended in another place. |
+| A line around letters outside of what we have compared: letters below 16 or above 200 px, a line below 0.25 px or above 0.16 of the font size, a scale below 0.15 or above 3 in one direction, or on the frame letters below 6.4 px or a line below 0.15 px | Not measured. Inside of these limits it is at least as close as the pages below ask for. |
 | A border with a side that a scale makes thinner than one pixel, with all transforms around it | In 100 boxes with a scale between 0.1 and 0.8, 68 had pixels more than 2 steps of 255 off, and single ones were up to 198 off. That is 40 boxes on Linux arm64 and 60 on Linux x86-64. None of them was turned as well. In the 60 boxes of `one-way-borders.html`, whose sides have one width and all stay at least one pixel wide, the difference is at most 2. The warning also covers borders whose sides have different widths: 17 boxes on the two `border-widths` pages have it although their pixels stay within the limits. A side that is less than a millionth of a pixel too thin has no warning, because that can come from rounding. |
 | An upright clip whose edge rounding may move: `overflow: hidden`, or a background, border or image that is cut off. Each transform around it adds to what rounding can change, so it is mostly for several transforms inside each other, also if they change nothing. One possible reason is an edge half way between two quarters of a pixel. | A straight edge can be up to a quarter of a pixel elsewhere. That changes what it covers of a pixel by up to 64 of 255. Drawings over each other, or two edges in one pixel, can make the difference larger. The curve of a round corner is not looked at. With very many transforms, or with sizes that an `f32` cannot hold, we cannot tell how far. This is a bound, so many clips with the warning are right. Of 3,601 edges in made-up cases that lay exactly half way between two quarters, 265 were wrong. See [the last digit of a clip](drawing.md#known-differences). |
 
 The tests draw every page of `fixtures/layout` and compare it with the picture of Chromium: SSIM of at least 0.985 for the page and 0.95 for each line of text, and at most 2 of 255 in flat areas.
+
+### Lines around letters
+
+`-webkit-text-stroke` draws a line along the edge of each letter, half of it inside. [Drawing](drawing.md#lines-around-letters) has its corners and its limits.
+
+- **Order.** In each row of a text, first all letters are filled and then the lines around them are drawn. With `paint-order: stroke` it is the other way round. An element inside the text is drawn whole between the text before it and the text behind it, in its own order. If the letters of a row come from several files, they count as one text.
+- **Overlaps.** Where the half clear lines of two letters lie on each other, they are denser.
+
+`record_stroke_order.mjs` compared each of these with other possible orders, in 120 pictures from Linux x86-64 (`testdata/stroke-order.tsv`). All 120 agree with one of them. In 8 of them two orders give the same picture.
 
 ## Tags
 

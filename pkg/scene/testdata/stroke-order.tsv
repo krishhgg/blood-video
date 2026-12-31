@@ -1,0 +1,121 @@
+# 161.0.8219.4
+element	Poppins	90	3px	-0.35	#ffffff	text after text
+element with paint-order	Poppins	90	3px	-0.35	#ffffff	its own order
+two lines	Poppins	90	3px	-0.35	#ffffff	line after line
+two files	Poppins	90	3px	-0.35	#ffffff	all fills first
+two files with paint-order	Poppins	90	3px	-0.35	#ffffff	all lines first
+element	Poppins	90	3px	-0.6	#ffffff	text after text
+element with paint-order	Poppins	90	3px	-0.6	#ffffff	its own order
+two lines	Poppins	90	3px	-0.6	#ffffff	line after line
+two files	Poppins	90	3px	-0.6	#ffffff	all fills first
+two files with paint-order	Poppins	90	3px	-0.6	#ffffff	all lines first
+element	Poppins	90	0.16em	-0.35	#ffffff	text after text
+element with paint-order	Poppins	90	0.16em	-0.35	#ffffff	its own order
+two lines	Poppins	90	0.16em	-0.35	#ffffff	line after line
+two files	Poppins	90	0.16em	-0.35	#ffffff	all fills first
+two files with paint-order	Poppins	90	0.16em	-0.35	#ffffff	all lines first
+element	Poppins	90	0.16em	-0.6	#ffffff	text after text
+element with paint-order	Poppins	90	0.16em	-0.6	#ffffff	its own order
+two lines	Poppins	90	0.16em	-0.6	#ffffff	line after line
+two files	Poppins	90	0.16em	-0.6	#ffffff	all fills first
+two files with paint-order	Poppins	90	0.16em	-0.6	#ffffff	all lines first
+element	PT Serif	90	3px	-0.35	#ffffff	text after text
+element with paint-order	PT Serif	90	3px	-0.35	#ffffff	its own order
+two lines	PT Serif	90	3px	-0.35	#ffffff	line after line
+two files	PT Serif	90	3px	-0.35	#ffffff	all fills first
+two files with paint-order	PT Serif	90	3px	-0.35	#ffffff	all lines first
+element	PT Serif	90	3px	-0.6	#ffffff	text after text
+element with paint-order	PT Serif	90	3px	-0.6	#ffffff	its own order
+two lines	PT Serif	90	3px	-0.6	#ffffff	line after line
+two files	PT Serif	90	3px	-0.6	#ffffff	all fills first
+two files with paint-order	PT Serif	90	3px	-0.6	#ffffff	all lines first
+element	PT Serif	90	0.16em	-0.35	#ffffff	text after text, all fills first
+element with paint-order	PT Serif	90	0.16em	-0.35	#ffffff	its own order
+two lines	PT Serif	90	0.16em	-0.35	#ffffff	line after line, all fills first
+two files	PT Serif	90	0.16em	-0.35	#ffffff	all fills first
+two files with paint-order	PT Serif	90	0.16em	-0.35	#ffffff	all lines first
+element	PT Serif	90	0.16em	-0.6	#ffffff	text after text, all fills first
+element with paint-order	PT Serif	90	0.16em	-0.6	#ffffff	its own order
+two lines	PT Serif	90	0.16em	-0.6	#ffffff	line after line, all fills first
+two files	PT Serif	90	0.16em	-0.6	#ffffff	all fills first
+two files with paint-order	PT Serif	90	0.16em	-0.6	#ffffff	all lines first
+element	Poppins	48	3px	-0.35	#ffffff	text after text
+element with paint-order	Poppins	48	3px	-0.35	#ffffff	its own order
+two lines	Poppins	48	3px	-0.35	#ffffff	line after line
+two files	Poppins	48	3px	-0.35	#ffffff	all fills first
+two files with paint-order	Poppins	48	3px	-0.35	#ffffff	all lines first
+element	Poppins	48	3px	-0.6	#ffffff	text after text
+element with paint-order	Poppins	48	3px	-0.6	#ffffff	its own order
+two lines	Poppins	48	3px	-0.6	#ffffff	line after line
+two files	Poppins	48	3px	-0.6	#ffffff	all fills first
+two files with paint-order	Poppins	48	3px	-0.6	#ffffff	all lines first
+element	Poppins	48	0.16em	-0.35	#ffffff	text after text
+element with paint-order	Poppins	48	0.16em	-0.35	#ffffff	its own order
+two lines	Poppins	48	0.16em	-0.35	#ffffff	line after line
+two files	Poppins	48	0.16em	-0.35	#ffffff	all fills first
+two files with paint-order	Poppins	48	0.16em	-0.35	#ffffff	all lines first
+element	Poppins	48	0.16em	-0.6	#ffffff	text after text
+element with paint-order	Poppins	48	0.16em	-0.6	#ffffff	its own order
+two lines	Poppins	48	0.16em	-0.6	#ffffff	line after line
+two files	Poppins	48	0.16em	-0.6	#ffffff	all fills first
+two files with paint-order	Poppins	48	0.16em	-0.6	#ffffff	all lines first
+element	Poppins	90	3px	-0.35	#101828	text after text
+element with paint-order	Poppins	90	3px	-0.35	#101828	its own order
+two lines	Poppins	90	3px	-0.35	#101828	line after line
+two files	Poppins	90	3px	-0.35	#101828	all fills first
+two files with paint-order	Poppins	90	3px	-0.35	#101828	all lines first
+element	Poppins	90	3px	-0.6	#101828	text after text
+element with paint-order	Poppins	90	3px	-0.6	#101828	its own order
+two lines	Poppins	90	3px	-0.6	#101828	line after line
+two files	Poppins	90	3px	-0.6	#101828	all fills first
+two files with paint-order	Poppins	90	3px	-0.6	#101828	all lines first
+element	Poppins	90	0.16em	-0.35	#101828	text after text
+element with paint-order	Poppins	90	0.16em	-0.35	#101828	its own order
+two lines	Poppins	90	0.16em	-0.35	#101828	line after line
+two files	Poppins	90	0.16em	-0.35	#101828	all fills first
+two files with paint-order	Poppins	90	0.16em	-0.35	#101828	all lines first
+element	Poppins	90	0.16em	-0.6	#101828	text after text
+element with paint-order	Poppins	90	0.16em	-0.6	#101828	its own order
+two lines	Poppins	90	0.16em	-0.6	#101828	line after line
+two files	Poppins	90	0.16em	-0.6	#101828	all fills first
+two files with paint-order	Poppins	90	0.16em	-0.6	#101828	all lines first
+element	PT Serif	90	3px	-0.35	#101828	text after text
+element with paint-order	PT Serif	90	3px	-0.35	#101828	its own order
+two lines	PT Serif	90	3px	-0.35	#101828	line after line
+two files	PT Serif	90	3px	-0.35	#101828	all fills first
+two files with paint-order	PT Serif	90	3px	-0.35	#101828	all lines first
+element	PT Serif	90	3px	-0.6	#101828	text after text
+element with paint-order	PT Serif	90	3px	-0.6	#101828	its own order
+two lines	PT Serif	90	3px	-0.6	#101828	line after line
+two files	PT Serif	90	3px	-0.6	#101828	all fills first
+two files with paint-order	PT Serif	90	3px	-0.6	#101828	all lines first
+element	PT Serif	90	0.16em	-0.35	#101828	text after text, all fills first
+element with paint-order	PT Serif	90	0.16em	-0.35	#101828	its own order
+two lines	PT Serif	90	0.16em	-0.35	#101828	line after line, all fills first
+two files	PT Serif	90	0.16em	-0.35	#101828	all fills first
+two files with paint-order	PT Serif	90	0.16em	-0.35	#101828	all lines first
+element	PT Serif	90	0.16em	-0.6	#101828	text after text, all fills first
+element with paint-order	PT Serif	90	0.16em	-0.6	#101828	its own order
+two lines	PT Serif	90	0.16em	-0.6	#101828	line after line, all fills first
+two files	PT Serif	90	0.16em	-0.6	#101828	all fills first
+two files with paint-order	PT Serif	90	0.16em	-0.6	#101828	all lines first
+element	Poppins	48	3px	-0.35	#101828	text after text
+element with paint-order	Poppins	48	3px	-0.35	#101828	its own order
+two lines	Poppins	48	3px	-0.35	#101828	line after line
+two files	Poppins	48	3px	-0.35	#101828	all fills first
+two files with paint-order	Poppins	48	3px	-0.35	#101828	all lines first
+element	Poppins	48	3px	-0.6	#101828	text after text
+element with paint-order	Poppins	48	3px	-0.6	#101828	its own order
+two lines	Poppins	48	3px	-0.6	#101828	line after line
+two files	Poppins	48	3px	-0.6	#101828	all fills first
+two files with paint-order	Poppins	48	3px	-0.6	#101828	all lines first
+element	Poppins	48	0.16em	-0.35	#101828	text after text
+element with paint-order	Poppins	48	0.16em	-0.35	#101828	its own order
+two lines	Poppins	48	0.16em	-0.35	#101828	line after line
+two files	Poppins	48	0.16em	-0.35	#101828	all fills first
+two files with paint-order	Poppins	48	0.16em	-0.35	#101828	all lines first
+element	Poppins	48	0.16em	-0.6	#101828	text after text
+element with paint-order	Poppins	48	0.16em	-0.6	#101828	its own order
+two lines	Poppins	48	0.16em	-0.6	#101828	line after line
+two files	Poppins	48	0.16em	-0.6	#101828	all fills first
+two files with paint-order	Poppins	48	0.16em	-0.6	#101828	all lines first

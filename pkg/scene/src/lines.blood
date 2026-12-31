@@ -9,6 +9,8 @@ pub struct Piece {
     pub text: str
     pub color: bvideo.contract.Color
     pub stroke: Stroke
+    /// The line around the letters, if it is seen.
+    pub line: Option<LetterLine>
     /// Place in the list of faces.
     pub face: u64
     /// In 1/65536 px, like the glyphs.
@@ -23,6 +25,10 @@ pub struct Piece {
     pub ascent: i64
     pub descent: i64
 }
+
+/// `-webkit-text-stroke`. `is_first` if it is drawn before the fill. The width is in px.
+@derive(Copy, Eq, Show)
+pub struct LetterLine { pub width: f64, pub color: bvideo.contract.Color, pub is_first: bool }
 
 /// The part of an inline element that is on one line. `look` is its place in `Paragraph.looks`.
 @derive(Copy, Eq, Show)
@@ -458,7 +464,7 @@ priv fn write_pieces(p: Paragraph, faces: Vec<Face>, s: Shaped, k: Look, node: u
             last += 1
         }
         let glyphs = [font.Glyph { at: s.from + g.at - from, ..g } for g in s.glyphs[first..last]]
-        out.pieces.push(Piece { node, text: p.text[from..to].clone(), color: k.style.text.text_fill ?? k.style.text.color, stroke: k.style.text.stroke_look(), face, size: k.size, x: row.width, baseline: 0, width: if to == s.to { s.width } else { round_up(pen) }, glyphs: move glyphs, ascent: k.ascent, descent: k.descent })
+        out.pieces.push(Piece { node, text: p.text[from..to].clone(), color: k.style.text.text_fill ?? k.style.text.color, stroke: k.style.text.stroke_look(), line: k.style.text.letter_line(), face, size: k.size, x: row.width, baseline: 0, width: if to == s.to { s.width } else { round_up(pen) }, glyphs: move glyphs, ascent: k.ascent, descent: k.descent })
         if face != k.face && k.style.text.line_height == .Normal { reach_file(faces[face], k, mut row) }
         from = to
         first = last
