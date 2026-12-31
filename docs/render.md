@@ -28,7 +28,7 @@ The packages of the project have to be installed too, in its own folder.
 | Inline styles with the properties in [css.md](css.md) | Style sheets and classes (BV2005, BV2003), other properties and values (BV2001, BV2002) |
 | Blocks, flex boxes and absolute boxes | `display: grid` (BV2002) |
 | Text in a font file that the project loads | Text in a font of the computer (BV4004) |
-| Images | Sound, and elements such as `<video>` and `<svg>` (BV3020 for elements) |
+| Images, and sound from WAV files. Pictures have no sound (BV7001, a warning) | Sound files of other kinds, such as MP3 (BV7001). Elements such as `<video>` and `<svg>` (BV3020 for elements) |
 | The writing API in [packages/api](../packages/api/README.md) | Code that needs a browser, such as `window` (BV3007) |
 
 This is not all of it. Before it writes a frame, the command checks the project and names what it does not support, with the place in the source. After 20 different errors it stops looking for more.
@@ -45,7 +45,7 @@ The arguments are those of [Remotion's `render`](https://www.remotion.dev/docs/c
 
 A name that ends with `.webm` gives a video on Linux, with VP9. One that ends with `.mp4` gives a video on a Mac, with H.264 from the encoder built into macOS. Both have the frame rate of the composition and colours in BT.709. [vp9.md](vp9.md) and [h264.md](h264.md) say how close the colours are.
 
-- **It has no sound yet.** A film with a sound that is heard stops with an error (BV7001) before the first frame is drawn. It never becomes a silent video.
+- **Its sound is Opus in `.webm` and [AAC](aac.md) in `.mp4`**, 48,000 samples a second with two channels, or the video has none if no frame plays one. [Sound](contracts/audio-timeline.md) says what is heard when. All sound files are read, and the sounds of every frame are checked, before the first one is drawn. So a file that is missing (BV7002), damaged (BV7004), of another kind than WAV (BV7001) or a WAV file in a format that is not known (BV7005) stops the render. So does a setting that cannot be followed (BV7003), such as a loop whose `trimAfter` is behind the end of the file. It never becomes a silent video.
 - **It is not transparent.** Behind a frame that one can see through it is black, as in Remotion's video without transparency. PNG files keep the transparency.
 - The encoder takes only even sizes. Another size is an error before any frame is made (BV6024).
 
@@ -137,7 +137,10 @@ On Linux and on a Mac it also makes videos, and compares each with its PNG files
 
 - A small film in which every frame clearly moves must pass every line, also the one for the order of the pictures. The same frames with two of them swapped, and with one of them doubled, must miss that line in exactly those pictures. On a Mac 0.00007 % of its flat pixels miss the line for flat colours. The check allows only that, names it at the end, and [h264.md](h264.md#a-missed-line-flat-colours) says more.
 - On Linux the title card must have the same bytes with 1 and with 4 workers, and the same bytes as the file that `encode_frames`, a program without workers, makes from the PNG files in their order. It must pass every line but the order. The encoder of a Mac gives other bytes each time, so there the bytes are not compared, and both files must pass every line.
-- A film with sound must stop with BV7001, and leave no file.
+- A film with a sound that begins after a second must be silent until then. From there on the decoded sound must be that of the file, with an error at least 20 dB below it.
+- A film with a flash and a click in the first, the middle and the last frame: the flashes must be in exactly these pictures, each click at most 1 sample beside its picture, and both tracks 3 s long. 1, 4 and 8 workers must give the same bytes.
+- A film with trims, a loop, a volume that changes and a speed of 1.5 must have the samples that follow from its files. In every 20 ms the wave may be off by 10% of its loudness, see [check-video](../tools/check-video/README.md).
+- On a Mac these films become MP4 files with AAC, and the lines are the same but for two. The encoder gives other bytes each time, so each of the three files with clicks is checked instead of comparing them. An encoder works in blocks, so a click can be heard a little beside its place: up to 2048 samples with AAC, the length of its block, and up to 960 with Opus, which is 20 ms. The late sound may begin to be heard 2048 samples early with AAC and 1000 with Opus. On GitHub's Mac (Apple M1, virtual, macOS 15.8.3) each click was exactly at its picture, the late sound was silent until it began, and its error was 40 dB below it.
 - An older video must stay as it was after Ctrl-C and with `--overwrite=false`, also if it gets its name only during the render. A whole render must replace it.
 
 **The title card misses the line for the order.** On arm64, 5 of its 150 pictures (23, 131, 133, 134 and 135) are closer to the frame before or after than to their own. x264 misses it in 6, see [vp9.md](vp9.md). Hardly anything moves there, and the encoder saves its bits. The check prints these pictures and does not fail for them, so the small film and the comparison of the bytes are what shows that no frame is in a wrong place.

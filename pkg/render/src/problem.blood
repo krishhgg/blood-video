@@ -52,6 +52,8 @@ priv fn is_for_the_video(d: bvideo.contract.Diagnostic) -> bool { d.severity == 
 
 /// Two reports with the same key become one.
 priv fn key_of(d: bvideo.contract.Diagnostic) -> str {
+    // Every sound of the film together, with the place of the first one.
+    if d.code == SOUND_CODE && d.severity == .Warning { return SOUND_CODE }
     if is_for_the_video(d) { return "${d.code} ${d.feature}" }
     let place = if d.source is .Some(p) { "${p.line}:${p.column} ${p.file.len()} ${p.file}" } else { "-" }
     // With lengths, so that no text can look like the end of another one.

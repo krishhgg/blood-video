@@ -39,7 +39,7 @@ priv fn found_alone(body: str) -> Vec<str> needs { bvideo.js.Engine, std.sys.Fs 
     let stop = Stop.new()
     defer stop.close()
     let job = Job { project: p.content, video, props: "{}", first: 0, last: 29, workers: 1, stop, engine: bvideo.js.Config { run_limit_ms: 1000.0, memory_limit_bytes: 4000000 } }
-    ["${f.diagnostic.code} ${f.frame ?? 0}" for f in check_part(job, 0)]
+    ["${f.diagnostic.code} ${f.frame ?? 0}" for f in check_part(job, 0).found]
 }
 
 test "the check goes on after an error, and stops at a limit of time or memory or after twenty problems" {
@@ -309,14 +309,15 @@ test "a frame that was not made is not looked at, and the next one is as if noth
         for workers in [16u64, 1, 2, 4, 8] {
             let dir = std.test.TempDir.new()?
             defer dir.close_quiet()
-            write_bundle(dir.path(), std.bytes.of_str(recorded(workers)?), [("damaged.png", damaged.clone())])?
+            write_bundle(dir.path(), std.bytes.of_str(recorded(workers)?), [("a.mp3", [0]), ("damaged.png", damaged.clone())])?
             let p = open_project(dir.path())?
             defer Project.close(move p)
             let found = looked(p, video, 0, 15, workers)?
-            // The picture is in the 12 frames that were made. Frame 13 has an error, and is looked at all the same.
+            // The picture is in the 12 frames that were made. Frame 13 has errors, and is looked at all the same. Its sound
+            // is a file of the project, and files are read only if nothing else is wrong.
             assert short(found) == [
                 "BV5012 <img src=\"damaged.png\"> 0/12", "BV3001 component 1/1", "BV3001 component 4/1", "BV3013 component 7/1", "BV3009 data 10/1"
-                "BV7001 Audio 13/1", "BV2001 filter: blur(2px) 13/1"
+                "BV7003 <Audio toneFrequency> 13/1", "BV2001 filter: blur(2px) 13/1"
             ]
             let stop = Stop.new()
             defer stop.close()

@@ -23,7 +23,7 @@ export interface VideoConfig {
  * The frame being shown is `at - start`. Learned from the held-out set: a nested Sequence adds up the starts first and subtracts once,
  * which gives other last digits than subtracting one after the other when a `from` is a fraction.
  */
-export const Clock = createContext<{ at: number; start: number } | null>(null);
+export const Clock = createContext<{ at: number; start: number; /** In a `freeze`, also further out. */ frozen?: true; /** The first of the ends around it, on the scale of `at`. Not below a `freeze`. */ end?: number; /** Where the last of the Sequences around it begins to show, on the scale of `at`. 0 if all began before the film. */ shownFrom?: number } | null>(null);
 export const Video = createContext<VideoConfig | null>(null);
 
 /** The frame of the nearest Sequence, counted from its start. */
@@ -105,14 +105,15 @@ export function Timed({ timing, width, height, children }: { timing: TimingProps
   const duration = timing.durationInFrames ?? Infinity;
   const outer = useContext(Clock);
   const parent = useVideoConfig();
-  const { at, start } = outer!; // useVideoConfig() has already refused a place outside a composition.
+  const { at, start, frozen, end, shownFrom = 0 } = outer!; // useVideoConfig() has already refused a place outside a composition.
   const durationInFrames = Number.isFinite(duration) ? duration : parent.durationInFrames;
   const video = useMemo(() => ({ ...parent, durationInFrames, width: width ?? parent.width, height: height ?? parent.height }), [parent, durationInFrames, width, height]);
   const inner = useMemo(() => {
     const own = from - trimBefore;
     // Learned from the confirm sets: a frozen Sequence stands still at a frame of its parent, and never at one before the parent's first.
-    return freeze == null ? { at, start: start + own } : { at: Math.max(own + freeze, 0), start: own };
-  }, [at, start, from, trimBefore, freeze]);
+    const last = Math.min(end ?? Infinity, start + (from + duration));
+    return freeze == null ? { at, start: start + own, ...(frozen && { frozen }), ...(last < Infinity && { end: last }), shownFrom: Math.max(shownFrom, start + from) } : { at: Math.max(own + freeze, 0), start: own, frozen: true as const };
+  }, [at, start, frozen, end, shownFrom, from, duration, trimBefore, freeze]);
   // Recorded, first in the confirm sets: a begin or end counts as being on a frame when only rounding keeps it off. Fractions such as
   // 9.41 + 13.72 need this. Recorded, margin sets: up to and including 4 * Number.EPSILON of the largest number involved.
   const rounding = 4 * Number.EPSILON * Math.max(1, Math.abs(at), Math.abs(start), Math.abs(from), duration === Infinity ? 0 : duration);
