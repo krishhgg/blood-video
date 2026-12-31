@@ -375,7 +375,7 @@ priv fn change_case(text: str, k: Look, before: u32, mut found: Findings) -> str
 priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, place: u64, look: u64, mut p: Paragraph, mut b: Builder) {
     let n = t.node(place)
     if n.kind == .Text { return collect_text(place, n.text, look, mut p, mut b) }
-    let s = style_of(n, p.looks[look].style.text, mut b.found)
+    let s = style_of(n, p.looks[look].style.text, b.allows_classes, mut b.found)
     if s.display == .None { return }
     if s.position == .Absolute {
         refuse_in_text(s, n.source, mut b.found)

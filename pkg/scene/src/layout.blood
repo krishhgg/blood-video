@@ -175,6 +175,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
         most: if space.is_natural { Option<i64>.None } else { most }
         room: .None
         is_late: (space.height.is_some() && set_height.is_none() && s.position != .Absolute) || (space.is_late && s.height is .Set(.Percent(_)))
+        outer: if boxes[at].is_anonymous { Option.Some(space.base_height) } else { .None }
     }
     inside.room = if space.is_natural || space.is_same { wrap_height(s, space, frame.down()) } else if inside.height.is_some() { inside.height } else { most.map({ move m => std.num.max(m, least) }) }
     if write {
@@ -249,10 +250,13 @@ priv struct Inside {
     room: Option<i64>
     /// The height followed from the contents at first.
     is_late: bool = false
+    /// Lines beside a block have a box around them that no element has. Shares of a height refer to the box around that one,
+    /// from CSS 2.2, section 9.2.1.1: this is its height, if it is known.
+    outer: Option<Option<i64>> = .None
 }
 
 /// The height that percentages in the children refer to.
-priv fn base_height(i: Inside) -> Option<i64> { if i.is_definite { i.height } else { .None } }
+priv fn base_height(i: Inside) -> Option<i64> { if i.outer is .Some(h) { h } else if i.is_definite { i.height } else { .None } }
 
 /// What the contents of a box take up. The margins that could move out are not part of the height.
 priv struct Filled {
@@ -302,8 +306,8 @@ priv fn image_size(s: Style, is_limited: bool, natural_width: i64, natural_heigh
     let by_width = if is_narrower && is_lower { from_w <= fit_h } else if is_wider && is_higher { from_w >= fit_h } else { fit_w != width }
     if by_width {
         let limited_h = if space.is_natural { from_w } else { fit_height(s, from_w, space.base_height, down) }
-        // Rounding the height changes the width again, by less than one unit.
-        return (if is_narrower && limited_h == from_w { scaled(from_w - down, natural_height, natural_width) + across } else { fit_w }, limited_h)
+        // Rounding the height changes the width again, but not to less than the `min-width`.
+        return (if is_narrower && limited_h == from_w { fit_image(s, is_limited, scaled(from_w - down, natural_height, natural_width) + across, base, across) } else { fit_w }, limited_h)
     }
     (fit_image(s, is_limited, from_h, base, across), fit_h)
 }
@@ -370,11 +374,14 @@ pub struct Laid {
 }
 
 /// Lays out a tree in a frame of this size, in pixels.
-pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Laid { lay_out_in(t, images, faces, width, height, page_style()) }
+///
+/// A class is an error, because style sheets are not applied. With `WithoutRules` it has no effect
+/// and is none, unless the tree has a style sheet of its own.
+pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets = .MayHaveRules) -> Laid { lay_out_in(t, images, faces, width, height, page_style(), sheets) }
 
 /// The same with another element around the tree, for recorded pages.
-priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, move host: Style) -> Laid {
-    let Builder { boxes, found } = build(t, images, faces, host, Findings { list: [] })
+priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, move host: Style, sheets: Sheets = .MayHaveRules) -> Laid {
+    let Builder { boxes, found, .. } = build(t, images, faces, sheets == .WithoutRules && !t.has_sheet(), host, Findings { list: [] })
     let n = boxes.len()
     let (letters, looks) = (0u64, 0u64)
     for b in boxes {
