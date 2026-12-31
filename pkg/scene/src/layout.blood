@@ -352,7 +352,14 @@ priv fn stack(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
 }
 
 /// The boxes of a frame and where they are.
-pub struct Laid { priv boxes: Vec<LayoutBox>, pub placed: Vec<Placed>, pub lines: Vec<Lines>, pub found: Findings }
+pub struct Laid {
+    priv boxes: Vec<LayoutBox>
+    pub placed: Vec<Placed>
+    pub lines: Vec<Lines>
+    pub found: Findings
+    /// How many steps the layout took, see `spend`.
+    priv work: u64
+}
 
 /// Lays out a tree in a frame of this size, in pixels.
 pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Laid { lay_out_in(t, images, faces, width, height, page_style()) }
@@ -361,12 +368,16 @@ pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, h
 priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, move host: Style) -> Laid {
     let Builder { boxes, found } = build(t, images, faces, host, Findings { list: [] })
     let n = boxes.len()
-    let letters = 0u64
-    for b in boxes { letters += b.paragraph.text.len() }
+    let (letters, looks) = (0u64, 0u64)
+    for b in boxes {
+        letters += b.paragraph.text.len()
+        looks += b.paragraph.looks.len()
+    }
+    let most = std.num.max((n + looks + letters / STEP) * WORK_PER_BOX, LEAST_WORK)
     let empty: Vec<(Space, Outcome)> = []
     let l = Layout {
         placed: Vec.filled(n, Placed {}), measured: Vec.filled(n, move empty), widths: Vec.filled(n, .None), heights: Vec.filled(n, .None), columns: Vec.filled(n, 0), lines: [Lines {} for _ in 0..n]
-        work: std.num.max((n + letters / STEP) * WORK_PER_BOX, LEAST_WORK), found: move found
+        work: most, found: move found
     }
     let w = limited(width.to_i64() * PX)
     let h = limited(height.to_i64() * PX)
@@ -380,8 +391,8 @@ priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u3
     if !done {
         l.found.error("BV5002", "layout", "flex boxes are nested in a way that takes too long to lay out", .None, "Use fewer flex boxes inside each other.")
     }
-    let Layout { placed, lines, found, .. } = move l
-    Laid { boxes, placed, lines, found }
+    let Layout { placed, lines, found, work, .. } = move l
+    Laid { boxes, placed, lines, found, work: most - work }
 }
 
 /// Where a line starts that leaves `free` empty.
