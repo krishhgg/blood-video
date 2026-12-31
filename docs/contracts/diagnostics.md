@@ -101,7 +101,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV2002 | CSS value not supported |
 | BV2003 | Class on an element in a frame that has a style sheet that is not read |
 | BV2004 | Classes in a project where no style sheet has a rule, so they have no effect. A warning. |
-| BV2005 | Style sheet in a bundle, while style sheets are not applied |
+| BV2005 | Style sheet in a bundle, while style sheets are not applied. Not used any more. |
 | BV2006 | Animation of a style sheet |
 | BV2007 | Transition |
 | BV2008 | Style sheet on another server, not loaded |

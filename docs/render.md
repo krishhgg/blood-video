@@ -25,7 +25,7 @@ The packages of the project have to be installed too, in its own folder.
 | Works today | Stops with an error today |
 |---|---|
 | One PNG file for each frame | A video file (BV6005) |
-| Inline styles with the properties in [css.md](css.md) | Style sheets and classes (BV2005, BV2003), other properties and values (BV2001, BV2002) |
+| Inline styles and [style sheets](style-sheets.md), with the properties in [css.md](css.md) | Other properties and values (BV2001, BV2002), `@font-face` in a style sheet, and animations and transitions |
 | Blocks, flex boxes and absolute boxes | `display: grid` (BV2002) |
 | Text in a font file that the project loads | Text in a font of the computer (BV4004) |
 | Images | Sound, and elements such as `<video>` and `<svg>` (BV3020 for elements) |
@@ -71,7 +71,7 @@ Each is BV6023, and none shows its value.
 ## What it does
 
 1. **Bundle**, only for an entry file. The bundle goes to a temporary folder beside the output.
-2. **Open** the bundle. Every file is checked against its SHA-256. A style sheet is an error (BV2005), because none is applied yet.
+2. **Open** the bundle. Every file is checked against its SHA-256. The style sheets are read once, with the size of the video for `@media`.
 3. **Choose** the composition, its props and its rate.
 4. **Check** every frame, without drawing it: JavaScript, fonts, layout, painting, pictures and the limits of the drawer (BV5011). A component can appear at any frame, so all of them are looked at. No frame has been written yet.
 5. **Draw** the frames and store them in a temporary folder beside the output.
