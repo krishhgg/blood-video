@@ -221,6 +221,8 @@ test "every rule that could change something is reported" {
     assert sheet_reports("html { background: red }")? == "BV2013 html { background: red } (1.css:1)"
     assert sheet_reports("body > div { position: relative }")? == "BV2013 body > div { position: relative } (1.css:1)"
     assert sheet_reports("script { display: none }")? == ""
+    // On anything but an image these change nothing.
+    assert sheet_reports("div { overflow: visible; object-fit: cover; object-position: 0 0 }")? == ""
     assert sheet_reports("* { display: flex }")? == "BV2013 * { display: flex } (1.css:1)"
     assert sheet_reports("#remotion-canvas { display: inline !important }")? == ""
     assert sheet_reports("#remotion-canvas { display: inline !important; opacity: 0.5 }")? == "BV2013 #remotion-canvas { opacity: 0.5 } (1.css:1); BV2013 #remotion-canvas { display: inline } (1.css:1)"
