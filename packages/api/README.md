@@ -136,6 +136,7 @@ The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes
 | `getInputProps` | In components, also in the root component. At the top of a module only with a host that gives [`bloodVideo.inputProps`](#input-props), otherwise an error there. |
 | `random` | Everything, but [with other numbers](#random-numbers) |
 | `visualizeAudio` of `@remotion/media-utils` | For sound data that the project made itself, see below. Not `dataOffsetInSeconds`. |
+| `visualizeAudioWaveform`, `createSmoothSvgPath` of `@remotion/media-utils` | Everything, for sound data that the project made itself, see below |
 | `useAudioData`, `getAudioData` of `@remotion/media-utils` | Always refused (BV3003), because the samples of a sound file do not reach a project yet |
 | `Audio` | Always refused, at the place where it is written |
 | `TransitionSeries` | What `Sequence` has |
@@ -212,6 +213,16 @@ Anything else in this table's right column is reported when it is used. Other na
 - A sound with fewer than `2 * numberOfSamples` samples is an error, as in Remotion.
 - The loudest sample is searched once for each array. Do not change an array after the first call: make a new one.
 - `channelWaveforms` must hold lists of numbers. `JSON.parse(JSON.stringify(audioData))` turns a `Float32Array` into an object without a length, which is an error.
+
+### A line for a voice
+
+`visualizeAudioWaveform()` and `createSmoothSvgPath()` follow the documentation and what version 4.0.552 returned for sounds and points made for the purpose. The rule was fixed first. Then 2,000 calls with new random sounds and 500 curves through new random points were recorded once: all were the same to 12 digits. The test in the repository has 120 other calls.
+
+- The window is cut into `numberOfSamples` parts of the same length, and a value is the average size of the samples in its part. **The sign only alternates:** the first value is below 0, the second above, whatever the sound does. So it is in Remotion.
+- What is before or behind the sound is silent.
+- **The list can be empty** if you ask for as many values as the window has samples, because the rounding can leave one sample less. It is also empty, without a message, if `frame`, `fps`, `windowInSeconds` or `numberOfSamples` is missing or `NaN`, for an infinite `frame` or an infinitely long window, for an `fps` of 0, and for a `numberOfSamples` of 0 or less. All this is as in Remotion.
+- A `numberOfSamples` that is not whole is an error. Remotion puts a `NaN` at the end.
+- `createSmoothSvgPath()` refuses points that are no finite numbers. Remotion writes `NaN` into the path. The last digits of our numbers can differ from Remotion's.
 
 ### Repeatable frames
 

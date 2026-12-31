@@ -1,5 +1,5 @@
 // What `import … from "@remotion/media-utils"` gives a project. "Docs" is https://www.remotion.dev/docs/media-utils and the pages below it.
-// "Recorded" is what version 4.0.552 returned for sounds made for the purpose: test/observed-visualize.json.
+// "Recorded" is what version 4.0.552 returned for sounds and points made for the purpose: test/observed-visualize.json and observed-waveform.json.
 import { refuse } from "./problem.ts";
 
 export interface MediaUtilsAudioData {
@@ -102,4 +102,68 @@ export function visualizeAudio({ audioData, frame, fps, numberOfSamples, smoothi
   // Docs: the average of the frame before, this one and the next. Recorded: also at both ends, where a frame outside the sound counts as silent.
   const [before, now, after] = [bars(frame - 1), bars(frame), bars(frame + 1)];
   return now.map((bar, i) => (before[i]! + bar + after[i]!) / 3);
+}
+
+export interface VisualizeAudioWaveformOptions {
+  audioData: MediaUtilsAudioData;
+  frame: number;
+  fps: number;
+  windowInSeconds: number;
+  numberOfSamples: number;
+  channel?: number;
+  dataOffsetInSeconds?: number;
+  normalize?: boolean;
+}
+
+/** Docs: `numberOfSamples` amplitudes from the `windowInSeconds` around a frame, each between -1 and 1. */
+export function visualizeAudioWaveform({ audioData, frame, fps, windowInSeconds, numberOfSamples, channel = 0, dataOffsetInSeconds = 0, normalize = false }: VisualizeAudioWaveformOptions): number[] {
+  const channels = audioData?.channelWaveforms;
+  if (!Array.isArray(channels)) throw new TypeError("visualizeAudioWaveform() needs audioData with lists of samples in channelWaveforms");
+  // Recorded: a channel that is not there throws.
+  if (typeof channel !== "number" || !(channel in channels)) throw new TypeError(`visualizeAudioWaveform() got channel ${String(channel)}, but the sound has ${channels.length}, counted from 0`);
+  const samples: ArrayLike<number> = channels[channel]!;
+  if (typeof samples?.length !== "number") throw new TypeError(`visualizeAudioWaveform() needs a list of samples in channelWaveforms[${channel}]. A Float32Array that went through JSON has lost its length.`);
+  // These two were not recorded. Without them no window is known.
+  if (!Number.isFinite(audioData.sampleRate) || !Number.isFinite(dataOffsetInSeconds)) throw new TypeError(`visualizeAudioWaveform() needs numbers, but audioData.sampleRate is ${String(audioData.sampleRate)} and dataOffsetInSeconds is ${String(dataOffsetInSeconds)}`);
+  // Docs: this throws.
+  if (windowInSeconds * audioData.sampleRate < numberOfSamples) throw new RangeError(`visualizeAudioWaveform() cannot make ${numberOfSamples} values of ${windowInSeconds} s with ${audioData.sampleRate} samples per second. Make windowInSeconds larger or numberOfSamples smaller.`);
+  if (numberOfSamples % 1 !== 0 && Number.isFinite(numberOfSamples)) throw new RangeError(`visualizeAudioWaveform() needs a whole number as numberOfSamples, but got ${numberOfSamples}`);
+  // Recorded: the first sample and the end are rounded down, after these steps in this order. In another order some windows are one sample off.
+  const start = frame / fps - windowInSeconds / 2 - dataOffsetInSeconds;
+  const from = Math.floor(start * audioData.sampleRate);
+  const end = Math.floor((start + windowInSeconds) * audioData.sampleRate);
+  // Recorded: a value has the same number of samples as every other, and what is left at the end does not count.
+  const size = Math.floor((end - from) / numberOfSamples);
+  const values: number[] = [];
+  // Recorded: an empty list if the place or the length of the window comes out as no finite number, and if the rounding leaves less than one sample for each value.
+  if (!Number.isFinite(from) || !Number.isFinite(end) || size === 0) return values;
+  for (let i = 0; i < numberOfSamples; i++) {
+    let sum = 0;
+    // Recorded: what lies outside the sound is silent, and counts. Only the part inside is walked, because a window can be much longer.
+    const last = Math.min(from + (i + 1) * size, samples.length);
+    for (let at = Math.max(from + i * size, 0); at < last; at++) sum += Math.abs(samples[at]!);
+    // Recorded: the average size of the samples, below 0 and above 0 in turn, whatever sign the samples have.
+    values.push(i % 2 === 0 ? 0 - sum / size : sum / size);
+  }
+  if (!normalize) return values;
+  // Docs: the largest is 1. Recorded: silence stays silence, and a value that is NaN does not count.
+  const largest = values.reduce((most, value) => (Math.abs(value) > most ? Math.abs(value) : most), 0);
+  return largest === 0 ? values : values.map((value) => value / largest);
+}
+
+/** Docs: a path for the `d` of a `<path>`, with a curve from each of the points to the next. */
+export function createSmoothSvgPath({ points }: { points: { x: number; y: number }[] }): string {
+  if (!Array.isArray(points)) throw new TypeError("createSmoothSvgPath() needs a list of points");
+  points.forEach(({ x, y }, i) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError(`createSmoothSvgPath() needs finite numbers, but point ${i} is ${String(x)}, ${String(y)}`);
+  });
+  /**
+   * Recorded, by moving one point at a time: a control point is away from its own point by 0.2 of the way between the two neighbours of
+   * that point. At the ends the point itself takes the place of the neighbour that is not there.
+   */
+  const control = (of: number, side: 1 | -1): string => {
+    const [before, point, after] = [points[Math.max(of - 1, 0)]!, points[of]!, points[Math.min(of + 1, points.length - 1)]!];
+    return `${point.x + side * 0.2 * (after.x - before.x)},${point.y + side * 0.2 * (after.y - before.y)}`;
+  };
+  return points.map(({ x, y }, i) => (i === 0 ? `M ${x},${y}` : `C ${control(i - 1, 1)} ${control(i, -1)} ${x},${y}`)).join(" ");
 }
