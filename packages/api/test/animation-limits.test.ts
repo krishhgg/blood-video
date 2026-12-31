@@ -103,3 +103,19 @@ test("a style keeps what it had if a size below 0 comes", () => {
   for (const [name, text] of [["width", "-1%"], ["padding", "4px -1px"], ["filter", "blur(-1px)"]] as const) assert.equal(isBelow0(name, text), true, `${name}: ${text}`);
   for (const [name, text] of [["width", "calc(5px - 9px)"], ["width", "4px"], ["filter", "hue-rotate(-9deg)"], ["clip-path", "inset(-4px)"], ["transform", "scale(-1)"], ["width", "-webkit-fill-available"]] as const) assert.equal(isBelow0(name, text), false, `${name}: ${text}`);
 });
+
+test("a scale that runs is told once for each element, in every later frame, and only if it may be seen", async () => {
+  // The scenes are in scales.tsx.
+  const cases: Record<string, boolean> = { letters: true, background: true, border: true, picture: true, motion: true, empty: false, emptyWithSheet: true, move: false, same: false, noTime: false, style: false };
+  const bundle = VIDEO + (await bundled(join(import.meta.dirname, "fixtures/animation-limits/src/scales.tsx")));
+  for (const [name, told] of Object.entries(cases)) {
+    for (const asked of [[0, 1, 2, 9], [9]]) {
+      const host = await load(bareRealm(), bundle.replace(`styles: ""`, `styles: ${name === "emptyWithSheet" ? `"p { color: red }"` : `""`}`));
+      for (const frame of asked) {
+        const { diagnostics } = await ask(host, { kind: "frame", composition: name, props: "{}", frame });
+        const found = diagnostics.filter(({ code }) => code === "BV5013");
+        assert.deepEqual(found.map(({ severity, feature }) => `${severity} ${feature}`), told ? ["warning scale in animate()"] : [], `${name}, frame ${frame} of ${asked}`);
+      }
+    }
+  }
+});

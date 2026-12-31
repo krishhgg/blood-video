@@ -6,10 +6,11 @@ import { EVERY_NUMBER, isUnknown, limitsOf, trimmed } from "./animation-values.t
 import { Easing } from "./easing.ts";
 import { elementOf } from "./element.ts";
 import { videoTime } from "./environment.ts";
+import { sheetText } from "./host.ts";
 import { missingFunction } from "./missing-function.ts";
-import { refuse } from "./problem.ts";
+import { note, problem, refuse } from "./problem.ts";
 import { cssName } from "./style.ts";
-import type { HostElement } from "./tree.ts";
+import { type HostElement, HostText } from "./tree.ts";
 import { SAME } from "./video-time.ts";
 
 type Values = Record<string, unknown>;
@@ -174,6 +175,10 @@ function others(name: string, all: string, methods: string): object {
   });
 }
 
+/** Whether there may be an edge or a letter in it. Where a style sheet has a say, only the renderer knows. */
+const PAINTS = /^(?:background|border|outline|box-shadow)/;
+const mayPaint = (node: HostElement): boolean => sheetText !== "" || /^(?:img|svg|canvas|video)$/i.test(node.tag) || node.writable.style.names.some((name) => PAINTS.test(name)) || node.shownChildren.some((one) => (one instanceof HostText ? one.text.trim() !== "" : mayPaint(one)));
+
 export class KeyframeEffect {
   readonly #node: HostElement;
   readonly #keyframes: Map<string, Keyframe[]>;
@@ -185,6 +190,13 @@ export class KeyframeEffect {
   }
   static nodeOf = (effect: KeyframeEffect): HostElement => effect.#node;
   static endOf = (effect: KeyframeEffect): number => endOf(effect.#timing);
+  /** While a browser moves a scale by itself, it paints edges and letters in another way than in a picture that stands still. Recorded: docs/css.md. */
+  static tellScale(effect: KeyframeEffect): void {
+    const scales = (effect.#keyframes.get("transform") ?? []).map(({ value }) => (value.match(/scale[^)]*/gi) ?? []).join());
+    if (new Set(scales).size < 2 || activeOf(effect.#timing) === 0 || !mayPaint(effect.#node)) return;
+    const message = "a script scales this element with animate(), as motion does, so the picture may differ while the scale runs. A browser paints the edges of boxes and letters in another way then. The picture before and after it is not meant";
+    note(problem("mayDiffer", "scale in animate()", message, "Look at edges and letters while it runs. If they matter, calculate the scale from useCurrentFrame(), and give it to the element in its style.", effect.#node.source, "warning"));
+  }
   /** The value of each property at this time. */
   static valuesOf(effect: KeyframeEffect, time: number): [string, string][] {
     const at = progressOf(effect.#timing, time);
@@ -239,6 +251,8 @@ export class Animation {
     this.#start = given as number;
     this.#isPending = false;
     this.#hasEnded = false;
+    // At its start and not in a picture: whoever renders only later frames has to say the same.
+    KeyframeEffect.tellScale(this.#effect);
     // It keeps its place in the order.
     if (!running.has(this)) {
       const all = [...running, this].sort((a, b) => a.#number - b.#number);
