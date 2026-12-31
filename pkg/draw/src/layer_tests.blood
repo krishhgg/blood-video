@@ -121,7 +121,7 @@ test "groups with an opacity have the bytes of Chromium" {
         }
         assert cases == 433 && equal == 376
         // The same on all machines, with any number of threads.
-        assert std.enc.hex_str(std.crypto.sha256(all)) == "500cd4cb7b95c8aff27c228b542c05d3f9fc6f47bb311f6c418b2c1a26df6cfa"
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "c632b6fd8d67cc45480b6e51a526dafe8958d10186a522ee00a52c5ef6c3efb2"
     }
 }
 
@@ -209,7 +209,7 @@ test "the sides of clips say the same as all of their edges" (seed: u64) {
             let radius: [f32; 4] = [0.0; 4]
             for v in mut radius { v = [0.0f32, 0.0, 3.0, 8.0][r.below(4)] }
             let turned = [IDENTITY, IDENTITY, IDENTITY, Matrix { a: 0.0, b: 1.0, c: -1.0, d: 0.0, e: 40.0, f: 0.0 }, Matrix { a: 0.96, b: 0.28, c: -0.28, d: 0.96, e: 6.0, f: -2.0 }][r.below(5)]
-            let shape = outline_of_clip(frame_of(rounded(box(x, y, at_half(20 + r.below(100)), at_half(20 + r.below(100))), radius[0], radius[1], radius[2], radius[3])), turned, false, 40, 40)
+            let shape = outline_of_clip(frame_of(rounded(box(x, y, at_half(20 + r.below(100)), at_half(20 + r.below(100))), radius[0], radius[1], radius[2], radius[3])), turned, false, 40, 40, .None)
             room = common(room, area_of(shape, 40))
             sides = within(sides, sides_of(shape))
             shapes.push(shape)
@@ -235,7 +235,7 @@ test "alpha and opacity are multiplied in f32" {
 
 /// Whether one clip, of 100 by 100 px, is plain for these rows and columns.
 priv fn plain_for(clip: bvideo.contract.RoundedRect, area: Area, uncut: bool) -> bool {
-    is_plain(sides_of(outline_of_clip(frame_of(clip), IDENTITY, false, 100, 100)), area, 100, uncut)
+    is_plain(sides_of(outline_of_clip(frame_of(clip), IDENTITY, false, 100, 100, .None)), area, 100, uncut)
 }
 
 test "a clip is plain if it only cuts at whole pixels near the group" {

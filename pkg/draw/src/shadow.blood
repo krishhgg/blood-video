@@ -197,7 +197,7 @@ priv fn hole_of(box: bvideo.contract.RoundedRect, opaque_box: bool, m: Matrix, w
     let upright = is_axial(m)
     // Chromium has the corners of others on 1/64 px, rounded down, and decides 1/128 px to the right of the centre.
     for p in mut corners { p = if upright { Spot { x: single(p.x), y: single(p.y) } } else { Spot { x: (p.x * 64.0).floor() / 64.0 - 0.0078125, y: (p.y * 64.0).floor() / 64.0 } } }
-    Hole { shape: outline(s, m, width, height), corners: if all_square(box) { .Some(corners) } else { .None } }
+    Hole { shape: outline(s, m, width, height, .None), corners: if all_square(box) { .Some(corners) } else { .None } }
 }
 
 /// `s` without 1 px at each side. Nothing is left of one that is 2 px wide or high.
@@ -322,8 +322,8 @@ priv fn mask_of(s: Sketch) -> Vec<u8> needs { std.tasks.Tasks } {
     let m = s.matrix
     let moved = Matrix { a: m.a, b: m.b, c: m.c, d: m.d, e: m.e - s.read.left.to_f64(), f: m.f - s.read.top.to_f64() }
     let (w, h) = (width.to_u32(), height.to_u32())
-    let shape = trace(if s.key.ring is .Some(ring) { ring.frame } else { frame_of(s.shape) }, moved, w, h, s.fine, .None)
-    let hole: Option<Shape> = if s.key.ring is .Some(ring) { .Some(trace(ring.hole, moved, w, h, s.fine, .None)) } else { .None }
+    let shape = trace(if s.key.ring is .Some(ring) { ring.frame } else { frame_of(s.shape) }, moved, w, h, s.fine, .None, .None)
+    let hole: Option<Shape> = if s.key.ring is .Some(ring) { .Some(trace(ring.hole, moved, w, h, s.fine, .None, .None)) } else { .None }
     std.tasks.par_for_chunks_mut(mut out, width * BAND) { band, mut rows =>
         let cells = Vec.filled(width + 2, 0i64)
         let line = Vec.filled<u8>(width, 0)

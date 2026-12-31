@@ -111,6 +111,16 @@ pub fn Color.from_srgb8(r: u8, g: u8, b: u8, alpha: f32) -> Color {
     Color { r: r.to_f32() / 255.0 * alpha, g: g.to_f32() / 255.0 * alpha, b: b.to_f32() / 255.0 * alpha, a: alpha }
 }
 
+/// A SHA-256 as the key of a map. An array has no hash, so it cannot be one.
+@derive(Copy, Eq, Hash)
+pub struct DigestKey { a: u64, b: u64, c: u64, d: u64 }
+
+pub fn DigestKey.of(sha256: [u8; 32]) -> DigestKey {
+    let parts: [u64; 4] = [0; 4]
+    for i in 0..32u64 { parts[i / 8] = parts[i / 8] * 256 + sha256[i].to_u64() }
+    DigestKey { a: parts[0], b: parts[1], c: parts[2], d: parts[3] }
+}
+
 /// The identity of an encoded list: SHA-256 of all its bytes.
 pub fn display_hash(encoded: [u8]) -> [u8; 32] { std.crypto.sha256(encoded) }
 
