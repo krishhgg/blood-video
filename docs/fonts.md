@@ -204,6 +204,7 @@ If one of these tables is damaged, Chromium ignores all of it or uses parts of i
 Measured with Chromium 143.0.7499.4 on Linux, and the same in 161.0.8219.4, `--font-render-hinting=none`, scale factor 1. `line_metrics` follows the first two points. The rest is for the code that lays out and draws text.
 
 - Ascent, descent and line gap come from hhea, or from the typographic values in OS/2 if the font sets that flag. Each is scaled and then rounded to a whole pixel. `line-height: normal` is their sum.
+- **Known difference:** where a scaled descent or ascent is exactly half a pixel, Chromium sometimes rounds it down, and we always round it up. Our line is then 1 px taller, without a warning. We do not know the rule. In a local Chromium 161 on Linux arm64, 15 fonts of one weight at the 193 whole sizes from 8 to 200 px had 58 such descents in 2,895. Chromium rounded 4 of them down, all in Bebas Neue, at 105 and 195 px. It also rounded 2 of 58 such ascents down.
 - Half of the line gap goes above the text, rounded down.
 - Advances are not rounded. The width of an element is, up to 1/64 px.
 - Text has a slightly lower size if `font-size` is not a whole number, in a page and on a canvas. Chromium cuts it to two decimals, in 32 bits, so that 8.4px gives 8.39px (`page_size`). Below 256 px it draws the glyphs at that size cut to a multiple of 1/64 px: 13.3px at 13.297px. `drawn_size` gives that size.

@@ -4,10 +4,13 @@ namespace bvideo.render
 /// A font file that a worker has read. The drawer has it too.
 struct LoadedFont { url: str, sha256: [u8; 32], font: font.Font }
 
-/// The `font-weight` of a font: one weight, or two for a range. Browsers take the ends of a range in any order.
+/// The `font-weight` of a font: one weight, or two numbers for a range. Chromium takes the ends of a range in any order, but no
+/// `normal` or `bold` there.
 priv fn weights_of(text: str) -> Option<(u32, Option<u32>)> {
+    let words = [w.clone() for w in text.split(" ") if !w.is_empty()]
+    if words.len() > 1 && words.any({ w => w == "normal" || w == "bold" }) { return .None }
     let all: Vec<u32> = []
-    for word in text.split(" ") { if !word.is_empty() { all.push(weight_of(word)?) } }
+    for word in words { all.push(weight_of(word)?) }
     match all.len() {
         1 => .Some((all[0], .None)),
         2 => .Some((std.num.min(all[0], all[1]), .Some(std.num.max(all[0], all[1])))),
