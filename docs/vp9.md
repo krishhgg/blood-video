@@ -8,7 +8,9 @@ libvpx is part of the finished program, so users install nothing. Its source is 
 
 Only `pkg/codecs` links the library. If it is missing, Blood refuses the tests of that package and of `pkg/encode_frames`. The error names the command above. Everything else builds and passes its tests.
 
-Whoever passes on a program with libvpx in it has to pass on its texts too. They are in [THIRD-PARTY-NOTICES.md](../pkg/codecs/THIRD-PARTY-NOTICES.md).
+libopus, for [the sound](opus.md), comes in the same way.
+
+Whoever passes on a program with these libraries in it has to pass on its texts too. They are in [THIRD-PARTY-NOTICES.md](../pkg/codecs/THIRD-PARTY-NOTICES.md).
 
 ## Settings
 
@@ -31,18 +33,50 @@ Three clips of 150 pictures, 1920x1080 at 30 fps, on a shared Linux arm64 machin
 
 | Clip | Encoder | Size | Lowest SSIM (line 0.97) | Lowest detail SSIM (line 0.98) | Flat colours off by more than 4 | Wrong order |
 |---|---|---|---|---|---|---|
-| Title card | VP9 | 1,237 kB | 0.9957 | 0.9937 | 0 pictures | **6 pictures** |
-| | x264 | 712 kB | 0.9958 | 0.9905 | 0 | **6** |
-| Moving picture | VP9 | 99 kB | 0.9981 | 0.9979 | 0 | 0 |
+| Title card | VP9 | 1,237 kB | 0.9968 | 0.9937 | 0 pictures | **6 pictures** |
+| | x264 | 712 kB | 0.9946 | 0.9905 | 0 | **6** |
+| Moving picture | VP9 | 99 kB | 0.9982 | 0.9979 | 0 | 0 |
 | | x264 | 176 kB | 0.9980 | 0.9972 | 0 | 0 |
-| Jumping squares | VP9 | 11,681 kB | 0.9766 | 0.9963 | **9, by up to 17** | 0 |
-| | x264 | 6,296 kB | 0.9968 | **0.9792** in 1 | **4, by up to 6** | 0 |
+| Jumping squares | VP9 | 11,681 kB | 0.9955 | 0.9963 | **9, by up to 17** | 0 |
+| | x264 | 6,296 kB | 0.9757 | **0.9792** in 1 | **4, by up to 6** | 0 |
 
-The SSIM of the squares is lower than that of x264 because of the colour conversion and not because of VP9. The same settings give 0.9986 if ffmpeg converts the colours. Our conversion follows [media.md](contracts/media.md).
+**The place of the colour.** 4:2:0 video keeps one colour sample for two by two pixels, on the left column of the two. The check compares with ffmpeg's conversion, told to use that place, as [chroma-filter.md](decisions/chroma-filter.md) explains. The x264 videos got their input from ffmpeg's default, which puts the colour half a pixel beside it. That is why the squares of x264 score lower than ours.
+
+A hard edge between two colours shows it. This is how far the edge lies from its place in the decoded colour, at an even and an odd position. `check.py` measures it for our video each time:
+
+| Conversion | Across | Down |
+|---|---|---|
+| Ours, after VP9 | 0.00 px | 0.00 px |
+| ffmpeg's default | 0.50 px | at most 0.03 px |
+| ffmpeg, told "left" | at most 0.05 px | at most 0.03 px |
 
 **Two lines are missed:**
 
-- **Flat colours in the jumping squares.** 9 of 150 pictures have a flat pixel that is off by more than 4 of 255. In the worst one, picture 125, it is 17. x264 misses the line too, in 4 pictures.
+- **Flat colours in the jumping squares.** 9 of 150 pictures have a flat pixel that is off by more than 4 of 255. In the worst one, picture 125, it is 17. x264 misses the line too, in 4 pictures. These are spots of 2 to 28 pixels inside a square, 17 to 72 pixels from the nearest other colour. A lower quality number does not remove them, so it stays at 12:
+
+  | Quality | Pictures that miss | Largest error | Size |
+  |---|---|---|---|
+  | 12 | 9 | 17 | 11,681 kB |
+  | 11 | 3 | 6 | 12,032 kB |
+  | 10 | 4 | 9 | 12,430 kB |
+  | 8 | 6 | 24 | 13,471 kB |
+  | 6 | 5 | 16 | 15,711 kB |
+  | 4 | 3 | 10 | 16,548 kB |
+
+  Other settings do not remove them either. We tried them with libvpx's own program `vpxenc`, 4 threads and ffmpeg's colour conversion. Its video misses more often than ours, so compare only within this table:
+
+  | Change | Pictures that miss | Largest error | Size |
+  |---|---|---|---|
+  | none | 14 | 11 | 11,828 kB |
+  | speed 2 | 9 | 8 | 10,912 kB |
+  | speed 1 | 13 | 17 | 10,201 kB |
+  | adaptive quantisation 1 (variance) | 9 | 18 | 12,060 kB |
+  | adaptive quantisation 2 (complexity) | 14 | 16 | 11,979 kB |
+  | adaptive quantisation 3 (cyclic refresh) | 14 | 22 | 11,952 kB |
+  | sharpness 7 | 10 | 11 | 12,106 kB |
+
+  Tuning for screens, no hidden pictures, no blending of pictures into hidden ones, and no temporal model gave a file of the same size and the same misses.
+
 - **Order in the title card.** 6 pictures are closer to the frame before or after than to their own. The pictures that follow each other there hardly differ, and the encoder does not spend bits on that. x264 misses the same line. We do not call this passed.
 
 | Picture | Pixels that differ from the closer neighbour | by more than 2 of 219 steps | Largest difference | Squared error to the neighbour, divided by that to the right frame |
@@ -100,7 +134,7 @@ After an error the reader takes no more packets. The tests compare all pictures 
 
 ## Checking complete videos
 
-`pkg/encode_frames` is the shortest complete use: raw pictures on standard input, a WebM file out. It has no sound yet.
+`pkg/encode_frames` is the shortest complete use: raw pictures on standard input, a sound file if there is one, and a WebM file out. [opus.md](opus.md) describes the sound.
 
 ```sh
 bash pkg/codecs/build.sh
@@ -108,6 +142,6 @@ blood build bvideo.encode_frames.main --release -o encode_frames
 python3 pkg/encode_frames/check.py ./encode_frames
 ```
 
-The check makes 150 moving pictures with squares of flat colour. ffmpeg decodes the video. Size, colour tags, times, SSIM and flat colours must be right in every picture. Then it makes six wrong videos and has to refuse each: a black picture, one twice, all one late, one moved by 2 pixels, red and blue swapped, and one missing.
+The check makes 150 moving pictures with squares of flat colour. ffmpeg decodes the video. Size, colour tags, times, SSIM and flat colours must be right in every picture. [Sound](opus.md#checking-the-sound) is checked too. Then it makes seven wrong videos and has to refuse each: a black picture, one twice, all one late, one moved by 2 pixels, red and blue swapped, one missing, and sound that is 40 ms late.
 
 We have not tried any player yet.

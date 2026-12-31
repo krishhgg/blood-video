@@ -1,0 +1,164 @@
+/// These need the libraries, which only Linux uses. `bash pkg/codecs/build.sh` makes them. The packets are those of
+/// `testdata/make_packets.c`, and `check.sh` decodes them once more without any of our code.
+namespace bvideo.codecs
+
+priv struct PacketFile { channels: u16, packets: Vec<Vec<u8>> }
+
+priv fn packet_file(name: str) -> PacketFile needs { std.sys.Fs } fails { std.sys.IoError } {
+    let b = std.sys.Fs.read("$PLACE/$name.packets")?
+    let packets: Vec<Vec<u8>> = []
+    let at: u64 = 1
+    while at < b.len() {
+        let size = b[at].to_u64() + b[at + 1].to_u64() * 256
+        packets.push(b.view_of()[at + 2..at + 2 + size].to_vec())
+        at += 2 + size
+    }
+    PacketFile { channels: b[0].to_u16(), packets }
+}
+
+priv const PLACE: str = "pkg/codecs/testdata/opus"
+priv const NAMES: [str; 13] = [
+    "hiss", "loud", "music", "music-mono", "short-120", "short-240", "short-480", "voice-full", "voice-medium", "voice-narrow", "voice-super", "voice-wide", "voice-wide-short",
+]
+
+priv fn count_error(packet: [u8]) -> str { match try opus_samples(packet) { .Ok(n) => "$n", .Err(e) => why(e) } }
+
+priv fn bytes_of(samples: [f32]) -> Vec<u8> {
+    let out: Vec<u8> = []
+    for s in samples { out.push_u32_le(s.to_bits()) }
+    out
+}
+
+@target(os: "linux")
+test "fixed packets give the same samples, bit by bit, on every kind of machine" {
+    provide { std.sys.Host, OpusDecoderLib } {
+        let seen: u64 = 0
+        for line in std.sys.Fs.read_text("$PLACE/expected.txt")?.lines() {
+            let cells = line.split(" ")
+            let file = packet_file(cells[2])?
+            let d = OpusDecoder.open(file.channels)?
+            defer d.close()
+            let out: Vec<f32> = []
+            let count: u64 = 0
+            for p in file.packets {
+                let own = opus_samples(p)?
+                assert d.decode(p, mut out)? == own
+                count += own
+            }
+            // Half a second, or as many whole packets as fit in it.
+            assert count > 24000 - 2880 && count <= 24000 && out.len() == count * file.channels.to_u64()
+            assert "${cells[2]} ${std.enc.hex_str(std.crypto.sha256(bytes_of(out)))}" == "${cells[2]} ${cells[0]}"
+            seen += 1
+        }
+        assert seen == NAMES.len()
+    }
+}
+
+@target(os: "linux")
+test "the number of channels is that of the track, and a decoder stops after an error" {
+    provide { std.sys.Host, OpusDecoderLib } {
+        for channels in [0u16, 3] {
+            let said = try {
+                let d = OpusDecoder.open(channels)?
+                d.close()
+                ""
+            } catch { e => why(e) }
+            assert said == "unsupported: the Opus decoder takes one or two channels"
+        }
+        let packets = packet_file("music")?.packets
+        let d = OpusDecoder.open(1)?
+        defer d.close()
+        let out: Vec<f32> = []
+        assert d.decode(packets[0], mut out)? == 960 && out.len() == 960
+        let first = try { d.decode([], mut out)?; "" } catch { e => why(e) }
+        let next = try { d.decode(packets[1], mut out)?; "" } catch { e => why(e) }
+        assert first == "invalid: an Opus packet has no bytes" && next == "invalid: the sound decoder has failed" && out.len() == 960
+    }
+}
+
+test "the first bits of a packet say how long it is" {
+    let lengths: [u64; 32] = [
+        480, 960, 1920, 2880, 480, 960, 1920, 2880, 480, 960, 1920, 2880, 480, 960, 480, 960,
+        120, 240, 480, 960, 120, 240, 480, 960, 120, 240, 480, 960, 120, 240, 480, 960,
+    ]
+    for i in 0..32u64 {
+        let first = (i * 8).to_u8()
+        assert opus_samples([first])? == lengths[i]
+        assert opus_samples([first | 4, 1, 2])? == lengths[i]
+        assert opus_samples([first | 1, 1, 2])? == lengths[i] * 2
+        assert opus_samples([first | 2, 1, 7, 8, 9])? == lengths[i] * 2
+        assert opus_samples([first | 3, 1, 7])? == lengths[i]
+    }
+}
+
+/// These bytes and `more` others.
+priv fn sized(first: [u8], more: u64) -> Vec<u8> {
+    let b = first.to_vec()
+    for _ in 0..more { b.push(7) }
+    b
+}
+
+test "a packet that breaks one of the seven requirements of RFC 6716 is refused" {
+    let broken = "invalid: an Opus packet contradicts itself"
+    // 1 and 2.
+    assert count_error([]) == "invalid: an Opus packet has no bytes"
+    assert count_error(sized([0xf8], 1275)) == "960" && count_error(sized([0xf8], 1276)) == broken
+    // 3.
+    assert count_error([0xf9, 1]) == broken && count_error(sized([0xf9], 2550)) == "1920" && count_error(sized([0xf9], 2552)) == broken
+    // 4: the size of the first frame is missing, half there, or too large.
+    assert count_error([0xfa]) == broken && count_error([0xfa, 252]) == broken && count_error([0xfa, 2, 7]) == broken
+    assert count_error(sized([0xfa, 252, 1], 256)) == "1920" && count_error(sized([0xfa, 252, 1], 255)) == broken
+    assert count_error(sized([0xfa, 0], 1275)) == "1920" && count_error(sized([0xfa, 0], 1276)) == broken
+    // 5: no frames, and 120 ms at most.
+    assert count_error([0xfb]) == broken && count_error([0xfb, 0]) == broken
+    assert count_error([0xfb, 6]) == "5760" && count_error([0xfb, 7]) == broken
+    assert count_error([0xe3, 48]) == "5760" && count_error([0xe3, 49]) == broken
+    // 6: frames of one size, with filling.
+    assert count_error([0xfb, 2, 7, 7]) == "1920" && count_error([0xfb, 2, 7]) == broken
+    assert count_error([0xfb, 66, 1, 7, 7, 0]) == "1920" && count_error([0xfb, 66, 1, 7, 0]) == broken
+    assert count_error([0xfb, 65]) == broken && count_error([0xfb, 65, 1]) == broken && count_error([0xfb, 65, 255]) == broken
+    assert count_error(sized([0xfb, 65, 255, 0], 254)) == "960" && count_error(sized([0xfb, 65, 255, 0], 253)) == broken
+    // 7: frames with their own sizes.
+    assert count_error([0xfb, 131, 1, 0, 7]) == "2880" && count_error([0xfb, 131, 1, 1, 7]) == broken && count_error([0xfb, 131, 1]) == broken
+    assert count_error(sized([0xfb, 130, 0], 1276)) == broken
+    // The most that every decoder has to take.
+    assert count_error(Vec.filled<u8>(61441, 0)) == "unsupported: an Opus packet has more than 61440 bytes"
+}
+
+priv fn next_number(mut state: u64) -> u64 {
+    state = state ^ (state << 13)
+    state = state ^ (state >> 7)
+    state = state ^ (state << 17)
+    state
+}
+
+@target(os: "linux")
+test "damaged packets of sound get an answer" (seed: u64) {
+    provide { std.sys.Host, OpusDecoderLib } {
+        let state = 0x9E37_79B9_7F4A_7C15 ^ (seed + 1)
+        let (decoded, refused) = (0u64, 0u64)
+        for _ in 0..8 {
+            let file = packet_file(NAMES[next_number(mut state) % NAMES.len()])?
+            let d = OpusDecoder.open(file.channels)?
+            defer d.close()
+            for p in file.packets {
+                let b = p.clone()
+                for _ in 0..next_number(mut state) % 4 {
+                    let at = if next_number(mut state) % 4 == 0 { 0 } else { next_number(mut state) % b.len() }
+                    b[at] = next_number(mut state).to_u8()
+                }
+                if next_number(mut state) % 6 == 0 { b.truncate(next_number(mut state) % b.len()) }
+                let out: Vec<f32> = []
+                // Only our own check may say no here. The library must take what passed it.
+                match try opus_samples(b) {
+                    .Ok(n) => {
+                        assert d.decode(b, mut out)? == n && out.len() == n * file.channels.to_u64()
+                        decoded += 1
+                    },
+                    .Err(_) => refused += 1,
+                }
+            }
+        }
+        assert decoded > 0 && refused > 0
+    }
+}

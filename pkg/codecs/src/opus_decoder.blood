@@ -1,0 +1,60 @@
+/// Samples from Opus packets, with libopus. `docs/opus.md` has the limits. Linux only.
+namespace bvideo.codecs
+
+/// A decoder in the library's memory.
+@derive(Copy)
+@repr(transparent)
+priv struct OpusDecoderHandle { priv raw: u64 }
+
+/// More functions of `c/opus.c`.
+pub extern service OpusDecoderLib {
+    priv fn reason(status: i32) -> std.ffi.CStr = "bvopus_reason"
+    priv fn open(channels: i32, mut status: i32) -> Option<OpusDecoderHandle> = "bvopus_open_decoder"
+    priv fn close(d: OpusDecoderHandle) = "bvopus_close_decoder"
+    priv fn decode(d: OpusDecoderHandle, packet: [u8], @ptr mut out: [f32], room: i32) -> i32 = "bvopus_decode"
+}
+
+/// Needs `defer d.close()` right after `open`.
+pub linear struct OpusDecoder {
+    priv channels: u16
+    priv handle: OpusDecoderHandle
+    /// Room for the longest packet.
+    priv held: Vec<f32>
+    /// After an error, because each packet builds on those before it.
+    priv stopped: bool
+}
+
+/// `channels` is 1 or 2, as the header of the track says. A packet with another number is turned into it by the library.
+pub fn OpusDecoder.open(channels: u16) -> OpusDecoder needs { OpusDecoderLib } fails { bvideo.contract.MediaError } {
+    if channels != 1 && channels != 2 { fail unsupported("the Opus decoder takes one or two channels") }
+    let status = 0i32
+    let .Some(handle) = OpusDecoderLib.open(channels.to_i32(), mut status) else { fail not_decoded(status) }
+    OpusDecoder { channels, handle, held: Vec.filled<f32>(MAX_OPUS_SAMPLES * channels.to_u64(), 0.0), stopped: false }
+}
+
+pub fn OpusDecoder.close(move d: OpusDecoder) needs { OpusDecoderLib } {
+    let OpusDecoder { handle, .. } = move d
+    OpusDecoderLib.close(handle)
+}
+
+/// Adds the samples of the next packet to `out`, at 48,000 a second and one of each channel in turn. Gives how many
+/// each channel got: `opus_samples` says the same before. 1 is full volume, and louder ones are possible.
+///
+/// The samples before the first real one, and those after the last, are among them. Only the file knows how many they are.
+pub fn OpusDecoder.decode(mut d: OpusDecoder, packet: [u8], mut out: Vec<f32>) -> u64 needs { OpusDecoderLib } fails { bvideo.contract.MediaError } {
+    if d.stopped { fail invalid("the sound decoder has failed") }
+    errdefer { d.stopped = true }
+    let count = opus_samples(packet)?
+    let got = OpusDecoderLib.decode(d.handle, packet, mut d.held, MAX_OPUS_SAMPLES.to_i32())
+    if got < 0 { fail not_decoded(got) }
+    if got.to_u64() != count { fail bvideo.contract.MediaError.Failed { why: "libopus gave $got samples instead of $count" } }
+    let samples = d.held.view_of()[0..count * d.channels.to_u64()]
+    if !samples.all({ s => s.is_finite() }) { fail invalid("an Opus packet gives a sample that is not a number") }
+    for s in samples { out.push(s) }
+    count
+}
+
+priv fn not_decoded(status: i32) -> bvideo.contract.MediaError needs { OpusDecoderLib } {
+    let reason = OpusDecoderLib.reason(status).to_str() ?? "no readable reason"
+    bvideo.contract.MediaError.Failed { why: "libopus failed: $reason" }
+}
