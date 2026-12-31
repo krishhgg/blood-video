@@ -86,6 +86,10 @@ pub enum Transform {
     Matrix(bvideo.contract.Transform),
 }
 
+/// What a value of `display` makes of an element in a table.
+@derive(Copy, Eq, Show)
+pub enum TablePart { None, Head, Body, Foot, Row, Cell }
+
 /// What `white-space` does with spaces and line feeds in a text.
 @derive(Copy, Eq, Show)
 pub enum KeptSpaces {
@@ -111,6 +115,8 @@ pub struct TextStyle {
     pub line_height: LineHeight = .Normal
     pub letter_spacing: f64 = 0.0
     pub align: TextAlign = .Left
+    /// Whether an element up to here has another `text-align` than `start`, which is `left` too.
+    pub has_align: bool = false
     pub wraps: bool = true
     pub spaces: KeptSpaces = .Collapse
     /// `text-transform`
@@ -120,6 +126,10 @@ pub struct TextStyle {
     /// Whether a list item has a marker, by `list-style-type` and by `list-style-image`.
     pub has_marker: bool = true
     pub has_marker_image: bool = false
+    /// `border-collapse: collapse`
+    pub collapses_borders: bool = false
+    /// Whether `border-spacing` is more than 0.
+    pub spaces_cells: bool = false
     /// Whether this is in a list, at any depth.
     pub in_list: bool = false
     /// The nearest `lang` attribute. The pages of a Remotion project are in English, as recorded in
@@ -142,6 +152,7 @@ pub struct WillChange {
     pub draws_parts: bool = false
 }
 
+@derive(Eq)
 pub struct Style {
     pub text: TextStyle = TextStyle {}
 
@@ -150,6 +161,8 @@ pub struct Style {
     pub is_list_item: bool = false
     /// `display: table`, which is only supported where it is like a block. See `check_tables`.
     pub is_table: bool = false
+    /// Like a table, a group of rows is only supported where it is like a block. A row or a cell never is.
+    pub part: TablePart = .None
     pub position: Position = .Static
     /// Without an effect on blocks and flex items.
     pub vertical_align: Alignment = .Baseline

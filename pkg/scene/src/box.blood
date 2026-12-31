@@ -141,6 +141,10 @@ priv fn fill(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut b:
         }
         if style.position != .Absolute {
             if style.display.is_in_line() { has_line = true } else { has_block = true }
+            // The HTML standard, 15.3.8: they take over the `vertical-align` of the group around them, which has an effect here.
+            if style.display.is_in_line() && (n.text == "tr" || n.text == "td" || n.text == "th") {
+                b.found.error("BV5001", "<${n.text}> in a line", "it is supported only as a block, or as an item of a flex box or a grid", n.source, "Give it `display: flex` or `display: block`.")
+            }
         }
         made.push((place, move style))
     }
@@ -224,6 +228,10 @@ priv fn add(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, parent: u64, pla
     // Every absolute box is a block, but its place in the flow is still that of what it was.
     let was_inline = style.display.is_in_line()
     style.display = style.display.out_of_line()
+    // CSS Display, section 2.7: there an element is a block, whatever part of a table it was.
+    if style.position == .Absolute || has_items(b.boxes[parent].content) { style.part = .None }
+    // CSS 2.2, section 17.6.2: such a table has no padding.
+    if style.is_table && style.text.collapses_borders { style.padding = ZERO_LENGTHS }
     if style.is_list_item && (style.text.has_marker || style.text.has_marker_image) {
         b.found.error("BV5001", "<${n.text}> with a list marker", "bullets and numbers of lists are not supported", n.source, "Give the list `list-style: none`, and write the bullet or the number as text.")
     }
@@ -243,7 +251,7 @@ priv fn add(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, parent: u64, pla
     if content == .Blocks && style.justify_items != .Normal {
         b.found.error("BV5001", "justify-items", "it is supported only in a grid", n.source, "Add `display: grid`, or remove it.")
     }
-    let isolated = style.clips || style.is_table || was_inline || style.position == .Absolute || has_items(b.boxes[parent].content)
+    let isolated = style.clips || style.is_table || style.part != .None || was_inline || style.position == .Absolute || has_items(b.boxes[parent].content)
     let at = b.boxes.len()
     let holds_blocks = std.mem.take(mut b.holds_blocks)
     let block = if b.boxes[parent].holds_blocks { b.boxes[parent].block } else { parent }
@@ -281,8 +289,10 @@ priv fn check_tables(boxes: Vec<LayoutBox>, mut found: Findings) {
     // Children come after their parents.
     for at in 0..boxes.len() {
         let is_flex = boxes[at].content == .Flex
+        if boxes[at].style.is_table { check_groups(boxes, at, mut found) }
         for child in boxes[at].children {
             let s = boxes[child].style
+            if s.part != .None { check_part(boxes, at, child, mut found) }
             let is_out = s.position == .Absolute
             let is_aligned = is_flex && (s.align_self ?? boxes[at].style.align_items) == .Baseline
             gives_baseline[child] = !is_out && (gives_baseline[at] || boxes[child].was_inline || is_aligned)
@@ -290,13 +300,46 @@ priv fn check_tables(boxes: Vec<LayoutBox>, mut found: Findings) {
             let why = if s.height != .Auto { "it is not supported with a `height`" }
                 else if is_out && s.inset.a != .Auto && s.inset.c != .Auto { "it is not supported as an absolute box with both `top` and `bottom`" }
                 else if s.clips { "it is not supported with `overflow: hidden`" }
-                else if is_flex && !is_out { "it is not supported as an item of a flex box" }
+                else if is_flex && !is_out && !boxes[at].style.direction.column { "it is not supported as an item of a flex box that is a row" }
                 else if boxes[at].content == .Grid { "it is not supported in a grid" }
+                else if s.text.collapses_borders && s.border != NO_BORDERS { "it is not supported with both `border-collapse: collapse` and a border" }
+                else if !s.text.collapses_borders && s.text.spaces_cells && !boxes[child].children.is_empty() { "it is not supported with `border-spacing`, and a <table> has 2 px of it" }
                 else if gives_baseline[child] { "it is not supported where its text is lined up with other text" }
                 else { continue }
             found.error("BV5001", "display: table", why, boxes[child].source, "Use `display: block`, or `display: flex`.")
         }
     }
+}
+
+/// Rows are drawn in the order of the page, so a head has to be the first part of its table and a foot the last one.
+priv fn check_groups(boxes: Vec<LayoutBox>, at: u64, mut found: Findings) {
+    let inside: Vec<u64> = []
+    for child in boxes[at].children { if boxes[child].style.position != .Absolute { inside.push(child) } }
+    for i in 0..inside.len() {
+        let part = boxes[inside[i]].style.part
+        if (part == .Head && i > 0) || (part == .Foot && i + 1 < inside.len()) {
+            found.error("BV5001", "a <thead> or <tfoot> in another place", "a browser moves the first <thead> of a table to its start and the first <tfoot> to its end, which is not supported", boxes[inside[i]].source, "Write the <thead> before the <tbody>, and the <tfoot> after it.")
+        }
+    }
+}
+
+/// CSS 2.2, section 17.2.1: a group of rows around something else than rows has one cell for all of it. As that is the only
+/// cell in its row, the group is a block as wide as the table whose margins stay inside.
+priv fn check_part(boxes: Vec<LayoutBox>, at: u64, child: u64, mut found: Findings) {
+    let s = boxes[child].style
+    let source = boxes[child].source
+    if s.part == .Row || s.part == .Cell {
+        // One report is enough for a row and its cells.
+        if boxes[at].style.part == .Row { return }
+        found.error("BV5001", if s.part == .Row { "display: table-row" } else { "display: table-cell" }, "rows and cells of tables are not supported", source, "Give each <tr> `display: flex` or `display: grid`. With `display: grid` and the same `grid-template-columns` in each row the columns line up.")
+        return
+    }
+    if !boxes[at].style.is_table {
+        found.error("BV5001", "display: table-row-group", "it is supported only right in an element with `display: table`", source, "Use `display: block`.")
+        return
+    }
+    let plain = Style { text: s.text.clone(), display: s.display, part: s.part, vertical_align: s.vertical_align, border_box: s.border_box }
+    if s != plain { found.error("BV5001", "a box style on a group of table rows", "a <thead>, <tbody> or <tfoot> is supported only with styles for its text", source, "Give the style to the <table>, or to the rows in it.") }
 }
 
 /// Finds the boxes whose width Chromium knows before it looks at their contents for the first time,

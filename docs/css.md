@@ -24,7 +24,10 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 
 | Property | Values |
 |---|---|
-| `display` | `none`, `block`, `inline`, `flex`, `inline-block`, `inline-flex`, `grid`, `inline-grid`, `list-item`, which is a block with a marker, see `list-style`, and `table` for one box without rows and cells, see [below](#layout) |
+| `display` | `none`, `block`, `inline`, `flex`, `inline-block`, `inline-flex`, `grid`, `inline-grid`, `list-item`, which is a block with a marker, see `list-style`, and `table`, `table-row-group`, `table-header-group` and `table-footer-group` without rows and cells of a table, see [below](#tables) |
+| `border-collapse` | `collapse`, `separate` |
+| `border-spacing` | one or two lengths. A table with a group in it needs 0, or `border-collapse: collapse`. |
+| `text-indent` | 0 |
 | `list-style`, `list-style-type`, `list-style-image` | `none`. With another type, or `url("…")` in quotes, the marker is reported with BV5001 at each list item. |
 | `position` | `static`, `relative`, `absolute` |
 | `top`, `right`, `bottom`, `left`, `inset`, `margin` and its sides | length, `%`, `auto` |
@@ -91,10 +94,20 @@ These layouts are refused with BV5001, because Chromium's result depends on the 
 | Items of a grid on a common baseline | Use `start`, `center` or `end`. |
 | An absolute box right in a grid that has neither `left` nor `right`, or neither `top` nor `bottom`, or that has `grid-column`, `grid-row` or `grid-area` | Set `left` and `top`, and remove the grid lines. |
 | An image in a grid whose width follows from a height that it gets from the grid, by a height in % or `stretch`, if its column is as wide as its contents | Give it a width in px, or use columns such as `repeat(3, minmax(0, 1fr))`. |
-| `display: table` with a `height`, with `overflow: hidden`, as an absolute box with both `top` and `bottom`, or with an `auto` margin between a `left` and a `right` of which one is negative, as an item of a flex box or a grid, inside an `inline-block` or `inline-flex`, and where its baseline counts | Use `display: block`, with `width: fit-content` if it should be as wide as its content. |
+| `display: table` with a `height`, with `overflow: hidden`, as an absolute box with both `top` and `bottom`, or with an `auto` margin between a `left` and a `right` of which one is negative, as an item of a grid or of a flex box that is a row, as an item of a flex column that makes it higher than its content, inside an `inline-block` or `inline-flex`, and where its baseline counts | Use `display: block`, with `width: fit-content` if it should be as wide as its content. |
+| `display: table-row` and `display: table-cell`, which a `<tr>`, `<td>` and `<th>` have by themselves | Give each `<tr>` `display: flex` or `display: grid`, [see below](#tables). |
+| A `<tr>`, `<td>` or `<th>` in a line of text, for example with `display: inline-block` | Use `display: flex` or `display: block`. |
+| A group of rows that is not right in a table, or that has a size, margin, padding, border, background or another style for its box. A `<thead>` that is not the first part of its table, and a `<tfoot>` that is not the last | Give the style to the table or to its rows. Write the parts in the order `<thead>`, `<tbody>`, `<tfoot>`. |
+| A table with something in it that has `border-spacing`, as every `<table>` without a reset sheet has, with both `border-collapse: collapse` and a border, or with a group in it and a `min-height` that makes it higher than its content | Use `border-spacing: 0`, and give the border to an element around the table. |
 | Boxes that reach further than 33,554,431 px, alone or in a row. Chromium cuts off every sum there. Sizes, margins, gaps, padding and borders count without their sign, so a few layouts that would fit are refused too. | Use smaller lengths. |
 
 An element with `display: table` around blocks or text gets one cell for all of it. It is a block whose margins stay inside, and without a `width` it is as wide as its content, like one with `width: fit-content`. It is never narrower or lower than its content, whatever `width`, `max-width` and `max-height` say. Scroll areas are often built with one that has `min-width: 100%`. There are no rows and cells.
+
+### Tables
+
+A `<table>` is supported if its rows are flex boxes, grids or blocks, as calendars for React often have them: `<tr style="display: flex">`. `<thead>`, `<tbody>` and `<tfoot>` are then blocks as wide as the table, one below the other, and margins in them stay inside. That follows from [CSS 2.2, section 17.2.1](https://www.w3.org/TR/CSS22/tables.html#anonymous-boxes), which puts one cell around such rows. A `<td>` in a flex box or a grid is an item like any other. With `border-collapse: collapse` the padding of the table does not count, as section 17.6.2 says.
+
+Rows and cells that line up as a table are not supported. For columns that line up, give each `<tr>` `display: grid` and the same `grid-template-columns`.
 
 Two results differ from what one may expect, and follow Chromium:
 
@@ -279,17 +292,20 @@ These have the styles that a browser gives them, from the [HTML standard, "Rende
 | `code`, `kbd`, `samp`, `tt`, `pre` | `font-family: monospace`, see below |
 | `mark` | black on yellow |
 | `span`, `time`, `data`, `label`, `a` without `href`, `abbr` | nothing |
+| `table` | `display: table`, `border-spacing: 2px`, see [Tables](#tables) |
+| `thead`, `tbody`, `tfoot`, `tr` | `display: table-header-group`, `table-row-group`, `table-footer-group` and `table-row` |
+| `td`, `th` | `display: table-cell` and 1 px of padding. A `th` is also bold, and centred unless an element around it has a `text-align` other than `start`. |
 | `img`, `br` | see [Layout](#layout) and [Text](#text) |
 
 - **The project's own styles win,** for example `margin: 0` or `fontWeight: 400`. The `em` of a margin counts from the element's own size, and the `em` of a size from that of its parent.
-- **A bold font file is needed** for headings, `strong` and `b`. Without it there is BV4005.
+- **A bold font file is needed** for headings, `strong`, `b` and `th`. Without it there is BV4005.
 - **An italic font file is needed** for `em`, `i` and the like. Without it there is BV4005. `font-style: normal` needs none.
 - **Bullets and numbers** are not drawn. A list needs `list-style: none`, as the reset sheets of Tailwind and others have it. A list in a list starts with a marker again.
 - **Lines under and through text** are not drawn. They are reported with BV2001, unless there is `text-decoration: none`.
 - **`monospace`** is a font of the computer, so text in `code` or `pre` needs a `font-family` of its own.
 - **`href`** may not be empty, or only spaces: such a link leads to the page itself. Chromium paints `href=""` as visited, in another colour. All other links are painted as not visited, also `#` and the page's own address.
 - **An `h1` is as large in a `section`** as anywhere else. Chromium 161 does the same.
-- **All other tags** are reported with BV3020 and their name. Tables and forms have a layout of their own, and `sub` and `sup` move text up and down.
+- **All other tags** are reported with BV3020 and their name. Among them are `caption`, `colgroup` and `col`. Forms have a layout of their own, and `sub` and `sup` move text up and down.
 
 ## Sizes that a script asks for
 
@@ -330,7 +346,7 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `record_lists.mjs` records what `list-style` and its parts mean with every pair of 30 words and other pieces, and with random longer values. `record_links.mjs` records which of 48 values of `href` are painted as visited, on five page addresses. `record_kerning.mjs` records whether two letters are kerned where the font size changes between them: only if both sizes are the same 32-bit number. All three were recorded on Linux x86-64, and the same scripts gave the same files on arm64.
 
-`words.txt` comes from the same script as `text.txt`. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border. `tables.txt` has 450 with `display: table` around the children of many boxes, and 384 with one or two more properties on a table, such as a `width` or insets; 142 of its layouts have something that we report, and 5 are off by 1/64 px. `table-widths.txt` has 400 random layouts and 146 chosen ones with tables of any width, with limits, margins and insets, some with text; 62 have something that we report, and 4 are off by 1/64 px.
+`words.txt` comes from the same script as `text.txt`. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border. `tables.txt` has 450 with `display: table` around the children of many boxes, and 384 with one or two more properties on a table, such as a `width` or insets; 142 of its layouts have something that we report, and 5 are off by 1/64 px. `table-widths.txt` has 400 random layouts and 146 chosen ones with tables of any width, with limits, margins and insets, some with text; 62 have something that we report, and 4 are off by 1/64 px. `table-tags.txt` has 140 with `<table>` and its groups; 26 have something that we report, and all others are exact, as were 7,558 fresh ones.
 
 `sizes.txt` has 150 layouts by `record_sizes.mjs`, with what a script reads from each of their elements. 12 of them have something that we report, and 51 of the other elements have no answer. The remaining 1,697 have the same whole numbers, and the others differ by at most a millionth of the largest number in the rectangle, because Chromium rounds transforms to 32 bits on the way.
 

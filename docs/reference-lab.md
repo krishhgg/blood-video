@@ -9,7 +9,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
 | `fixtures/harbour-notes/` | Wrapped text, an image, a shadow, opacity, movement and a late `Sequence`, in three sizes and rates. `Wide`, `Tall` and `Small` leave out what is listed as a [known difference](drawing.md#known-differences) of more than 2 of 255. `WideRich`, `TallRich` and `SmallRich` have round corners, a gradient, scales and turns too. 60 frames each |
-| `fixtures/layout/*.html` | 82 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/*.html` | 83 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
@@ -90,6 +90,8 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 `content-sizes.html` has 18 cells with `min-content`, `max-content` and `fit-content`: labels, centred boxes, flex items, absolute boxes, and boxes with an image, a limit or a turn. The same 64 of 255 hold.
 
 `grid-tracks.html` has 18 small grids: equal, fixed and shared columns, items over several tracks or in one cell, alignment, and grids in flex boxes. `grid-app.html` is a page of cards as projects build them with `grid-cols-3` and `col-span-2`, with a small bar chart that is a grid too.
+
+`table-calendar.html` has three tables whose rows are flex boxes, grids and blocks: a calendar in a flex column, a list with a head and a foot, and one as wide as its text.
 
 `letter-case.html` has 12 cells with `text-transform`, over several lines, elements and flex items. The same 64 of 255 hold.
 

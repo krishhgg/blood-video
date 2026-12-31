@@ -1,0 +1,61 @@
+namespace bvideo.scene
+
+// Recorded by testdata/record_table_tags.mjs on Linux x86-64.
+
+/// What is reported for a table in a box of 300 px.
+priv fn table_reports(html: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError, font.Malformed, font.Unsupported, BadScene } {
+    let (_, laid) = lay_out_page(faces()?, "<div style=\"width: 300px; font-family: 'PT Serif'\">$html</div>", 640, 360)?
+    ["${d.code} ${d.feature}" for d in laid.found.list]
+}
+
+priv const ROW: str = "<tr style=\"display: flex\"><td>a</td></tr>"
+
+test "a table is refused by name if it is more than groups below each other" { provide { std.sys.Host } {
+    let start = "<table style=\"border-collapse: collapse"
+    assert table_reports("$start\"><thead>$ROW</thead><tbody>$ROW</tbody><tfoot>$ROW</tfoot></table>")? == []
+    // Rows and cells of a table.
+    assert table_reports("$start\"><tbody><tr><td>a</td><td>b</td></tr></tbody></table>")? == ["BV5001 display: table-row"]
+    assert table_reports("$start\"><tbody><tr style=\"display: block\"><td>a</td></tr></tbody></table>")? == ["BV5001 display: table-cell"]
+    assert table_reports("$start\"><tbody><tr style=\"display: block\"><td style=\"display: inline-block\">a</td></tr></tbody></table>")? == ["BV5001 <td> in a line"]
+    // Without a reset sheet there are 2 px between the groups.
+    assert table_reports("<table><tbody>$ROW</tbody></table>")? == ["BV5001 display: table"]
+    assert table_reports("<table style=\"border-spacing: 0 1px\"><tbody>$ROW</tbody></table>")? == ["BV5001 display: table"]
+    assert table_reports("<table style=\"border-spacing: 0\"><tbody>$ROW</tbody></table>")? == []
+    // An element around it counts for `border-collapse`, but a <table> has `border-spacing` and `border-collapse` of its own.
+    assert table_reports("<div style=\"border-collapse: collapse; border-spacing: 0\"><table><tbody>$ROW</tbody></table></div>")? == ["BV5001 display: table"]
+    for own in ["border: 1px solid #000", "height: 90px", "min-height: 90px"] { assert table_reports("$start; $own\"><tbody>$ROW</tbody></table>")? == ["BV5001 display: table"] }
+    for own in ["width: 90px", "height: 9px", "margin: 1px", "padding: 1px", "border: 1px solid #000", "background-color: #fff", "position: relative", "opacity: 0.5"] {
+        assert table_reports("$start\"><tbody style=\"$own\">$ROW</tbody></table>")? == ["BV5001 a box style on a group of table rows"]
+    }
+    // A browser changes the order of these.
+    for parts in [["tbody", "thead"], ["tfoot", "tbody"], ["thead", "thead"], ["tfoot", "tfoot"]] {
+        assert table_reports("$start\"><${parts[0]}>$ROW</${parts[0]}><${parts[1]}>$ROW</${parts[1]}></table>")? == ["BV5001 a <thead> or <tfoot> in another place"]
+    }
+    assert table_reports("<div style=\"display: table-row-group\">a</div>")? == ["BV5001 display: table-row-group"]
+    for tag in ["caption", "colgroup"] { assert table_reports("$start\"><$tag></$tag><tbody>$ROW</tbody></table>")? == ["BV3020 <$tag>"] }
+    assert table_reports("$start; table-layout: fixed\"><tbody>$ROW</tbody></table>")? == ["BV2001 table-layout: fixed"]
+    assert table_reports("$start; text-indent: 1px\"><tbody>$ROW</tbody></table>")? == ["BV2002 text-indent: 1px"]
+    // As an item of a row or a grid, it would need other rules.
+    for around in ["display: flex", "display: grid"] { assert table_reports("<div style=\"$around\">$start\"><tbody>$ROW</tbody></table></div>")? == ["BV5001 display: table"] }
+    assert table_reports("<div style=\"display: flex; flex-direction: column; height: 90px\">$start; flex-grow: 1\"><tbody>$ROW</tbody></table></div>")? == ["BV5001 display: table"]
+} }
+
+test "the attributes of a table that change it are refused" {
+    assert element_refusals(element("th", [Named { name: "scope", value: "col" }], "")).is_empty()
+    assert element_refusals(element("td", [Named { name: "scope", value: "col" }], "")).len() == 1
+    for name in ["colspan", "rowspan", "width", "align"] { assert element_refusals(element("td", [Named { name: name.clone(), value: "2" }], "")).len() == 1 }
+}
+
+test "a <th> is centred unless something around it has another alignment than the initial one" {
+    let found = Findings { list: [] }
+    for (around, own, wanted) in [("", "", TextAlign.Center), ("text-align: start", "", .Center), ("text-align: left", "", .Left), ("text-align: right", "", .Right), ("", "text-align: start", .Left), ("text-align: right", "text-align: left", .Left)] {
+        assert tag_style("th", styled(around).text, own, mut found).text.align == wanted
+    }
+    assert tag_style("td", styled("").text, "", mut found).text.align == .Left && found.list.is_empty()
+}
+
+test "tables whose rows are flex boxes, grids or blocks are as in Chromium or refused" {
+    // Refused are a style on a group 6 times, a head or foot in another place 5, a table in a grid 5 and in a row 3, one that
+    // gets higher than its content 3, `border-spacing` 3, and a cell of a table 2. One layout has two of these.
+    provide { std.sys.Host } { assert compare("table-tags.txt", faces()?)? == (26, 0) }
+}
