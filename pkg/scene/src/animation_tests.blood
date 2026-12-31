@@ -41,8 +41,8 @@ priv fn has_computed(got: Style, property: str, value: str, off: f64) -> bool fa
     let found = Findings { list: [] }
     let m = Matches { elements: [], texts: Map.new(), page: page_style(), units: Units {} }
     for first in [true, false] { apply_declaration(mut c, property, value, m, .None, [], first, page_style(), mut found, .None) }
-    let old = got.text.color
-    if (try { renew_colors(mut c.style, old)? }) is .Err(_) { return false }
+    let (old, old_wide) = (got.text.color, got.text.wide.clone())
+    if (try { renew_colors(mut c.style, old, old_wide)? }) is .Err(_) { return false }
     let (own, theirs) = (shown_colors(got), shown_colors(c.style))
     if !found.list.is_empty() || own.len() != theirs.len() { return false }
     for i in 0..own.len() { if !is_same_color(own[i], theirs[i], off) { return false } }
@@ -238,6 +238,8 @@ test "what an animation cannot do is reported" {
     assert reports(fade, "animation: a 1s; color: oklch(0.7 0.15 200)") == [] && reports(fade, "animation: a 1s") == []
     // A colour that is made from that of the text would move with it.
     assert reports("@keyframes a { from { color: #f00 } to { color: #00f } }", "animation: a 1s; background-color: color-mix(in srgb, currentcolor, red)") == ["BV2006 @keyframes a: color"]
+    // Also if the new colour only looks the same as text, because both are cut to sRGB.
+    assert reports("@keyframes a { from, to { color: color(srgb 1.2 0 0) } }", "animation: a 1s; color: #f00; background-color: color-mix(in srgb, currentcolor, blue)") == ["BV2006 @keyframes a: color"]
     // It never runs, so nothing in it counts.
     assert reports("@keyframes a { to { filter: blur(3px) } }", "animation: none") == []
 }

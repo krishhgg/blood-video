@@ -178,7 +178,7 @@ priv fn Mover.move_to(o: Mover, now: Progress, values: Vec<Vec<Option<str>>>, m:
         }
     }
     let .Some(p) = now.at else { return }
-    let old = s.text.color
+    let (old, old_wide) = (s.text.color, s.text.wide.clone())
     let colors_move = names.contains("color")
     // The others can depend on the colour.
     names.sort_by_key({ name => name != "color" })
@@ -207,7 +207,7 @@ priv fn Mover.move_to(o: Mover, now: Progress, values: Vec<Vec<Option<str>>>, m:
         if !done { found.error("BV2006", "@keyframes ${shortened(o.k.name)}: $name", "the values between these keyframes are not supported", source, "Give the keyframes values of the same kind, or compute them from useCurrentFrame().") }
         if !s.motion[0].moved.contains(name) { s.motion[0].moved.push(name.clone()) }
     }
-    if (try { renew_colors(mut s, old)? }) is .Err(_) { found.error("BV2006", "@keyframes ${shortened(o.k.name)}: color", "a colour made from `currentcolor`, or a gradient with it, cannot change with this animation", source, "Write the colours without `currentcolor`.") }
+    if (try { renew_colors(mut s, old, old_wide)? }) is .Err(_) { found.error("BV2006", "@keyframes ${shortened(o.k.name)}: color", "a colour made from `currentcolor`, or a gradient with it, cannot change with this animation", source, "Write the colours without `currentcolor`.") }
 }
 
 /// Whether a keyframe counts for a property. CSS Animations Level 2, section 3: of keyframes at the same place, those with the same

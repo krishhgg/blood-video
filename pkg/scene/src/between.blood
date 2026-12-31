@@ -168,12 +168,10 @@ priv fn whole_weight(weight: f64) -> u32 {
 }
 
 /// What `currentcolor` means, after the text colour has changed. `old` is what it was.
-priv fn renew_colors(mut s: Style, old: bvideo.contract.Color) fails { BadValue } {
+priv fn renew_colors(mut s: Style, old: bvideo.contract.Color, old_wide: Wide) fails { BadValue } {
     let color = s.text.color
-    if color != old {
-        // A gradient does not keep which of its colours that was.
-        if s.mixes_current || has_stop(s, old) { fail BadValue {} }
-    }
+    // Two colours outside of sRGB can look the same as text and mix differently. A gradient does not keep which of its colours was this one.
+    if (color != old || s.text.wide != old_wide) && (s.mixes_current || has_stop(s, old)) { fail BadValue {} }
     // Also if it did not change: a keyframe can have a colour of its own that does not count.
     if s.background_is_current { s.background = color }
     for i in 0..s.shadows.len() { if s.shadows[i].is_current { s.shadows[i].color = color } }
