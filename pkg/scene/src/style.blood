@@ -95,6 +95,8 @@ pub struct TextStyle {
     pub letter_spacing: f64 = 0.0
     pub align: TextAlign = .Left
     pub wraps: bool = true
+    /// `text-transform`
+    pub letter_case: LetterCase = .AsWritten
     /// `font-kerning`: none for `auto`. A browser kerns then too, but not together with `normal`.
     pub kerning: Option<bool> = .None
     /// Whether a list item has a marker, by `list-style-type` and by `list-style-image`.

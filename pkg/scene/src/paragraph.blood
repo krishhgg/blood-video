@@ -100,6 +100,12 @@ priv struct Paragraph {
     next_safe: Vec<u64> = []
     /// For each part with text, how much wider it is if nothing comes after it.
     ends: Vec<i64> = []
+    /// Whether white space without a place of its own counts for nothing here: after text that ends with white space,
+    /// after a `<br>` and at the start, but not at the start of an inline element or after one.
+    is_after_space: bool = true
+    /// Until there is something in the flow: how many text nodes there were before the paragraph. Text in an absolute
+    /// box at its start is more.
+    texts: Option<u64> = .None
     /// Whether an absolute box comes after the last text so far.
     is_apart: bool = false
     /// How many there are.
@@ -134,9 +140,11 @@ priv fn refuse_in_moved(p: Paragraph, look: u64, source: Option<bvideo.contract.
     }
 }
 
-/// Reads the inline elements and text nodes of the box at `at`.
-priv fn paragraph(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut b: Builder) {
+/// Reads the inline elements and text nodes of the box at `at`. If there are no more than `texts` text nodes before
+/// the first thing in the flow, `capitalize` starts anew.
+priv fn paragraph(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, texts: Option<u64>, mut b: Builder) {
     let p = start_paragraph(b.boxes[at])
+    p.texts = texts
     for place in b.boxes[at].inline.clone() { collect(t, images, faces, at, place, 0, mut p, mut b) }
     // Without text there is no line, and the fonts do not matter.
     if !p.text.is_empty() && !prepare(faces, mut p, mut b.choices, mut b.found) { p = Paragraph {} }
@@ -271,16 +279,46 @@ priv fn start_paragraph(b: LayoutBox) -> Paragraph {
     p
 }
 
-priv fn collect_text(place: u64, text: str, look: u64, mut p: Paragraph) {
+priv fn collect_text(place: u64, written: str, look: u64, mut p: Paragraph, mut b: Builder) {
     let from = p.text.len()
+    if !is_blank(written) { start_flow(mut p, mut b) }
+    let text = change_case(written, p.looks[look], b.last, mut b.found)
     for c in text.chars() {
         if !collapses(c) { p.text.push_char(c) } else if !p.text.is_empty() && !p.text.ends_with(" ") && !p.text.ends_with("\n") { p.text.push(" ") }
     }
     if p.text.len() > from {
         p.parts.push(.Text { node: place, look, from, to: p.text.len(), is_apart: p.is_apart })
         p.is_apart = false
+        for c in text.chars() { b.last = code(c) }
+        p.is_after_space = collapses(b.last)
+        b.texts += 1
     } else {
+        // White space that takes no place counts for `capitalize`, except after other white space.
+        if !p.is_after_space { b.last = ' ' }
+        p.is_after_space = true
         p.parts.push(.Blank { at: from })
+    }
+}
+
+/// Something in the flow comes next.
+priv fn start_flow(mut p: Paragraph, mut b: Builder) {
+    if p.texts == .Some(b.texts) { b.last = 0 }
+    p.texts = .None
+}
+
+/// The text of a node after `text-transform`. `before` is the last character in front of it.
+priv fn change_case(text: str, k: Look, before: u32, mut found: Findings) -> str {
+    let to = k.style.text.letter_case
+    if to != .AsWritten && !is_blank(text) && has_own_case(k.style.text.language ?? "") {
+        found.error("BV5001", "text-transform", "it is not supported in the language \"${k.style.text.language ?? ""}\", which has rules of its own", k.source, "Write the text with the letters that it should have, and remove the style.")
+        return text.clone()
+    }
+    match with_case(text, to, before) {
+        .Ok(new) => new,
+        .Err(c) => {
+            found.error("BV5001", "text-transform with U+${hex(c)}", "we do not know the capital and small letters of this character", k.source, "Write the text with the letters that it should have, and remove the style.")
+            text.clone()
+        },
     }
 }
 
@@ -288,7 +326,7 @@ priv fn collect_text(place: u64, text: str, look: u64, mut p: Paragraph) {
 /// does not need for that is in functions of its own, where it does not stay on the stack.
 priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, place: u64, look: u64, mut p: Paragraph, mut b: Builder) {
     let n = t.node(place)
-    if n.kind == .Text { return collect_text(place, n.text, look, mut p) }
+    if n.kind == .Text { return collect_text(place, n.text, look, mut p, mut b) }
     let s = style_of(n, p.looks[look].style.text, b.allows_classes, mut b.found)
     if s.display == .None { return }
     if s.position == .Absolute {
@@ -298,8 +336,11 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
         add(t, images, faces, at, place, move s, mut b)
         return
     }
+    start_flow(mut p, mut b)
     if n.text == "br" {
         p.text.push("\n")
+        p.is_after_space = true
+        b.last = 0
         return
     }
     if n.text == "img" && s.display == .Inline {
@@ -317,10 +358,12 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
     // these add up to nothing.
     if is_left { p.is_apart = true }
     p.parts.push(.Open { look: own, at: from, is_empty: false })
+    p.is_after_space = false
     for child in t.children(place) { collect(t, images, faces, at, child, own, mut p, mut b) }
     if p.text[from..].trim_view().is_empty() && !p.text[from..].contains("\n") { p.looks[own].has_box = true }
     p.parts[open] = .Open { look: own, at: from, is_empty: p.text.len() == from }
     p.parts.push(.Close { look: own, at: p.text.len() })
+    p.is_after_space = false
     if is_right { p.is_apart = true }
 }
 
