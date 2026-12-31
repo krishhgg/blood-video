@@ -1,0 +1,27 @@
+50% 50% 0	1	50px 30px
+center center 0px	1	50px 30px
+0 0 0	1	0px 0px
+left top 0	1	0px 0px
+top left 0	1	0px 0px
+bottom right 0px	1	100px 60px
+10px bottom 0	1	10px 60px
+10% 7.5px 0em	1	10px 7.5px
+center 20% 0rem	1	50px 12px
+0 0 -0px	1	0px 0px
+0 0 calc(0px)	1	0px 0px
+0 0 calc(5px - 5px)	1	0px 0px
+0 0 3px	1	0px 0px 3px
+50% 50% -1px	1	50px 30px -1px
+left top 0.5em	1	0px 0px 8px
+center 0	1	50px 0px
+50% 50% 0%	0	
+0 0 calc(0%)	0	
+0 0 center	0	
+0 0 left	0	
+0 0 auto	0	
+0 0 0deg	0	
+0 0 0 0	0	
+0 0, 0	0	
+bottom 10px 0	0	
+left right 0	0	
+0 center left	0	
