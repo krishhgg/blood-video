@@ -22,7 +22,7 @@ priv fn why(e: bvideo.contract.MediaError) -> str {
 priv fn names() -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } { [e.name.clone() for e in std.sys.Fs.list("/out")?] }
 
 /// A video of 40 pictures. All the sound comes before them, or a part with each.
-priv fn save(channels: u16, sound_first: bool) -> bvideo.contract.EncodeReport needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, std.sys.Fs } fails { bvideo.contract.MediaError } {
+priv fn save(channels: u16, sound_first: bool) -> bvideo.contract.EncodeReport needs { Encoders, std.Unsafe, std.sys.Fs } fails { bvideo.contract.MediaError } {
     let v = VideoFile.create(PATH, config(channels))?
     defer v.close()
     let part = Vec.filled<f32>(1600 * channels.to_u64(), 0.25)
@@ -36,7 +36,7 @@ priv fn save(channels: u16, sound_first: bool) -> bvideo.contract.EncodeReport n
 
 @target(os: "linux")
 test "a finished video has its name and nothing beside it" {
-    provide { std.sys.MemFs, bvideo.codecs.OpusLib, bvideo.codecs.Vpx } {
+    provide { std.sys.MemFs, Encoders, std.Unsafe } {
         std.sys.Fs.make_dir_all("/out")?
         let sizes: Vec<u64> = []
         for channels in [0u16, 1, 2] {
@@ -56,7 +56,7 @@ test "a finished video has its name and nothing beside it" {
 
 @target(os: "linux")
 test "it does not matter whether the sound comes before its pictures" {
-    provide { std.sys.MemFs, bvideo.codecs.OpusLib, bvideo.codecs.Vpx } {
+    provide { std.sys.MemFs, Encoders, std.Unsafe } {
         std.sys.Fs.make_dir_all("/out")?
         let _ = save(2, false)?
         let want = std.sys.Fs.read(PATH)?
@@ -66,7 +66,7 @@ test "it does not matter whether the sound comes before its pictures" {
 }
 
 /// Adds pictures and stops. Returns how many files there were before that.
-priv fn cancel() -> u64 needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, std.sys.Fs } fails { bvideo.contract.MediaError, std.sys.IoError } {
+priv fn cancel() -> u64 needs { Encoders, std.Unsafe, std.sys.Fs } fails { bvideo.contract.MediaError, std.sys.IoError } {
     let v = VideoFile.create(PATH, config(2))?
     defer v.close()
     for n in 0..30 { v.add(picture(n, .Opaque))? }
@@ -75,7 +75,7 @@ priv fn cancel() -> u64 needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, std.sy
 
 @target(os: "linux")
 test "without finish nothing is left, and an old file stays" {
-    provide { std.sys.MemFs, bvideo.codecs.OpusLib, bvideo.codecs.Vpx } {
+    provide { std.sys.MemFs, Encoders, std.Unsafe } {
         std.sys.Fs.make_dir_all("/out")?
         std.sys.Fs.write(PATH, [1u8, 2, 3])?
         let beside = cancel()?
@@ -86,7 +86,7 @@ test "without finish nothing is left, and an old file stays" {
 
 @target(os: "linux")
 test "what cannot be encoded is refused before the first picture" {
-    provide { std.sys.MemFs, bvideo.codecs.OpusLib, bvideo.codecs.Vpx } {
+    provide { std.sys.MemFs, Encoders, std.Unsafe } {
         std.sys.Fs.make_dir_all("/out")?
         config(0).check()?
         config(2).check()?
@@ -102,7 +102,7 @@ test "what cannot be encoded is refused before the first picture" {
 
 @target(os: "linux")
 test "nothing can be added after the end or an error" {
-    provide { std.sys.MemFs, bvideo.codecs.OpusLib, bvideo.codecs.Vpx } {
+    provide { std.sys.MemFs, Encoders, std.Unsafe } {
         std.sys.Fs.make_dir_all("/out")?
         let stopped = "the video has failed or finished"
         for case in 0..5 {
@@ -125,7 +125,7 @@ test "nothing can be added after the end or an error" {
 
 @target(os: "linux")
 test "finish_new makes a video only if the name is still free" {
-    provide { std.sys.MemFs, bvideo.codecs.OpusLib, bvideo.codecs.Vpx } {
+    provide { std.sys.MemFs, Encoders, std.Unsafe } {
         std.sys.Fs.make_dir_all("/out")?
         let _ = save(1, false)?
         let whole = std.sys.Fs.read(PATH)?

@@ -126,7 +126,7 @@ The package's own source does none of the first three on the direct routes. We d
 
 ## What surprised us
 
-- **Decode times need a shift.** With B-frames on, VideoToolbox counts decode times 0, 1, 2 in decode order, so some frames decode after they should be shown. The contract requires a decode time no later than the presentation time in every packet, so the encoder must shift them before it returns a packet. The code in `pkg/encode_mac` does not do that yet.
+- **Decode times need a shift.** With B-frames on, VideoToolbox counts decode times 0, 1, 2 in decode order, so some frames decode after they should be shown. The contract requires a decode time no later than the presentation time in every packet, so `pkg/encode_mac` shifts them before it returns a packet.
 - **"Hardware" must be required.** The session is asked for hardware only, and the answer is read back. Virtual machines may have no encoder, so tests that need one report themselves as skipped.
 
 ## What a frame must carry
