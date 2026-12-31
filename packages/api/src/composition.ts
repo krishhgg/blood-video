@@ -53,9 +53,9 @@ function portable(value: unknown, path: string, lost: string[]): unknown {
   return undefined;
 }
 
-function read(props: CompositionProps, source: SourcePosition | null): CompositionInfo {
+function read(props: CompositionProps, source: SourcePosition | null, tag: string): CompositionInfo {
   const diagnostics: Diagnostic[] = [];
-  const bad = (message: string, fix: string) => diagnostics.push(problem("badComposition", `<Composition id="${String(props.id)}">`, message, fix, source));
+  const bad = (message: string, fix: string) => diagnostics.push(problem("badComposition", `<${tag} id="${String(props.id)}">`, message, fix, source));
   const { id, width, height, fps, durationInFrames, component, defaultProps = {} } = props;
   // Docs, composition: "The ID can only contain letters, numbers and `-`."
   if (typeof id !== "string" || !/^[A-Za-z0-9-]+$/.test(id)) bad("the id may only have letters, digits and -", "Change the id.");
@@ -65,19 +65,27 @@ function read(props: CompositionProps, source: SourcePosition | null): Compositi
   if (component === undefined && !("lazyComponent" in props)) bad("it has no component", "Pass a component.");
   for (const name of ["lazyComponent", "calculateMetadata"]) {
     if ((props as unknown as Data)[name] != null) {
-      diagnostics.push(problem("componentProp", `<Composition ${name}>`, "this prop is not supported yet", name === "lazyComponent" ? "Import the component and pass it as component." : "Pass the final size, duration and props yourself.", source));
+      diagnostics.push(problem("componentProp", `<${tag} ${name}>`, "this prop is not supported yet", name === "lazyComponent" ? "Import the component and pass it as component." : "Pass the final size, duration and props yourself.", source));
     }
   }
-  if ((props as unknown as Data)["schema"] != null) diagnostics.push(problem("componentProp", "<Composition schema>", "the props are not checked against the schema", "", source, "warning"));
+  if ((props as unknown as Data)["schema"] != null) diagnostics.push(problem("componentProp", `<${tag} schema>`, "the props are not checked against the schema", "", source, "warning"));
   const lost: string[] = [];
   const copied = portable(defaultProps, "defaultProps", lost) as Data;
   if (lost.length > 0) bad(`these values cannot be passed to a render: ${lost.join(", ")}`, "Use only JSON values and dates in defaultProps.");
   return { id, width, height, fps, durationInFrames, defaultProps: copied, diagnostics };
 }
 
-export function Composition(props: CompositionProps): ReactNode {
+export const Composition = (props: CompositionProps): ReactNode => useComposition(props, sourceOf(props), "Composition");
+
+/** Docs, still: a composition of one frame. Recorded, still: at 1 fps, also if the props say something else. */
+export function Still(props: Omit<CompositionProps, "fps" | "durationInFrames">): ReactNode {
+  const whole = useMemo(() => ({ ...props, fps: 1, durationInFrames: 1 }), [props]);
+  return useComposition(whole, sourceOf(props), "Still");
+}
+
+function useComposition(props: CompositionProps, source: SourcePosition | null, tag: string): ReactNode {
   const selected = useContext(Selected);
-  const info = useMemo(() => read(props, sourceOf(props)), [props]);
+  const info = useMemo(() => read(props, source, tag), [props, source, tag]);
   if (selected === null) return createElement(LISTED, { info });
   return selected.id === props.id ? createElement(Shown, { info, component: props.component, given: selected.props }) : null;
 }
@@ -104,7 +112,13 @@ function Shown({ info, component, given }: { info: CompositionInfo; component: A
   const works = !info.diagnostics.some(({ severity }) => severity === "error");
   if (works) setFrameTime((frame * 1000) / info.fps);
   // The stage says which frame it shows, because React keeps the old one while a component is loading.
-  return createElement(STAGE, { info, frame }, ...problems, works && createElement(Video.Provider, { value: video }, createElement(Clock.Provider, { value: { at: frame, start: 0 } }, content)));
+  return createElement(STAGE, { info, frame }, ...problems, works && createElement(Video.Provider, { value: video }, createElement(Clock.Provider, { value: { at: frame, start: 0, own: 0, last: info.durationInFrames - 1 } }, content)));
+}
+
+/** Docs, folder: it only sorts the list in the Studio. */
+export function Folder({ name, children }: { name: string; children?: ReactNode }): ReactNode {
+  if (typeof name !== "string" || !/^[a-zA-Z0-9\u4E00-\u9FFF-]+$/.test(name)) throw new Error(`The name of a <Folder> may only have letters, digits, - and Chinese characters, but is ${JSON.stringify(name)}`);
+  return children;
 }
 
 let root: ComponentType | null = null;
