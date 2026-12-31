@@ -1,0 +1,14 @@
+Package {
+    name: "bvideo.net"
+    caps: []
+    test_caps: [.Clock, .Env, .Fs, .Net, .Scheduler]
+    ffi: Ffi {
+        symbols: ["bvnet_*"]
+        common: Link {
+            c_sources: ["c/net.c"]
+            include_dirs: ["c"]
+            c_flags: ["-std=c11", "-D_GNU_SOURCE", "-O2"]
+        }
+        linux: Link { libs: ["dl"], ld_flags: ["-pthread"] }
+    }
+}

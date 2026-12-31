@@ -1,0 +1,399 @@
+/// Loads files from the web once for a job. Whoever asks again gets the stored answer.
+namespace bvideo.net
+
+@derive(Eq, Show)
+pub struct Header { pub name: str, pub value: str }
+
+pub struct Request {
+    pub url: str
+    pub headers: Vec<Header> = []
+    /// Also asks again if the status is 400 or higher, as `<Img>` does.
+    pub tries_again: bool = false
+    /// Largest body, after it was unpacked.
+    pub most_bytes: u64 = 16777216
+}
+
+pub struct Answer {
+    /// Also 404 and 500: only the caller knows whether that is a problem.
+    pub status: u32
+    /// The words after it, such as "Not Found". HTTP/2 has none.
+    pub status_text: str
+    /// Where the answer came from, after all redirects.
+    pub url: str
+    /// Whether there was a redirect. `url` can differ from the request without one, because it is written in one form.
+    pub redirected: bool
+    /// Names in small letters, in the order of the server. Without `set-cookie`, which a page never sees.
+    pub headers: Vec<Header>
+    /// Unpacked, so `content-encoding` and `content-length` do not describe it.
+    pub body: Vec<u8>
+    /// In small hexadecimal digits.
+    pub sha256: str
+}
+
+/// The value of the first header with this name, which is in small letters.
+pub fn Answer.header(a: Answer, name: str) -> Option<str> {
+    for h in a.headers { if h.name == name { return .Some(h.value.clone()) } }
+    .None
+}
+
+@derive(Copy, Eq, Show)
+pub enum Reason {
+    /// `Config.is_off`.
+    Off
+    BadAddress
+    BadHeader
+    /// `http://`, and not in `Config.allow_hosts`.
+    NotSecure
+    /// In a private network, and not in `Config.allow_hosts`.
+    PrivateNetwork
+    TooManyAddresses
+    TooManyRedirects
+    NoLibrary
+    OldLibrary
+    NoHost
+    NoConnection
+    Certificate
+    Timeout
+    TooLarge
+    /// All bodies together are over `Config.most_bytes`.
+    FilmTooLarge
+    BadAnswer
+    Stopped
+    Other
+}
+
+pub struct Failure {
+    pub reason: Reason
+    /// For people. It never has what follows a "?" in an address.
+    pub message: str
+    /// How often a server was asked, without redirects.
+    pub tries: u32
+}
+
+pub enum Stored { Loaded(Answer), Failed(Failure) }
+
+pub struct Config {
+    /// Every address is an error.
+    pub is_off: bool = false
+    /// Hosts that may be in a private network and may use `http://`, such as `localhost:3000`. Without a port, the usual one of the scheme.
+    pub allow_hosts: Vec<str> = []
+    pub connect_ms: u32 = 10000
+    /// For one answer, with everything before it.
+    pub answer_ms: u32 = 30000
+    /// For all bodies together.
+    pub most_bytes: u64 = 524288000
+    pub most_addresses: u64 = 1000
+    /// Certificates to trust instead of the computer's own. For tests.
+    pub ca_file: str = ""
+}
+
+/// What the user is told about a job. Two jobs with the same answers have the same summary.
+pub struct Summary {
+    /// Everything that was sent, also redirects and second tries.
+    pub requests: u64
+    pub bytes: u64
+    /// Every host that was asked, sorted.
+    pub hosts: Vec<str>
+}
+
+/// Recorded in Remotion 4.0.550 with `<Img>`: three requests, one and two seconds apart.
+priv const MOST_TRIES: u32 = 3
+priv const TICKS_IN_A_SECOND: u32 = 10
+priv const MOST_REDIRECTS: u32 = 10
+
+/// Holds every answer of a job. One thread at a time may use it, so put it behind a mutex: then the first worker loads, and the others
+/// wait for the same answer. End it with [[Loader.close]].
+pub linear struct Loader {
+    priv config: Config
+    /// 0 until the first request.
+    priv handle: u64
+    priv places: Map<str, u64>
+    priv stored: Vec<Stored>
+    priv hosts: Set<str>
+    priv requests: u64
+    priv bytes: u64
+}
+
+/// One address on its way through redirects and tries.
+priv struct Job { place: u64, request: Request, to: Address, redirects: u32 = 0, tries: u32 = 1 }
+
+pub fn Loader.new(move config: Config) -> Loader {
+    Loader { config, handle: 0, places: Map.new(), stored: [], hosts: Set.new(), requests: 0, bytes: 0 }
+}
+
+pub fn Loader.close(move loader: Loader) needs { Curl } {
+    let Loader { handle, .. } = move loader
+    if handle != 0 { Curl.close(handle) }
+}
+
+pub fn Loader.summary(loader: Loader) -> Summary {
+    let hosts = loader.hosts.items()
+    hosts.sort()
+    Summary { requests: loader.requests, bytes: loader.bytes, hosts }
+}
+
+/// What came of the request with this number.
+pub fn Loader.get(loader: Loader, place: u64) -> view Stored { loader.stored[place] }
+
+/// Two requests with the same key get the same answer.
+priv fn key_of(r: Request) -> str {
+    // What a server never sees makes no difference: a "#" with what follows it, and capital letters in the host.
+    let url = match parse_address(r.url) { .Ok(to) => address_text(to), .Err(_) => r.url.clone() }
+    let lines = ["${h.name.ascii_lower_str()} ${h.value.len()} ${h.value}" for h in r.headers]
+    lines.sort()
+    "${r.tries_again} ${r.most_bytes} ${url.len()} $url ${std.text.join(lines, " ")}"
+}
+
+/// RFC 9110, 5.6.2.
+priv fn is_token(text: str) -> bool {
+    if text.is_empty() { return false }
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        let is_word = b >= '0' && b <= '9' || b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z'
+        if !is_word && !"!#$%&'*+-.^_`|~".contains(std.text.from_scalar(b.to_u32())) { return false }
+    }
+    true
+}
+
+/// Headers that describe the connection. Only libcurl knows their right values.
+priv const OWN_HEADERS: [str; 7] = ["accept-encoding", "connection", "content-length", "expect", "host", "te", "transfer-encoding"]
+
+priv fn header_problem(h: Header) -> Option<str> {
+    if !is_token(h.name) { return .Some("a header has a name that is not valid") }
+    for own in OWN_HEADERS { if h.name.ascii_lower_str() == own { return .Some("the header $own cannot be set") } }
+    for i in 0..h.value.len() {
+        let b = h.value.byte(i)
+        if b < 0x20 && b != '\t' || b == 0x7f { return .Some("the value of the header ${h.name} has a control character") }
+    }
+    .None
+}
+
+/// Keys and cookies do not go on to another place.
+priv fn is_secret(written: str) -> bool {
+    let name = written.ascii_lower_str()
+    name == "authorization" || name == "cookie" || name == "proxy-authorization"
+}
+
+/// An empty value has the form that libcurl's manual gives for it, CURLOPT_HTTPHEADER.
+priv fn header_lines(headers: Vec<Header>) -> str {
+    let lines = [if h.value.trim().is_empty() { "${h.name};" } else { "${h.name}: ${h.value}" } for h in headers]
+    std.text.join(lines, "\n")
+}
+
+priv fn allows(config: Config, to: Address) -> bool {
+    for host in config.allow_hosts {
+        if host_and_port(host, usual_port(to.is_secure)) is .Some((name, port)) { if name == to.host && port == to.port { return true } }
+    }
+    false
+}
+
+priv fn failure(reason: Reason, message: str, tries: u32) -> Stored { .Failed(Failure { reason, message: message.clone(), tries }) }
+
+priv fn name_with_port(to: Address) -> str { "${to.host}:${to.port}" }
+
+/// Why nothing may be sent to this address at all.
+priv fn refusal(config: Config, to: Address, tries: u32) -> Option<Stored> {
+    if to.is_secure || allows(config, to) { return .None }
+    .Some(failure(.NotSecure, "http:// is only for hosts that you allow, such as with --allow-host ${name_with_port(to)}", tries))
+}
+
+/// A mebibyte is what the limits are counted in.
+priv fn megabytes(bytes: u64) -> str { if bytes >= 1048576 { "${bytes / 1048576} MB" } else { "$bytes bytes" } }
+
+priv fn failure_of(config: Config, job: Job, problem: i32, text: str) -> Stored {
+    let host = job.to.host
+    let (reason, message) = match problem {
+        NO_HOST => (Reason.NoHost, "the host $host is not known"),
+        NO_CONNECTION => (Reason.NoConnection, "$host does not answer"),
+        PRIVATE => (Reason.PrivateNetwork, "$host is in a private network. If you trust the project, allow it with --allow-host ${name_with_port(job.to)}"),
+        CERTIFICATE => (Reason.Certificate, "the certificate of $host cannot be checked ($text)"),
+        NO_TRUST => (Reason.Certificate, "this computer has no list of certificates that it trusts, so nothing can be loaded with https://. Install it: on Linux, the package is mostly called ca-certificates"),
+        TIMEOUT => (Reason.Timeout, "$host has not answered in time, which is ${config.connect_ms / 1000} seconds to connect and ${config.answer_ms / 1000} for the whole answer"),
+        TOO_LARGE => (Reason.TooLarge, "the file is larger than ${megabytes(job.request.most_bytes)}"),
+        FILM_TOO_LARGE => (Reason.FilmTooLarge, "all files from the web together are larger than ${megabytes(config.most_bytes)}"),
+        BAD_ANSWER => (Reason.BadAnswer, "$host has sent something that is no HTTP answer, or too many headers"),
+        STOPPED => (Reason.Stopped, "the render was stopped"),
+        _ => (Reason.Other, "$host: ${if text.is_empty() { "the request failed" } else { text.clone() }}"),
+    }
+    failure(reason, message, job.tries)
+}
+
+/// These can be right a second later.
+priv fn can_pass(problem: i32) -> bool { problem != PRIVATE && problem != CERTIFICATE && problem != NO_TRUST && problem != TOO_LARGE && problem != FILM_TOO_LARGE && problem != STOPPED && problem != OUT_OF_MEMORY }
+
+/// The bytes of a header are Latin-1 for a page (Fetch Standard, "isomorphic decode").
+priv fn latin(bytes: [u8]) -> str {
+    let out = std.text.with_capacity(bytes.len())
+    for b in bytes { out.push_scalar(b.to_u32()) }
+    out
+}
+
+/// "HTTP/1.1 404 Not Found" has "Not Found".
+priv fn status_text_of(line: str) -> str {
+    let words = line.trim().split(" ")
+    if words.len() < 3 { return "" }
+    std.text.join([words[i].clone() for i in 2..words.len()], " ").trim()
+}
+
+priv fn parse_headers(lines: Vec<str>) -> Vec<Header> {
+    let headers: Vec<Header> = []
+    // The first line is the one of the status.
+    for i in 1..lines.len() {
+        let line = lines[i].clone()
+        let Some(at) = position(line, ':') else { continue }
+        let name = line[0..at].clone().trim().ascii_lower_str()
+        if name.is_empty() || name == "set-cookie" || name == "set-cookie2" { continue }
+        headers.push(Header { name, value: line[at + 1..line.len()].clone().trim() })
+    }
+    headers
+}
+
+/// The step after a redirect, a failure for one that cannot be followed, or none if the answer is no redirect.
+priv fn redirect(config: Config, job: Job, status: u32, headers: Vec<Header>) -> Option<Result<Job, Stored>> {
+    if status != 301 && status != 302 && status != 303 && status != 307 && status != 308 { return .None }
+    let location = Option<str>.None
+    for h in headers { if h.name == "location" { location = .Some(h.value.clone()); break } }
+    let .Some(location) = location else { return .None }
+    if job.redirects == MOST_REDIRECTS { return .Some(.Err(failure(.TooManyRedirects, "there were more than $MOST_REDIRECTS redirects", job.tries))) }
+    let to = match follow(job.to, location) {
+        .Ok(to) => to,
+        .Err(why) => return .Some(.Err(failure(.BadAddress, "${job.to.host} leads to an address that cannot be loaded: $why", job.tries))),
+    }
+    if refusal(config, to, job.tries) is .Some(failed) { return .Some(.Err(failed)) }
+    let next = Job { redirects: job.redirects + 1, to: to.clone(), ..job.clone() }
+    if address_origin(to) != address_origin(job.to) { next.request.headers = [h.clone() for h in job.request.headers if !is_secret(h.name)] }
+    .Some(.Ok(next))
+}
+
+/// Sends all jobs once. Afterwards `jobs` has those that go on. Returns the seconds to wait before that.
+priv fn send(mut loader: Loader, mut jobs: Vec<Job>, stopped: () -> bool) -> u32 needs { Curl } {
+    let handle = loader.handle
+    let left = loader.config.most_bytes - loader.bytes
+    for job in jobs {
+        loader.hosts.insert(job.to.host.clone())
+        loader.requests += 1
+        let is_allowed = if allows(loader.config, job.to) { 1 } else { 0 }
+        Curl.limit(handle, loader.config.connect_ms.to_i64(), loader.config.answer_ms.to_i64(), job.request.most_bytes, is_allowed)
+        // Without memory for it, its number is missing below, and that is an error too.
+        if Curl.add(handle, address_text(job.to), header_lines(job.request.headers)) == 0 { break }
+    }
+    Curl.start(handle, left)
+    while Curl.step(handle) != 0 { if stopped() { Curl.stop(handle) } }
+    let on: Vec<Job> = []
+    let wait = 0u32
+    for i in 0..jobs.len() {
+        let job = jobs[i].clone()
+        let raw = RawAnswer {}
+        Curl.answer(handle, i, mut raw)
+        if raw.problem != OK {
+            if can_pass(raw.problem) && job.tries < MOST_TRIES {
+                if job.tries > wait { wait = job.tries }
+                on.push(Job { tries: job.tries + 1, ..job })
+                continue
+            }
+            let text = Vec.filled<u8>(256, 0)
+            let len = Curl.reason(handle, i, mut text)
+            loader.stored[job.place] = failure_of(loader.config, job, raw.problem, latin(text[0..len]))
+            continue
+        }
+        let head = Vec.filled<u8>(raw.headers_len, 0)
+        let _ = Curl.headers(handle, i, mut head)
+        let lines = latin(head).split("\n")
+        let headers = parse_headers(lines)
+        let status = raw.status.to_u32()
+        loader.bytes += raw.body_len
+        match redirect(loader.config, job, status, headers) {
+            .Some(.Ok(next)) => { on.push(next); continue }
+            .Some(.Err(failed)) => { loader.stored[job.place] = failed; continue }
+            .None => ()
+        }
+        if status >= 400 && job.request.tries_again && job.tries < MOST_TRIES {
+            if job.tries > wait { wait = job.tries }
+            on.push(Job { tries: job.tries + 1, ..job })
+            continue
+        }
+        let body = Vec.filled<u8>(raw.body_len, 0)
+        let _ = Curl.body(handle, i, mut body)
+        let sha256 = std.enc.hex_32(std.crypto.sha256(body))
+        loader.stored[job.place] = .Loaded(Answer { status, status_text: status_text_of(lines[0]), url: address_text(job.to), redirected: job.redirects > 0, headers, body, sha256 })
+    }
+    Curl.clear(handle)
+    jobs = on
+    wait
+}
+
+/// What is wrong with a request before anything is sent, or the address.
+priv fn check(loader: Loader, r: Request) -> Result<Address, Stored> {
+    if loader.config.is_off { return .Err(failure(.Off, "the network is switched off with --no-network", 0)) }
+    let to = match parse_address(r.url) {
+        .Ok(to) => to,
+        .Err(why) => return .Err(failure(.BadAddress, why, 0)),
+    }
+    for h in r.headers { if header_problem(h) is .Some(why) { return .Err(failure(.BadHeader, why, 0)) } }
+    if refusal(loader.config, to, 0) is .Some(failed) { return .Err(failed) }
+    .Ok(to)
+}
+
+/// Opens libcurl at the first address.
+priv fn open(mut loader: Loader) -> Option<Stored> needs { Curl } {
+    if loader.handle != 0 { return .None }
+    let problem = OK
+    loader.handle = Curl.open(loader.config.ca_file, mut problem)
+    match problem {
+        OK => .None,
+        NO_LIBRARY => .Some(failure(.NoLibrary, "loading from the web needs libcurl, which this computer does not have. Install it, or put the file into the project", 0)),
+        OLD_LIBRARY => .Some(failure(.OldLibrary, "loading from the web needs libcurl 7.73.0 or newer. Update it, or put the file into the project", 0)),
+        _ => .Some(failure(.Other, "there is not enough memory", 0)),
+    }
+}
+
+/// Loads what is not stored yet, up to six at the same time, and returns a number for each request, for [[Loader.get]]. Waits until all are
+/// there. `stopped` is asked ten times a second. After it was true, every request that is still open fails, also for later callers.
+pub fn Loader.load(mut loader: Loader, requests: Vec<Request>, stopped: () -> bool) -> Vec<u64> needs { Curl } {
+    let places: Vec<u64> = []
+    let jobs: Vec<Job> = []
+    for r in requests {
+        let key = key_of(r)
+        if loader.places.lookup(key) is .Some(place) { places.push(place); continue }
+        let place = loader.stored.len()
+        places.push(place)
+        if place >= loader.config.most_addresses {
+            // Not kept under its key, so that the table cannot grow without end.
+            if place == loader.config.most_addresses { loader.stored.push(failure(.TooManyAddresses, "the film loads more than ${loader.config.most_addresses} addresses", 0)) }
+            places[places.len() - 1] = loader.config.most_addresses
+            continue
+        }
+        loader.places.insert(key, place)
+        // Something has to be there, and this stays if it is never sent.
+        loader.stored.push(failure(.Stopped, "the render was stopped", 0))
+        match check(loader, r) {
+            .Ok(to) => jobs.push(Job { place, request: r.clone(), to }),
+            .Err(failed) => loader.stored[place] = failed,
+        }
+    }
+    if jobs.is_empty() { return places }
+    if open(mut loader) is .Some(Stored.Failed(why)) {
+        for job in jobs { loader.stored[job.place] = failure(why.reason, why.message, 0) }
+        return places
+    }
+    while !jobs.is_empty() && !stopped() {
+        let wait = send(mut loader, mut jobs, stopped)
+        for _ in 0..wait * TICKS_IN_A_SECOND { if !stopped() { Curl.wait() } }
+    }
+    places
+}
+
+/// The address as people may see it.
+pub fn shown_address(url: str) -> str {
+    match parse_address(url) {
+        .Ok(a) => address_shown(a),
+        .Err(_) => text_shown(url),
+    }
+}
+
+/// What is wrong with a host for `Config.allow_hosts`, or none. For the command, before anything is built.
+/// The text is not repeated, because it can be an address with a password.
+pub fn allow_host_problem(text: str) -> Option<str> {
+    if host_and_port(text, HTTPS_PORT).is_some() { return .None }
+    .Some("this is no host with a port, such as localhost:3000 or [::1]:3000. Leave out http:// and the path")
+}
