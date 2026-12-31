@@ -1,12 +1,13 @@
 namespace bvideo.scene
 
-/// The text from character `first` to `last` of a node, without the white space that has no effect.
-priv fn seen_text(all: str, first: u64, last: u64) -> str {
+/// The text from character `first` to `last` of a node, without the white space that has no effect. If this `keeps` it,
+/// there is none.
+priv fn seen_text(all: str, first: u64, last: u64, keeps: bool) -> str {
     let out = ""
     let n = 0u64
     for c in all.chars() {
         if n >= first && n <= last {
-            if c != ' ' && c != '\n' && c != '\t' { out.push_char(c) } else if !out.ends_with(" ") { out.push(" ") }
+            if keeps { out.push_char(c) } else if c != ' ' && c != '\n' && c != '\t' { out.push_char(c) } else if !out.ends_with(" ") { out.push(" ") }
         }
         n += 1
     }
@@ -26,6 +27,16 @@ priv fn joined(spots: Vec<Spot>) -> Vec<Spot> {
     out
 }
 
+/// Whether a text node is in a box that keeps its spaces.
+priv fn keeps_spaces(laid: Laid, node: u64) -> bool {
+    for b in laid.boxes {
+        for part in b.paragraph.parts {
+            if part is .Text { node: at, .. } && at == node { return b.paragraph.keeps }
+        }
+    }
+    false
+}
+
 /// How many units a layout is off at its worst place: the border boxes, and the place, width and
 /// height of every piece of text. None if a box or a piece is missing, or a line has other text.
 priv fn text_miss(t: Tree, laid: Laid, boxes: str, nodes: str) -> Option<f64> fails { std.Malformed, std.Overflow } {
@@ -42,7 +53,7 @@ priv fn text_miss(t: Tree, laid: Laid, boxes: str, nodes: str) -> Option<f64> fa
         for k in 0..pieces.len() {
             let v = [w.clone() for w in pieces[k].split(",")]
             let s = spots[place][k]
-            if s.piece.text != seen_text(t.node(place).text, std.num.parse_u64(v[0])?, std.num.parse_u64(v[1])?) { return .None }
+            if s.piece.text != seen_text(t.node(place).text, std.num.parse_u64(v[0])?, std.num.parse_u64(v[1])?, keeps_spaces(laid, place)) { return .None }
             got.push("${s.x},${s.baseline - s.piece.ascent},${s.piece.width},${s.piece.ascent + s.piece.descent}")
             wanted.push("${v[2]},${v[3]},${v[4]},${v[5]}")
         }
@@ -258,6 +269,11 @@ test "absolute boxes in inline elements on one line are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("boxes-in-words.txt")? == (100, 2, 0) }
 }
 
+/// 62 of them have something that is reported, and 54 are off by up to 1/32 px.
+test "spaces and line feeds that white-space keeps are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("spaces.txt")? == (1031, 62, 54) }
+}
+
 test "borders, padding and margins in lines of text are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("boxes-in-text.txt")? == (296, 0, 0) }
 }
@@ -308,7 +324,13 @@ test "text that we cannot set as Chromium does is refused" {
             ("", "a <span style=\"position: relative\">b$box</span>", ""), ("", "a <span style=\"position: relative\"><span>$box</span>b</span>", ""),
             ("", "a <span style=\"position: relative\">b$box<br />c</span>", "BV5001 position: absolute"), ("", "a<span style=\"position: relative\"> b$box</span>", ""), ("", "a <span style=\"position: relative\"> b$box</span>", ""), ("", "a <span style=\"position: relative\"><span> </span>b$box</span>", "BV5001 position: absolute"),
             ("", "a <span style=\"position: relative\"><div style=\"display: inline-block\">b$box</div><br />c</span>", "BV5001 position: absolute"),
-            ("", "a <span style=\"white-space: nowrap\">b</span>", "BV5001 white-space"),
+            ("", "a <span style=\"white-space: nowrap\">b</span>", "BV5001 white-space"), ("white-space: nowrap", "a <span style=\"white-space: pre\">b</span>", "BV5001 white-space"),
+            ("white-space: pre", "a <span style=\"white-space: pre\">b</span>", ""), ("white-space: pre", "a <span style=\"display: inline-block; white-space: normal\">b\tc</span>", ""),
+            ("white-space: pre", "a\tb", "BV5001 white-space"), ("white-space: pre-wrap", "a\rb", "BV5001 white-space"), ("white-space: pre-line", "a\tb\rc", ""),
+            ("white-space: break-spaces", "a", "BV2002 white-space: break-spaces"),
+            // Kerning between the last letter and spaces without room that go on in another element.
+            ("white-space: pre-wrap; width: 0; line-height: 30px", "  the   V   <span style=\"padding: 0 4px\">  </span>", "BV5001 white-space: pre-wrap"), ("white-space: pre-wrap; width: 20px", "the V <span> </span>a", "BV5001 white-space: pre-wrap"),
+            ("white-space: pre-wrap; width: 0", "the V     ", ""), ("white-space: pre-wrap; width: 0", "the n   <span>  </span>", ""), ("white-space: pre-wrap; width: 0; font-kerning: none", "the V   <span>  </span>", ""), ("white-space: pre-wrap; width: 90px", "the V   <span>  </span>", ""),
             ("", "a <span><div>b</div></span>", "BV5001 <div> among text"), ("", "a <span><div style=\"display: inline-block\">b</div></span>", ""), ("", "a <img src=\"lantern.png\" />", ""), ("", "a <img src=\"b\" />", "BV5003 <img src=\"b\">"),
             ("", "a <span><img src=\"lantern.png\" style=\"display: block\" /></span>", "BV5001 <img> among text"),
             // Letters whose case we do not know, and languages with rules of their own.
