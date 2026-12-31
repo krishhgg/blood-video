@@ -78,3 +78,68 @@ test "letters change as in Chromium" {
         assert (texts, pages) == (1978, 6034)
     }
 }
+
+/// `text` with "*" for the character `c`, and "^" for letters that the recorded texts do not have.
+priv fn as_pattern(text: str, c: u32) -> str {
+    let out = ""
+    for x in text.chars() {
+        if x == c { out.push("*") } else if has_char("AaBb1ΑΣασς ", x) { out.push_char(x) } else if !out.ends_with("^") { out.push("^") }
+    }
+    out
+}
+
+priv fn from_hex(digits: str) -> u32 {
+    let n = 0u32
+    for c in digits.chars() { n = n * 16 + if c >= 'a' { code(c) - 'a' + 10 } else { code(c) - '0' } }
+    n
+}
+
+/// The text with one space in place of several, and none at its ends.
+priv fn without_spaces(text: str) -> str { std.text.join([word.clone() for word in text.split(" ") if !word.is_empty()], " ") }
+
+test "every character changes as in Chromium or is refused" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let (same, refused, letters, texts, stopped) = (0u64, 0u64, 0u64, 0u64, 0u64)
+        let wrong: Vec<str> = []
+        let names: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/cases-all.tsv")?.lines() {
+            let part = line.split("\t")
+            if part[0] == "names" {
+                names = std.json.decode<Vec<str>>(part[1])?
+            } else if part[0] == "languages" {
+                assert [n.clone() for n in names if has_own_case(n)] == std.json.decode<Vec<str>>(part[1])?
+            } else if part[0] == "capitalize" || part[0] == "lowercase" {
+                let t = Tree.new()
+                t.apply(operations("<div style=\"font-family: 'PT Serif'; text-transform: ${part[0]}\">${part[1].replace("<span>", "<span style=\"\">")}</div>"))?
+                let b = build(t, [], fonts, Style { display: .Block, position: .Relative }, Findings { list: [] })
+                // Once more, because a text is dropped if the fonts do not have its characters.
+                b.last = 0
+                b.found = Findings { list: [] }
+                let own = shown_lines(texts_again(t, [], fonts, mut b))
+                if b.found.list.any({ d => d.feature.starts_with("text-transform") }) { stopped += 1 } else if without_spaces(own) != without_spaces(part[2]) { wrong.push("$line: $own") }
+                texts += 1
+            } else {
+                for c in from_hex(part[0])..from_hex(part[1]) + 1 {
+                    // Those of the recorded texts themselves.
+                    if has_char("ab1ΑΣ *\n\r", c) { continue }
+                    let own = ""
+                    own.push_char(std.text.Char(c))
+                    for (to, text, wanted) in [(LetterCase.Capital, "a${own}b 1${own}b a ${own}b ${own}1b a${own}", part[2].clone()), (LetterCase.Lower, "ΑΣ${own} ΑΣ${own}Α Α${own}Σ ${own}Σ ΑΣ ${own}", part[3].clone()), (LetterCase.Upper, "a${own}b", part[4].clone())] {
+                        match with_case(text, to, 0) {
+                            .Err(_) => refused += 1,
+                            .Ok(new) => {
+                                // cases.tsv has the other letter of each of these.
+                                let is_known = is_in(c, KNOWN_LETTERS) && wanted.contains("^")
+                                if as_pattern(new, c) == wanted { if is_known { letters += 1 } else { same += 1 } } else { wrong.push("U+${hex(c)} $to: $new") }
+                            },
+                        }
+                    }
+                }
+            }
+        }
+        wrong.truncate(12)
+        assert std.text.join(wrong, "\n") == ""
+        assert "$same same, $refused refused, $letters letters, $texts texts, $stopped refused" == "591824 same, 187137 refused, 1300 letters, 3760 texts, 617 refused"
+    }
+}
