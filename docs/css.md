@@ -160,6 +160,7 @@ Clips, corners and scales still differ from Chromium in single pixels at edges. 
 | Round boxes with a colour under a translucent border or a gradient, at 14 px and a radius of 4 px | 47 |
 | Round corners of images and of boxes with `overflow: hidden`, and all round corners under a scale. Where a border of the browser's own tiles goes through the corner it was 84. With the box moved by 30 px, off that border, the browser's pixel changed by 84 and was 1 off from ours. | 45 |
 | A blurred shadow that is scaled, if one of its edges lies exactly between two pixels. The last digit then decides where Chromium ends it, so the same box can have another shadow at another place of the page, and its other edges can change too. **There is no warning for this.** We saw it in 1 of 71 shadows with a stretch of up to 4 to 1, in 42 pixels. | 153 |
+| An element that `element.animate()` or `motion` moves by a part of a pixel. There is no warning. Chromium paints the element on whole pixels and then moves the finished pixels; if its content reaches out of the picture on the left or right, it draws the edges on whole pixels. We draw each part in its place. A transform that a script writes into `style` is not affected. | One row or column of pixels on Linux arm64: up to 64 of 255 where two colours end on the same line, such as a child at the edge of its parent, and up to 141 if content reaches out. At round corners single pixels were up to 105 off. Square boxes that touch no edge differ by 1. |
 
 What is laid out but cannot be painted exactly is refused with BV5010:
 
