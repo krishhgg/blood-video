@@ -78,7 +78,7 @@ These layouts are refused with BV5001, because Chromium's result depends on the 
 | A height in %, if the parent is a flex item that takes its height from its contents, both heights come out the same, and the margin of the last child reaches the lower edge | Remove the height, or the margin. |
 | `align-self` on an absolute box with both `top` and `bottom` that is longer than the space between them | Remove `align-self`, `top` or `bottom`. |
 | `align-content` on an element that is not a flex box | Add `display: flex`, or remove it. |
-| `min-height` with `min-content`, `max-content` or `fit-content` on an image. Also beside another height, such as a `height` or that of a stretched item, if something in the box has a height in %, or if it is a flex box that is too low for its contents. Also on a column with `flex-wrap` whose `max-height` is lower than its contents | Remove the `min-height`, or the height. |
+| `min-height` with `min-content`, `max-content` or `fit-content` on an image. Also beside another height, such as a `height` or that of a stretched item, if something in the box has a height in %, or if it is a flex box that is too low for its contents. Also on a column with `flex-wrap`, if its `max-height` or the row that stretches it is lower than its contents | Remove the `min-height`, or the height. |
 | Boxes that reach further than 33,554,431 px, alone or in a row. Chromium cuts off every sum there. Sizes, margins, gaps, padding and borders count without their sign, so a few layouts that would fit are refused too. | Use smaller lengths. |
 
 Two results differ from what one may expect, and follow Chromium:

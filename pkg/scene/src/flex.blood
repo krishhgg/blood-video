@@ -22,6 +22,8 @@ priv struct Item {
     cross_at: i64
     align: Align
     is_stretched: bool
+    /// Whether it would be stretched to less than its contents, and `min-height` holds it.
+    is_held_up: bool
     /// In a column, the width that its contents were measured with.
     first: Option<i64> = .None
     /// The basis is a length, and then percentages can refer to the size.
@@ -103,6 +105,13 @@ priv fn flex(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, w
     if write && column && s.wrap != .NoWrap && l.widths[at].is_some() && !(s.width is .Set(.Px(_))) && !has_plain_columns(boxes, at, rows.len(), mut l)? {
         l.found.error("BV5001", "flex-wrap in a column", "the width of this box follows from its contents, and how these wrap depends on the width", boxes[at].source, "Give the box a width in px, or remove flex-wrap.")
     }
+    if write { for item in items {
+        let own = boxes[item.at].style
+        // Chromium breaks the column at the height of the line, and what `min-height` asks for comes from these lines.
+        if item.is_held_up && boxes[item.at].content == .Flex && own.direction.column && own.wrap != .NoWrap {
+            l.found.error("BV5001", "min-height", "`min-content` and the like are not supported on a column that wraps if the row around it is lower than its contents", boxes[item.at].source, "Remove the `min-height` or the `flex-wrap`, or set `align-self: flex-start`.")
+        }
+    } }
     if write { write_items(boxes, faces, items, inside, s, main, cross, mut l)? }
 
     let baseline: Option<i64> = .None
@@ -141,6 +150,7 @@ priv fn start_item(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64
         base: 0, wanted: 0, least: frame, most, frame, main: 0, main_at: 0, cross: 0, cross_at: 0
         align
         is_stretched: false
+        is_held_up: false
         is_set: from_basis.is_some()
         baseline: .None
     }
@@ -381,7 +391,8 @@ priv fn place_across(boxes: Vec<LayoutBox>, faces: Vec<Face>, line: Line, at: u6
             fit_width(s, size, .Some(inside.width), border.across() + padding.across())
         } else {
             let height = fit_height(s, size, base_height(inside), border.down() + padding.down())
-            if s.min_height is .Content(_) { std.num.max(height, item.cross) } else { height }
+            item.is_held_up = s.min_height is .Content(_) && height < item.cross
+            if item.is_held_up { item.cross } else { height }
         }
     }
     if column && line.cross > inside.width && !item.is_stretched {

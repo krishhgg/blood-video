@@ -293,6 +293,21 @@ test "a column that wraps below the height of its contents is reported if min-he
     }
 }
 
+test "a column that wraps and is stretched to less than its contents is reported if min-height asks for their height" {
+    let inside = std.text.join(["<div style=\"width: ${w}px; height: ${h}px\"></div>" for (w, h) in [(23u32, 25u32), (44, 29), (51, 25)]], "")
+    let row: fn(str, str, str) -> str = { outer, own, inside => "<div style=\"display: flex; $outer\"><div style=\"display: flex; flex-direction: column; width: 194px; align-items: flex-start; $own\">$inside</div></div>" }
+    for word in ["min-content", "max-content", "fit-content"] {
+        for own in ["flex-wrap: wrap", "flex-wrap: wrap-reverse", "flex-wrap: wrap; flex-direction: column-reverse", "flex-wrap: wrap; row-gap: 3px", "flex-wrap: wrap; padding: 2px", "flex-wrap: wrap; box-sizing: border-box; padding: 2px"] {
+            assert "$own ${page(row("height: 60px", "min-height: $word; $own", inside), 640, 360)?.1}" == "$own [BV5001]"
+        }
+        assert page(row("max-height: 60px", "min-height: $word; flex-wrap: wrap", inside), 640, 360)?.1 == ["BV5001"]
+        // With enough height, without a break, without a stretch, and without such a `min-height`.
+        for (outer, own) in [("height: 79px", "min-height: $word; flex-wrap: wrap"), ("height: 60px", "min-height: $word"), ("height: 60px; align-items: flex-start", "min-height: $word; flex-wrap: wrap"), ("height: 60px", "flex-wrap: wrap")] {
+            assert "$outer $own ${page(row(outer, own, inside), 640, 360)?.1}" == "$outer $own []"
+        }
+    }
+}
+
 test "a min-height that follows from the contents beside another height is reported only where no rule is known" {
     for own in ["fit-content", "min-content", "max-content"] {
         let first = "<div style=\"min-height: $own; height:"
