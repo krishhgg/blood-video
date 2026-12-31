@@ -352,7 +352,8 @@ test "a picture from the web that was not given is named as lacking, without wha
     // A file of the project, and other kinds of addresses.
     for src in ["river@2x.png", "https.png", "https:/a.png", "//a.b/c.png", "file:///a.png", "é", "httpsé://a"] { assert lacks(src) == "<img src=\"$src\"> | " }
     // Also here nothing shows what can be a key.
-    for (src, feature) in [("river.png?v=1", "river.png?…"), ("//a.b/c.png?key=1", "//a.b/c.png?…"), ("https:/a.b/c.png?key=1", "https:/a.b/c.png?…"), ("//me:word@a.b/c.png", "…"), ("https:/me:word@a.b/c.png", "…"), ("https:me:word@a.b/c.png", "…"), ("https:/\t/me:word@a.b/c.png", "…")] { assert lacks(src) == "<img src=\"$feature\"> | " }
+    for (src, feature) in [("river.png?v=1", "river.png?…"), ("//a.b/c.png?key=1", "//a.b/c.png?…"), ("https:/a.b/c.png?key=1", "https:/a.b/c.png?…"), ("//me:word@a.b/c.png", "…"), ("https:/me:word@a.b/c.png", "…"), ("https:me:word@a.b/c.png", "…"), ("https:/\t/me:word@a.b/c.png", "…")
+        ("/\t/token@a.b/c.png", "…"), ("/\n/token@a.b/c.png", "…"), ("/\r/token@a.b/c.png", "…")] { assert lacks(src) == "<img src=\"$feature\"> | " }
 }
 
 test "no message shows the key or the password of an address in a style" {
@@ -366,6 +367,8 @@ test "no message shows the key or the password of an address in a style" {
         ("list-style-image: url(https://me:word@a.b/c.png)", "BV2002 list-style-image: …")
         ("mask-image: url(//me:word@a.b/c.png?key=1)", "BV2002 mask-image: …")
         ("mask: url('/c.png?key=1')", "BV2001 mask: url('/c.png?…")
+        ("background-image: url(/c.png\\3f key=1)", "BV2002 background-image: url(…"), ("mask: url('//token\\40 a.b/c.png')", "BV2002 mask: url(…")
+        ("background: u\\72l(/c.png\\3f key=1)", "BV2002 background: u\\72l(…"), ("display: \\67 rid", "BV2002 display: \\67 rid")
         ("display: grid", "BV2002 display: grid")
     ] { assert said(style) == feature }
 }

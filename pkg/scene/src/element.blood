@@ -18,12 +18,16 @@ priv fn starts_as(text: str, scheme: str) -> bool { text[0..text.floor_char_boun
 pub fn is_web(url: str) -> bool { starts_as(url.trim(), "https://") || starts_as(url.trim(), "http://") }
 
 /// An address, or a CSS value with addresses in it, as people may see it. What follows a "?" can hold a key. A password can come
-/// before an "@": a browser also finds one in `https:me:word@a.b`, so a ":" is enough.
+/// before an "@": a browser also finds one in `https:me:word@a.b`, so a ":" is enough. It leaves out tabs and line ends.
 pub fn without_query(url: str) -> str {
     let parts = url.split("@")
-    if parts.len() > 1 && (url.contains("//") || url.contains("\\") || parts[0..parts.len() - 1].any({ p => p.contains(":") })) { return "…" }
+    if parts.len() > 1 && (url.replace("\t", "").replace("\n", "").replace("\r", "").contains("//") || url.contains("\\") || parts[0..parts.len() - 1].any({ p => p.contains(":") })) { return "…" }
     if url.contains("?") { "${url.split("?")[0]}?…" } else { url.clone() }
 }
+
+/// A CSS value as people may see it. A `\` can write any sign as a number, also "?" and "@", so nothing after the first
+/// bracket is shown then.
+fn without_queries(value: str) -> str { if value.contains("\\") && value.contains("(") { "${without_query(value.split("(")[0])}(…" } else { without_query(value) } }
 
 /// A picture that is not among the images.
 fn Findings.lack(mut f: Findings, url: str, source: Option<bvideo.contract.SourcePos>) {

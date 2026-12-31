@@ -5,12 +5,11 @@ Each part of the repository keeps its notices in a file next to the code. A file
 - [benchmarks/js/THIRD-PARTY-NOTICES.md](benchmarks/js/THIRD-PARTY-NOTICES.md): React inside the built benchmark scripts
 - [fixtures/THIRD-PARTY-NOTICES.md](fixtures/THIRD-PARTY-NOTICES.md): fonts, and what the test projects install
 - [packages/THIRD-PARTY-NOTICES.md](packages/THIRD-PARTY-NOTICES.md): React, which goes into every bundled project, Tailwind CSS, and the npm packages for development
-- [pkg/THIRD-PARTY-NOTICES.md](pkg/THIRD-PARTY-NOTICES.md): the Blood standard packages
+- [pkg/THIRD-PARTY-NOTICES.md](pkg/THIRD-PARTY-NOTICES.md): the Blood standard packages, and libcurl, which is only loaded from the computer
 - [pkg/codecs/THIRD-PARTY-NOTICES.md](pkg/codecs/THIRD-PARTY-NOTICES.md): libvpx and libopus, which a script builds from source
 - [pkg/draw/THIRD-PARTY-NOTICES.md](pkg/draw/THIRD-PARTY-NOTICES.md): where its reference data comes from
 - [pkg/font/THIRD-PARTY-NOTICES.md](pkg/font/THIRD-PARTY-NOTICES.md): a changed font, and the programs behind its test data
 - [pkg/js/THIRD-PARTY-NOTICES.md](pkg/js/THIRD-PARTY-NOTICES.md): QuickJS-ng and FDLIBM
-- [pkg/net/THIRD-PARTY-NOTICES.md](pkg/net/THIRD-PARTY-NOTICES.md): libcurl, which is only loaded from the computer
 - [pkg/picture/THIRD-PARTY-NOTICES.md](pkg/picture/THIRD-PARTY-NOTICES.md): the programs behind its test pictures
 - [pkg/scene/THIRD-PARTY-NOTICES.md](pkg/scene/THIRD-PARTY-NOTICES.md): fonts for its tests, Unicode data, and where its reference data comes from
 - [pkg/svg/THIRD-PARTY-NOTICES.md](pkg/svg/THIRD-PARTY-NOTICES.md): where its reference data comes from

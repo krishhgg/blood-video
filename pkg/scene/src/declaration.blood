@@ -58,8 +58,8 @@ priv fn Cascade.read(mut c: Cascade, name: str, value: str, mut found: Findings,
         c.declare(name, mut v)?
         v.finish()?
     } catch {
-        BadValue { .. } => found.error("BV2002", "$name: ${without_query(value)}", "this CSS value is not supported", source, "Use one of the values that docs/css.md lists for $name."),
-        UnknownProperty { .. } => found.error("BV2001", "$name: ${without_query(value)}", "this CSS property is not supported", source, "Remove it, or use the properties that docs/css.md lists."),
+        BadValue { .. } => found.error("BV2002", "$name: ${without_queries(value)}", "this CSS value is not supported", source, "Use one of the values that docs/css.md lists for $name."),
+        UnknownProperty { .. } => found.error("BV2001", "$name: ${without_queries(value)}", "this CSS property is not supported", source, "Remove it, or use the properties that docs/css.md lists."),
     }
 }
 

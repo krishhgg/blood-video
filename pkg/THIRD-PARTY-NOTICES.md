@@ -33,3 +33,7 @@ SOFTWARE.
 ```
 
 Part of `image` follows [image-rs](https://github.com/image-rs/image) 0.24.8, copyright PistonDevelopers and image-rs contributors, MIT or Apache-2.0: the loop filters, colour coefficients and chroma upsampling for lossy WebP. We use it under the MIT licence, with the text above.
+
+## libcurl
+
+No part of [libcurl](https://curl.se/libcurl/) is in this repository or in a build. The program loads the computer's own libcurl while it runs, when a film asks for an address. `pkg/net/c/net.c` declares the functions that it calls itself, from the public [manual](https://curl.se/libcurl/c/).
