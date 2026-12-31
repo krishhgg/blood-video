@@ -87,6 +87,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV2001 | CSS property not supported |
 | BV2002 | CSS value not supported |
 | BV2003 | Class on an element, while style sheets are not applied |
+| BV2005 | Style sheet in a bundle, while style sheets are not applied |
 | BV3001 | A component threw an error |
 | BV3002 | The project called `cancelRender()` |
 | BV3003 | Part of an API function not supported |
@@ -113,6 +114,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV4004 | The first font named for this text is not loaded, or none is named |
 | BV4005 | Bold or italic font file missing |
 | BV4006 | Text that the font cannot set |
+| BV4007 | Setting of a font not supported, such as a range of weights or `unicodeRange` |
 | BV4009 | [Font lock file](font-lock.md) that is not valid |
 | BV4010 | Font file that the project does not have, or a file in the font lock file that is missing or has changed |
 | BV5001 | Layout of this kind not supported |
