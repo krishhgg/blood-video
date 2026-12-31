@@ -46,6 +46,26 @@ A byte order mark at the start of a file belongs to the decoding of the file. `r
 
 Chromium differs from the standard here, and we follow it: `[a=b s]` drops the rule, `&div` is wrong while `div&` is not, and each of the three numbers of a specificity ends at 255.
 
+## Conditions
+
+`condition.blood` answers yes, no or *not known*. Rules in a condition that is false are gone, and need no support.
+
+**`@media`**, by [Media Queries Level 4](https://www.w3.org/TR/mediaqueries-4/):
+
+| Feature | Answer |
+|---|---|
+| `width`, `height`, `aspect-ratio`, `orientation`, also with `min-`, `max-`, `<` and the like | from the size of the composition, whatever the scale of the output. `em` and `rem` are 16 px, whatever the sheets say. |
+| `all`, `screen` | yes |
+| `print`, `speech` and old media | no |
+| `prefers-color-scheme` | `light` |
+| `prefers-reduced-motion` | `no-preference` |
+| `resolution`, `-webkit-device-pixel-ratio` | `1dppx` times the scale of the output |
+| Everything else, such as `hover`, `pointer`, `calc()` and wrong text | *not known* |
+
+Chromium takes two sizes for the same if they differ by 0.015 px, and not if they differ by 0.016 px. In between it is *not known*. With `<` and `>` it already is with the smallest difference.
+
+**`@supports`** says what Chromium supports, not what we do. Otherwise we would draw what a project has for old browsers. A property that Chromium does not know is a no, and a custom property a yes. For values and selectors `src/supports.blood` has recorded answers, for those that real style sheets ask about. All others are *not known*.
+
 ## Limits
 
 | Limit | Error |
@@ -53,6 +73,7 @@ Chromium differs from the standard here, and we follow it: `[a=b s]` drops the r
 | 4 MiB of text | `TooLarge` |
 | 256 open brackets of any kind | `TooDeep`, with the line |
 | 100,000 rules, with those inside of others | `TooManyRules`, with the line |
+| 32 open brackets in a condition | *not known* |
 | 1,024 simple selectors, such as `.a`, in the selectors of one rule | `SelectorError.TooLong` |
 | 256 open brackets in a selector | `SelectorError.TooDeep` |
 | 20,000,000 elements looked at with one `Matcher`, which is for one frame | `TooMuchWork` |
@@ -69,6 +90,8 @@ The work for one selector grows with its length and the number of elements that 
 
 For every tree the tests also compare the answers of the index with those without it.
 
-The browser ran on Linux arm64. On Linux x86-64 it gave the same `names.blood`, byte for byte.
+`conditions.mjs` in `pkg/css/testdata` makes random conditions, also wrong ones, in windows of five sizes. `conditions.jsonl` has 1,200. Two longer runs with 80,000 had no wrong answer, and 15% were *not known*.
 
-`capture_names.mjs` asks the same browser which names it knows and writes `src/names.blood`.
+The browser ran on Linux arm64. On Linux x86-64 it gave the same `conditions.jsonl`, `names.blood` and `supports.blood`, byte for byte, and our answers had no difference in 20,000 more conditions.
+
+`conditions.mjs` also writes `src/supports.blood`, and `capture_names.mjs` asks the same browser which names it knows and writes `src/names.blood`.
