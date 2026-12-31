@@ -9,6 +9,8 @@ priv const CUES: u32 = 0x1C53BB6B
 priv const CLUSTER: u32 = 0x1F43B675
 /// Bytes of an element whose ID has 4 bytes and whose size has 8, before its content.
 priv const LONG_HEAD: u64 = 12
+/// The latest time of a block in its cluster, in ms. It has 16 bits and a sign.
+priv const MAX_LATER: u64 = 32767
 
 /// An ID already has its length in its first bits, so its bytes are written as they are.
 priv fn push_id(mut b: Vec<u8>, id: u32) {
@@ -164,7 +166,8 @@ priv fn cue(time: u64, track: u64, cluster_at: u64) -> Vec<u8> {
 
 /// Everything of a block before its data. `later` is the time since the start of the cluster, and
 /// `silence_ns` is how much sound at the end is not to be played.
-priv fn block_head(number: u64, later: u64, key: bool, size: u64, silence_ns: u64) -> Vec<u8> {
+priv fn block_head(number: u64, later: u64, key: bool, size: u64, silence_ns: u64) -> Vec<u8> fails { bvideo.contract.MediaError } {
+    if later > MAX_LATER { fail too_much("a block is $later ms after the start of its cluster, and WebM can say at most $MAX_LATER") }
     let b: Vec<u8> = []
     let tail: Vec<u8> = []
     if silence_ns > 0 {
