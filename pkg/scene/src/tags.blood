@@ -52,6 +52,15 @@ priv fn own_styles(n: Node, in_list: bool) -> Option<Vec<(str, str)>> {
     })
 }
 
+/// Whether the element has `unicode-bidi: isolate`. The HTML standard gives it to elements that are blocks by themselves
+/// (15.3.3), also if a project makes them `inline`, and to those with a `dir`.
+priv fn isolates_text(n: Node) -> bool { has_attribute(n, "dir") || is_block_tag(n) }
+
+priv fn is_block_tag(n: Node) -> bool {
+    let own = own_styles(n, false) ?? return false
+    own.any({ d => d.0 == "display" })
+}
+
 priv fn has_attribute(n: Node, name: str) -> bool { n.attributes.any({ a => a.name == name }) }
 
 /// Lists have no margins inside of these.

@@ -1,10 +1,14 @@
 import { createContext, type ReactNode } from "react";
 import createReconciler from "react-reconciler";
 import { DefaultEventPriority } from "react-reconciler/constants.js";
-import { cancelReactWork, doReactWork, handOverToProject, planReactWork, startNextFrameFresh } from "./environment.ts";
+import { elementOfNode } from "./element.ts";
+import { cancelReactWork, doReactWork, handOverToProject, planReactWork, startNextFrameFresh, videoTime } from "./environment.ts";
+import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { type Fiber, meetMotion, motionProblems } from "./motion.ts";
 import { type Diagnostic, refuse, type SourcePosition } from "./problem.ts";
+import { removedProblems } from "./react-19.ts";
 import { sourceOf } from "./sources.ts";
+import { snapshot } from "./snapshot.ts";
 import { ID_PREFIX } from "./style.ts";
 import { append, type Container, HostElement, type HostNode, HostText, NO_NODES, onlyText, place, type Props, take } from "./tree.ts";
 
@@ -34,13 +38,14 @@ function hasFallback(fiber: Fiber): boolean {
 const nothing = () => {};
 let priority = 0;
 
-/** What a ref gets. There is no DOM element, so using it is reported instead of giving undefined. */
+/** What a ref gets if the time does not follow the video. There is no DOM element, so using it is reported instead of giving undefined. */
 function publicInstance(node: HostNode): object {
   const tag = node instanceof HostElement ? node.tag : "text";
   const source = node instanceof HostElement ? node.source : null; // Not in the report: one that held the node was freed late in a WebAssembly build of QuickJS.
   const report = (part: string | symbol) =>
     refuse("elementAccess", `${tag} ref: ${String(part)}`, "there is no DOM element behind this ref", "Calculate sizes and positions in the component.", source);
-  return new Proxy({}, { get: (_, part) => (typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : report(part)), set: (_, part) => report(part) });
+  const listeners = quietListeners((part, why) => refuse("elementAccess", `${tag} ref: ${part}`, why, LISTENER_FIX, source), null);
+  return new Proxy({}, { get: (_, part) => part === "addEventListener" || part === "removeEventListener" ? listeners[part] : (typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : report(part)), set: (_, part) => report(part) });
 }
 const instances = new WeakMap<HostNode, object>();
 
@@ -68,17 +73,17 @@ const reconciler = createReconciler({
   supportsPersistence: false,
   supportsHydration: false,
   isPrimaryRenderer: true,
-  createInstance(type: string, props: Props, _root: unknown, _context: unknown, fiber: Fiber) {
+  createInstance(type: string, props: Props, _root: unknown, isInSvg: boolean, fiber: Fiber) {
     if (type === PORTAL) refusePortal(props, fiber);
     if (type === "") refuse("componentProp", "an element without a name", "a tag cannot be empty", "Check the value that is used as the tag.", sourceOf(props));
-    return new HostElement(type, props);
+    return new HostElement(type, props, isInSvg || type === "svg");
   },
   createTextInstance: (text: string) => new HostText(text),
   appendInitialChild: (parent: Container, child: HostNode) => append(parent, child),
   finalizeInitialChildren: () => false,
   // Text that is an only child belongs to its element, which saves React a whole component for it.
   shouldSetTextContent: (type: string, props: Props) => onlyText(type, props) !== null,
-  resetTextContent: (node: HostElement) => void (node.children = NO_NODES),
+  resetTextContent: (node: HostElement) => node.clear(),
   appendChild: (parent: Container, child: HostNode) => place(parent, child, null),
   appendChildToContainer: (parent: Container, child: HostNode) => place(parent, child, null),
   insertBefore: place,
@@ -92,9 +97,11 @@ const reconciler = createReconciler({
   unhideInstance: (node: HostElement) => node.setHidden(false),
   hideTextInstance: (node: HostText) => void (node.hidden = true),
   unhideTextInstance: (node: HostText) => void (node.hidden = false),
-  getRootHostContext: () => null,
-  getChildHostContext: (context: null) => context,
+  // Whether the children are in SVG. https://html.spec.whatwg.org/multipage/parsing.html#html-integration-point
+  getRootHostContext: () => false,
+  getChildHostContext: (isInSvg: boolean, type: string) => (type === "svg" ? true : type === "foreignObject" ? false : isInSvg),
   getPublicInstance: (node: HostNode) => {
+    if (videoTime !== null && node instanceof HostElement) return elementOfNode(node);
     const known = instances.get(node) ?? publicInstance(node);
     instances.set(node, known);
     return known;
@@ -159,10 +166,14 @@ export class Mount {
   caught = false;
   readonly #root: ReturnType<typeof reconciler.createContainer>;
 
-  constructor(onError: (error: unknown) => void) {
+  /** `name` is that of the component, if it begins with a capital letter. React says no more about it, and others can have the same one. */
+  constructor(onError: (error: unknown, name: string | null) => void) {
     // What to show after an error that the project catches is its own business. Problems of ours have been noted by then.
     const onCaught = () => void (this.caught = true);
-    this.#root = reconciler.createContainer(this.container as never, 1, null, false, null, ID_PREFIX, onError, onCaught, nothing, nothing, null);
+    const onUncaught = (error: unknown, { componentStack }: { componentStack?: string | null }) => {
+      onError(error, /^\s*at (?:new )?([A-Z]\w*)(?=[\s(]|$)/.exec(componentStack ?? "")?.[1] ?? null);
+    };
+    this.#root = reconciler.createContainer(this.container as never, 1, null, false, null, ID_PREFIX, onUncaught, onCaught, nothing, nothing, null);
     this.container.root = this.#root as unknown as Root;
   }
   /** True while a <Suspense> shows its fallback. React tells nobody, so this looks for one, but only after something was hidden or shown. */
@@ -171,8 +182,16 @@ export class Mount {
     return this.container.mayWait;
   }
   /** To be asked when the frame is complete. */
+  removedProblems(): Diagnostic[] {
+    return removedProblems(this.container.root!.current);
+  }
+  /** To be asked when the frame is complete. */
   motionProblems(): Diagnostic[] {
     return this.container.hasMotion ? motionProblems(this.container.root!.current) : [];
+  }
+  /** What the tree shows and what its components remember. */
+  snapshot(): unknown[] | null {
+    return snapshot(this.container.root!.current);
   }
   render(element: ReactNode): void {
     reconciler.updateContainerSync(element, this.#root, null, null);

@@ -124,6 +124,18 @@ test "OS/2 gives weight, slope and line metrics" {
     assert line(parse(sample_with("OS/2", os2(3, 650, 129)))?) == [800, 200, 90]
 }
 
+test "OS/2 gives the height of a small x since version 2, if it is above 0" {
+    for (version, height, wanted) in [(2i64, 548i64, Option.Some(548i64)), (4, 548, .Some(548)), (1, 548, .None), (4, 0, .None), (4, -200, .None)] {
+        let table = os2(version, 400, 0)
+        let bytes = words([height])
+        table[86] = bytes[0]
+        table[87] = bytes[1]
+        assert parse(sample_with("OS/2", table))?.x_height() == wanted
+    }
+    // A table that ends before it.
+    assert parse(sample_with("OS/2", os2(2, 400, 0)[0..86].to_vec()))?.x_height().is_none()
+}
+
 /// Name records for Windows, English, with one letter each.
 priv fn names(records: [(i64, u8)]) -> Vec<u8> {
     let head: Vec<i64> = [0, records.len().to_i64(), 6 + 12 * records.len().to_i64()]

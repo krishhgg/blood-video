@@ -1,0 +1,1898 @@
+aliceblue	rgb(240, 248, 255)
+antiquewhite	rgb(250, 235, 215)
+aqua	rgb(0, 255, 255)
+aquamarine	rgb(127, 255, 212)
+azure	rgb(240, 255, 255)
+beige	rgb(245, 245, 220)
+bisque	rgb(255, 228, 196)
+black	rgb(0, 0, 0)
+blanchedalmond	rgb(255, 235, 205)
+blue	rgb(0, 0, 255)
+blueviolet	rgb(138, 43, 226)
+brown	rgb(165, 42, 42)
+burlywood	rgb(222, 184, 135)
+cadetblue	rgb(95, 158, 160)
+chartreuse	rgb(127, 255, 0)
+chocolate	rgb(210, 105, 30)
+coral	rgb(255, 127, 80)
+cornflowerblue	rgb(100, 149, 237)
+cornsilk	rgb(255, 248, 220)
+crimson	rgb(220, 20, 60)
+cyan	rgb(0, 255, 255)
+darkblue	rgb(0, 0, 139)
+darkcyan	rgb(0, 139, 139)
+darkgoldenrod	rgb(184, 134, 11)
+darkgray	rgb(169, 169, 169)
+darkgreen	rgb(0, 100, 0)
+darkgrey	rgb(169, 169, 169)
+darkkhaki	rgb(189, 183, 107)
+darkmagenta	rgb(139, 0, 139)
+darkolivegreen	rgb(85, 107, 47)
+darkorange	rgb(255, 140, 0)
+darkorchid	rgb(153, 50, 204)
+darkred	rgb(139, 0, 0)
+darksalmon	rgb(233, 150, 122)
+darkseagreen	rgb(143, 188, 143)
+darkslateblue	rgb(72, 61, 139)
+darkslategray	rgb(47, 79, 79)
+darkslategrey	rgb(47, 79, 79)
+darkturquoise	rgb(0, 206, 209)
+darkviolet	rgb(148, 0, 211)
+deeppink	rgb(255, 20, 147)
+deepskyblue	rgb(0, 191, 255)
+dimgray	rgb(105, 105, 105)
+dimgrey	rgb(105, 105, 105)
+dodgerblue	rgb(30, 144, 255)
+firebrick	rgb(178, 34, 34)
+floralwhite	rgb(255, 250, 240)
+forestgreen	rgb(34, 139, 34)
+fuchsia	rgb(255, 0, 255)
+gainsboro	rgb(220, 220, 220)
+ghostwhite	rgb(248, 248, 255)
+gold	rgb(255, 215, 0)
+goldenrod	rgb(218, 165, 32)
+gray	rgb(128, 128, 128)
+green	rgb(0, 128, 0)
+greenyellow	rgb(173, 255, 47)
+grey	rgb(128, 128, 128)
+honeydew	rgb(240, 255, 240)
+hotpink	rgb(255, 105, 180)
+indianred	rgb(205, 92, 92)
+indigo	rgb(75, 0, 130)
+ivory	rgb(255, 255, 240)
+khaki	rgb(240, 230, 140)
+lavender	rgb(230, 230, 250)
+lavenderblush	rgb(255, 240, 245)
+lawngreen	rgb(124, 252, 0)
+lemonchiffon	rgb(255, 250, 205)
+lightblue	rgb(173, 216, 230)
+lightcoral	rgb(240, 128, 128)
+lightcyan	rgb(224, 255, 255)
+lightgoldenrodyellow	rgb(250, 250, 210)
+lightgray	rgb(211, 211, 211)
+lightgreen	rgb(144, 238, 144)
+lightgrey	rgb(211, 211, 211)
+lightpink	rgb(255, 182, 193)
+lightsalmon	rgb(255, 160, 122)
+lightseagreen	rgb(32, 178, 170)
+lightskyblue	rgb(135, 206, 250)
+lightslategray	rgb(119, 136, 153)
+lightslategrey	rgb(119, 136, 153)
+lightsteelblue	rgb(176, 196, 222)
+lightyellow	rgb(255, 255, 224)
+lime	rgb(0, 255, 0)
+limegreen	rgb(50, 205, 50)
+linen	rgb(250, 240, 230)
+magenta	rgb(255, 0, 255)
+maroon	rgb(128, 0, 0)
+mediumaquamarine	rgb(102, 205, 170)
+mediumblue	rgb(0, 0, 205)
+mediumorchid	rgb(186, 85, 211)
+mediumpurple	rgb(147, 112, 219)
+mediumseagreen	rgb(60, 179, 113)
+mediumslateblue	rgb(123, 104, 238)
+mediumspringgreen	rgb(0, 250, 154)
+mediumturquoise	rgb(72, 209, 204)
+mediumvioletred	rgb(199, 21, 133)
+midnightblue	rgb(25, 25, 112)
+mintcream	rgb(245, 255, 250)
+mistyrose	rgb(255, 228, 225)
+moccasin	rgb(255, 228, 181)
+navajowhite	rgb(255, 222, 173)
+navy	rgb(0, 0, 128)
+oldlace	rgb(253, 245, 230)
+olive	rgb(128, 128, 0)
+olivedrab	rgb(107, 142, 35)
+orange	rgb(255, 165, 0)
+orangered	rgb(255, 69, 0)
+orchid	rgb(218, 112, 214)
+palegoldenrod	rgb(238, 232, 170)
+palegreen	rgb(152, 251, 152)
+paleturquoise	rgb(175, 238, 238)
+palevioletred	rgb(219, 112, 147)
+papayawhip	rgb(255, 239, 213)
+peachpuff	rgb(255, 218, 185)
+peru	rgb(205, 133, 63)
+pink	rgb(255, 192, 203)
+plum	rgb(221, 160, 221)
+powderblue	rgb(176, 224, 230)
+purple	rgb(128, 0, 128)
+rebeccapurple	rgb(102, 51, 153)
+red	rgb(255, 0, 0)
+rosybrown	rgb(188, 143, 143)
+royalblue	rgb(65, 105, 225)
+saddlebrown	rgb(139, 69, 19)
+salmon	rgb(250, 128, 114)
+sandybrown	rgb(244, 164, 96)
+seagreen	rgb(46, 139, 87)
+seashell	rgb(255, 245, 238)
+sienna	rgb(160, 82, 45)
+silver	rgb(192, 192, 192)
+skyblue	rgb(135, 206, 235)
+slateblue	rgb(106, 90, 205)
+slategray	rgb(112, 128, 144)
+slategrey	rgb(112, 128, 144)
+snow	rgb(255, 250, 250)
+springgreen	rgb(0, 255, 127)
+steelblue	rgb(70, 130, 180)
+tan	rgb(210, 180, 140)
+teal	rgb(0, 128, 128)
+thistle	rgb(216, 191, 216)
+tomato	rgb(255, 99, 71)
+turquoise	rgb(64, 224, 208)
+violet	rgb(238, 130, 238)
+wheat	rgb(245, 222, 179)
+white	rgb(255, 255, 255)
+whitesmoke	rgb(245, 245, 245)
+yellow	rgb(255, 255, 0)
+yellowgreen	rgb(154, 205, 50)
+AccentColor	rgb(0, 117, 255)
+AccentColorText	rgb(255, 255, 255)
+ActiveText	rgb(255, 0, 0)
+ButtonBorder	rgb(0, 0, 0)
+ButtonFace	rgb(239, 239, 239)
+ButtonText	rgb(0, 0, 0)
+Canvas	rgb(255, 255, 255)
+CanvasText	rgb(0, 0, 0)
+Field	rgb(255, 255, 255)
+FieldText	rgb(0, 0, 0)
+GrayText	rgb(128, 128, 128)
+Highlight	rgba(0, 65, 198, 0.8)
+HighlightText	rgb(255, 255, 255)
+LinkText	rgb(0, 0, 238)
+Mark	rgb(255, 255, 0)
+MarkText	rgb(0, 0, 0)
+SelectedItem	rgb(25, 103, 210)
+SelectedItemText	rgb(255, 255, 255)
+VisitedText	rgb(85, 26, 139)
+ActiveBorder	rgb(0, 0, 0)
+ActiveCaption	rgb(255, 255, 255)
+AppWorkspace	rgb(255, 255, 255)
+Background	rgb(255, 255, 255)
+ButtonHighlight	rgb(239, 239, 239)
+ButtonShadow	rgb(239, 239, 239)
+CaptionText	rgb(0, 0, 0)
+InactiveBorder	rgb(0, 0, 0)
+InactiveCaption	rgb(255, 255, 255)
+InactiveCaptionText	rgb(128, 128, 128)
+InfoBackground	rgb(255, 255, 255)
+InfoText	rgb(0, 0, 0)
+Menu	rgb(255, 255, 255)
+MenuText	rgb(0, 0, 0)
+Scrollbar	rgb(255, 255, 255)
+ThreeDDarkShadow	rgb(0, 0, 0)
+ThreeDFace	rgb(239, 239, 239)
+ThreeDHighlight	rgb(0, 0, 0)
+ThreeDLightShadow	rgb(0, 0, 0)
+ThreeDShadow	rgb(0, 0, 0)
+Window	rgb(255, 255, 255)
+WindowFrame	rgb(0, 0, 0)
+WindowText	rgb(0, 0, 0)
+transparent	rgba(0, 0, 0, 0)
+currentcolor	currentcolor
+notacolor	-
+none	-
+auto	-
+normal	-
+bold	-
+solid	-
+inset	-
+center	-
+left	-
+both	-
+all	-
+screen	-
+black1	-
+blackk	-
+darkblack	-
+lightred	-
+lightblack	-
+darkyellow	-
+lightorange	-
+lemon	-
+cream	-
+bronze	-
+copper	-
+rose	-
+ruby	-
+amber	-
+emerald	-
+sapphire	-
+jade	-
+charcoal	-
+mustard	-
+mauve	-
+lilac	-
+apricot	-
+taupe	-
+zinc	-
+stone	-
+neutral	-
+rgb	-
+hsl	-
+oklch	-
+color	-
+text	-
+link	-
+hover	-
+white-smoke	-
+dark-blue	-
+sky	-
+slate	-
+accent	-
+primary	-
+secondary	-
+foreground	-
+muted	-
+border	-
+card	-
+popover	-
+destructive	-
+sidebar	-
+chart	-
+input	-
+ring	-
+invert	-
+opaque	-
+clear	-
+desktop	-
+dialog	-
+status	-
+buttonhover	-
+fieldborder	-
+from	-
+in	-
+srgb	-
+sans-serif	-
+a	-
+b	-
+x	-
+red5	-
+e1	-
+-red	-
+--	-
+--red	-
+-webkit-link	rgb(0, 0, 238)
+-webkit-activelink	rgb(255, 0, 0)
+-webkit-text	-
+-webkit-focus-ring-color	-
+-internal-light-dark	-
+-moz-default-color	-
+#fff	rgb(255, 255, 255)
+#FFF8	rgba(255, 255, 255, 0.533)
+#a1B2c3	rgb(161, 178, 195)
+#11223344	rgba(17, 34, 51, 0.267)
+#ff	-
+#fffff	-
+#ggg	-
+#1234567	-
+#123456789	-
+#f	-
+#fgh	-
+#xyzxyz	-
+#fff 	rgb(255, 255, 255)
+red blue	-
+red 1	-
+1 red	-
+1	-
+0	-
+10px	-
+50%	-
+1e3	-
+"red"	-
+url(red)	-
+red,	-
+red, blue	-
+red / 50%	-
+(red)	-
+{red}	-
+[red]	-
+RED	rgb(255, 0, 0)
+Transparent	rgba(0, 0, 0, 0)
+CurrentColor	currentcolor
+r\65 d	rgb(255, 0, 0)
+red/**/	rgb(255, 0, 0)
+/**/red	rgb(255, 0, 0)
+red/**/blue	-
+#fff #000	-
++	-
+/	-
+foo(1)	-
+foo(red)	-
+calc(1)	-
+calc(1px + 2px)	-
+min(1, 2)	-
+max(1)	-
+clamp(1, 2, 3)	-
+blur(2px)	-
+scale(2)	-
+translate(1px)	-
+linear-gradient(red, blue)	-
+cubic-bezier(0, 0, 1, 1)	-
+attr(x)	-
+attr(x type(<color>), red)	rgb(255, 0, 0)
+env(x)	-
+env(x, red)	rgb(255, 0, 0)
+if(else: red)	rgb(255, 0, 0)
+light-dark(red, blue)	rgb(255, 0, 0)
+contrast-color(red)	rgb(0, 0, 0)
+device-cmyk(0 0 0 0)	-
+alpha(from red / 50%)	color(srgb 1 0 0 / 0.5)
+color-contrast(red vs blue, green)	-
+color-adjust(red)	-
+rgb(from red r g b)	color(srgb 1 0 0)
+rgb(from red r g b / 50%)	color(srgb 1 0 0 / 0.5)
+color(srgb 1 0 0)	color(srgb 1 0 0)
+color(display-p3 1 0 0 / 50%)	color(display-p3 1 0 0 / 0.5)
+color(srgb 1 0)	-
+color(foo 1 0 0)	-
+gray(50)	-
+rgbx(1 2 3)	-
+hsv(1 2 3)	-
+cmyk(0 0 0 0)	-
+theme(red)	-
+--alpha(red / 50%)	-
+--foo(1)	-
+-webkit-gradient(1)	-
+image(red)	-
+rgb()	-
+rgb(red)	-
+rgb(1)	-
+rgb(1 2)	-
+rgb(1 2 3 4)	-
+rgb(1, 2, 3, 4)	rgb(1, 2, 3)
+rgb(1, 2 3)	-
+rgb(1 2, 3)	-
+rgb(1 2 3) red	-
+rgb(1 2 3) rgb(1 2 3)	-
+rgb (1 2 3)	-
+rgb(1 2 3	-
+rgb(calc(1 + 1) 2 3)	rgb(2, 2, 3)
+rgb(1em 2 3)	-
+rgb(300 -5 3)	rgb(255, 0, 3)
+RGB(1 2 3)	rgb(1, 2, 3)
+rgb(/**/1/**/2/**/3)	rgb(1, 2, 3)
+rgb(1,/**/2,3)	rgb(1, 2, 3)
+rgb(1 2 3/.5)	rgba(1, 2, 3, 0.5)
+rgb(1 2 3 / .5 .5)	-
+rgb(1 2 3 / )	-
+color-mix(in oklab, red, blue)	oklab(0.539974 0.0962086 -0.0928316)
+color-mix(in oklab, red 20%, transparent)	oklab(0.627966 0.22488 0.125859 / 0.2)
+color-mix(in oklab, 20% red, transparent)	oklab(0.627966 0.22488 0.125859 / 0.2)
+color-mix(in srgb, red 20%, blue 30%)	color(srgb 0.4 0 0.6 / 0.5)
+color-mix(in srgb, red 0%, blue 0%)	color(srgb 0.5 0 0.5 / 0)
+color-mix(in srgb, red 120%, blue)	-
+color-mix(in srgb, red -1%, blue)	-
+color-mix(in oklch, red, blue)	oklch(0.539974 0.285457 326.643)
+color-mix(in oklch longer hue, red, blue)	oklch(0.539974 0.285457 146.643)
+color-mix(in foo, red, blue)	-
+color-mix(red, blue)	oklab(0.539974 0.0962086 -0.0928316)
+color-mix(in srgb, red)	-
+color-mix(in srgb, red, blue, green)	-
+color-mix(in srgb red, blue)	-
+color-mix(in oklab, oklch(62.3% .214 259.815) 20%, transparent)	oklab(0.623 -0.0378409 -0.210628 / 0.2)
+color-mix(in oklab, color-mix(in oklab, red 50%, blue) 20%, transparent)	oklab(0.539974 0.0962086 -0.0928316 / 0.2)
+color-mix(in oklab, foo 20%, transparent)	-
+color-mix(in oklab, currentcolor 50%, transparent)	color-mix(currentcolor, rgba(0, 0, 0, 0))
+color-mix(in oklab, red calc(20% + 5%), transparent)	oklab(0.627966 0.22488 0.125859 / 0.25)
+color-mix(in srgb, red 20, blue)	-
+lch(0% 62.3% 12/0%)	lch(0 93.45 12 / 0)
+hwb(+3, 100%, 100%)	-
+hwb(#fff,1em,300, auto)	-
+oklab(-5% 1e2 0%)	oklab(0 100 0)
+hsla(#fff auto 1px)	-
+lab(+3 .5 255)	lab(3 0.5 255)
+lch(+7% , 62.3% , .5turn)	-
+rgba(1e2 , 0.25 , 300)	rgb(100, 0, 255)
+hsl(99.99 , 0% , 300 / 255)	-
+rgb(50% , 300 , +3)	-
+lab(0.25 , 0% , 300 / -5%)	-
+lch(50% , 0% , -5, 100%)	-
+lch(#fff,1px,.5)	-
+oklab(120% 50% 300)	oklab(1 0.2 300)
+lab(.5 255 .5)	lab(0.5 255 0.5)
+hsl(1, 99.99, .5)	-
+oklch(-5%, 62.3%, 12 / red)	-
+lch(-5, -5%, 90DEG, -5%)	-
+hsla(-5 , calc(1) , 300)	-
+hwb(0deg , -5% , 0 , 0%)	-
+oklch(#fff #fff 62.3 / +3)	-
+lab(100%, -5%, 1)	-
+hsl(120deg 62.3% 100% / .5)	rgba(255, 255, 255, 0.5)
+oklch(.5 +3 200grad)	oklch(0.5 3 180)
+rgb(1e2,-5,0.25, red)	-
+hsla(3.14rad , 100% , 100%)	rgb(255, 255, 255)
+lch(100%,.5,0 / 1em)	-
+oklab(-5% , 100% , 62.3%)	-
+lab(-5% 300 .5%)	lab(0 300 0.625)
+lch(1e2, 99.99, -5 / 0)	-
+lab(0% +7% 1)	lab(0 8.75 1)
+hwb(62.3 , 120% , 12 / none)	-
+hsla(0deg,0%,0%, -5)	rgba(0, 0, 0, 0)
+oklch(+7% +7%/99.99)	-
+rgba(none red red / -5%)	-
+hsla(1e2 62.3% 0%)	rgb(0, 0, 0)
+hwb(calc(1),-5,.5,300, 1e2)	-
+rgb(.5% , none , 0.25)	-
+oklab(+7% +3 .5%, 1em)	-
+oklch(120%, 99.99, 0deg, none)	-
+hsla(-30deg 12 62.3% / 300)	rgb(170, 147, 159)
+oklab(100%,50%,62.3%, -5)	-
+oklab(62.3% 120% +7%)	oklab(0.623 0.48 0.028)
+oklab(-5,1,1e2)	-
+rgb(1e2 -5 1em / 0)	-
+lch(300 , 0 , 90DEG , 255, red)	-
+oklch(#fff .5% .5turn)	-
+rgba(0% -5% 62.3%)	rgb(0, 0, 159)
+lch(50% 100% 62.3)	lch(50 150 62.3)
+hsl(.5,1e2,50%)	-
+rgb(0% -5% 99.99)	rgb(0, 0, 100)
+rgba(50% 0% -5% / none)	color(srgb 0.5 0 0 / none)
+hsla(+3 120% 99.99 1 / 1)	-
+hwb(-30deg 100% 1, 1px)	-
+oklch(1e2 1px 0deg)	-
+hsla(calc(1) 0.25 +3 calc(1)/62.3%)	-
+rgba(.5% 0% .5% / 62.3)	rgb(1, 0, 1)
+oklch(100%, 120%, .5%)	-
+oklch(-5% -5% .5)	oklch(0 0 0.5)
+hsla(+7%, +7%, 255 / 0%)	-
+hwb(0deg 100% 50%)	rgb(170, 170, 170)
+hwb(1e2, 0.25, 255)	-
+hsla(90DEG , 300 , .5)	-
+oklab(120% -5% red 300)	-
+rgb(-5 .5 255 99.99 / .5%)	-
+rgba(100% , 100% , 1px)	-
+rgb(1e2, 50%, 100%)	-
+hsla(0deg +7% 62.3%, 255)	-
+oklab(.5,0.25,+7%)	-
+rgba(99.99 , 1e2 , 12, .5%)	rgba(100, 100, 12, 0.004)
+hsla(-5 62.3 1)	rgb(4, 1, 1)
+rgba(1em 99.99 -5)	-
+hsla(120deg, 0.25 / .5%)	-
+hsl(1 50% 0%)	rgb(0, 0, 0)
+lab(.5,1e2,255, 1em)	-
+rgba(.5 50% .5% / 1e2)	rgb(1, 128, 1)
+lab(12 12 1e2)	lab(12 12 100)
+oklch(+3 62.3 .5turn / 50%)	oklch(1 62.3 180 / 0.5)
+hwb(12,1e2,+3, auto)	-
+rgba(1px 120% 0.25, +7%)	-
+hwb(1e2,100%,0% / 100%)	-
+oklab(99.99 62.3% 100% / .5)	oklab(1 0.2492 0.4 / 0.5)
+rgb(0 , -5 , +3, 100%)	rgb(0, 0, 3)
+rgba(-5% -5% 62.3%)	rgb(0, 0, 159)
+hsla(0.25,1e2 / 300)	-
+oklab(62.3 50% 50% / -5)	oklab(1 0.2 0.2 / 0)
+hwb(+3,300,auto, .5%)	-
+hsl(255,120%,-5% / -5)	-
+hsla(calc(1) 62.3 -5%, red)	-
+rgb(-5%,0%,0%, 0%)	rgba(0, 0, 0, 0)
+hsla(200grad 12 12 / 1e2)	rgb(27, 34, 34)
+rgba(-5% 12 0%, 99.99)	-
+hwb(200grad,1px,-5% / 1e2)	-
+rgb(120%, 62.3%, 62.3% / .5%)	-
+hsla(300 , 12 , 1e2)	-
+oklch(100% , 62.3% , 0.25)	-
+rgba(62.3% .5 -5%/-5%)	rgba(159, 1, 0, 0)
+lab(.5 .5 12 100%)	-
+oklch(50% 62.3%, 0)	-
+rgb(62.3% calc(1) 1px / 0%)	-
+lch(12 300 1e2)	lch(12 300 100)
+hwb(62.3 255 100% / 0)	rgba(183, 183, 183, 0)
+rgb(120%, 120%, 0)	-
+hwb(255 .5% .5%)	rgb(64, 1, 254)
+hsla(90DEG, +3, 62.3%, 1px)	-
+hwb(99.99,300,12 / none)	-
+oklch(1e2 +7% 62.3 / -5)	oklch(1 0.028 62.3 / 0)
+hwb(62.3 0% 120%/1em)	-
+hsl(300 , 100% , -5%)	rgb(0, 0, 0)
+rgba(.5%,62.3%,.5%,100%)	rgb(1, 159, 1)
+hwb(auto,red,50%)	-
+oklab(none calc(1) none/-5%)	oklab(none 1 none / 0)
+hsla(.5, 1em, +7%, 120%)	-
+lch(62.3% -5% -30deg)	lch(62.3 0 330)
+hsla(12 120% .5 1px/0%)	-
+oklch(-5% -5% 0deg/1)	oklch(0 0 0)
+rgba(120% 120% +7%)	rgb(255, 255, 18)
+hwb(.5turn 100% +3/none)	hwb(180 100% 3% / none)
+rgb(+3 , 62.3% , +3)	-
+oklch(12, 1px, red, +3)	-
+hwb(1em 300 120%)	-
+hwb(0.25 -5% 62.3%)	rgb(96, 0, 0)
+lch(0%, 0%, .5)	-
+rgba(120%, 100%, 0% / 12)	-
+lch(12 62.3% 0.25)	lch(12 93.45 0.25)
+lch(.5 12 0/+7%)	lch(0.5 12 0 / 0.07)
+hsla(-30deg -5% +3 / none)	hsl(330 0% 3% / none)
+rgb(100% , 0.25 , -5%, red)	-
+hsl(99.99 100% +7%)	rgb(12, 36, 0)
+lch(62.3% 100% .5turn/+3)	lch(62.3 150 180)
+hwb(0deg 99.99 99.99)	rgb(128, 128, 128)
+hsla(0 62.3% .5)	rgb(2, 0, 0)
+lab(120%, +7%, 62.3)	-
+oklch(-5% 50% 1e2)	oklch(0 0.2 100)
+hsl(none, none, 1px)	-
+hwb(.5%, 0, -5%, 50%)	-
+rgba(50%, 50%, -5%, 100%)	rgb(128, 128, 0)
+oklab(+3,100%,none,none)	-
+rgb(1,62.3,1, 50%)	rgba(1, 62, 1, 0.5)
+oklab(1 1e2 1/none)	oklab(1 100 1 / none)
+lab(none 50% 1, red)	-
+oklch(0%, 100%, 120%, calc(1))	-
+hwb(+3 255 -5% 1e2)	-
+hsla(+3 50% 120%, 120%)	-
+oklch(100%, +7%, 3.14rad, +3, auto)	-
+lab(100% -5% +7%/100%)	lab(100 -6.25 8.75)
+hsl(0deg 62.3% -5% / none)	hsl(0 62.3% 0% / none)
+rgb(300 0.25 +3)	rgb(255, 0, 3)
+hsla(120deg 0% -5%)	rgb(0, 0, 0)
+rgba(255 , 12 , 0.25, red)	-
+rgb(300 -5 0%/.5)	rgba(255, 0, 0, 0.5)
+lab(red #fff 100% / none)	-
+rgb(#fff auto 1px / 62.3%)	-
+hsl(0deg 62.3% .5)	rgb(2, 0, 0)
+rgba(none -5 .5% none / .5%)	-
+oklch(-5% 100% / auto)	-
+hsla(1, calc(1), .5%, +7%, 1px)	-
+rgba(+7% -5% 100% -5%)	-
+rgba(+3,255,99.99)	rgb(3, 255, 100)
+hwb(99.99 +7%)	-
+lch(.5 , 0.25 , 300, 1em)	-
+rgb(0 +3 0% / #fff)	-
+lch(50% 50% 62.3 / none)	lch(50 75 62.3 / none)
+rgba(0% , 300, +7%)	-
+hsl(1e2 auto)	-
+hsla(none 62.3% #fff/auto)	-
+oklab(0% -5% 62.3%, 50%)	-
+hwb(0.25,0%,0, 99.99)	-
+oklch(0.25 62.3%, 0)	-
+rgba(255 62.3% 255 / calc(1))	rgb(255, 159, 255)
+hsla(0deg 1e2 12)	rgb(61, 0, 0)
+hsl(90DEG 300 0.25)	rgb(1, 3, 0)
+hwb(200grad .5 0)	rgb(1, 255, 255)
+hwb(12,0.25,100%, 0.25)	-
+oklch(-5% +3 0deg)	oklch(0 3 0)
+rgba(+3, 1, 1 / #fff)	-
+lab(100% 62.3% 50% -5%, .5)	-
+hsla(-5 , 62.3% , 0.25)	-
+rgba(-5,1px,none, 120%)	-
+oklch(+7%, 1e2, 0)	-
+oklab(0% , 120% , 50%)	-
+hsla(.5,50%,-5%)	rgb(0, 0, 0)
+lab(-5 0% 50%, -5%)	-
+hwb(+7% 120% / 1)	-
+lch(.5%,0%,99.99, 0%)	-
+hsla(100% , .5 , 100%)	-
+lab(0% , 0% , 1e2)	-
+rgb(.5% 100% .5% / 62.3)	rgb(1, 255, 1)
+oklch(120% , 62.3 , 0.25)	-
+rgba(50% , +3 , -5% , 1, #fff)	-
+oklab(+7% .5 100%/12)	oklab(0.07 0.5 0.4)
+rgb(1e2 12 99.99 / 1e2)	rgb(100, 12, 100)
+rgb(120% 50% 50%/auto)	-
+rgba(0.25 300 1/+3)	rgb(0, 255, 1)
+hsla(99.99 .5 255, 0.25)	-
+hsla(1 , 0.25 , 0)	-
+lch(120%,-5%,3.14rad, 120%)	-
+oklab(.5% , 0 , -5%, +3)	-
+lab(+7% 0.25 0% / 120%)	lab(7 0.25 0)
+oklab(50% 62.3 -5%, 50%)	-
+lab(300 99.99 -5)	lab(100 99.99 -5)
+oklab(+7% 0% 100% 0%/300)	-
+rgb(1 -5% / red)	-
+hsla(0.25 12 1e2, -5)	-
+hsla(12 , 1 , -5, 62.3%)	-
+oklch(100% 120% -5)	oklch(1 0.48 355)
+hwb(0deg 120% 300 -5%, 100%)	-
+rgb(red,none,120%, 12)	-
+rgb(0.25 , 300 , 62.3%)	-
+oklab(1em none)	-
+hwb(0.25, 100%, 62.3%, 50%)	-
+hsl(-30deg, .5, +3)	-
+lch(100%, +7%, +3, .5%)	-
+hwb(100% +7% none, 62.3)	-
+hsl(.5turn .5% 0%)	rgb(0, 0, 0)
+rgb(1e2 255 50% / +7%)	rgba(100, 255, 128, 0.07)
+hwb(1 1e2 100% / none)	hwb(1 100% 100% / none)
+oklab(1, 255, 0.25, auto)	-
+oklab(300 1e2 12, -5)	-
+lch(+7% 12 99.99)	lch(7 12 99.99)
+hsl(0 0% -5 / red)	-
+oklch(+3 0.25 120deg/0.25)	oklch(1 0.25 120 / 0.25)
+rgb(255, -5, +7%)	-
+hwb(calc(1) .5% 1px/255)	-
+hwb(0 , -5% , 100% / 12)	-
+oklch(+3 +3 300/-5%)	oklch(1 3 300 / 0)
+hwb(.5turn 62.3% -5%)	rgb(159, 255, 255)
+hsl(50% -5% 62.3%)	-
+rgba(50% 100% -5%, 0)	-
+hwb(1 , auto , 0%)	-
+oklch(1 , 100% , 62.3% , -5%)	-
+hsl(120% -5%, 120%)	-
+hsla(-30deg, 255, -5 / 1em)	-
+oklab(255 , +7% , 0, 62.3%)	-
+rgba(1px, 12, none, 1)	-
+oklab(0.25, .5%, -5 / 1)	-
+hwb(90DEG 120% 12)	rgb(232, 232, 232)
+rgb(-5 -5% 300)	rgb(0, 0, 255)
+rgb(-5%,12,0.25, calc(1))	-
+rgba(-5, 100%, +7%)	-
+lab(.5 99.99 +3 / auto)	-
+lab(.5 +3 1e2 12, 0.25)	-
+oklab(-5 none +7%/1em)	-
+rgb(1 1e2 300, 0)	-
+rgb(255 99.99 0, red)	-
+oklch(255 0 -5, 0)	-
+hsl(1, 50%, -5%, auto)	-
+hsla(99.99 1e2 99.99, 62.3)	-
+lab(62.3% 50% / 255)	-
+rgb(0 -5 62.3 -5 / .5%)	-
+oklch(99.99 , 0.25 , 3.14rad, none)	-
+rgba(99.99,255,+3)	rgb(100, 255, 3)
+lch(62.3% 120% 99.99, 100%)	-
+hsl(300 -5% 62.3%)	rgb(159, 159, 159)
+oklch(+7% 100% .5turn)	oklch(0.07 0.4 180)
+hsl(3.14rad 120% +3)	rgb(0, 17, 17)
+rgb(100% , 120% , 100%)	rgb(255, 255, 255)
+rgba(.5% , 120% , .5 / 62.3%)	-
+hsl(1 120% auto, calc(1))	-
+rgba(62.3,+7%,.5)	-
+lab(-5, 62.3, 0, 1e2, 12)	-
+rgb(120% 0% +3 / #fff)	-
+hsla(.5 0.25 -5 / none)	hsl(0.5 0.25% 0% / none)
+rgb(300,.5)	-
+rgb(0.25 255 -5%)	rgb(0, 255, 0)
+oklch(1,1e2,+3 / #fff)	-
+rgba(12,12,0, .5)	rgba(12, 12, 0, 0.5)
+rgba(50%,100%, 100%)	rgb(128, 255, 255)
+hsla(3.14rad -5 0)	rgb(0, 0, 0)
+oklch(none 0 / 1px)	-
+lch(-5%, 1em, red, none)	-
+rgba(0 50% .5% / 0)	rgba(0, 128, 1, 0)
+oklch(62.3%, -5%, 120deg, -5%)	-
+hwb(62.3 1 50%, 0.25)	-
+oklch(none +3 +3)	oklch(none 3 3)
+lab(99.99,50%,-5% / 100%)	-
+hwb(90DEG 0 120%, 62.3)	-
+oklch(1 , 1 , 200grad)	-
+hsla(200grad, +7%, +7%, +3)	rgb(17, 19, 19)
+hwb(red, 0, 0.25)	-
+hsl(12 +3 -5, 0)	-
+rgba(1e2, -5%, 50% / 1)	-
+oklch(+3 12 3.14rad)	oklch(1 12 179.909)
+hsla(62.3% 100% -5%)	-
+oklch(62.3% 120%)	-
+oklab(1em red 1px / 1px)	-
+hsla(.5 120% 120%)	rgb(245, 255, 255)
+rgb(+3, 120%, +7%, 1em)	-
+lab(1 255 .5, +3)	-
+lch(120%, 100%, -5% / 62.3%)	-
+oklab(.5% , none , 1px / 62.3%)	-
+lch(0.25 0%/62.3)	-
+oklch(12 99.99 .5, -5)	-
+rgb(1e2,0,62.3 / 0)	-
+hwb(0% , 50%, -5%)	-
+hwb(.5%, 255, 100% / 1px)	-
+hsla(120deg 300 0.25)	rgb(0, 3, 0)
+rgb(0.25 0)	-
+lch(62.3,255,120deg)	-
+oklab(-5% 0% 62.3%)	oklab(0 0 0.2492)
+oklch(100%, 120%, 255 / none)	-
+hsla(62.3% 62.3% -5%/1)	-
+oklch(+3,120%,+3)	-
+lab(1e2 -5 99.99)	lab(100 -5 99.99)
+hsla(3.14rad,1e2,0%)	-
+oklab(50%, 0%)	-
+lab(255 255 12, calc(1))	-
+oklch(120%,.5,1e2, 100%)	-
+hwb(.5turn 100% 62.3% / 300)	rgb(157, 157, 157)
+lab(0% , 12 , 0%)	-
+rgba(.5 0 -5, .5%)	-
+hsla(0deg, -5, 255, none)	-
+hsla(1e2 -5% 1e2)	rgb(255, 255, 255)
+hwb(3.14rad , 99.99 , .5, 12)	-
+rgba(.5,50%,1)	-
+hwb(-30deg,.5%,100%)	-
+rgb(255 0 1 / 99.99)	rgb(255, 0, 1)
+oklab(red,1,+7%, none)	-
+oklab(.5, 99.99, 1)	-
+oklab(62.3 1 1e2/50%)	oklab(1 1 100 / 0.5)
+rgb(100% 255 99.99)	rgb(255, 255, 100)
+hsl(-30deg, .5%, 62.3%)	rgb(159, 158, 159)
+hsl(1 none red, +3)	-
+rgba(100% , -5%)	-
+rgb(.5% 100% 1 / 0%)	rgba(1, 255, 1, 0)
+hsla(1, 1, 0.25)	-
+rgba(255 0 62.3%)	rgb(255, 0, 159)
+hsla(0deg, 0.25, 100% / 1px)	-
+hwb(0deg, 300, +7%, #fff)	-
+lch(+7% 62.3% .5/0%)	lch(7 93.45 0.5 / 0)
+hsl(100%, 50%, 62.3%, calc(1))	-
+hsla(255 -5 +3 / .5%)	rgba(8, 8, 8, 0.004)
+rgba(0%, 300, +7%, 1em)	-
+rgba(.5 0.25 0.25 1e2 / 50%)	-
+rgba(none auto auto)	-
+lch(+3, 1, -30deg, +3 / 0%)	-
+lab(1 +3 12, 1px)	-
+hsla(300,0,0, none)	-
+hsl(255 -5 100%, 100%)	-
+hsla(62.3 , 100% , +7% / 0)	-
+oklab(.5%,-5%,62.3%)	-
+lch(50% -5% 1/62.3)	lch(50 0 1)
+lch(62.3,0.25,.5,-5, 1em)	-
+hsl(3.14rad, +3, +7%)	-
+lch(-5% 62.3% 120%)	-
+lch(62.3% 0% 90DEG)	lch(62.3 0 90)
+hwb(200grad, .5)	-
+oklch(300 1 1px 1px)	-
+oklab(100% 100% 100%)	oklab(1 0.4 0.4)
+rgba(1e2 255 -5, #fff)	-
+rgb(.5 255 99.99)	rgb(1, 255, 100)
+rgb(+7% , 1e2)	-
+lch(255,120%,50%)	-
+oklch(calc(1), 255, 50%)	-
+lab(99.99, 1e2, .5%, calc(1))	-
+lch(-5% , 62.3, calc(1))	-
+oklch(-5% 62.3% / -5%)	-
+oklab(+7%,120%,0% / .5)	-
+oklch(-5, 12, 200grad, 0%)	-
+lch(62.3% .5% 62.3% / 1px)	-
+oklch(62.3% 50% 90DEG/auto)	-
+rgb(50%, 12, 50%)	-
+hsl(.5 -5% .5% / +7%)	rgba(1, 1, 1, 0.07)
+rgba(.5 12, 300)	-
+rgba(.5 , -5 , -5, 0.25)	rgba(1, 0, 0, 0.25)
+hwb(3.14rad 62.3 -5)	rgb(159, 255, 255)
+hwb(0,62.3%,.5%, 0.25)	-
+hsl(.5 62.3% 62.3% #fff)	-
+rgba(120% , +7% , 50% , 120%)	rgb(255, 18, 128)
+hwb(.5turn 120% 62.3%)	rgb(168, 168, 168)
+rgb(0%,#fff,+3 / red)	-
+rgb(+7% none red/-5)	-
+oklab(62.3 12 255)	oklab(1 12 255)
+rgb(+7% 1e2 +7% / 0%)	rgba(18, 100, 18, 0)
+hsl(50%, 100%, +7%, +7%)	-
+oklab(62.3% , +7% , +7%)	-
+oklch(none 62.3 120deg, #fff)	-
+oklch(120%, 50%, 62.3%)	-
+lch(62.3% , .5% , 120deg)	-
+hsla(3.14rad 50% 0%, -5%)	-
+hsla(200grad .5% .5%)	rgb(1, 1, 1)
+lch(.5 +7%, red)	-
+rgb(0 0% .5)	rgb(0, 0, 1)
+hwb(0 +3 255)	rgb(3, 3, 3)
+rgb(+7% 62.3% 100% / 62.3)	rgb(18, 159, 255)
+lch(0 99.99 255/none)	lch(0 99.99 255 / none)
+oklab(1em , calc(1) , 50%, 62.3%)	-
+oklch(120% , 0.25 , +3, .5%)	-
+rgb(calc(1), 1px, 120%, #fff)	-
+lab(.5 , 12 , +3)	-
+oklch(-5 -5 300)	oklch(0 0 300)
+oklch(62.3%, 120%, 100%)	-
+lch(+7% none 1px / none)	-
+hsla(3.14rad,120%,120%)	rgb(255, 255, 255)
+hsl(0 0% 1e2)	rgb(255, 255, 255)
+lch(-5% 0% 62.3%)	-
+lch(12 255 -30deg, -5%)	-
+hwb(0deg , 62.3% , -5)	-
+rgba(1,-5%,+3, 255)	-
+oklch(62.3% , 100% , .5turn , 0%, 1)	-
+oklab(62.3 auto auto red / 99.99)	-
+rgb(120%,-5%,0%, 100%)	rgb(255, 0, 0)
+hsl(300 #fff 99.99/.5%)	-
+lch(0.25 1 200grad)	lch(0.25 1 180)
+oklch(+7% 0% / 50%)	-
+oklab(62.3%, 0.25, 0%)	-
+rgb(+3 1e2 255 / -5)	rgba(3, 100, 255, 0)
+oklch(-5 #fff calc(1))	-
+rgba(+7%,50%,1)	-
+oklch(+3 120%)	-
+hwb(255 0% +7%, 100%)	-
+hsla(99.99 .5% 0% / #fff)	-
+rgba(50% 0% 120%)	rgb(128, 0, 255)
+lab(1e2,-5%,100%)	-
+rgb(62.3 255 50%)	rgb(62, 255, 128)
+lab(50% .5% .5)	lab(50 0.625 0.5)
+lch(62.3 1e2 1e2)	lch(62.3 100 100)
+lab(calc(1) 255 red)	-
+lch(300 62.3 +3 -5%/1)	-
+lch(255 -5 -30deg / 1em)	-
+hsla(90DEG auto 1em / 50%)	-
+oklch(0.25 1 90DEG)	oklch(0.25 1 90)
+lch(-5% +7% 62.3% 0% / -5%)	-
+hsl(62.3% 100% 0%)	-
+hsl(.5,300,62.3, 50%)	-
+hwb(.5turn 100% 62.3% / .5%)	rgba(157, 157, 157, 0.004)
+hsl(.5turn 0.25 12, 0%)	-
+lch(0,.5,255, +3)	-
+oklch(1 .5% -30deg, 120%)	-
+lch(12,none,1em,1)	-
+oklch(calc(1) 12 none)	oklch(1 12 none)
+lab(50% , -5% , calc(1), red)	-
+oklab(1 , 300 , .5 , -5, .5%)	-
+rgba(0.25 red 1px / 255)	-
+lch(99.99, 0.25, 0%)	-
+rgb(.5% 0%)	-
+oklab(-5% 255 1e2 / 1e2)	oklab(0 255 100)
+rgb(auto 300 calc(1) 99.99 / 0%)	-
+rgba(50% 62.3% 1em/1em)	-
+rgba(120% none -5%)	color(srgb 1 none 0)
+rgb(-5% 100% +7%)	rgb(0, 255, 18)
+lch(100% 62.3% 0.25)	lch(100 93.45 0.25)
+oklch(none 0 1em)	-
+hsl(120%,-5%,100%)	-
+hwb(auto 12 -5% / .5%)	-
+rgb(#fff auto none)	-
+oklch(50% .5 3.14rad, +7%)	-
+lch(12,255,62.3,99.99 / #fff)	-
+hsla(0deg 120% / 1)	-
+rgba(-5% -5% 120% +7%)	-
+rgb(300 -5% / calc(1))	-
+rgb(-5%, +7%, -5%)	rgb(0, 18, 0)
+hwb(300 0% 120%)	rgb(0, 0, 0)
+oklch(1e2,300,255, 62.3)	-
+lch(12, 0.25, .5, 300)	-
+hsl(+3 , 0% , 62.3%)	rgb(159, 159, 159)
+hsl(12 .5 100%)	rgb(255, 255, 255)
+lab(+3 99.99)	-
+oklch(-5 0 1, none)	-
+hsl(99.99 100% .5% 12)	-
+lch(100% 62.3% +3)	lch(100 93.45 3)
+lab(0% 99.99 .5%)	lab(0 99.99 0.625)
+rgb(255,0,1e2)	rgb(255, 0, 100)
+rgba(+7% 62.3% 100%)	rgb(18, 159, 255)
+hsl(200grad,0%,.5%, #fff)	-
+hsl(62.3 120% .5%, 0)	-
+hsla(0.25, 255, calc(1) / 99.99)	-
+hsla(.5 .5% -5 12 / 1px)	-
+hwb(0 62.3 0% / red)	-
+oklab(0%,100%,62.3% / -5)	-
+rgb(100% 50% +7% / 1em)	-
+rgba(62.3% +7% -5% / auto)	-
+oklch(0 +3 200grad/0)	oklch(0 3 180 / 0)
+hwb(+7%, +7%)	-
+hsla(1e2 0.25 120% 50% / 0%)	-
+rgb(-5 12 99.99/1)	rgb(0, 12, 100)
+oklab(99.99 50% +7%)	oklab(1 0.2 0.028)
+oklch(.5 0.25 120deg/99.99)	oklch(0.5 0.25 120)
+lab(12,300,0,12)	-
+rgba(-5% .5% .5)	rgb(0, 1, 1)
+rgb(62.3% 100% 0%)	rgb(159, 255, 0)
+hsla(3.14rad , +3 , 1e2 , 1e2)	-
+oklch(1 , 62.3% , 0 , 12 / none)	-
+lch(1e2,-5%,0 / 120%)	-
+oklab(+7% 12/red)	-
+lab(-5% -5% 0)	lab(0 -6.25 0)
+rgb(0% 0% +7%)	rgb(0, 0, 18)
+oklab(62.3, 62.3, 12, 120%)	-
+oklch(62.3, +7%, 0deg)	-
+lch(0.25 62.3 255)	lch(0.25 62.3 255)
+rgb(50% 62.3% 0%/+3)	rgb(128, 159, 0)
+oklch(-5% 0 120deg, none)	-
+lab(calc(1), none, 12, +7%)	-
+lch(120% 50%/+7%)	-
+hwb(62.3,120%,+7%)	-
+lch(0%, 300, 100%, 0.25)	-
+rgb(100%,+7%,62.3)	-
+oklch(1e2 50% 1)	oklch(1 0.2 1)
+lch(100% 100% .5 / +7%)	lch(100 150 0.5 / 0.07)
+hsl(12 , -5% , 0)	-
+hsl(.5, -5%, 0.25, 62.3%)	-
+hsla(300 0.25 .5 / 50%)	rgba(1, 1, 1, 0.5)
+hsla(120deg 99.99 -5%)	rgb(0, 0, 0)
+hwb(62.3% 300 -5%)	-
+lch(.5%,0%,0deg / 62.3%)	-
+hwb(-5 , -5 , 0%)	-
+hsl(120deg +3 300/#fff)	-
+hsl(300, 120%, 0%, -5%, -5%)	-
+hsla(.5%,255,-5)	-
+oklch(62.3%,100%,255)	-
+rgba(0.25 0% 99.99 / red)	-
+rgb(50% 120% -5%)	rgb(128, 255, 0)
+lab(-5 62.3 100%)	lab(0 62.3 125)
+lab(-5% +7% -5)	lab(0 8.75 -5)
+rgba(#fff , 50% , 1em)	-
+oklab(50% , 1e2, 120%)	-
+oklch(1e2, 0%, 1 / none)	-
+hsla(0deg .5 120% / 12)	rgb(255, 255, 255)
+lab(50%, .5, .5%)	-
+oklch(0.25 , 100% , 255, 120%)	-
+hsla(.5turn 100% 1)	rgb(0, 5, 5)
+rgba(-5% 100% -5%, 50%)	-
+lch(0 50% 90DEG)	lch(0 75 90)
+lab(1,62.3%,-5)	-
+lab(50% , none , 0 , red, 1px)	-
+lch(99.99, -5%, 99.99, 0.25, calc(1))	-
+hsla(.5turn , +7% , 0)	-
+lab(.5,0,120%, .5%)	-
+lch(.5%, 0%, 120deg / .5)	-
+hwb(200grad,1e2,0, 300)	-
+hsla(+3 0.25 / 1)	-
+oklab(12 , 12 , 255 / none)	-
+oklch(-5%,255,3.14rad, .5%)	-
+hsl(-30deg 120% 62.3% / 0%)	rgba(255, 44, 159, 0)
+oklab(99.99 0.25 -5)	oklab(1 0.25 -5)
+hsl(0 99.99 0)	rgb(0, 0, 0)
+oklab(+3 +3 -5 / +3)	oklab(1 3 -5)
+lch(0% 99.99/1px)	-
+lch(62.3, 1e2, 120deg, auto)	-
+lch(.5%,62.3%,1, red)	-
+hsla(3.14rad 62.3% 120%)	rgb(255, 255, 255)
+oklab(red none -5% / 99.99)	-
+hsl(200grad .5% -5%)	rgb(0, 0, 0)
+hsl(99.99,300,.5% / #fff)	-
+hsla(120% , calc(1) , red)	-
+hsla(1e2 1 -5, 120%)	-
+oklab(-5%,1e2,255)	-
+hsl(200grad .5 -5%)	rgb(0, 0, 0)
+hsla(120deg,62.3,1, 255)	-
+hsl(62.3 0 0/0.25)	rgba(0, 0, 0, 0.25)
+hsl(-5,+7%,+3)	-
+oklch(1 0% 0 / 255)	oklch(1 0 0)
+oklch(255,300)	-
+hsl(none 62.3% .5%)	hsl(none 62.3% 0.5%)
+rgb(-5% , 0.25 , 1px)	-
+hsl(3.14rad, .5, +7%)	-
+hsl(none, 100%, 1em / none)	-
+rgb(0% -5% 62.3% .5%, 100%)	-
+lch(1 , 99.99 , .5turn)	-
+rgba(+7% -5% 50%/1px)	-
+oklab(#fff #fff 0.25)	-
+lch(.5,-5%,+3 / 12)	-
+oklab(50%, +3, 100%)	-
+rgb(1px,red,-5 / .5%)	-
+oklch(+3 -5% 120deg/none)	oklch(1 0 120 / none)
+rgb(-5% 100% 100%)	rgb(0, 255, 255)
+oklch(1e2 120% 62.3 0%)	-
+oklab(0.25 red 1)	-
+hwb(.5 +7% +3 .5)	-
+hsl(90DEG 0 -5 / -5)	rgba(0, 0, 0, 0)
+lab(1 +3 -5 / #fff)	-
+lab(12,-5%,-5)	-
+oklab(0% 100% 0%, -5)	-
+lab(+7% 100% +7%/0%)	lab(7 125 8.75 / 0)
+hsla(.5 0 62.3%)	rgb(159, 159, 159)
+oklch(+3 255 .5turn 99.99, +7%)	-
+lch(0.25,50%,3.14rad, 0%)	-
+lch(62.3% 120% 62.3, -5)	-
+hsla(3.14rad 300 .5 62.3 / .5%)	-
+lab(-5% 100%)	-
+rgba(+7%, 0%, -5%)	rgb(18, 0, 0)
+rgba(1e2 12 300)	rgb(100, 12, 255)
+rgb(0% , +3 , -5%)	-
+hwb(0deg .5 12, 62.3)	-
+rgba(0% , 120% , 50%)	rgb(0, 255, 128)
+hsla(-5% +7% 50%, 0)	-
+hsl(.5turn 1 100%)	rgb(255, 255, 255)
+hwb(-5 .5 62.3)	rgb(96, 1, 9)
+rgba(62.3%,.5%,+7%)	rgb(159, 1, 18)
+hsla(#fff,1,99.99, red)	-
+oklch(+3 12 300)	oklch(1 12 300)
+hsla(0,0,300)	-
+hsl(90DEG, -5%, 1, 120%)	-
+lab(0% 1e2 .5)	lab(0 100 0.5)
+oklab(+3 62.3 12 0)	-
+lch(-5% -5 .5, .5)	-
+hwb(0deg 0% .5%)	rgb(254, 0, 0)
+hsla(12,0,-5)	-
+hsla(1e2 1 1)	rgb(3, 3, 3)
+lch(62.3%,100%,0.25, 0.25)	-
+rgba(100%, none, -5%)	-
+hsla(3.14rad 0 300)	rgb(255, 255, 255)
+oklch(.5% 1px calc(1) / 1px)	-
+hsl(255 , 1 , 300)	-
+oklch(120% 1e2 90DEG / 300)	oklch(1 100 90)
+hsla(.5 , -5 , 255)	-
+oklch(.5 62.3 -30deg)	oklch(0.5 62.3 330)
+hsl(-30deg,auto,0% / +3)	-
+hsl(200grad 300 0 / auto)	-
+hwb(0.25 255 12, 0%)	-
+lab(-5 .5% 1e2 / -5%)	lab(0 0.625 100 / 0)
+oklch(0 100% 200grad / -5%)	oklch(0 0.4 180 / 0)
+lch(100% -5 .5turn / none)	lch(100 0 180 / none)
+hsl(1e2,0.25,255, -5)	-
+hsl(100%, .5%, 50%, calc(1))	-
+rgb(50%, 99.99, 1e2, 300, 1px)	-
+oklch(62.3, 300, .5turn)	-
+hsl(0deg 62.3 1e2)	rgb(255, 255, 255)
+lab(0% +7% .5% -5%, none)	-
+rgba(.5% , -5% , +7% / 12)	-
+oklab(62.3,1e2,1e2,0, none)	-
+lch(1 255, none)	-
+lab(300, 1e2, 0.25)	-
+oklab(1px , red , #fff)	-
+hwb(1e2 1em red -5)	-
+hwb(90DEG, 0.25, 1em / 255)	-
+oklab(12, 1e2, 300)	-
+hsla(-30deg , +7% , +3, 99.99)	-
+hsla(-5, 0%, 62.3)	-
+rgb(0% 255 12)	rgb(0, 255, 12)
+oklab(255 50% 0.25 / 1px)	-
+hwb(12 300 50% / none)	hwb(12 300% 50% / none)
+oklch(0.25,100%,-5 / 1em)	-
+oklch(50% 120% 1e2/0%)	oklch(0.5 0.48 100 / 0)
+oklab(auto 99.99 +7% / #fff)	-
+hwb(-30deg 99.99 0.25/99.99)	rgb(254, 254, 254)
+hsl(auto -5)	-
+lch(.5%, 62.3%, -30deg)	-
+rgba(-5% 62.3% 62.3%)	rgb(0, 159, 159)
+rgb(0 1e2 0 / -5%)	rgba(0, 100, 0, 0)
+oklab(120% 0.25 1e2/calc(1))	oklab(1 0.25 100)
+lch(62.3% 1, 120%)	-
+oklch(120% 0.25 3.14rad)	oklch(1 0.25 179.909)
+oklch(0.25 1 -5, 255)	-
+lab(50% 0% 50%)	lab(50 0 62.5)
+oklch(62.3% .5%, auto)	-
+rgb(-5 , 1 , 0, 12)	rgb(0, 1, 0)
+hwb(12 .5%, 1em)	-
+rgb(100% 100% 100% / 1e2)	rgb(255, 255, 255)
+lch(none 1em red)	-
+rgba(12 0 99.99, 0)	-
+hsla(99.99, 120%, +3)	-
+oklch(100% 1 0deg/none)	oklch(1 1 0 / none)
+lab(100% calc(1) auto / +3)	-
+rgba(300 50% -5% / 0.25)	rgba(255, 128, 0, 0.25)
+hwb(1e2 1 255 / none)	hwb(100 1% 255% / none)
+hsl(-30deg , 1 , 1)	-
+lab(-5% 1 100% / +7%)	lab(0 1 125 / 0.07)
+rgb(100% 0% 0%/+3)	rgb(255, 0, 0)
+rgba(100% , 12 , -5 , 99.99 / -5)	-
+lab(100% +7% .5% / 1px)	-
+lch(.5 0% 90DEG 120%, 50%)	-
+rgba(120% +7% +7%)	rgb(255, 18, 18)
+lab(1px, 12, 0 / 100%)	-
+hsl(90DEG, .5, 99.99)	-
+hsla(300 , 0 , .5%, 12)	-
+rgba(.5 12 12 / 120%)	rgb(1, 12, 12)
+lch(-5% 120% 300 / none)	lch(0 180 300 / none)
+rgb(50% .5% 50% / 100%)	rgb(128, 1, 128)
+oklab(100% .5% 120% / -5%)	oklab(1 0.002 0.48 / 0)
+lch(-5% .5% +7% / 50%)	-
+hwb(200grad, 62.3, 0%)	-
+hsla(300 255 300 / 100%)	rgb(0, 255, 0)
+hwb(255 -5 1)	rgb(63, 0, 252)
+oklch(-5% 100% 255 / -5%)	oklch(0 0.4 255 / 0)
+rgb(+7% 0.25 0.25)	rgb(18, 0, 0)
+hwb(3.14rad +7% 120% / +3)	rgb(14, 14, 14)
+oklab(0%, 0%, 0%, 50%)	-
+lab(0,+3,0)	-
+lab(120%, -5%, red)	-
+rgb(.5 0 255)	rgb(1, 0, 255)
+hwb(99.99 .5% +7%, +3)	-
+oklch(+7% 300 -30deg / .5%)	oklch(0.07 300 330 / 0.005)
+lab(0 0% 120% / 62.3)	lab(0 0 150)
+rgb(12 -5% 1e2 / 62.3%)	rgba(12, 0, 100, 0.624)
+oklch(#fff, .5%, 62.3)	-
+lab(+3 120% none)	lab(3 150 none)
+oklch(12,62.3%,0deg / 0)	-
+rgb(300 , .5 , 0)	rgb(255, 1, 0)
+lch(0% +7% .5)	lch(0 10.5 0.5)
+lch(100% 0% 62.3/62.3)	lch(100 0 62.3)
+lch(120% 62.3% 3.14rad)	lch(100 93.45 179.909)
+hwb(12 0.25 / 1)	-
+oklab(62.3% 62.3% 100%, 255)	-
+lch(120%, .5%, 300, -5%)	-
+rgba(100%, -5, none)	-
+hsl(-30deg, 12, 0 / 120%)	-
+rgba(-5% , 62.3 , 12)	-
+oklab(.5%,calc(1),-5%, -5)	-
+rgb(50% #fff calc(1))	-
+hwb(none, 0.25, 1em)	-
+hwb(200grad 1e2 .5 62.3, 1e2)	-
+hsla(+3 , 1 , 62.3)	-
+rgba(50% .5% 62.3%, 0)	-
+hsl(1, 62.3%, 50%, 12)	rgb(207, 51, 48)
+lch(0.25 , +3 , -30deg, 300)	-
+hsl(.5 100% 50% / 0.25)	rgba(255, 2, 0, 0.25)
+lab(-5% , 62.3% , 50% / 1)	-
+rgba(255, 1)	-
+lab(1e2 , 1 / 62.3%)	-
+oklab(50% +7% 120% / 0)	oklab(0.5 0.028 0.48 / 0)
+hsla(-5 -5% 120% / -5%)	rgba(255, 255, 255, 0)
+hsla(1px 300 120%, 99.99)	-
+oklab(100%, -5%, 50%, none)	-
+rgb(+3,-5,1e2, auto)	-
+lch(auto , .5% , +3)	-
+rgba(.5%,120%,.5)	-
+lch(62.3% +7% 255)	lch(62.3 10.5 255)
+hsla(.5 0% .5%)	rgb(1, 1, 1)
+lab(99.99 1 .5)	lab(99.99 1 0.5)
+oklab(0%,+7%,99.99, 255)	-
+oklab(+7%,255,1e2 / +7%)	-
+oklch(0%,1px,calc(1),.5 / none)	-
+rgba(50%, 50%, +7%, 0% / red)	-
+rgba(0% 50%)	-
+hsla(100%,0%,100% / none)	-
+oklab(0.25 1 12, .5%)	-
+hwb(62.3,62.3%,120%,-5%, .5)	-
+rgb(+7%, 50%, 50%)	rgb(18, 128, 128)
+oklab(99.99,99.99,-5%)	-
+rgb(auto 62.3 1em)	-
+rgb(.5 , 62.3 , 50%)	-
+lab(.5% , 255 , 120%, 0%)	-
+oklab(+7%,+7%,1, -5)	-
+oklch(120%,1e2,-5 / calc(1))	-
+hwb(120%, 0, +7%, none)	-
+oklab(0 .5 300 / 62.3%)	oklab(0 0.5 300 / 0.623)
+rgba(.5% +7% -5%)	rgb(1, 18, 0)
+hsla(#fff, red, none)	-
+lab(0% .5% -5%)	lab(0 0.625 -6.25)
+hwb(1e2,1e2,-5 / auto)	-
+oklab(auto -5 none)	-
+rgb(120% 12 50%)	rgb(255, 12, 128)
+hsl(120deg,50%,calc(1))	-
+hsl(1e2,+7% / 50%)	-
+hwb(0.25,0%,calc(1) / #fff)	-
+oklab(0% .5 #fff, -5)	-
+lab(.5 .5% 50% / 1e2)	lab(0.5 0.625 62.5)
+hsla(+3 calc(1)/-5%)	-
+rgba(0% , 1 , +7%)	-
+lab(255 -5 -5)	lab(100 -5 -5)
+lch(+7% 100% 100%, #fff)	-
+hwb(1 +7%/1px)	-
+lch(0 -5 .5turn)	lch(0 0 180)
+hwb(300 , 62.3% , 62.3%)	-
+oklab(0 1 300)	oklab(0 1 300)
+lab(50% 50%)	-
+hsla(62.3, +7%, 62.3% / calc(1))	-
+hsl(+3 , 0 , 1, +3)	-
+lab(100%,.5,1px, 12)	-
+hwb(1e2 none .5%, 1em)	-
+oklch(0,+3)	-
+hsla(255, 62.3, -5, red)	-
+hsla(90DEG,120%,auto)	-
+lab(1e2, -5 / 120%)	-
+rgb(255, +3, +7%)	-
+rgba(1 1 1e2)	rgb(1, 1, 100)
+hsl(0.25 12 62.3%)	rgb(170, 147, 147)
+lch(-5%,62.3%, none)	-
+rgb(#fff 1e2 50%, -5)	-
+rgb(+3 , 120% , 1e2)	-
+oklch(-5 100% +3 / 255)	oklch(0 0.4 3)
+lch(62.3,1e2,3.14rad, calc(1))	-
+lab(.5% , 120% , 0%, -5)	-
+hwb(none,62.3%,red,auto, #fff)	-
+hsla(1 99.99 .5)	rgb(3, 0, 0)
+lab(+7% 0% 100%/red)	-
+hwb(.5,12,100%)	-
+lch(+7% 120% -30deg / none)	lch(7 180 330 / none)
+lab(1e2 0% 62.3%)	lab(100 0 77.875)
+oklch(99.99 , 62.3% , -5, none)	-
+lab(62.3, .5%, 12, 100%)	-
+hsl(0 -5% 100%)	rgb(255, 255, 255)
+rgb(1 -5 -5 / 0)	rgba(1, 0, 0, 0)
+hsla(200grad,.5,.5 / .5%)	-
+hsl(.5% +7% 62.3%, 100%)	-
+hsl(300 50% .5% / none)	hsl(300 50% 0.5% / none)
+rgba(62.3% 62.3% -5% / 50%)	rgba(159, 159, 0, 0.5)
+lab(99.99 0.25 300)	lab(99.99 0.25 300)
+hwb(-5 , 100% , 50%)	-
+lab(100%,1e2,62.3%, none)	-
+oklch(300 .5 0deg / auto)	-
+lab(-5% -5% / +7%)	-
+lch(300 , 62.3 , .5turn)	-
+lab(+7%,120%,.5%)	-
+lch(.5%, -5%, 200grad, none)	-
+hsla(0 -5% 0% / #fff)	-
+lab(50% 50% +7%)	lab(50 62.5 8.75)
+oklab(0 , 1e2 , 62.3, none)	-
+hsla(3.14rad 62.3 62.3/50%)	rgba(99, 219, 219, 0.5)
+rgba(255 +3 1e2)	rgb(255, 3, 100)
+lch(120% 50% 1e2, 300)	-
+oklch(1e2 1 99.99 100% / none)	-
+lch(1e2 .5 120% red)	-
+hsla(1 , 62.3% , 0)	-
+lch(.5%, -5%, .5turn / 100%)	-
+rgba(62.3 -5% +7%/.5)	rgba(62, 0, 18, 0.5)
+oklab(none , 12 , auto)	-
+rgb(300, 99.99, 0, -5, 50%)	-
+hwb(calc(1),1e2,255)	-
+rgba(+3,300,-5)	rgb(3, 255, 0)
+hsla(red,auto,120%, 1em)	-
+hsl(-30deg 62.3%, #fff)	-
+oklch(1,auto,-5, 50%)	-
+oklab(255 255 .5, auto)	-
+hsla(0.25 0 0/120%)	rgb(0, 0, 0)
+hsl(0% 300 .5)	-
+hsla(255 , 1em , 1em / 1e2)	-
+hsl(120deg, 62.3%, red / 255)	-
+lab(120% 0 100%)	lab(100 0 125)
+lch(1 62.3 120deg/0)	lch(1 62.3 120 / 0)
+hsl(+7% 62.3 +7%)	-
+hsl(255 1 100%)	rgb(255, 255, 255)
+lab(62.3%,+7%,120%)	-
+hsla(62.3 62.3 1e2 / red)	-
+rgb(0.25,0,62.3, red)	-
+oklch(120% 0% 3.14rad)	oklch(1 0 179.909)
+oklch(120% 99.99 .5turn, 100%)	-
+oklch(100% 0% 3.14rad)	oklch(1 0 179.909)
+oklch(.5, .5, -5)	-
+lab(62.3% 120% .5%)	lab(62.3 150 0.625)
+oklch(300 +7% 1e2 / 1px)	-
+oklch(50% 0% -30deg / 1e2)	oklch(0.5 0 330)
+rgb(none 1px 12)	-
+lab(#fff , 255 , -5)	-
+lab(62.3%, 12, 100%, 50%)	-
+lch(1, 100%, 255, none)	-
+hwb(200grad auto auto)	-
+hwb(.5turn,120%,120%)	-
+rgb(120%, 0%, 100%, +7%)	rgba(255, 0, 255, 0.07)
+hsla(1e2 99.99 62.3%/50%)	rgba(127, 255, 63, 0.5)
+hsla(255 0% / 300)	-
+rgba(62.3% 62.3% .5% 100%/calc(1))	-
+lab(255,+3,1e2, .5)	-
+rgb(0% .5% .5%/+3)	rgb(0, 1, 1)
+lch(-5, 50%, .5turn, 1px)	-
+hsl(0deg, 12, 120%, none)	-
+lch(120% +7% -30deg / 120%)	lch(100 10.5 330)
+hwb(12 99.99 12, 255)	-
+rgba(+7% .5% 120%, calc(1))	-
+oklch(62.3 1e2 .5turn +3/120%)	-
+hsl(90DEG 100% 0% 0)	-
+lab(.5% +3 12)	lab(0.5 3 12)
+rgb(+7% 1px 0%)	-
+hsla(120deg -5 99.99 / 1px)	-
+hsl(62.3% 1e2 100% / 0%)	-
+rgba(-5%, 100%, 50% / .5%)	-
+lch(0% .5% 0deg/62.3)	lch(0 0.75 0)
+oklab(-5% 120% 100%/300)	oklab(0 0.48 0.4)
+rgb(+3, 0.25, 300)	rgb(3, 0, 255)
+hsla(+3 , 99.99 , +7%, 1px)	-
+hsla(90DEG , +7% , 100%)	rgb(255, 255, 255)
+rgb(0.25 12 0.25)	rgb(0, 12, 0)
+hsla(.5turn -5 1/+7%)	rgba(3, 3, 3, 0.07)
+hsl(100% 1px / 0%)	-
+oklch(12 +7% 300 / .5%)	oklch(1 0.028 300 / 0.005)
+rgb(0, .5, 300)	rgb(0, 1, 255)
+rgba(0.25 -5 99.99 / 120%)	rgb(0, 0, 100)
+hsl(+3,+7%,+7%, -5%)	rgba(19, 17, 17, 0)
+rgba(+7% , 99.99 , 0.25, 120%)	-
+lch(-5 , 300 , .5%)	-
+rgb(62.3% auto)	-
+rgb(.5 , #fff , auto)	-
+oklab(62.3 50% -5%/.5)	oklab(1 0.2 -0.02 / 0.5)
+hsla(90DEG +3 1px / .5%)	-
+oklch(100%,.5, 255)	-
+oklch(62.3,-5,1e2, 62.3%)	-
+lab(50%,+7%,0)	-
+hsla(0 0 12)	rgb(31, 31, 31)
+hsl(62.3 , 0% , .5% / +7%)	-
+oklab(-5% 50% +7%)	oklab(0 0.2 0.028)
+rgb(.5, .5, none)	-
+lab(0 +3 -5%)	lab(0 3 -6.25)
+hsla(120deg -5 -5%, calc(1))	-
+lch(62.3 none / none)	-
+lch(+7% 62.3%)	-
+hsl(0.25, 120%, .5%, 1em)	-
+rgb(0.25 62.3)	-
+oklab(120% 62.3% 0% 50%)	-
+lch(1px 1 none, -5%)	-
+oklch(-5% 62.3%)	-
+lab(-5 , 50% , 12, 0.25)	-
+hsla(0deg,255,+7%, 12)	-
+rgba(.5% 100% auto)	-
+hsla(calc(1) 99.99 calc(1), 0.25)	-
+rgba(0%, 62.3%, 100%, 120%)	rgb(0, 159, 255)
+hsla(0% 12 +7%, 62.3%)	-
+oklch(50% , 255 , 255 / 100%)	-
+oklab(99.99 62.3% 1)	oklab(1 0.2492 1)
+oklab(-5% +7% 0%, #fff)	-
+oklch(0 , 62.3% , 0deg)	-
+hsl(62.3 100% calc(1))	rgb(5, 5, 0)
+oklab(#fff +3)	-
+hsla(.5turn 0 50% .5% / auto)	-
+oklab(-5 0.25 100%)	oklab(0 0.25 0.4)
+hsl(1, none, 1px / 0.25)	-
+hwb(1, +7%, +7%)	-
+rgba(12 -5% .5 / 0%)	rgba(12, 0, 1, 0)
+rgba(0.25 1 300)	rgb(0, 1, 255)
+hsl(100%, -5%, 50%, +7%)	-
+hsl(255 120% +7%, none)	-
+lab(0,-5,1e2)	-
+rgba(red 1px 1e2)	-
+hwb(3.14rad , 1e2, auto)	-
+oklch(+3 , .5% , 0.25)	-
+rgba(50% .5% 0%, +3)	-
+oklch(62.3%,50%,3.14rad)	-
+hwb(120deg 62.3 255 / calc(1))	rgb(50, 50, 50)
+rgb(red,1e2,50%, none)	-
+oklch(99.99,100%,0% / 1e2)	-
+hsla(-30deg , +3 , 0%)	-
+hsl(200grad 0% 50%)	rgb(128, 128, 128)
+lch(1 0.25 1e2 / 0%)	lch(1 0.25 100 / 0)
+oklch(62.3, 0.25, +3)	-
+oklab(99.99 -5 +3)	oklab(1 -5 3)
+hsla(calc(1) 62.3% 1em / 0.25)	-
+oklab(120%,+7%,+7%, auto)	-
+oklab(12 62.3 120%, 300)	-
+oklab(300, 0, -5)	-
+hsla(99.99, 62.3%, +7%, calc(1))	rgb(14, 29, 7)
+rgb(0.25 , +7% , 0%, -5%)	-
+oklch(100% 50% 0.25 +7%)	-
+hsla(99.99 100% .5 / 0%)	rgba(1, 3, 0, 0)
+oklab(none .5 +7%)	oklab(none 0.5 0.028)
+rgba(50% 50% 12)	rgb(128, 128, 12)
+hsla(3.14rad,-5%,100%,62.3%)	rgba(255, 255, 255, 0.624)
+hsla(-5 100% 0%)	rgb(0, 0, 0)
+oklab(-5% 120% .5%)	oklab(0 0.48 0.002)
+oklch(+7% 50% 90DEG, 50%)	-
+hsl(0 1 12)	rgb(31, 30, 30)
+hsl(+7% 0% 0%)	-
+rgba(0% 50% 50%, 0.25)	-
+hsla(-5% -5% 0% / 62.3%)	-
+lab(300, .5%, 50%)	-
+oklch(none,100%, none)	-
+lab(+7%, 50%, 62.3%)	-
+lch(1 300 255)	lch(1 300 255)
+hsl(3.14rad 0% 62.3% / calc(1))	rgb(159, 159, 159)
+rgb(-5% .5% .5% 1e2 / 1em)	-
+hsla(1e2 -5% .5%)	rgb(1, 1, 1)
+oklch(.5% , +7% , 0deg)	-
+hsla(-30deg 100% 50%)	rgb(255, 0, 128)
+rgba(-5% 62.3/1px)	-
+lab(0% -5% auto 255 / 100%)	-
+oklab(300 , 99.99 , 0, 62.3%)	-
+hsl(+3 50% 62.3%, none)	-
+hwb(90DEG -5% +7%, .5%)	-
+rgba(-5% 50% 100% / calc(1))	rgb(0, 128, 255)
+oklch(255 red, 0.25)	-
+oklab(62.3%,62.3,+7%, 120%)	-
+hwb(0.25,1e2,1)	-
+oklab(0% +7% 62.3% 50% / -5)	-
+lch(255, .5, 99.99)	-
+oklab(0.25 +3 .5 / 120%)	oklab(0.25 3 0.5)
+rgba(1, 50%, 0, -5%)	-
+hsl(0% , .5% , 0%, .5%)	-
+rgba(1em .5 #fff / 1)	-
+hsl(.5 , 0 , .5%)	-
+rgb(.5, 12)	-
+lch(0.25, -5%, .5, 62.3)	-
+oklch(+7% +7% / 62.3%)	-
+hwb(200grad 50% 62.3% / red)	-
+hwb(3.14rad 255 12 / calc(1))	rgb(244, 244, 244)
+rgb(0,12,1 / 50%)	-
+rgba(99.99, 50%, +3, 1px)	-
+lch(-5%, 0%, 255)	-
+hsla(120deg,120%,-5%)	rgb(0, 0, 0)
+rgba(-5 , 99.99 , 255)	rgb(0, 100, 255)
+oklch(+7% 1e2 12)	oklch(0.07 100 12)
+hsl(0.25 red 0.25/1e2)	-
+hsl(.5turn,-5,-5, +7%)	-
+hsl(-30deg,120%,#fff)	-
+hsl(200grad , 50% , 50%)	rgb(64, 191, 191)
+hsl(12, 1, .5%, .5%)	-
+hwb(-30deg, .5%, +7%)	-
+lch(+7% 120%/none)	-
+rgb(0, 50%, 0.25)	-
+hwb(90DEG , -5 , 12, 1px)	-
+hsla(99.99 , 50% , +7%, 62.3)	rgb(15, 27, 9)
+rgba(-5%,100%,0%)	rgb(0, 255, 0)
+hwb(120deg,+3)	-
+oklch(300 1 200grad/auto)	-
+hwb(3.14rad,12,1e2)	-
+hsl(.5 -5 0% .5%/300)	-
+rgb(0 , -5% , 0)	-
+lab(50% 99.99 62.3% / .5)	lab(50 99.99 77.875 / 0.5)
+hsla(200grad , 62.3% , -5 , 1e2, none)	-
+rgba(99.99 1)	-
+hwb(+3,1e2,99.99,62.3, red)	-
+lab(50% 50% 120% / auto)	-
+lch(1e2 0.25 1e2)	lch(100 0.25 100)
+lch(.5% 255 12 50%, -5%)	-
+hsla(300 auto calc(1))	-
+hsla(90DEG,50%,+7%, none)	-
+lab(+3 255, none)	-
+lch(0 1/auto)	-
+oklab(.5 62.3% 0.25, 255)	-
+oklab(50% 0% .5% / +7%)	oklab(0.5 0 0.002 / 0.07)
+hsla(.5turn , 12 , 0 / auto)	-
+oklab(1 12/100%)	-
+lab(1 1e2 12)	lab(1 100 12)
+hsl(1e2,62.3,50%, none)	-
+rgba(50% 120% 62.3% / #fff)	-
+hsla(1,-5%,-5%, 50%)	rgba(0, 0, 0, 0.5)
+lab(-5%, 120%, 120%, 100%)	-
+lab(255 , +7% , +3, +3)	-
+lab(100% , 100% , +7% , 50%, 1e2)	-
+rgb(50% , +7% , 120%)	rgb(128, 18, 255)
+hwb(62.3 +7% 0%/100%)	rgb(246, 255, 18)
+hwb(120%, 120%, +7%)	-
+lch(100% 62.3%)	-
+hsla(-30deg +3 62.3, 12)	-
+oklab(+7% , 1 , +7%)	-
+rgba(+7% 50% 62.3%)	rgb(18, 128, 159)
+hwb(-5%,+7%,100%, 1px)	-
+lab(0 none 0%)	lab(0 none 0)
+oklab(0%,.5,.5%)	-
+oklch(12,-5%,+3)	-
+hsl(+3 , 255 , 300)	-
+rgba(12,120%,99.99)	-
+oklab(0.25 , +3 , 1e2, 300)	-
+rgba(-5 , +7% , 100%)	-
+oklch(50%, 120%)	-
+lch(.5 1px auto/+7%)	-
+rgba(0% -5% 99.99)	rgb(0, 0, 100)
+hwb(99.99, 0%, -5, 0)	-
+hsl(1px 62.3 calc(1), red)	-
+hsl(#fff #fff none / 1em)	-
+lab(120% , 120% , 0%, 62.3)	-
+oklch(100%, 62.3% / 100%)	-
+hsl(.5,62.3,100% / auto)	-
+lch(100% , 120% , 1e2, 1em)	-
+rgba(-5 .5 50%)	rgb(0, 1, 128)
+rgb(0% , .5 , +3, 120%)	-
+hwb(none, 255, -5, none)	-
+hsl(3.14rad +7% 50% -5%)	-
+hsl(3.14rad +7%)	-
+lch(0.25 120%)	-
+oklab(-5, 62.3, 50%)	-
+hwb(1 1 -5% / 120%)	rgb(255, 7, 3)
+rgba(.5%, 0%, +7%)	rgb(1, 0, 18)
+oklab(62.3% , 12 , 62.3%, 12)	-
+oklch(0 99.99 255/auto)	-
+lch(-5%,.5,1e2)	-
+oklab(99.99 -5 62.3%)	oklab(1 -5 0.2492)
+hsla(.5 , .5%, 255)	-
+oklch(300 0 0.25 / +3)	oklch(1 0 0.25)
+lab(1e2,99.99)	-
+hsla(120deg 62.3% 120%)	rgb(255, 255, 255)
+oklch(-5% .5% 0deg)	oklch(0 0.002 0)
+rgba(255, 50%, 0.25 / -5)	-
+oklch(12 0 255/1)	oklch(1 0 255)
+hsla(99.99 100% +7%, .5%)	-
+lch(.5 .5% none)	lch(0.5 0.75 none)
+lch(62.3%, +7%, none, auto)	-
+lch(.5% 100% 120deg)	lch(0.5 150 120)
+oklab(.5% 100% 120% / 120%)	oklab(0.005 0.4 0.48)
+rgba(+7%, 50%, 255)	-
+hsla(0deg , -5% , +7%, 50%)	rgba(18, 18, 18, 0.5)
+lch(-5%, 62.3%, .5, auto)	-
+oklch(0% 50% 100% / -5)	-
+rgba(0% , 1 , 0, .5%)	-
+lch(99.99 -5 .5turn)	lch(99.99 0 180)
+hwb(90DEG 255 +3/.5)	rgba(252, 252, 252, 0.5)
+rgb(300,99.99,0)	rgb(255, 100, 0)
+rgba(62.3% #fff +7%, none)	-
+lch(1 1e2 300)	lch(1 100 300)
+rgb(50% .5% 120%, -5%)	-
+hsla(300 -5% -5%)	rgb(0, 0, 0)
+oklab(0 +7% / 300)	-
+hsla(300 62.3% 0.25/100%)	rgb(1, 0, 1)
+rgba(12 100% red / 50%)	-
+rgb(+3, 1px, +7%)	-
+lab(300 +3 62.3)	lab(100 3 62.3)
+rgba(62.3,120%,100%,.5%)	-
+hsl(255 , 120% , -5%)	rgb(0, 0, 0)
+lab(1e2 1e2 +7%)	lab(100 100 8.75)
+lch(+3 255 0.25)	lch(3 255 0.25)
+lch(.5 12 .5)	lch(0.5 12 0.5)
+rgba(99.99 62.3 0%/100%)	rgb(100, 62, 0)
+rgba(62.3, 0, 0.25)	rgb(62, 0, 0)
+oklab(100%, 100%, .5%, 0)	-
+lch(0 12 99.99)	lch(0 12 99.99)
+oklab(50% 120% 50%/12)	oklab(0.5 0.48 0.2)
+oklch(+7% 120% .5, 100%)	-
+hwb(+3, .5, 300, 62.3, -5%)	-
+rgb(1 255 0%/+7%)	rgba(1, 255, 0, 0.07)
+oklch(red 120% 200grad / +7%)	-
+rgba(+7% +7% .5% / 100%)	rgb(18, 18, 1)
+hwb(3.14rad +3 0% .5% / +3)	-
+oklch(0 62.3% -30deg/none)	oklch(0 0.2492 330 / none)
+lch(-5%,#fff,3.14rad,99.99, 1px)	-
+hsl(1px , -5% , 50%, -5%)	-
+hwb(0.25 +7% 300 / 0)	rgba(6, 6, 6, 0)
+rgba(62.3% 100%, none)	-
+lab(100% 0% 0%, -5%)	-
+oklab(-5% .5% 62.3 / 255)	oklab(0 0.002 62.3)
+lab(100% 0%)	-
+rgb(.5% -5% 100% 62.3% / 62.3%)	-
+oklch(.5% 120% 12/62.3)	oklch(0.005 0.48 12)
+hwb(none 120% red)	-
+oklch(50% 50% 200grad / 99.99)	oklch(0.5 0.2 180)
+oklch(+3,99.99,200grad, 300)	-
+lab(0% 50% / 99.99)	-
+hsla(.5turn 100% 50%, 1em)	-
+lab(100%,+7%,100%, 50%)	-
+oklab(99.99,0,12, #fff)	-
+hsla(red 255 none .5 / auto)	-
+oklab(50% , 50%)	-
+hsl(-30deg, +3, 62.3%)	-
+rgba(+7%,-5%,.5%, 62.3%)	rgba(18, 0, 1, 0.624)
+oklch(100%,.5,1, 50%)	-
+rgba(calc(1), -5%, 12, red)	-
+rgb(255 99.99 +3 / -5%)	rgba(255, 100, 3, 0)
+lab(0% , 62.3% , +7% , 120%, 0)	-
+oklab(50% -5% 1em red)	-
+hwb(3.14rad,255,0, auto)	-
+lab(50% 100% none / 120%)	lab(50 125 none)
+rgba(.5% , 0% , -5%, 12)	rgb(1, 0, 0)
+hwb(3.14rad, 12, 0%, 99.99, red)	-
+lab(50% -5 / 62.3)	-
+hwb(none 1px none/12)	-
+hsl(#fff , .5% , 100% / 0.25)	-
+oklab(0, 1e2, 99.99 / 1em)	-
+hsl(62.3 -5 .5 0 / 1)	-
+rgba(300,0,62.3)	rgb(255, 0, 62)
+oklab(50% , 300 , 62.3 , .5% / -5)	-
+oklch(12 300 62.3 / 1px)	-
+lch(0 , .5 , -30deg)	-
+oklch(+7% , 1e2 , -5%)	-
+hsl(120deg -5 1e2, 1em)	-
+lab(.5 50% 50% / 120%)	lab(0.5 62.5 62.5)
+lab(120% none 1/1e2)	lab(100 none 1)
+lab(0% 120% .5% 120%)	-
+hwb(99.99 .5% 0%/120%)	rgb(86, 255, 1)
+oklch(0.25 12 / #fff)	-
+oklab(1 1 1 99.99/+7%)	-
+rgb(62.3% .5% 62.3%/calc(1))	rgb(159, 1, 159)
+lch(300,255,0deg)	-
+lab(.5 255 62.3 / 300)	lab(0.5 255 62.3)
+rgb(120% 1e2 0)	rgb(255, 100, 0)
+rgb(calc(1),1e2,0%, 100%)	-
+hsl(0deg , .5% , +7%)	rgb(18, 18, 18)
+hwb(3.14rad,.5,12, 1em)	-
+hwb(-5,255,12, .5%)	-
+lab(62.3% 0.25 0%)	lab(62.3 0.25 0)
+hsla(120deg 255 62.3/+3)	rgb(0, 255, 0)
+oklab(+7% 0 255 auto)	-
+oklab(auto, 100%, 1px)	-
+rgb(99.99 +7% 50% -5)	-
+hwb(120% 0.25 -5% / .5)	-
+lab(62.3% .5% 100% 50%, auto)	-
+oklab(255 , 1 , -5)	-
+rgba(62.3% , 62.3% , .5%, 100%)	rgb(159, 159, 1)
+hsl(120%,50%,120%, 0%)	-
+hsl(-5% 62.3% -5%, 99.99)	-
+lch(0 0.25 255)	lch(0 0.25 255)
+rgba(#fff,+7%,0% / auto)	-
+hsl(300 255 0.25 99.99)	-
+lab(255 12 +7% / 100%)	lab(100 12 8.75)
+hsl(90DEG .5% .5%/100%)	rgb(1, 1, 1)
+oklch(1px 1em calc(1) / 1)	-
+hsl(.5turn,62.3,120%, +3)	-
+lch(-5 , 99.99 , .5)	-
+hsl(90DEG 62.3 300)	rgb(255, 255, 255)
+lab(50% 100% -5%, 0)	-
+hsla(.5 255 1e2 0/1px)	-
+rgba(12 1 +3)	rgb(12, 1, 3)
+rgba(0 , .5% , -5 / 1em)	-
+oklch(1 1e2 -30deg 0.25)	-
+hsla(.5turn , 1 , 0%, 0)	-
+rgba(120% 100% +7% / 255)	rgb(255, 255, 18)
+hsl(99.99 62.3 12 300 / 0)	-
+lch(+3 0% 62.3 / none)	lch(3 0 62.3 / none)
+hwb(+3 255 99.99, 0)	-
+lab(1e2 50% / 255)	-
+rgba(+3,62.3,+3)	rgb(3, 62, 3)
+oklab(1 62.3% +3)	oklab(1 0.2492 3)
+lch(+3, 0%, .5, 62.3%)	-
+hwb(3.14rad, 62.3%, -5%)	-
+hsla(1e2 50% 0%)	rgb(0, 0, 0)
+hsl(62.3, +3, 0.25)	-
+hwb(255 -5 -5/0%)	rgba(64, 0, 255, 0)
+oklch(12 .5% 120deg, 300)	-
+hwb(.5 -5 100%)	rgb(0, 0, 0)
+rgb(300,0,+7%,-5%, 12)	-
+rgb(+7%,auto)	-
+hwb(300 120% 0%)	rgb(255, 255, 255)
+rgba(0 300 +7%, auto)	-
+hsl(120deg +7% 120%/100%)	rgb(255, 255, 255)
+hsl(99.99 , 100% , +7%, 12)	rgb(12, 36, 0)
+hsla(1e2 12 300)	rgb(255, 255, 255)
+rgb(0% -5% 100% / 0.25)	rgba(0, 0, 255, 0.25)
+lab(1px 300 1em)	-
+lch(-5,12,.5)	-
+rgb(62.3% 12 0.25 50%/0%)	-
+oklch(1e2, .5, 1 / .5%)	-
+lab(0 , 0% , -5%)	-
+oklch(300, 120%, 90DEG)	-
+hsl(99.99,-5%,0%, red)	-
+lch(100%, 12, -30deg, .5%)	-
+lab(100% +7% -5 .5%)	-
+hsla(3.14rad 120% 120% / none)	hsl(179.909 120% 120% / none)
+rgba(62.3 , 12 , 62.3 / 1e2)	-
+hwb(-5%,-5%, +7%)	-
+hsl(99.99 , 255 , 99.99 , 120%)	-
+oklab(-5 50% none / 0.25)	oklab(0 0.2 none / 0.25)
+lch(1 1 3.14rad/-5)	lch(1 1 179.909 / 0)
+oklab(1px +7% none/12)	-
+hsla(300,1e2,300)	-
+rgb(1em 1em 300, +3)	-
+rgba(0.25 300 255/0)	rgba(0, 255, 255, 0)
+lab(99.99,-5%,+7%, 62.3%)	-
+rgba(62.3,99.99,12 / none)	-
+lch(+7% 62.3% 200grad)	lch(7 93.45 180)
+rgba(none 50% none / .5%)	color(srgb none 0.5 none / 0.005)
+hsla(+7% 62.3% 62.3%, #fff)	-
+hsl(90DEG 0.25 12/red)	-
+oklab(0% none / 0)	-
+hsla(1 .5 62.3 / +7%)	rgba(159, 158, 158, 0.07)
+lab(12, red, 1em)	-
+hwb(90DEG, 0%)	-
+hwb(0.25 , 99.99)	-
+hsl(1e2 , 100% , 0%, +3)	rgb(0, 0, 0)
+rgba(62.3%, 50%, 100%, -5%)	rgba(159, 128, 255, 0)
+oklab(99.99 +3 62.3 / 50%)	oklab(1 3 62.3 / 0.5)
+lab(1e2 +3 255)	lab(100 3 255)
+oklab(+7%,.5%,300)	-
+rgba(99.99 300 1 -5)	-
+hsl(120deg 62.3 1 / .5%)	rgba(1, 4, 1, 0.004)
+oklch(calc(1) red #fff)	-
+rgba(100% , 50% , 0%)	rgb(255, 128, 0)
+hsl(.5, 99.99, 0.25, calc(1))	-
+hsla(-30deg 255 0.25/0)	rgba(2, 0, 1, 0)
+rgb(62.3% -5% 100% / -5%)	rgba(159, 0, 255, 0)
+oklab(100%,100%,.5%,120%, #fff)	-
+lab(.5% .5% 62.3%/255)	lab(0.5 0.625 77.875)
+rgb(100%,+7%,-5%)	rgb(255, 18, 0)
+hwb(0deg 255 -5% / 100%)	rgb(255, 255, 255)
+lch(1e2, 0, .5)	-
+hsla(120% -5% / +7%)	-
+hwb(1 0 300 / none)	hwb(1 0% 300% / none)
+oklab(1e2 0% / 100%)	-
+oklab(62.3 -5% red)	-
+hsl(+3,62.3,99.99, +7%)	-
+rgb(99.99,12,300 / 99.99)	-
+rgb(120%, 100%, +7%)	rgb(255, 255, 18)
+lab(+3 , 0 , 255)	-
+oklab(+3,0.25,+3 / #fff)	-
+hsla(99.99 100% 255 / 99.99)	rgb(255, 255, 255)
+lch(+7%, -5, 62.3%, -5, -5%)	-
+rgb(50% 1em none)	-
+oklch(12,.5,99.99, none)	-
+hwb(-5,62.3,255)	-
+rgb(1px red red 99.99, 50%)	-
+hsl(1, .5, 300, .5)	-
+lch(50% 0% .5turn, 120%)	-
+lab(.5 255 +3 -5)	-
+oklch(50%,+3,.5turn)	-
+lch(0,0.25,200grad, +7%)	-
+hsla(1em .5 #fff / #fff)	-
+hsla(calc(1) 120% 255 / -5%)	rgba(176, 255, 255, 0)
+rgb(1e2 255 99.99)	rgb(100, 255, 100)
+rgb(+3 +3 1e2 / .5)	rgba(3, 3, 100, 0.5)
+rgba(12 0 12, +7%)	-
+oklch(1e2, -5%, 0%)	-
+rgba(62.3% +7% 62.3%)	rgb(159, 18, 159)
+oklab(-5 .5 255 / auto)	-
+hsla(1e2,100%,+7%, 12)	rgb(12, 36, 0)
+hsla(12, 255, .5, 0%)	-
+rgba(300 +7% 0%, 300)	-
+rgb(62.3% , .5, 300)	-
+hsla(0deg 62.3% +7%/255)	rgb(29, 7, 7)
+hsl(255,+7%,50%,62.3%, auto)	-
+hsl(12 300 0.25)	rgb(3, 0, 0)
+lch(.5% 62.3% 1)	lch(0.5 93.45 1)
+hsla(1 12 -5)	rgb(0, 0, 0)
+lab(.5, .5%, 62.3% / -5%)	-
+lch(1e2 .5% 0deg / 120%)	lch(100 0.75 0)
+hsl(99.99,120%,+3,.5% / +7%)	-
+hwb(0deg,0%,0.25)	-
+lab(.5 , 1px , red, 62.3%)	-
+rgb(12,99.99,0, 1)	rgb(12, 100, 0)
+hsl(62.3 -5% -5%)	rgb(0, 0, 0)
+hsla(-5 , +3 , 62.3)	-
+oklch(.5 .5 -30deg)	oklch(0.5 0.5 330)
+hsl(120deg,100%,+7%)	rgb(0, 36, 0)
+rgba(12 100%/1e2)	-
+oklch(100% +7% 300 / none)	oklch(1 0.028 300 / none)
+hsl(12 , 100% , 120% , 62.3 / 120%)	-
+lab(auto .5% 12 / none)	-
+rgb(-5 120% 62.3%, 1)	-
+hwb(0.25,0%)	-
+rgb(255 12 50%, 99.99)	-
+hwb(100% , +7% , .5%)	-
+lch(0% , -5%, 120%)	-
+lch(255 1e2 0deg / 1e2)	lch(100 100 0)
+rgba(300 -5 +3)	rgb(255, 0, 3)
+rgba(255 +3 120%/0)	rgba(255, 3, 255, 0)
+hsl(0 , 12 , +7% , 0% / 1em)	-
+hwb(.5turn, 62.3%, 12 / 12)	-
+hsl(0deg, 12, 62.3% / 0%)	-
+hsl(200grad -5 300 0, auto)	-
+hwb(.5% .5% 50%)	-
+hsl(0deg,0,300 / -5%)	-
+hsl(3.14rad,+3,50%)	-
+oklab(+7% -5)	-
+rgba(1 0 62.3%, 62.3)	-
+lab(red calc(1) -5%)	-
+oklch(0 .5% 3.14rad / .5)	oklch(0 0.002 179.909 / 0.5)
+hsl(-30deg , 255 , 255)	-
+rgba(.5 .5% 62.3 1, 0%)	-
+hsla(0%, 100%, 62.3%, auto)	-
+hwb(100% 120% 255, auto)	-
+rgba(0.25,99.99 / .5%)	-
+oklab(99.99 , .5% , +7%, 99.99)	-
+hwb(+3 -5% calc(1))	rgb(252, 13, 0)
+hsla(+3, 0, 255, -5)	-
+lch(62.3%, +7%, 200grad, 1e2)	-
+rgb(1e2 0 255 / 62.3%)	rgba(100, 0, 255, 0.624)
+oklch(1e2 none .5/-5%)	oklch(1 none 0.5 / 0)
+hsl(120deg 300 12)	rgb(0, 122, 0)
+lab(#fff 62.3% +7%/300)	-
+oklch(62.3% -5% .5%/100%)	-
+lch(.5 , 62.3 , 3.14rad, 300)	-
+lch(12 62.3 -30deg)	lch(12 62.3 330)
+oklch(120% 62.3 120% / -5%)	-
+hsl(0.25,50%,+7%, 0)	rgba(27, 9, 9, 0)
+lch(0.25,.5%,0, -5%)	-
+lab(0%, 62.3%, 62.3%, 1e2)	-
+hwb(.5turn 50% .5, 1px)	-
+lch(100% +7% 62.3 / auto)	-
+lab(.5% +7% 62.3 / 0%)	lab(0.5 8.75 62.3 / 0)
+lch(100%,-5,200grad, 1em)	-
+hwb(255 -5% -5%)	rgb(64, 0, 255)
+hsla(300 .5 1e2)	rgb(255, 255, 255)
+lch(0% , 0%)	-
+hwb(200grad 62.3% 100%)	rgb(98, 98, 98)
+lch(.5%,+7%,12 / 1)	-
+lab(.5%, 99.99, .5)	-
+rgba(0 50%/0.25)	-
+oklab(300, 12, -5 / 1px)	-
+rgb(62.3% 62.3% 300, 1em)	-
+oklab(62.3%,255,12, none)	-
+lab(+7% #fff / 300)	-
+hsla(99.99 50% / .5%)	-
+lab(50%,99.99,99.99, 120%)	-
+lab(120%,100%,.5, auto)	-
+oklab(120% 0% .5, 0%)	-
+oklch(0 .5 .5turn / 1e2)	oklch(0 0.5 180)
+lab(+3,-5%,62.3%)	-
+oklch(255, #fff)	-
+lab(100% 0% +7%, 62.3%)	-
+rgb(1e2 0/62.3%)	-
+rgba(100% 1 +7%/+7%)	rgba(255, 1, 18, 0.07)
+lab(12 +3 1/62.3%)	lab(12 3 1 / 0.623)
+oklab(62.3%, 100%, 62.3%, 1px)	-
+hsla(0 .5 0% 100%/1e2)	-
+rgb(none 1px)	-
+oklab(1e2,+3,255,+7%, 120%)	-
+oklch(62.3,62.3%,300 / .5%)	-
+oklch(100% 62.3 +3/+7%)	oklch(1 62.3 3 / 0.07)
+rgba(0.25 , -5% , 120% / -5%)	-
+lch(12,+7%,3.14rad, none)	-
+lab(62.3% 120% 62.3%/1)	lab(62.3 150 77.875)
+rgb(300 120% 300/+3)	rgb(255, 255, 255)
+oklch(99.99 0.25 90DEG / none)	oklch(1 0.25 90 / none)
+oklab(0% , 99.99 , 100%)	-
+oklch(120%, 100%, 100%, 255)	-
+rgba(-5%,62.3%,100%, 12)	rgb(0, 159, 255)
+hwb(200grad 0.25 -5% / red)	-
+hsla(.5,50%,120%)	rgb(255, 255, 255)
+rgba(+7%, 100%, 100%, 0)	rgba(18, 255, 255, 0)
+rgba(.5% , 120% , +3 , 100%, 1em)	-
+hwb(.5 1px 62.3 / -5%)	-
+oklab(12 , -5% , 1 , 1, 100%)	-
+lch(12, 100%, 1e2)	-
+hsl(1px 100% red / 62.3%)	-
+lab(1px 120% calc(1), .5)	-
+lch(.5% 62.3% .5%)	-
+lch(-5% +7% 1)	lch(0 10.5 1)
+hwb(62.3%, 1, 255)	-
+lch(62.3 62.3)	-
+rgba(255, 0.25, calc(1))	rgb(255, 0, 1)
+hsla(.5turn , .5% , 1, -5%)	-
+lab(+3 , 99.99 , 1e2, .5)	-
+oklab(0.25,.5,99.99)	-
+oklch(62.3%, 300, .5, calc(1))	-
+hsl(1em,-5%,+3)	-
+lab(.5% 300 1e2)	lab(0.5 300 100)
+rgb(auto 120% none)	-
+oklch(50% , #fff , #fff , none, 62.3%)	-
+lab(1e2 0.25 -5, 120%)	-
+oklab(0,0.25,-5, 255)	-
+oklab(-5% red 62.3)	-
+rgb(255, 1, 1e2)	rgb(255, 1, 100)
+lch(99.99 1e2 99.99)	lch(99.99 100 99.99)
+lab(62.3%, 0%, .5)	-
+rgba(62.3,1e2,-5, -5%)	rgba(62, 100, 0, 0)
+hwb(1e2 , +7% , 120%, 62.3)	-
+lch(12 -5, 99.99)	-
+oklab(300 120% 120%)	oklab(1 0.48 0.48)
+hwb(+7%,50%,+7%)	-
+lch(0%,50%,0deg / 255)	-
+hsla(-5% -5% 50%)	-
+oklch(62.3%, 100%, 120deg)	-
+hsl(auto none 120%, .5%)	-
+lab(+3,62.3%,auto, .5)	-
+rgb(+3,300,+3,300 / 100%)	-
+hsl(-30deg, 120% / 120%)	-
+lab(12 , 0.25 , 1)	-
+lch(1 62.3% none, none)	-
+lab(1 #fff red, 99.99)	-
+oklch(-5% , -5% , 200grad, calc(1))	-
+lab(255 62.3 0.25)	lab(100 62.3 0.25)
+rgb(+3, 0, 99.99 / #fff)	-
+hsl(0 1)	-
+hwb(12,0%, 1em)	-
+lab(62.3%,62.3%,+7%,50%, 12)	-
+rgb(99.99 50% +3, 1px)	-
+oklab(62.3,+7%,0, +7%)	-
+lch(+3,-5,255, .5)	-
+oklab(+7% 99.99 .5 / 100%)	oklab(0.07 99.99 0.5)
+hsl(120deg 120%, none)	-
+rgba(120% 120% -5 120% / .5%)	-
+lab(-5% +7% 300, none)	-
+lab(0.25 +3 .5 62.3)	-
+rgb(62.3%, 0.25, 99.99 / 99.99)	-
+hwb(-5 .5% red)	-
+rgba(0, 1, +3)	rgb(0, 1, 3)
+hwb(.5 , 12 , .5 / 12)	-
+rgb(12 50% 62.3% / 99.99)	rgb(12, 128, 159)
+rgb(12,-5,1, 1px)	-
+rgb(-5% 50% 62.3)	rgb(0, 128, 62)
+oklab(0% +7%, 120%)	-
+lch(.5%, 100%, 1, 120%)	-
+hwb(#fff , 62.3% , 1em)	-
+oklab(+3, .5%, 120%, 100%)	-
+oklab(120%, +3, 300)	-
+hwb(200grad , .5 , 255 / none)	-
+lab(0% 62.3 calc(1))	lab(0 62.3 1)
+oklab(1e2,+3,50%)	-
+lch(100% calc(1) 255)	lch(100 1 255)
+rgb(-5% , 50% / -5)	-
+rgb(0 62.3% 1e2, 1em)	-
+oklab(1 62.3 0%)	oklab(1 62.3 0)
+oklab(1 +3 255 / 300)	oklab(1 3 255)
+lch(0 12 1px)	-
+lch(255,1e2,255)	-
+lab(62.3% 62.3% .5%)	lab(62.3 77.875 0.625)
+hwb(255 +3 0.25)	rgb(69, 8, 254)
+hwb(.5turn,62.3,62.3, 255)	-
+rgb(.5% 100% .5%, 255)	-
+lab(0.25 red 62.3% / 62.3%)	-
+rgb(0 1em .5% red)	-
+rgba(none 0%, 120%)	-
+hsl(100%, 100%, 0%, 62.3%)	-
+oklab(99.99 -5)	-
+lab(+7% 100% +7%/none)	lab(7 125 8.75 / none)
+hsla(90DEG,1,50%,.5%, 50%)	-
+rgba(12 50% 120% 255/0.25)	-
+lch(.5%,.5, .5)	-
+hsl(120% 100% .5%)	-
+lch(0% -5 +7% / red)	-
+hwb(100% .5 99.99, 1e2)	-
+rgb(300, 255, -5, 62.3%)	rgba(255, 255, 0, 0.624)
+lch(50%, -5%, 3.14rad, 120%, 62.3%)	-
+hsl(.5turn , 12 , 12 / 100%)	-
+hsla(.5,1,12)	-
+oklch(120% 100% 90DEG, auto)	-
+lab(255 , +3 , -5)	-
+lab(120% 99.99 .5%)	lab(100 99.99 0.625)
+lch(12 red 1px / .5%)	-
+hsla(100% 100% 50%)	-
+lch(100% calc(1) 1px / +3)	-
+rgb(.5% , 120% , 50%)	rgb(1, 255, 128)
+rgb(.5 99.99 / -5%)	-
+oklab(99.99 255 .5)	oklab(1 255 0.5)
+rgb(none , 1px , #fff / 0)	-
+oklab(99.99, 255, .5, 62.3)	-
+rgb(-5 -5 1e2)	rgb(0, 0, 100)
+hsl(255 62.3/1em)	-
+oklab(300 , 50%)	-
+lab(-5 120% .5 / #fff)	-
+hsl(-5 1px 0% calc(1))	-
+rgb(0% , 50% , 50%)	rgb(0, 128, 128)
+oklch(-5 , 1 , 200grad, 50%)	-
+oklch(.5 1e2 / +7%)	-
+rgb(62.3%,62.3%,62.3%)	rgb(159, 159, 159)
+lch(calc(1) +3 62.3 / 1em)	-
