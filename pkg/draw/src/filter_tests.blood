@@ -76,3 +76,22 @@ test "blurs and shadows of a group are within 2 steps of Chromium" {
         assert std.enc.hex_str(std.crypto.sha256(all)) == "3b2b41a5ebabc37aeacae525e81a7b4228fe0348152d7a24c25390cf1da934a9"
     }
 }
+
+test "the matrix of hue-rotate has the same bits on every system" {
+    // Computed apart from this package, with each step in 32 bits.
+    for (degrees, bits) in [
+        (0.0f32, [0x3f800000u32, 0x0, 0x0, 0x0, 0x3f800000, 0x0, 0x0, 0x0, 0x3f800000])
+        (30.0, [0x3f49be6e, 0xbe85fe9d, 0x3ef281c0, 0x3dccdffc, 0x3f841296, 0xbe0704b0, 0xbebadc7c, 0x3ee815dd, 0x3f69634e])
+        (45.0, [0x3f1e6ee0, 0xbe97a2a2, 0x3f2d6271, 0x3e276d35, 0x3f81fc92, 0xbe3751c7, 0xbefcfb90, 0x3f370a3d, 0x3f47738a])
+        (90.0, [0x0, 0x0, 0x3f800000, 0x3eb645a2, 0x3f5ae147, 0xbe581062, 0xbf12f1aa, 0x3fb70a3d, 0x3e1374bc])
+        (-90.0, [0x3eda1cac, 0x3fb70a3d, 0xbf5b22d0, 0x3d8f5c28, 0x3f133333, 0x3eb5c28f, 0x3f800000, 0x0, 0x0])
+        (180.0, [0xbf12f1aa, 0x3fb70a3d, 0x3e1374bc, 0x3eda1cac, 0x3edc28f5, 0x3e1374bc, 0x3eda1cac, 0x3fb70a3d, 0xbf5b22d0])
+        (217.5, [0xbe903b5d, 0x3fdbd76e, 0xbedf2262, 0x3e97013e, 0x3ecead88, 0x3e9a5138, 0x3f5c6fb4, 0x3f58d3e3, 0xbf354399])
+    ] {
+        let .Some(m) = color_matrix(.HueRotate { degrees }) else { fail std.NotFound {} }
+        assert [m[0].to_bits(), m[1].to_bits(), m[2].to_bits(), m[4].to_bits(), m[5].to_bits(), m[6].to_bits(), m[8].to_bits(), m[9].to_bits(), m[10].to_bits()] == bits
+        assert m[3] == 0.0 && m[7] == 0.0 && m[11] == 0.0
+    }
+    // Whole turns change nothing.
+    for (degrees, same) in [(540.0f32, 180.0f32), (-270.0, 90.0), (360030.0, 30.0)] { assert color_matrix(.HueRotate { degrees }) == color_matrix(.HueRotate { degrees: same }) }
+}

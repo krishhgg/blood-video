@@ -63,8 +63,7 @@ priv fn color_matrix(f: bvideo.contract.Filter) -> Option<[f32; 12]> {
         ],
         // Section 13.1.4, and `hueRotate` in the same one.
         .HueRotate { degrees } => {
-            let angle = degrees.to_f64() * std.f64.PI / 180.0
-            let (c, s) = (angle.cos().to_f32(), angle.sin().to_f32())
+            let (s, c) = sin_cos(degrees.to_f64())
             [
                 0.213 + 0.787 * c - 0.213 * s, 0.715 - 0.715 * c - 0.715 * s, 0.072 - 0.072 * c + 0.928 * s, 0.0
                 0.213 - 0.213 * c + 0.143 * s, 0.715 + 0.285 * c + 0.140 * s, 0.072 - 0.072 * c - 0.283 * s, 0.0
@@ -72,6 +71,16 @@ priv fn color_matrix(f: bvideo.contract.Filter) -> Option<[f32; 12]> {
             ]
         },
     })
+}
+
+/// (sine, cosine) of an angle in degrees. Whole turns and quarters are taken off first, so that quarter turns are exact.
+/// `std.f64.sin_cos` computes with `+ - * /` only, so a frame has the same bytes on every system. A test pins the matrices.
+priv fn sin_cos(degrees: f64) -> (f32, f32) {
+    let turn = degrees % 360.0
+    let quarter = (turn / 90.0).round()
+    let (s, c) = std.f64.sin_cos((turn - 90.0 * quarter) * std.f64.PI / 180.0)
+    let (s, c) = (s.to_f32(), c.to_f32())
+    match (quarter.to_i64() + 4) % 4 { 0 => (s, c), 1 => (c, -s), 2 => (-s, -c), _ => (-c, s) }
 }
 
 /// Every channel by itself.
