@@ -3,7 +3,7 @@ import { createElement, type ReactElement } from "react";
 import { missingBrowserPart } from "./browser.ts";
 import { type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
-import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, type FontRequest, hasChanges, keepNoted, missingFonts, pendingFonts, problemsWhileLoading, setCurrentFrame, setFrameTime, settleFont, undoChanges } from "./environment.ts";
+import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, type FontRequest, forgetCaughtNames, hasChanges, keepNoted, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, settleFont, undoChanges } from "./environment.ts";
 import { addNew, type Diagnostic, errorText, problem, refusalOf, stackOf, takeNoted } from "./problem.ts";
 import { commitCount, finishReactWork, Mount } from "./reconciler.ts";
 import { couldUse, find, LISTED, Scene, STAGE } from "./tree.ts";
@@ -99,6 +99,7 @@ function begin(next: Request): void {
   finished = true; // Until nothing below can throw any more.
   beginEvaluating();
   if (first) tellLoaded?.();
+  else forgetCaughtNames();
   setFrameTime(0); // Until a composition sets its own.
   const Root = rootComponent();
   if (Root === null) throw new Error("The project has not called registerRoot() yet. Run the engine's promise jobs first.");
@@ -120,6 +121,7 @@ function fail(...found: Diagnostic[]): Result {
   const error = thrown?.error;
   const stack = error instanceof Error ? stackOf(error) : null;
   finished = true;
+  reportCaughtNames([...diagnostics, ...found]);
   unmount(); // React has dropped the tree, or its state cannot be trusted.
   return { status: "failed", diagnostics: [...problemsWhileLoading(), ...diagnostics, ...found], stack };
 }
@@ -197,6 +199,7 @@ function poll(): Result {
     const compositions = tops.map((top) => top.props["info"] as CompositionInfo);
     finished = true;
     diagnostics.push(...dropTimers());
+    reportCaughtNames(diagnostics);
     leaveIfChanged(mounted.mount);
     return { status: "compositions", compositions, diagnostics: [...problemsWhileLoading(), ...diagnostics, ...repeated(compositions)] };
   }
@@ -222,6 +225,7 @@ function poll(): Result {
   }
   for (const found of mounted.mount.motionProblems()) addNew(diagnostics, found);
   diagnostics.push(...dropTimers());
+  reportCaughtNames(diagnostics);
   leaveIfChanged(mounted.mount);
   return { status: "frame", bytes, fonts: fontsToUse, diagnostics: [...problemsWhileLoading(), ...diagnostics, ...problems] };
 }
