@@ -481,6 +481,7 @@ priv fn is_supported(n: Node, s: Style, p: Paragraph, mut found: Findings) -> bo
         return false
     }
     if s.vertical_align != .Baseline { found.error("BV5001", "vertical-align", "it is supported only for images and inline blocks", n.source, "Set `display: inline-block` too, or remove it.") }
+    if !s.clip.is_empty() { found.error("BV5001", "clip-path", "it is not supported on an element in a line of text", n.source, "Make the element a flex item, or put it on an element around it.") }
     if s.text.wraps != p.looks[0].style.text.wraps || s.text.spaces != p.looks[0].style.text.spaces {
         found.error("BV5001", "white-space", "a part of a text that wraps in another way is not supported", n.source, "Set `white-space` on the element around the whole text.")
     }

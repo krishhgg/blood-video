@@ -25,10 +25,10 @@ priv struct Cascade { style: Style, size: f64, has_size: bool, color: Wide, weig
 priv const IN_LINES: [str; 1] = ["vertical-align"]
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 57] = [
+priv const WITHOUT_EFFECT: [(str, str); 56] = [
     ("animation", "none"), ("animation-name", "none"), ("backdrop-filter", "none"), ("backface-visibility", "visible"),
     ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-clip", "border-box"), ("background-origin", "padding-box"),
-    ("background-repeat", "repeat"), ("background-size", "auto"), ("clip-path", "none"), ("color-scheme", "light"), ("color-scheme", "normal"),
+    ("background-repeat", "repeat"), ("background-size", "auto"), ("color-scheme", "light"), ("color-scheme", "normal"),
     ("columns", "auto"), ("contain", "none"), ("container-type", "normal"), ("content", "normal"), ("direction", "ltr"), ("filter", "none"),
     ("float", "none"), ("font-feature-settings", "normal"), ("font-optical-sizing", "auto"), ("font-size-adjust", "none"), ("font-stretch", "normal"),
     ("font-variant", "normal"), ("font-variant-caps", "normal"), ("font-variant-ligatures", "normal"),
@@ -256,6 +256,8 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "justify-items" => c.style.justifies_items = is_moving(mut v)?,
         "justify-self" => c.style.justifies_self = !v.take_word("auto") && is_moving(mut v)?,
 
+        "clip-path" => c.style.clip = read_clip(mut v, em)?,
+        "clip" => c.style.rect = read_rect(mut v, em)?,
         "overflow" => {
             c.style.clips = pick(mut v, [("visible", false), ("hidden", true)])?
             c.style.shows_overflow = !c.style.clips
@@ -455,13 +457,22 @@ priv fn read_offset(mut v: Values, em: f64) -> Size fails { BadValue } {
 /// One to four values, for top, right, bottom and left.
 priv fn read_sides<T: std.Copy>(mut v: Values, read: (mut Values) -> T fails E) -> Four<T> fails E {
     let a = read(mut v)?
-    let b = if at_value(v) { read(mut v)? } else { a }
-    let c = if at_value(v) { read(mut v)? } else { a }
-    let d = if at_value(v) { read(mut v)? } else { b }
+    let b = if at_side(v) { read(mut v)? } else { a }
+    let c = if at_side(v) { read(mut v)? } else { a }
+    let d = if at_side(v) { read(mut v)? } else { b }
     Four { a, b, c, d }
 }
 
-priv fn at_value(v: Values) -> bool { !v.is_empty() && v.tokens[v.at] != .Slash && v.tokens[v.at] != .Comma }
+priv fn at_value(v: Values) -> bool {
+    if v.is_empty() { return false }
+    match v.tokens[v.at] {
+        .Slash | .Comma | .Close => false,
+        _ => true,
+    }
+}
+
+/// In `inset()` the word `round` ends the sides.
+priv fn at_side(v: Values) -> bool { at_value(v) && !(v.tokens[v.at] is .Word { name: "round", .. }) }
 
 priv fn read_corners(mut v: Values, em: f64) -> Four<Corner> fails { BadValue } {
     let x = read_sides(mut v, { mut v => read_radius(mut v, em)? })?
@@ -897,7 +908,7 @@ priv fn read_matrix(mut v: Values) -> bvideo.contract.Transform fails { BadValue
 /// One or two values. Two words may come in either order.
 priv fn read_origin(mut v: Values, em: f64) -> (Length, Length) fails { BadValue } {
     let first = read_place(mut v, em)?
-    if v.is_empty() { return if first.1 == .Vertical { (HALF, first.0) } else { (first.0, HALF) } }
+    if !at_place(v) { return if first.1 == .Vertical { (HALF, first.0) } else { (first.0, HALF) } }
     let second = read_place(mut v, em)?
     let swapped = first.1 == .Vertical || second.1 == .Horizontal
     if swapped && (first.1 == .Horizontal || second.1 == .Vertical) { fail BadValue {} }
@@ -905,6 +916,11 @@ priv fn read_origin(mut v: Values, em: f64) -> (Length, Length) fails { BadValue
     if swapped && (first.1 == .Length || second.1 == .Length) { fail BadValue {} }
     if swapped { (second.0, first.0) } else { (first.0, second.0) }
 }
+
+priv fn at_number(v: Values) -> bool { !v.is_empty() && (v.is_at_sum() || v.tokens[v.at] is .Number { .. } | .Dimension { .. } | .Percent(_)) }
+
+/// Whether a part of a position comes next.
+priv fn at_place(v: Values) -> bool { at_number(v) || (!v.is_empty() && v.tokens[v.at] is .Word { name: "left" | "right" | "top" | "bottom" | "center", .. }) }
 
 @derive(Copy, Eq)
 priv enum Axis { Horizontal, Vertical, Center, Length }

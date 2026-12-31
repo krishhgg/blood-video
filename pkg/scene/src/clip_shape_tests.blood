@@ -1,0 +1,137 @@
+namespace bvideo.scene
+
+priv fn clip_of(shape: str) -> Vec<ClipShape> { styled("clip-path: $shape").clip }
+
+priv fn rect_of(value: str) -> Vec<Four<Option<f64>>> { styled("clip: $value").rect }
+
+/// How far a point is inside of the outline, in px, or outside if it is negative. Near a round corner only the sign and
+/// what lies close to 0 count.
+priv fn depth_in(s: bvideo.contract.RoundedRect, x: f64, y: f64) -> f64 {
+    let (left, top, w, h) = (s.rect.x.to_f64(), s.rect.y.to_f64(), s.rect.width.to_f64(), s.rect.height.to_f64())
+    if w <= 0.0 || h <= 0.0 { return -1000.0 }
+    let depth = std.f64.min(std.f64.min(x - left, left + w - x), std.f64.min(y - top, top + h - y))
+    if depth < 0.0 { return depth }
+    for (r, from_x, from_y) in [(s.radii.top_left, x - left, y - top), (s.radii.top_right, left + w - x, y - top), (s.radii.bottom_right, left + w - x, top + h - y), (s.radii.bottom_left, x - left, top + h - y)] {
+        let (rx, ry) = (r.x.to_f64(), r.y.to_f64())
+        if rx > 0.0 && ry > 0.0 && from_x < rx && from_y < ry {
+            let (across, down) = ((rx - from_x) / rx, (ry - from_y) / ry)
+            depth = std.f64.min(depth, (1.0 - (across * across + down * down).sqrt()) * std.f64.min(rx, ry))
+        }
+    }
+    depth
+}
+
+test "a shape leaves what Chromium leaves" {
+    provide { std.sys.Host } {
+        let wrong: Vec<str> = []
+        let (inside, outside, close) = (0u64, 0u64, 0u64)
+        let square = bvideo.contract.Point { x: 0.0, y: 0.0 }
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/clips.tsv")?.lines() {
+            let p = line.split("\t")
+            if p[0] != "cut" && p[0] != "rect" { continue }
+            let (w, h) = (std.num.parse_f64(p[1])?, std.num.parse_f64(p[2])?)
+            let shape = if p[0] == "cut" { clip_of(p[3])[0].outline(30.0, 30.0, w, h) } else { bvideo.contract.RoundedRect { rect: left_by_rect(rect_of(p[3])[0], 30.0, 30.0, w, h), radii: bvideo.contract.Radii { top_left: square, top_right: square, bottom_right: square, bottom_left: square } } }
+            let y = 30.5f64
+            for row in p[4].split(" ") {
+                let x = 30.5f64
+                for c in row.chars() {
+                    let depth = depth_in(shape, x, y)
+                    // A click counts for a whole pixel, so what is this close to the edge says nothing.
+                    if depth.abs() < 0.8 { close += 1 } else {
+                        if (depth > 0.0) != (c == '1') { wrong.push("${p[3]} $w x $h at $x $y: $depth") }
+                        if c == '1' { inside += 1 } else { outside += 1 }
+                    }
+                    x += 3.0
+                }
+                y += 3.0
+            }
+        }
+        wrong.truncate(20)
+        assert std.text.join(wrong, "\n") == ""
+        // Enough of both, and few that say nothing.
+        assert inside > 15000 && outside > 15000 && close * 8 < inside + outside
+    }
+}
+
+test "clip-path" {
+    assert clip_of("none") == [] && styled("clip-path: circle(); clip-path: initial").clip == []
+    assert clip_of("circle(5px)") == clip_of("CIRCLE(5PX at center)")
+    for wrong in ["polygon(0 0, 5px 5px, 0 5px)", "path(\"M0 0\")", "url(#a)", "content-box", "inset(0) border-box", "rect(0 5px 5px 0)", "inset(0 round calc(infinity * 1px))"] { assert "$wrong ${std.text.join(refusals("clip-path: $wrong"), " ")}" == "$wrong BV2002" }
+    // An infinite length is read nowhere here, and none above 10,000,000 px.
+    for far in ["calc(infinity * 1px)", "calc(-1 * infinity * 1px)", "calc(infinity * 1%)", "10000001px", "1e300px"] {
+        for shape in ["inset($far)", "inset(0 round 4px / 4px $far)", "circle($far)", "circle(5px at 5px $far)", "ellipse(5px $far)", "polygon(0 0, $far 0, 0 9px)"] { assert "$shape ${std.text.join(refusals("clip-path: $shape"), " ")}" == "$shape BV2002" }
+        assert "$far ${std.text.join(refusals("clip: rect(0, $far, 9px, 0)"), " ")}" == "$far BV2002"
+    }
+}
+
+test "an element that is cut away is not painted, and other shapes are reported" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let box = "position: absolute; width: 90px; height: 60px; background-color: #000"
+        // `sr-only` of Tailwind.
+        let hidden = "position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border-width: 0; font-family: 'Poppins'"
+        let shown = "<div style=\"$box\"></div>"
+        assert painted_words(fonts, "$shown<span style=\"$hidden\">Close</span>")? == painted_words(fonts, shown)?
+        for shape in ["inset(50%)", "inset(0 60%)", "inset(70px 0 0)", "circle(0)", "ellipse(0 5px)", "circle(at left)"] {
+            assert "$shape ${painted_words(fonts, "<div style=\"$box; clip-path: $shape\">$shown</div>")?}" == "$shape "
+            assert painted_reports(fonts, "<div style=\"$box; clip-path: $shape\"></div>")? == []
+        }
+        for shape in ["inset(0)", "inset(49%)", "circle(5px)", "ellipse()"] { assert painted_reports(fonts, "<div style=\"$box; clip-path: $shape\"></div>")? == ["BV5010 clip-path"] }
+        // The exact box counts. On whole pixels these are 9, 9, 10 and 9 px wide. In Chromium the first two show something.
+        for (place, shape, wanted) in [("left: 10.21px; width: 8.63px", "inset(0 6.76px 0 1.47px)", "BV5010 clip-path"), ("left: 10.5px; width: 9.4px", "inset(0 0 0 9.2px)", "BV5010 clip-path"), ("left: 10.4px; width: 9.4px", "inset(0 0 0 9.6px)", ""), ("left: 10.21px; width: 8.63px", "inset(0 0 0 8.8px)", "")] {
+            let page = "<div style=\"position: absolute; height: 30px; background-color: #000; $place; clip-path: $shape\"></div>"
+            assert "$place $shape ${std.text.join(painted_reports(fonts, page)?, " ")}" == "$place $shape $wanted"
+            assert painted_words(fonts, page)?.is_empty() == wanted.is_empty()
+        }
+        // With a block in it too, whether or not it has text.
+        for inner in ["<div>y</div>", "x<div>y</div>", "<b><div>y</div></b>"] {
+            for (style, wanted) in [("clip-path: inset(50%)", "BV5001 a block in an inline element"), ("clip-path: none", "")] {
+                let t = Tree.new()
+                t.apply(operations("<div style=\"font-family: 'Poppins'\"><span style=\"$style\">$inner</span></div>"))?
+                let codes = std.text.join(["${d.code} ${d.feature}" for d in lay_out(t, [], fonts, 640, 360).found.list], "; ")
+                assert "$inner $style $codes" == "$inner $style $wanted"
+            }
+        }
+    }
+    assert first_box("<div>x<span style=\"clip-path: inset(50%)\"></span></div>")?.contains("BV5001")
+    assert first_box("<div style=\"display: flex\"><span style=\"clip-path: inset(50%)\"></span></div>")? == "0,0,640,0"
+}
+
+/// The codes and the first box of a page of 640 x 360.
+priv fn first_box(html: str) -> str fails { BadScene } {
+    let (boxes, codes) = page(html, 640, 360, [], false)?
+    if !codes.is_empty() { return std.text.join(codes, " ") }
+    let .Some((x, y, w, h)) = boxes[0] else { return "none" }
+    "${x / 64},${y / 64},${w / 64},${h / 64}"
+}
+
+test "clip-path around the video" {
+    // The page around the video takes no rule that shows.
+    let t = Tree.new()
+    let ops: Vec<bvideo.contract.Op> = [.Create { id: 1, tag: "div", source: .None }]
+    for d in declarations("width: 9px; height: 9px; background-color: red") { ops.push(.SetStyle { id: 1, name: d.name.clone(), value: d.value.clone() }) }
+    ops.push(.Insert { parent: 0, id: 1, before: 0 })
+    t.apply(ops)?
+    let laid = lay_out(t, [], [], 640, 360, Sheets.read([("1.css", "body { clip-path: inset(-9px) }")], false, 640, 360))
+    assert std.text.join([d.code.clone() for d in laid.found.list], " ") == "BV2013"
+}
+
+test "clip cuts an absolute box with all that is in it" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let box = "width: 90px; height: 60px; background-color: #000"
+        let shown = "<div style=\"position: absolute; $box\"></div>"
+        // `sr-only` of Tailwind 3.
+        let hidden = "position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border-width: 0; font-family: 'Poppins'"
+        assert painted_words(fonts, "$shown<span style=\"$hidden\">Close</span>")? == painted_words(fonts, shown)?
+        for rect in ["rect(1px, 1px, 1px, 1px)", "rect(auto, 0, auto, auto)", "rect(20px, 5px, 10px, 30px)", "rect(60px, auto, auto, auto)"] {
+            // Also a box with a z-index in it, which is painted with those around the outer one.
+            for more in ["", "; z-index: 1", "; opacity: 0.5"] {
+                assert "$rect$more ${painted_words(fonts, "<div style=\"position: absolute; $box; clip: $rect$more\">$shown<div style=\"position: absolute; z-index: 3; $box\"></div></div>")?}" == "$rect$more "
+            }
+        }
+        for rect in ["rect(0, 5px, 5px, 0)", "rect(auto, auto, auto, auto)"] { assert painted_reports(fonts, "<div style=\"position: absolute; $box; clip: $rect\"></div>")? == ["BV5010 clip"] }
+        // It does nothing in the flow.
+        for place in ["static", "relative"] { assert painted_words(fonts, "<div style=\"position: $place; $box; clip: rect(0, 0, 0, 0)\"></div>")? == painted_words(fonts, "<div style=\"position: $place; $box\"></div>")? }
+    }
+}

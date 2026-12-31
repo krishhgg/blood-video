@@ -158,6 +158,8 @@ priv fn holds_line(mut h: Holders, t: Tree, m: Matches, place: u64, own: Style) 
 priv fn as_block(move s: Style, around: TextStyle, has_line: bool, source: Option<bvideo.contract.SourcePos>, mut found: Findings) -> Style {
     let reason = if s.margin != ZERO_SIZES || s.padding != ZERO_LENGTHS || s.border != NO_BORDERS {
         "it is not supported if the inline element has a margin, a padding or a border"
+    } else if !s.clip.is_empty() {
+        "it is not supported if the inline element has a `clip-path`"
     } else if has_line && is_decorated(s) {
         "it is not supported if the inline element has text and a background or a shadow"
     } else if has_line && !is_same_height(s.text, around) {
