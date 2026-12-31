@@ -1,0 +1,11 @@
+text: part of the size 0: nothing 255/324, without it, one text 255/261, two elements 255/261, no kerning 0/0
+text: only the size 0: nothing 0/0
+text: size 0 with letter-spacing: nothing 255/324, no room 255/293, room of 5 for each 0/0
+text: size 0 with x: nothing 255/323, the rest is there 0/0, the rest is not 255/325
+text: size 0 with dy: nothing 255/324, the rest is there 255/261, the rest is not 255/323
+text: size 0.001: nothing 255/324, size 0 0/0
+text: size 0.004: nothing 255/324, size 0 0/0
+text: size 0.005: nothing 255/324, size 0 0/0
+text: size 0.0099: nothing 255/324, size 0 0/0
+text: size 0.01: nothing 255/324, size 0 0/0
+text: size 0.02: nothing 255/324, size 0 0/0

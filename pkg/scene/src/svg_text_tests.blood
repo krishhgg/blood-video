@@ -1,0 +1,158 @@
+namespace bvideo.scene
+
+/// The letters of the texts in an `<svg>` of 300 by 100 px: the place of each one with its size, its color, and the reports. `k` is
+/// the scale of the drawing, and places are in its units.
+priv struct Written { places: Vec<(f64, f64)> = [], sizes: Vec<f64> = [], reds: Vec<f32> = [], reports: Vec<str> = [], all: str = "" }
+
+priv fn letters_of(faces: Vec<Face>, inside: str, attributes: str = "", k: f64 = 1.0, around: str = "") -> Written fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"display: flex; font-family: 'Poppins'; $around\"><svg width=\"300\" height=\"100\" $attributes>$inside</svg></div>"))?
+    let painted = paint(lay_out(t, [], faces, 640, 360), [], faces, 640, 360)
+    let out = Written {}
+    let bytes = painted.list.encode() catch { e => return Written { all: "not written: $e" } }
+    let _ = bvideo.contract.DisplayList.decode(bytes) catch { e => return Written { all: "not read: $e" } }
+    for command in painted.list.commands {
+        match command {
+            .DrawGlyphs { size, color, glyphs, .. } => {
+                for g in glyphs {
+                    out.places.push((g.x.to_f64() / k, g.y.to_f64() / k))
+                    out.sizes.push(size.to_f64())
+                    out.reds.push(color.r)
+                }
+                out.all.push("letters(${glyphs.len()} a${color.a}) ")
+            },
+            .PushTransform { matrix: m, .. } => out.all.push("move(${m.a} ${m.b} ${m.e} ${m.f}) "),
+            .PushLayer { opacity } => out.all.push("layer($opacity) "),
+            _ => {},
+        }
+    }
+    out.reports = ["${d.code} ${d.feature}" for d in painted.found.list]
+    out
+}
+
+/// The largest difference between two lists of places.
+priv fn farthest(a: Vec<(f64, f64)>, b: Vec<(f64, f64)>) -> f64 {
+    if a.len() != b.len() { return 1000000.0 }
+    let worst = 0.0
+    for i in 0..a.len() { worst = std.f64.max(worst, std.f64.max((a[i].0 - b[i].0).abs(), (a[i].1 - b[i].1).abs())) }
+    worst
+}
+
+test "random <text> stands where Chromium puts it" {
+    provide { std.sys.Host } {
+        let faces = faces()?
+        let (count, refused, ties) = (0u64, 0u64, 0u64)
+        let wrong: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/svg-texts.tsv")?.lines() {
+            let part = line.split("\t")
+            let k = 300.0 / std.num.parse_f64(part[0].split(" ")[2])?
+            let ours = letters_of(faces, part[1].replace("\\n", "\n"), "viewBox=\"${part[0]}\"", k)?
+            count += 1
+            // Words with ligatures, and one text whose letters move together by 3 px.
+            if !ours.reports.is_empty() { refused += 1; continue }
+            let theirs: Vec<(f64, f64)> = []
+            for spot in part[2].split(" ") {
+                let at = spot.split(",")
+                theirs.push((std.num.parse_f64(at[0])?, std.num.parse_f64(at[1])?))
+            }
+            // Of a pixel of the page. The recorded numbers have four digits.
+            let off = farthest(ours.places, theirs) * k
+            // A size exactly on a step of 1/100 px can fall to the other side. See "Text" in docs/css.md.
+            if off > 0.13 { wrong.push("$off $line") } else if off > 0.015625 + 0.001 { ties += 1 }
+        }
+        assert "${wrong.len()} of $count wrong, $ties ties, $refused refused: ${std.text.join(wrong, " | ")}" == "0 of 400 wrong, 1 ties, 34 refused: "
+    }
+}
+
+test "a part of the size 0 takes nothing but itself away" {
+    provide { std.sys.Host } {
+        let faces = faces()?
+        let (count, refused, ties) = (0u64, 0u64, 0u64)
+        let wrong: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/empty-texts.tsv")?.lines() {
+            let part = line.split("\t")
+            let k = 300.0 / std.num.parse_f64(part[0].split(" ")[2])?
+            let ours = letters_of(faces, part[1], "viewBox=\"${part[0]}\"", k)?
+            count += 1
+            if !ours.reports.is_empty() {
+                assert ours.reports[0] == "BV5010 letter-spacing with font-size: 0" && !part[1].contains("text-anchor=\"start\"")
+                refused += 1
+                continue
+            }
+            let theirs: Vec<(f64, f64)> = []
+            for spot in part[2].split(" ") {
+                if spot.is_empty() { continue }
+                let at = spot.split(",")
+                theirs.push((std.num.parse_f64(at[0])?, std.num.parse_f64(at[1])?))
+            }
+            let off = farthest(ours.places, theirs) * k
+            if off > 0.13 { wrong.push("$off $line") } else if off > 0.015625 + 0.001 { ties += 1 }
+        }
+        assert "${wrong.len()} of $count wrong, $ties ties, $refused refused: ${std.text.join(wrong, " | ")}" == "0 of 300 wrong, 1 ties, 10 refused: "
+        // A word that grows from nothing, and sizes that are cut to 0.
+        assert letters_of(faces, "<text y=\"40\" font-size=\"0\" letter-spacing=\"-1\" text-anchor=\"middle\">a</text>")?.reports == []
+        for size in ["0", "0.004"] {
+            let got = letters_of(faces, "<text y=\"40\" font-size=\"30\">a<tspan font-size=\"$size\">b</tspan>c</text>")?
+            assert "$size: ${got.sizes} ${got.reports}" == "$size: [30.0, 30.0] []"
+        }
+    }
+}
+
+test "the parts of a <text> follow each other as SVG says" {
+    provide { std.sys.Host } {
+        let faces = faces()?
+        let plain = letters_of(faces, "<text x=\"9\" y=\"40\" font-size=\"20\">one two</text>")?
+        assert plain.reports == [] && plain.places.len() == 7 && plain.places[0] == (9.0, 40.0) && plain.sizes[0] == 20.0
+        // White space becomes one space, and there is none at the start and the end.
+        for same in ["<text x=\"9\" y=\"40\" font-size=\"20\">\n  one\n\t two  </text>", "<text x=\"9\" y=\"40\" style=\"font-size: 20px\"><tspan>one</tspan> <tspan>two </tspan> </text>", "<text x=\"1\" y=\"2\" font-size=\"20\"><tspan x=\"9\" y=\"40\">one two</tspan></text>", "<g font-size=\"20\"><text x=\"6\" dx=\"3\" y=\"20\" dy=\"1em\">one two</text></g>"] {
+            let got = letters_of(faces, same)?
+            assert got.reports == [] && farthest(got.places, plain.places) <= 0.03125
+        }
+        // The middle and the end of the text at `x`.
+        let end = letters_of(faces, "<text x=\"9\" y=\"40\" font-size=\"20\" text-anchor=\"end\">one two</text>")?.places[0].0
+        let middle = letters_of(faces, "<text x=\"9\" y=\"40\" font-size=\"20\" text-anchor=\"middle\">one two</text>")?.places[0].0
+        assert end < -60.0 && (middle - (9.0 + end) / 2.0).abs() < 0.0001
+        // Each part with an own place has an own middle, and one without letters says nothing.
+        let two = letters_of(faces, "<text font-size=\"20\" text-anchor=\"end\"><tspan x=\"9\" y=\"40\">one two</tspan><tspan x=\"50\" y=\"70\"></tspan><tspan x=\"9\" dy=\"1.5em\">one two</tspan></text>")?
+        assert two.places.len() == 14 && two.places[0] == (end, 40.0) && two.places[7] == (end, 70.0)
+        // The size counts with the scale of the drawing, but not with one around it.
+        let large = "<text y=\"20\" font-size=\"10\">a</text>"
+        assert letters_of(faces, large, "viewBox=\"0 0 150 50\"", 2.0)?.sizes == [20.0] && letters_of(faces, "<g transform=\"rotate(30) scale(3)\">$large</g>")?.sizes == [30.0]
+        assert letters_of(faces, large, "", 1.0, "transform: scale(2)")?.sizes == [10.0]
+    }
+}
+
+test "the letters of a <text> have the colour of its fill" {
+    provide { std.sys.Host } {
+        let faces = faces()?
+        let two = letters_of(faces, "<text fill=\"#f00\" y=\"20\">a<tspan fill=\"#000\">b</tspan></text>")?
+        assert two.reports == [] && two.reds == [1.0, 0.0]
+        // The colour of the page does nothing, and neither does its stroke of no width.
+        assert letters_of(faces, "<text y=\"20\" stroke=\"red\" stroke-width=\"0\">a</text>", "", 1.0, "color: red")?.reds == [0.0]
+        assert letters_of(faces, "<text y=\"20\" fill=\"currentColor\">a</text>", "", 1.0, "color: red")?.reds == [1.0]
+        assert letters_of(faces, "<text y=\"20\" opacity=\"0.5\" fill-opacity=\"0.25\">a</text>")?.all == "move(1.0 0.0 0.0 0.0) layer(0.5) move(1.0 0.0 0.0 0.0) letters(1 a0.25) "
+        for nothing in ["<text y=\"20\" fill=\"none\">a</text>", "<text y=\"20\" font-size=\"0\">a</text>", "<text y=\"20\"> </text>", "<text></text>", "<text y=\"20\" display=\"none\">a</text>", "<text y=\"20\"><tspan display=\"none\">a</tspan></text>", "<text y=\"20\" transform=\"scale(0)\">a</text>"] {
+            let got = letters_of(faces, nothing)?
+            assert "$nothing: ${got.places.len()} letters, ${got.reports}" == "$nothing: 0 letters, []"
+        }
+    }
+}
+
+test "what a <text> cannot have yet is reported" {
+    provide { std.sys.Host } {
+        let faces = faces()?
+        for (inside, wanted) in [
+            ("<text x=\"1 2\">ab</text>", "BV3021 x=\"1 2\""), ("<text x=\"50%\">a</text>", "BV3021 x=\"50%\""), ("<text><tspan dy=\"1ex\">a</tspan></text>", "BV3021 dy=\"1ex\""), ("<text rotate=\"9\">a</text>", "BV3021 rotate=\"9\""), ("<text textLength=\"9\">a</text>", "BV3021 textLength=\"9\"")
+            ("<text><tspan rotate=\"9\">a</tspan></text>", "BV3021 rotate=\"9\""), ("<text><textPath href=\"#a\">a</textPath></text>", "BV3020 <textPath> in an <svg>"), ("<tspan>a</tspan>", "BV3020 <tspan> in an <svg>")
+            ("<text stroke=\"red\">a</text>", "BV5010 stroke on a <text>"), ("<text fill=\"url(#a)\">a</text>", "BV5010 fill on a <text>"), ("<text><tspan opacity=\"0.5\">a</tspan></text>", "BV5010 opacity on a <tspan>")
+            ("<text transform=\"skewX(9)\">a</text>", "BV5010 transform of a <text>"), ("<text transform=\"scale(1 2)\">a</text>", "BV5010 transform of a <text>")
+            ("<text style=\"text-decoration: underline\">a</text>", "BV2001 text-decoration: underline"), ("<text dominant-baseline=\"text-top\">a</text>", "BV2002 dominant-baseline: text-top"), ("<text text-anchor=\"left\">a</text>", "BV2002 text-anchor: left")
+            ("<text font-family=\"Nobody\">a</text>", "BV4004 font-family: Nobody")
+        ] {
+            let got = letters_of(faces, inside)?.reports
+            if got != [wanted.clone()] { assert "$inside: ${std.text.join(got, "; ")}" == wanted }
+        }
+        // The attribute may have a number alone. A style may not.
+        assert letters_of(faces, "<text y=\"9\" style=\"font-size: 9\">a</text>")?.reports == ["BV2002 font-size: 9"]
+    }
+}
