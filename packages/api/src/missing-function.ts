@@ -9,10 +9,12 @@ const standIns = new WeakSet<object>();
 export const isStandIn = (value: unknown): boolean => standIns.has(value as object);
 
 let isElement: (value: unknown) => boolean = () => false;
+let isTarget = isElement;
 let isWindow = isElement;
-/** element.ts and window.ts cannot be imported here, because they need environment.ts, which needs this. */
-export function knowKinds(elements: typeof isElement, windows: typeof isElement): void {
+/** Elements, and everything that is certainly an EventTarget. Their files cannot be imported here, because they need environment.ts, which needs this. */
+export function knowKinds(elements: typeof isElement, targets: typeof isElement, windows: typeof isElement): void {
   isElement = elements;
+  isTarget = targets;
   isWindow = windows;
 }
 
@@ -37,6 +39,7 @@ const MAKES: Record<string, () => object> = {
  */
 function isCertainlyOne(value: unknown, name: string): boolean | null {
   if (isWindow(value)) return name === "Window" || name === "EventTarget";
+  if (name === "EventTarget" && isTarget(value)) return true;
   return name === "Window" ? false : name === "Path2D" ? paths.has(value as object) : null;
 }
 
@@ -50,7 +53,7 @@ export function missingFunction(name: string, why: string, fix: string): object 
   // An element behind a ref knows whether it is of HTML or SVG, but not the class of its tag. https://dom.spec.whatwg.org/#interface-element
   const isOne = (value: unknown): boolean =>
     isCertainlyOne(value, name) ??
-    (isPagePart(value as object) || isStandIn(value) || (isElement(value) && /^EventTarget$|Element$/.test(name)) ? report(`instanceof ${name}`) : false);
+    (isPagePart(value as object) || isStandIn(value) || (isElement(value) && name.endsWith("Element")) ? report(`instanceof ${name}`) : false);
   const made: object = new Proxy(function () {}, {
     get(target, key) {
       if (key === "name") return name.slice(name.lastIndexOf(".") + 1);
