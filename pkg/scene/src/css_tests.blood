@@ -216,6 +216,21 @@ test "elements start as in the page of a Remotion project" {
     assert styled("").text.language == .Some("en")
 }
 
+test "position: sticky says that a video does not scroll" {
+    for value in ["sticky", "-webkit-sticky", "STICKY"] {
+        let found = Findings { list: [] }
+        let _ = style_in(declarations("position: $value"), mut found)
+        assert found.list.len() == 1 && found.list[0].is_valid()
+        let d = found.list[0]
+        assert (d.code, d.feature) == ("BV2002", "position: $value")
+        assert d.message.contains("does not scroll") && d.fix.contains("useCurrentFrame()")
+    }
+    // The others keep the list of values.
+    let found = Findings { list: [] }
+    let _ = style_in(declarations("position: fixed; display: sticky"), mut found)
+    assert found.list.len() == 2 && found.list.all({ d => d.message == "this CSS value is not supported" })
+}
+
 test "what is not supported is reported" {
     assert refusals("mix-blend-mode: multiply; colr: red; filter: blur(0)") == ["BV2001", "BV2001", "BV2001"]
     assert refusals("display: grid; width: calc(1px + 2px); height: 3vw; color: inherit; top: 20000000px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]

@@ -26,7 +26,7 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 |---|---|
 | `display` | `none`, `block`, `inline`, `flex`, and `list-item`, which is a block with a marker, see `list-style` |
 | `list-style`, `list-style-type`, `list-style-image` | `none`. With another type, or `url("…")` in quotes, the marker is reported with BV5001 at each list item. |
-| `position` | `static`, `relative`, `absolute` |
+| `position` | `static`, `relative`, `absolute`. Not `sticky`, because a video does not scroll |
 | `top`, `right`, `bottom`, `left`, `inset`, `margin` and its sides | length, `%`, `auto` |
 | `padding` and its sides | length, `%` |
 | `width`, `height`, `min-width`, `min-height` | length, `%`, `auto` |
