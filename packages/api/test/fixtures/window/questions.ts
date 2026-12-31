@@ -195,6 +195,8 @@ export const MESSAGES: [code: string, answer: unknown[]][] = [
   ["const sent = { x: [1] }; a.onmessage = ({ data }) => log(data, data === sent); b.postMessage(sent); sent.x.push(2)", [{ x: [1] }, false]],
   ["try { b.postMessage(); } catch (error) { log(error.name); }", ["TypeError"]],
   ["a.onmessage = function (event) { log(this === a, event.type, event.data === undefined, event.target === a, event.currentTarget === a, event.origin, event.lastEventId, event.source, event.ports.length, event.isTrusted, Object.prototype.toString.call(event)); }; b.postMessage(undefined)", [true, "message", true, true, true, "", "", null, 0, true, "[object MessageEvent]"]],
+  // A message is no timer, so it has no number that could be cleared.
+  ["a.onmessage = ({ data }) => log(data); b.postMessage(1); const last = setTimeout(() => log('t'), 0); for (let id = last; id > last - 9; id--) { clearTimeout(id); clearInterval(id); }", [1]],
   // Promise jobs run after each listener.
   ["for (const n of [1, 2]) a.addEventListener('message', ({ data }) => { log(`${data}${n}`); Promise.resolve().then(() => log('p')); }); a.start(); b.postMessage('x'); b.postMessage('y')", ["x1", "p", "x2", "p", "y1", "p", "y2", "p"]],
   ["const twice = ({ data }) => log(data); a.addEventListener('message', twice); a.addEventListener('message', twice); a.addEventListener('message', twice, { once: true, capture: true }); a.start(); b.postMessage(1); b.postMessage(2)", [1, 1, 2]],
@@ -244,6 +246,9 @@ export const CUES: [code: string, answer: unknown][] = [
 ];
 /** core-js asks for the names in the window while it loads. */
 export const NAMES: [code: string, answer: unknown][] = [
+  ["[globalThis instanceof Window, globalThis instanceof EventTarget]", [true, true]],
+  // The prototype keeps the class, whatever the project puts under its name.
+  ["((first) => { window.Window = 5; const kept = window.constructor === first; window.Window = first; return kept; })(Window)", true],
   ["(() => { const all = Object.getOwnPropertyNames(window); return [all.includes('Array'), all.includes('fetch'), all.includes('localStorage'), all.includes('innerWidth'), all.includes('document'), all.includes('NaN'), all.includes('addEventListener'), all.includes('toString'), all.includes('madeUp'), new Set(all).size === all.length]; })()", [true, true, true, true, true, true, false, false, false, true]],
   ["(window.madeUp = 1, globalThis.madeUpToo = 1, [Object.getOwnPropertyNames(window).filter((name) => name.startsWith('madeUp')).sort(), delete window.madeUp, delete window.madeUpToo, Object.getOwnPropertyNames(window).some((name) => name.startsWith('madeUp'))])", [["madeUp", "madeUpToo"], true, true, false]],
 ];

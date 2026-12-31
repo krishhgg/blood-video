@@ -92,7 +92,7 @@ function openWindow(): object {
   openBody();
   // https://dom.spec.whatwg.org/#interface-node, https://html.spec.whatwg.org/multipage/nav-history-apis.html#the-window-object
   const isElement = (value: unknown) => elementOf(value) !== null;
-  knowKinds(isElement, (value) => isElement(value) || AbortSignal.isSignal(value) || MessagePort.isPort(value) || TextTrackCue.isCue(value), (value) => value === page, (name) => (name === "HTMLCanvasElement" ? prototypeOfCanvas() : prototypeOfList(name)));
+  knowKinds(isElement, (value) => isElement(value) || AbortSignal.isSignal(value) || MessagePort.isPort(value) || TextTrackCue.isCue(value), (value) => value === page || value === globalThis, (name) => (name === "HTMLCanvasElement" ? prototypeOfCanvas() : prototypeOfList(name)));
   const names = (list: string) => new Set(list.trim().split(/\s+/));
   const [values, attributes, readOnly] = [names(WINDOW_VALUES), names(WINDOW_ATTRIBUTES), names(WINDOW_READ_ONLY)];
   /** A browser has it, and here it is neither ours nor the project's. */
@@ -136,7 +136,7 @@ function openWindow(): object {
       // The page is in no frame. https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-parent
       if (name === "frames" || name === "parent" || name === "top") return page;
       if (name === Symbol.toStringTag) return "Window";
-      if (name === "constructor" && !Object.hasOwn(target, name)) return Reflect.get(target, "Window") as unknown;
+      if (name === "constructor" && !Object.hasOwn(target, name)) return missingFunction("Window", NOT_HERE, PASS_IN);
       return isMissing(name) ? report(name) : (Reflect.get(target, name) as unknown);
     },
     // Code that asks takes the way that it takes in a browser. If it then uses the part, that is reported.
