@@ -118,7 +118,7 @@ let mask = f.mask_turned(run.glyphs[0].id, weight, font.Turn.upright(size), dx, 
 
 Equal `Weight` values give equal glyphs in the same font, so a cache can use them as part of its key.
 
-This is how Chromium 161.0.8219.4 finds a width. All of it was worked out from its output:
+This is how Chromium 161.0.8219.4 finds a width. Each step was checked against its output. That the weight goes from 1/65536 to 1/16384 is in the [OpenType specification](https://learn.microsoft.com/en-us/typography/opentype/spec/otvaroverview). For the other roundings several forms were compared with recordings. For some of them our notes do not show whether the idea or the recording came first:
 
 1. The weight is held inside the range of the `@font-face`, whichever end comes first, and then inside the axis of the font.
 2. Its distance from the font's own weight, as a part of that side of the axis, is rounded to 1/65536. `avar` bends it, the result is rounded to 1/65536 again and then to 1/16384.
@@ -222,7 +222,7 @@ Poppins and PT Serif do not set the flags. In each of the four files one glyph c
 
 ### Where this comes from
 
-The two steps were worked out from Chromium's output for shapes that are not letters. No renderer's code was read. `testdata/look_font.py` builds such shapes and `testdata/capture_look.mjs` records them. `look_tests.blood` checks against that record:
+The two steps were checked against Chromium's output for shapes that are not letters. Not every idea came from there. That points go to 1/64 px is in the [OpenType specification](https://learn.microsoft.com/en-us/typography/opentype/spec/ttch01). That contrast stops above 256 px, and that rectangles of 3 to 32 columns keep their height, was expected from general knowledge of such libraries before recordings confirmed it. For some other parts our notes do not show whether the idea or the recording came first. No renderer's code was read. `testdata/look_font.py` builds such shapes and `testdata/capture_look.mjs` records them. `look_tests.blood` checks against that record:
 
 - The curve is right for all 512 combinations of the top 3 bits, and for 57 more colours.
 - The 8 curves equal the measured ones.
