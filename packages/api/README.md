@@ -147,8 +147,20 @@ Anything else in this table's right column is reported when it is used. Other na
 - **Styles** go out as React writes them for a browser: `marginTop: 5` is `margin-top` and `5px`. Shorthands stay as they are. The CSS side decides what is supported.
 - **Class names** that look like Tailwind's switch off the inline styles of `AbsoluteFill` and `Sequence` that they would override, as observed.
 - **`useId()`** gives React's ids while a component runs. In messages they are numbered from the top of the tree, because React's numbers depend on which frames came before.
-- **Refs** have no DOM element. Reading anything from one is an error.
+- **Refs** have no DOM element. Reading anything from one is an error, except `addEventListener` and `removeEventListener`.
 - **Events** such as `onLoad` never happen, so a function for one is an error. Events that need a person, such as `onClick`, are ignored.
+- **`addEventListener()` works for events that never come while a video is made**, on `window`, `document`, `document.documentElement` and refs. The function is never called. Any other event is an error (BV3007, on a ref BV3006). Recorded in Remotion 4.0.550 on Linux x64 and macOS:
+
+  | In Remotion | Events | Here |
+  | --- | --- | --- |
+  | Never | Keys, `pointermove`, `mousemove`, `scroll`, `focus`, `blur`, `visibilitychange`, `online`, `offline`, `storage`, `popstate`, `hashchange`, `message`, `pagehide`, `fullscreenchange`, `selectionchange`. The other events that need a person, such as `click`, follow from that. | Never |
+  | Once for each browser tab, before the first effect | `load`, `pageshow`, `DOMContentLoaded`, `readystatechange` on `window` and `document` | Never in a component, but `load` on `document` with `capture` is an error, because it also hears images. All are an error at the top of a module |
+  | In every frame | `resize` | An error |
+  | By real time | `transitionend`, `animationend` and the like | An error |
+
+  **One known difference:** on Linux, Remotion's browser has a mouse at the corner 0,0. An element that covers the corner gets `mouseenter`, `pointerenter` and `mouseover` once for each tab, and is drawn with `:hover`. On macOS it does not. Here these events never come on any system.
+- **`MutationObserver`** works for the attributes of `document.documentElement`, which never change. Any other use is an error.
+- **`window.addEventListener` works, and there is still no `window`.** `typeof window` is `"undefined"`, so code that checks it first takes another path than in a browser, and the bundler warns about that. Only a name that is written in the code works: `globalThis[name]` is undefined.
 - **Components of `motion` and `framer-motion`**, such as `<motion.div>`, animate by real time, and here only their first render counts. Every frame with one starts from a fresh tree, so these are right:
   - `style` with values from `useCurrentFrame()`, also the shorthands such as `x` and `rotate`
   - `animate` with such values, if the component itself has `initial={false}`
