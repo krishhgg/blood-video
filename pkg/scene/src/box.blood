@@ -151,6 +151,7 @@ priv fn fill(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut b:
         let text = b.boxes[around].style.text.clone()
         let spaces = b.boxes[at].style.text.spaces
         check_holders(t, made, holders, text, spaces, mut b)
+        if !b.boxes[at].holds_blocks { check_boxes_beside(t, b.boxes[at].place, text, mut b) }
     }
     let run: Vec<(u64, Style)> = []
     // The text nodes before the last box in the flow ended.

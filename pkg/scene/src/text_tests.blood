@@ -317,6 +317,11 @@ test "text beside an element that isolates it is as in Chromium or has a warning
     }
 }
 
+/// 70 have a box whose place depends on text on the other side of an element's start or end, which is reported.
+test "an absolute box beside an element with a block in it is as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("boxes-by-blocks.txt")? == (100, 70, 0) }
+}
+
 /// 5 of them have something that is reported.
 test "sizes that follow from the contents are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("content-sizes.txt")? == (478, 5, 0) }
@@ -400,6 +405,8 @@ test "text that we cannot set as Chromium does is refused" {
             ("", "<span><span style=\"position: relative\"><div>b</div><div style=\"position: absolute; left: 0; top: 0\">x</div></span></span>a", "BV5001 position: absolute"), ("", "<span>a<div>c</div><span style=\"position: relative\"><div>b</div><div style=\"position: absolute; left: 0; top: 0\">x</div></span></span>", "BV5001 position: absolute"),
             ("", "a<span><span style=\"position: relative\"><div>b</div><div style=\"position: absolute; left: 0; top: 0\">x</div></span><div>c</div></span>", "BV5001 position: absolute"), ("", "<span><div>c</div><span style=\"position: relative\"><div>b</div><div style=\"position: absolute; left: 0; top: 0\">x</div></span></span>a", "BV5001 position: absolute"),
             ("", "a<div>c</div><span><span style=\"position: relative\"><div>b</div><div style=\"position: absolute; left: 0; top: 0\">x</div></span><div>c</div></span>", ""),
+            // An absolute box and text with the start or end of an element with a block between them.
+            ("", "<span>a<div>b</div>c</span><span style=\"position: absolute\">x</span>", "BV5001 position: absolute"), ("", "<span>a<div>b</div>c</span> <span><span style=\"position: absolute\">x</span><div>b</div></span>", "BV5001 position: absolute"), ("", "a<span><span style=\"position: absolute\">x</span><div>b</div></span>", "BV5001 position: absolute"), ("text-align: center", "<span style=\"position: absolute\">x</span><span>a<div>b</div></span>", "BV5001 position: absolute"), ("", "<div style=\"position: absolute\">x</div><span>a<div>b</div></span>", "BV5001 position: absolute"), ("", "<span>a<div>b</div>c</span><span style=\"position: absolute; left: 1px\">x</span>", "BV5001 position: absolute"), ("", "<span>a<div>b</div>c</span><span style=\"position: absolute; left: 1px; top: 1px\">x</span>", ""), ("", "<span style=\"position: absolute\">x</span><span>a<div>b</div></span>", ""), ("", "<span>a<div>b</div></span><span style=\"position: absolute\">x</span>", ""), ("", "<span>a<div>b</div>c</span><div style=\"position: absolute\">x</div>", ""),
             // Elements that isolate their text, unless they are alone.
             ("", "a<div style=\"display: inline\">b</div>", "BV5013 <div> with `display: inline`"), ("", "<h1 style=\"display: inline; margin: 0\">b</h1> a", "BV5013 <h1> with `display: inline`"), ("", "a<span dir=\"ltr\">b</span>", "BV5013 dir on an inline element"),
             ("", "<div style=\"display: inline\">b</div>", ""), ("", " <span> <div style=\"display: inline\">b</div></span>", ""), ("", "<div style=\"display: inline\">b</div> ", "BV5013 <div> with `display: inline`"), ("", "<div style=\"display: inline\">b<span>c</span></div>", ""), ("", "<div style=\"display: inline\">a<br />b</div>", "BV5013 <div> with `display: inline`"),

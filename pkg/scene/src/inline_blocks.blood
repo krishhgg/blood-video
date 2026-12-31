@@ -180,6 +180,58 @@ priv fn as_block(move s: Style, around: TextStyle, has_line: bool, source: Optio
 const IN_ELEMENT: str = "a block in an inline element"
 const BLOCK_FIX: str = "Set `display: block` on the inline element, or put the text into an element of its own."
 
+/// Reports absolute boxes whose place depends on text on the other side of the start or end of such an element. We put
+/// them at the start of a line of their own: `testdata/boxes-by-blocks.txt`. This goes once through the box at `place`,
+/// which has such elements in it, and through all of them. `around` is its text style.
+priv fn check_boxes_beside(t: Tree, place: u64, around: TextStyle, mut b: Builder) {
+    let ignored = Findings { list: [] }
+    // Whether there is something on the line so far, and the boxes at its start.
+    let has_line = false
+    let first: Vec<(u64, Style)> = []
+    // The box and the elements on the way down, each with the children that are left and its text style.
+    let open: Vec<(Vec<u64>, TextStyle)> = [(last_first(t, place), around.clone())]
+    while !open.is_empty() {
+        let last = open.len() - 1
+        let Some(child) = (try open[last].0.pop()).ok() else {
+            open.truncate(last)
+            continue
+        }
+        let n = t.node(child)
+        let is_line = if n.kind == .Text {
+            if !has_effect(n.text, open[last].1.spaces, false) { continue }
+            true
+        } else {
+            let s = style_of(n, open[last].1, true, mut ignored)
+            ignored.list.clear()
+            if s.display == .None { continue }
+            if s.position == .Absolute {
+                // After text, a block goes below the line, as here.
+                if !has_line { first.push((child, move s)) } else if s.display.is_in_line() { refuse_in_text(s, n.source, mut b.found) }
+                continue
+            }
+            if is_inline_element(n, s) && holds_block(mut b.holders, t, child) {
+                open.push((last_first(t, child), s.text.clone()))
+                continue
+            }
+            s.display.is_in_line()
+        }
+        if is_line {
+            for (box, s) in first {
+                // Text at the left starts where this box is. But a block goes below the line of the text.
+                if around.align != .Left || !s.display.is_in_line() { refuse_in_text(s, t.node(box).source, mut b.found) }
+            }
+        }
+        first.clear()
+        has_line = is_line
+    }
+}
+
+priv fn last_first(t: Tree, place: u64) -> Vec<u64> {
+    let out = t.children(place)
+    out.reverse()
+    out
+}
+
 /// Reports text beside such an element that would share a line with its first or its last text, or with an empty
 /// piece of it that makes the line higher.
 priv fn check_holders(t: Tree, children: Vec<(u64, Style)>, holders: Vec<u64>, around: TextStyle, spaces: KeptSpaces, mut b: Builder) {
