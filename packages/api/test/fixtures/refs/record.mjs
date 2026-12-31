@@ -19,11 +19,12 @@ try {
   const run = (...options) => execFileSync(chrome, ["--headless", "--no-sandbox", "--disable-gpu", `--user-data-dir=${join(folder, "profile")}`, ...options], { encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "ignore"] });
   const [, encoded] = /<pre id="out">(.*?)<\/pre>/s.exec(run("--virtual-time-budget=20000", "--dump-dom", `file://${page}`)) ?? [];
   if (encoded === undefined) throw new Error("The page has not finished");
-  const { browser, cases } = JSON.parse(Buffer.from(encoded, "base64").toString());
+  const { browser, cases, reads } = JSON.parse(Buffer.from(encoded, "base64").toString());
   const what = `react-dom ${react} in ${browser} on ${process.platform} ${process.arch}. No pixels were compared.`;
-  writeFileSync(join(here, "../../observed-refs.json"), `${JSON.stringify({ what, cases }, null, 1)}\n`);
+  writeFileSync(join(here, "../../observed-refs.json"), `${JSON.stringify({ what, cases, reads: reads.map((read) => JSON.stringify(read)) }, null, 1)}\n`);
   console.log(what);
   for (const { name, steps } of cases) for (const [at, step] of steps.entries()) if (step.differs) console.log(`${name}, step ${at + 1}: ${JSON.stringify(step)}`);
+  for (const read of reads) if (read.length > 3) console.log(JSON.stringify(read));
 } finally {
   rmSync(folder, { recursive: true, force: true });
 }
