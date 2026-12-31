@@ -235,15 +235,17 @@ These two are our own choice:
 
 | Cases | | Equal | Pixels that differ | Largest difference |
 | --- | --- | --- | --- | --- |
-| A line that draws itself, 6 shapes | 126 | 25 | 9,381 | 193 |
-| Dots | 24 | 9 | 216 | 6 |
-| Ends of the path, and offsets that are just an end | 18 | 6 | 323 | 6 |
-| Two subpaths, a single point | 18 | 9 | 214 | 6 |
-| Closed paths | 24 | 11 | 71 | 9 |
-| Closed paths in one dash | 24 | 8 | 2,010 | 35 |
-| Corners inside of a dash | 6 | 0 | 1,114 | 29 |
+| A line that draws itself, 6 shapes | 126 | 28 | 8,413 | 193 |
+| Dots | 24 | 9 | 203 | 6 |
+| Ends of the path, and offsets that are just an end | 18 | 6 | 319 | 6 |
+| Two subpaths, a single point | 18 | 9 | 209 | 6 |
+| Closed paths | 24 | 12 | 62 | 9 |
+| Closed paths in one dash | 24 | 9 | 1,881 | 35 |
+| Corners inside of a dash | 6 | 0 | 850 | 29 |
 
-The lowest SSIM is 0.9757, and flat areas are equal within 2 steps. The largest differences are at the end of a dash on a curve.
+The lowest SSIM is 0.9751, and flat areas are equal within 2 steps. The largest differences are at the end of a dash on a curve.
+
+The rule for the [ends of thin lines](#thin-lines) came after this recording, and holds for dashes too. It changes 59 of the 240 cells, all with lines of 1 px: 53 have a higher SSIM with it and 6 a lower one. Two of the 6 lose 0.001, the line of 1 px that draws itself along a curve, at 0.999 of its length (from 0.9763 to 0.9751) and at all of it (from 0.9762 to 0.9751). There the dash ends at another place than in Chromium, with and without the rule. The other 4 lose less than 0.00003.
 
 **Where these rules come from.** The places are from the specification, and the four differences to it were read from recordings. The exact length and the last 0.05 px are our own choice.
 
@@ -256,7 +258,7 @@ The lowest SSIM is 0.9757, and flat areas are equal within 2 steps. The largest 
 - **Where the specification and Chromium differ, we follow Chromium,** because that is what people compare with. For a gradient without a length and with reflect or repeat, SVG 2 says: "If ‘x1’ = ‘x2’ and ‘y1’ = ‘y2’, then the area to be painted will be painted as a single color using the color and opacity of the last gradient stop." Chromium shows the mean colour. The writer resolves this, so nothing of it is in the list. For a focus on the circle and repeat, SVG 2 says that the area beyond the circle has the average colour. In Chromium it stays clear, and here too.
 - **Refused:** a focus almost on the circle. There the colours change very fast with the last digits. The limit of 1/20 is our own choice, and nothing was measured for it. Exactly on the circle, up to the rounding of an `f32`, is drawn.
 
-The limits were set before 1,200 random cells were compared (`SEED=9203 MORE=1200`, Linux x86-64). Half of them are radial. They are fills, lines, thin lines, dashed lines, and `<ellipse>` and `<rect rx>` drawn as paths of conics, a third of them each upright, turned and stretched. "Inside" is at least one pixel from the edge of the shape and from a hard change of colour. A focus between 0.95 and 1.05 radii from the centre is not among them.
+The limits were set before 1,200 random cells were compared (`SEED=9203 MORE=1200`, Linux x86-64). Half of them are radial. They are fills, lines, thin lines, dashed lines, and `<ellipse>` and `<rect rx>` drawn as paths of conics, a third of them each upright, turned and stretched. "Inside" is at least one pixel from the edge of the shape and from a hard change of colour. A focus between 0.95 and 1.05 radii from the centre is not among them. These numbers were measured without the rule for the [ends of thin lines](#thin-lines), which changes the thin lines and thin dashes among them a little.
 
 | | Limit | Upright | Turned or stretched |
 | --- | --- | --- | --- |
@@ -465,7 +467,7 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 - **Thin curves.** Of 3,600 random thin curves on Linux x86-64 (`MORE=1600` with the seeds 5011 to 5013), 27 have an SSIM below 0.95: 14 of 1,200 quadratic ones, the lowest with 0.8960, and 13 of 1,200 arcs, the lowest with 0.8888. No cubic one is below. The differences reach 126 steps in single pixels, where our curve goes through the next pixel. Almost all of these curves lie near a bend where the number of our straight pieces changes, and Chromium's changes elsewhere. Nothing tells of them: a warning for all curves near such a bend was tried, and 550 of the 578 curves that it told of were fine.
 - **Thin lines that are stretched a little.** Of 2,400 random lines and curves that are turned and stretched up to the limit of 8/255 px (`STRETCH=8 MORE=1200` with the seeds 5008 and 5009), 13 are below 0.95, the lowest with 0.9149. Of 2,400 with up to 2/255 px (`STRETCH=2`, seeds 5016 and 5017) 10 are, the lowest with 0.8754. No straight one is below. Nothing tells of these either, because nearly all are fine.
 - **Thin lines in a turn** are weaker here than in Chromium. In the 600 straight ones of these lines with up to 8/255 px, single pixels are up to 60 steps off, and the lowest SSIM is 0.9598. In the 600 with up to 2/255 px it is 59 steps and 0.9665. So Chromium does not take the real width of the line. We do not know what it takes. With more stretch the difference grows, so we refuse such lines: at 1.4 to 0.5 the SSIM was 0.9455.
-- **Dashes on curves.** Chromium takes a curve for a little shorter than it is, so its dashes lie further along the path, and the more so the longer it is. Our dashes have their exact length. Of 1,200 random dashed curves and circles on Linux x86-64 (`MORE=1200 node pkg/draw/testdata/capture_dashes.mjs` with the seeds 6001 and 6002), 20 have an SSIM below 0.95: 17 of 400 circles, the lowest with 0.8485, 2 of 400 quadratic curves, the lowest with 0.9221, and one of 400 cubic ones with 0.9491. None of the 1,200 with straight sides is below, the lowest with 0.9712.
+- **Dashes on curves.** Chromium takes a curve for a little shorter than it is, so its dashes lie further along the path, and the more so the longer it is. Our dashes have their exact length. Of 1,200 random dashed curves and circles on Linux x86-64 (`MORE=1200 node pkg/draw/testdata/capture_dashes.mjs` with the seeds 6001 and 6002), 20 have an SSIM below 0.95: 17 of 400 circles, the lowest with 0.8485, 2 of 400 quadratic curves, the lowest with 0.9221, and one of 400 cubic ones with 0.9491. None of the 1,200 with straight sides is below, the lowest with 0.9712. These numbers and those of the next two points were measured without the rule for the [ends of thin lines](#thin-lines), which changes lines of at most 1 px a little.
 - **Sharp corners.** Of 1,200 random closed paths in one dash (`MORE=1200 WHOLE=1` with the seed 6003) one is below 0.95, with 0.8677: a line of 2.13 px around a triangle with a very sharp corner. Chromium leaves a gap inside of the corner, also without dashes. It is the difference of the small stars above.
 - **Thin lines whose dash begins just at a corner.** With round or square caps the pixel at the corner is up to 64 steps darker in Chromium.
 - **Lines that are almost exactly 1 px wide.** The last digit decides whether a line is thin. For 38 transforms with 9 neighbouring widths each, 14 of 342 are on the other side than in Chromium on Linux arm64, all of them within two `f32` of the limit.
