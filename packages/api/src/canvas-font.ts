@@ -12,23 +12,29 @@ export interface CanvasFont {
 /** #concept-canvas-font: 10px sans-serif. */
 export const FIRST_FONT: CanvasFont = { family: "sans-serif", size: 10, weight: 400, isItalic: false };
 
-const START = /^((?:(?:normal|italic|bold|\d{1,4})\s+)*)((?:\d+(?:\.\d+)?|\.\d+))px\s+(\S.*)$/is;
+/** The white space of CSS: https://drafts.csswg.org/css-syntax-3/#whitespace. `\s` and trim() also take a no-break space, which is a letter of a name. */
+const SPACE = String.raw`[\t\n\f\r ]`;
+const AROUND = new RegExp(`^${SPACE}+|${SPACE}+$`, "g");
+const trimmed = (text: string): string => text.replace(AROUND, "");
+const wordsIn = (text: string): string[] => text.split(new RegExp(`${SPACE}+`)).filter((one) => one !== "");
+
+const START = new RegExp(String.raw`^((?:(?:normal|italic|bold|\d{1,4})${SPACE}+)*)((?:\d+(?:\.\d+)?|\.\d+))px${SPACE}+([^\t\n\f\r ].*)$`, "is");
 /** A name in quotes, or words. https://drafts.csswg.org/css-fonts-4/#family-name-syntax. Signs with a backslash are left to the error. */
-const NAME = String.raw`(?:"[^"\\\n]*"|'[^'\\\n]*'|-?[a-z_\u0080-\uffff][-\w\u0080-\uffff]*(?:\s+-?[a-z_\u0080-\uffff][-\w\u0080-\uffff]*)*)`;
-const NAMES = new RegExp(String.raw`^${NAME}(?:\s*,\s*${NAME})*$`, "i");
+const NAME = String.raw`(?:"[^"\\\n]*"|'[^'\\\n]*'|-?[a-z_\u0080-\uffff][-\w\u0080-\uffff]*(?:${SPACE}+-?[a-z_\u0080-\uffff][-\w\u0080-\uffff]*)*)`;
+const NAMES = new RegExp(String.raw`^${NAME}(?:${SPACE}*,${SPACE}*${NAME})*$`, "i");
 /** They stand for a whole value and are no name: https://drafts.csswg.org/css-values-4/#common-keywords, and `default`. */
 const NO_NAMES = /^(?:inherit|initial|unset|revert|revert-layer|default)$/i;
 
 /** In lower case and without quotes. `text` is a list that readFont() takes. */
-export const namesIn = (text: string): string[] => [...text.matchAll(/"([^"]*)"|'([^']*)'|[^\s,][^,]*/g)].map(([all, double, single]) => (double ?? single ?? all.trim().replace(/\s+/g, " ")).toLowerCase());
+export const namesIn = (text: string): string[] => [...text.matchAll(/"([^"]*)"|'([^']*)'|[^\t\n\f\r ,][^,]*/g)].map(([all, double, single]) => (double ?? single ?? wordsIn(all).join(" ")).toLowerCase());
 
 /** `italic` or `normal`, a weight, a size in px and names, or null for anything else. */
 export function readFont(text: string): CanvasFont | null {
-  const [, words, size, names] = START.exec(text.trim()) ?? [];
+  const [, words, size, names] = START.exec(trimmed(text)) ?? [];
   if (words === undefined || size === undefined || names === undefined || !NAMES.test(names)) return null;
-  if (names.split(",").some((name) => NO_NAMES.test(name.trim()))) return null;
+  if (names.split(",").some((name) => NO_NAMES.test(trimmed(name)))) return null;
   let [weight, isItalic, normal] = [0, false, 0];
-  for (const word of words.toLowerCase().split(/\s+/).filter((one) => one !== "")) {
+  for (const word of wordsIn(words.toLowerCase())) {
     if (word === "normal") normal++;
     else if (word === "italic") {
       if (isItalic) return null;

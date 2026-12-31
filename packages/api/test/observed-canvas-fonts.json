@@ -40,7 +40,9 @@
   "12px system-ui": "12px system-ui",
   "12px\nArial": "12px Arial",
   "012px a": "12px a",
-  "350.0px a": "350px a"
+  "350.0px a": "350px a",
+  "48px Inter, serif": "48px Inter,  serif",
+  "12px Open Sans": "12px Open Sans"
  },
  "refused": {
   "": null,
@@ -94,6 +96,9 @@
   "menu": "16px Arial",
   "caption": "16px Arial",
   "12px a; color: red": null,
-  "12px/normal a": "12px a"
+  "12px/normal a": "12px a",
+  "12px a": null,
+  " 12px a": null,
+  "bold 12px a": null
  }
 }
