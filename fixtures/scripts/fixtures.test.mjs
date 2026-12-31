@@ -27,6 +27,12 @@ test("the title card carries the same font and licence files", () => {
   for (const [file, hash] of copied) assert.equal(sha256(read("title-card/public/fonts", file)), hash, file);
 });
 
+test("the harbour notes carry the same Poppins files, licence and lantern", () => {
+  const copied = { "fonts/Poppins-Regular.ttf": "fonts/poppins/Poppins-Regular.ttf", "fonts/Poppins-Bold.ttf": "fonts/poppins/Poppins-Bold.ttf", "fonts/OFL-Poppins.txt": "fonts/poppins/OFL.txt", "lantern.png": "layout/lantern.png" };
+  assert.deepEqual(readdirSync(join(root, "harbour-notes/public/fonts")).length, 3);
+  for (const [file, source] of Object.entries(copied)) assert.equal(sha256(read("harbour-notes/public", file)), sha256(read(source)), file);
+});
+
 test("title card copy avoids the PT Serif ligature pairs", () => {
   const props = read("title-card/src/Root.tsx").toString().match(/defaultProps: TitleCardProps = \{([\s\S]*?)\n\};/);
   assert.ok(props, "default props not found");

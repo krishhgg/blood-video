@@ -47,6 +47,7 @@ pub fn Font.outline_at(f: Font, glyph: u32, weight: Weight) -> Outline fails { M
 @derive(Copy)
 priv struct Left {
     parts: u64
+    /// Steps: 8 for each part, 1 for each point and once more for each part that it is in, and those of `moves_of`.
     moves: u64
 }
 
@@ -66,6 +67,8 @@ priv fn add_glyph(f: Font, glyph: u64, weight: Weight, depth: u64, mut left: Lef
     let outlines = Glyphs { glyf: f.glyf, loca: f.loca, long_loca: f.long_loca, count: f.glyphs }
     let (start, end) = range_of(outlines, d, glyph)?
     spend(mut left.parts, 1, f.glyf, start)?
+    // A part without points takes time too.
+    spend(mut left.moves, 8, f.glyf, start)?
     let own = Frame { origin: 0, wider: 0 }
     if start == end { return moved_frame(own, f.hvar.is_some(), moves_of(f, glyph, weight, [], [], mut left.moves)?) }
     let t = Table { tag: GLYF, at: f.glyf.at + start, len: end - start }
@@ -76,7 +79,7 @@ priv fn add_glyph(f: Font, glyph: u64, weight: Weight, depth: u64, mut left: Lef
     if contours > 0 {
         let first = out.points.len()
         let contour = out.ends.len()
-        add_simple(d, t, contours.to_u64(), mut out)?
+        add_simple(d, t, contours.to_u64(), mut left.moves, mut out)?
         let ends = [e - first for e in out.ends.view_of()[contour..]]
         let moves = moves_of(f, glyph, weight, out.points.view_of()[first..], ends, mut left.moves)?
         if moves.is_empty() { return own }
@@ -91,7 +94,7 @@ priv fn add_glyph(f: Font, glyph: u64, weight: Weight, depth: u64, mut left: Lef
     add_composite(f, t, glyph, weight, depth, own, mut left, mut out)?
 }
 
-priv fn add_simple(d: [u8], t: Table, contours: u64, mut out: Outline) fails { Malformed } {
+priv fn add_simple(d: [u8], t: Table, contours: u64, mut work: u64, mut out: Outline) fails { Malformed } {
     let first = out.points.len()
     let count = 0u64
     for i in 0..contours {
@@ -102,6 +105,8 @@ priv fn add_simple(d: [u8], t: Table, contours: u64, mut out: Outline) fails { M
         out.ends.push(first + end)
     }
     if first + count > MAX_POINTS { fail malformed(t, 10, .TooComplex) }
+    // Two bytes can stand for 256 points.
+    spend(mut work, count, t, 10)?
     let at = 10 + contours * 2
     at += 2 + u16_at(d, t, at)?
 
@@ -158,7 +163,7 @@ priv fn add_composite(f: Font, t: Table, glyph: u64, weight: Weight, depth: u64,
     let d = f.data.view_of()
     let base = out.points.len()
     let at = 10u64
-    let moves = if weight.place == 0 { [] } else { moves_of(f, glyph, weight, Vec.filled(count_parts(d, t)?, Point { x: 0, y: 0, on_curve: true }), [], mut left.moves)? }
+    let moves = if weight.place == 0 { [] } else { moves_of(f, glyph, weight, Vec.filled(count_parts(d, t, left.parts)?, Point { x: 0, y: 0, on_curve: true }), [], mut left.moves)? }
     let frame = moved_frame(start, true, moves)
     let number = 0u64
     let more = true
@@ -195,6 +200,8 @@ priv fn add_composite(f: Font, t: Table, glyph: u64, weight: Weight, depth: u64,
 
         let first = out.points.len()
         let part_frame = add_glyph(f, child, weight, depth + 1, mut left, mut out)?
+        // Each level goes over the points of its parts again.
+        spend(mut left.moves, out.points.len() - first, t, 0)?
         if flags & 0x200 != 0 { frame = part_frame }
         if a != 16384 || b != 0 || c != 0 || e != 16384 {
             for i in first..out.points.len() {
@@ -240,11 +247,13 @@ priv fn add_composite(f: Font, t: Table, glyph: u64, weight: Weight, depth: u64,
     frame
 }
 
-priv fn count_parts(d: [u8], t: Table) -> u64 fails { Malformed } {
+/// Stops after `most` parts. The list can be as long as the file.
+priv fn count_parts(d: [u8], t: Table, most: u64) -> u64 fails { Malformed } {
     let at = 10u64
     let count = 0u64
     let more = true
     while more {
+        if count == most { fail malformed(t, at, .TooComplex) }
         let flags = u16_at(d, t, at)?
         at += part_bytes(flags)
         more = flags & 0x20 != 0

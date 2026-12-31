@@ -1,5 +1,16 @@
 Package {
     name: "bvideo.render"
-    deps: [Dep { name: "bvideo.contract" }]
-    caps: []
+    entry: "bvideo.render.main"
+    deps: [
+        Dep { name: "bvideo.contract" }
+        Dep { name: "bvideo.draw" }
+        Dep { name: "bvideo.js", allow_ffi: true }
+        Dep { name: "bvideo.picture" }
+        Dep { name: "bvideo.scene" }
+        Dep { name: "bvideo.woff" }
+        Dep { name: "font" }
+        Dep { name: "image", source: .Blood }
+        Dep { name: "timeline", source: .Blood }
+    ]
+    caps: [.Env, .Fs, .Process, .Stdio, .Scheduler]
 }

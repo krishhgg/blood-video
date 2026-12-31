@@ -1,0 +1,150 @@
+/// Names that code uses and nobody defined.
+namespace bvideo.js
+
+/// The list of a frame comes out as its diagnostics.
+const ASKING: str = r#"
+    const quiet = (ask) => { try { ask() } catch {} };
+    quiet(() => atLoad);
+    let cached;
+    const once = () => { if (cached === undefined) { cached = false; quiet(() => onlyOnce) } };
+    bloodVideo.connect({
+        compositions: () => [], waitingFor: () => [],
+        async evaluate({ frame, props }) {
+            const before = frame === 100 ? bloodVideo.takeUndefinedNames() : [];
+            quiet(() => localStorage.getItem("a"));
+            quiet(() => localStorage.setItem("a", 1));
+            quiet(() => { "use strict"; written = 1 });
+            quiet(() => { new Function("return inFunction")() });
+            quiet(() => (0, eval)("'use strict'; inEval"));
+            if (frame % 3 === 0) quiet(() => ["everyThird"].map(() => everyThird));
+            (async () => { await null; inPromise })().catch(() => {});
+            if (props.once) once();
+            // None of these throws that a name is not defined.
+            typeof asked; "asked" in globalThis; globalThis.asked;
+            quiet(() => { early; let early });
+            quiet(() => null.asked);
+            await new Promise((done) => setTimeout(done, 5));
+            const diagnostics = props.keep ? [] : bloodVideo.takeUndefinedNames();
+            // After the list was taken. It must not get into the next frame.
+            quiet(() => tooLate);
+            return { made: true, ops: new Uint8Array(1), diagnostics: [...before, ...diagnostics], fonts: [], stack: null };
+        },
+    })"#
+
+const EACH: str = r#""localStorage","written","inFunction","inEval""#
+
+priv fn names_of(frame: u32) -> str {
+    if frame % 3 == 0 { "[$EACH,\"everyThird\",\"inPromise\"]" } else { "[$EACH,\"inPromise\"]" }
+}
+
+test "names that are not defined are listed, also if the error is caught" {
+    provide { Engine } {
+        let rt = open_with(ASKING)?
+        defer Runtime.close(move rt)
+        // The first list has what was asked for while the project loaded.
+        assert rt.evaluate("Title", "{}", 1, 0.0)?.diagnostics == "[\"atLoad\",$EACH,\"inPromise\"]"
+        assert rt.evaluate("Title", "{}", 2, 0.0)?.diagnostics == names_of(2)
+        assert rt.evaluate("Title", "{}", 3, 0.0)?.diagnostics == names_of(3)
+        // Nobody takes the list of this frame.
+        assert rt.evaluate("Title", r#"{"keep":true}"#, 3, 0.0)?.diagnostics == "[]"
+        assert rt.evaluate("Title", "{}", 4, 0.0)?.diagnostics == names_of(4)
+    }
+}
+
+test "the names of a frame do not depend on the runtimes or on the order, and each first list has those from loading" {
+    provide { Engine, std.tasks.PoolTasks } {
+        for workers in [1u64, 4, 8] {
+            let lanes = std.tasks.for_n_bounded(workers, workers) { lane =>
+                try {
+                    let rt = open_with(ASKING)?
+                    defer Runtime.close(move rt)
+                    let all: Vec<(u32, str)> = []
+                    // 7 and 24 have no common divisor, so each worker has frames from everywhere, out of order.
+                    for at in 0u64..24 {
+                        if at % workers != lane { continue }
+                        let frame = (at * 7 % 24).to_u32()
+                        all.push((frame, rt.evaluate("Title", "{}", frame, 0.0)?.diagnostics))
+                    }
+                    (all, "")
+                } catch { e => (Vec.new<(u32, str)>(), "$e") }
+            }
+            let seen = 0u64
+            for (all, error) in lanes {
+                assert error == ""
+                let is_first = true
+                for (frame, names) in all {
+                    let usual = names_of(frame)
+                    assert names == if is_first { "[\"atLoad\",${usual[1..usual.len()]}" } else { usual }
+                    is_first = false
+                    seen += 1
+                }
+            }
+            assert seen == 24
+        }
+    }
+}
+
+test "a name that a project asks for only once is listed by every runtime" {
+    provide { Engine } {
+        for first in [5u32, 2] {
+            let rt = open_with(ASKING)?
+            defer Runtime.close(move rt)
+            rt.evaluate("Title", "{}", 100, 0.0)?
+            assert rt.evaluate("Title", r#"{"once":true}"#, first, 0.0)?.diagnostics == "[$EACH,\"onlyOnce\",\"inPromise\"]"
+            assert rt.evaluate("Title", r#"{"once":true}"#, 7, 0.0)?.diagnostics == names_of(7)
+        }
+    }
+}
+
+test "the list has at most 256 names, and changed prototypes do not reach it" {
+    provide { Engine } {
+        let rt = open_with(r#"
+            const setter = { set() { throw 1 }, configurable: true };
+            Object.defineProperty(Array.prototype, "0", setter);
+            for (let i = 0; i < 300; i++) try { (0, eval)("name" + i) } catch {}
+            const names = bloodVideo.takeUndefinedNames();
+            delete Array.prototype[0];
+            const again = bloodVideo.takeUndefinedNames();
+            bloodVideo.onFrame(() => new Uint8Array([names.length === 256, names.every((name, i) => name === "name" + i), names.more === true, again.length === 0, again.more === false]))"#)?
+        defer Runtime.close(move rt)
+        assert rt.render(0, 0.0)? == [1u8, 1, 1, 1, 1]
+    }
+}
+
+/// Frame 0 asks for as many names as the list holds, and the frame that a runtime makes first asks for one more.
+const FULL: str = r#"
+    const quiet = (ask) => { try { ask() } catch {} };
+    let cached;
+    bloodVideo.connect({
+        compositions: () => [], waitingFor: () => [],
+        evaluate({ frame, props }) {
+            if (frame === 0) for (let i = 0; i < 256; i++) quiet(() => (0, eval)("name" + i));
+            if (cached === undefined) { cached = false; quiet(() => onlyOnce) }
+            const names = props.keep ? [] : bloodVideo.takeUndefinedNames();
+            const diagnostics = [names.filter((name) => name.startsWith("name")).length, names.includes("onlyOnce"), names.more ?? "not said"];
+            return { made: true, ops: new Uint8Array(1), diagnostics, fonts: [], stack: null };
+        },
+    })"#
+
+test "in every order of the frames, a name is listed or the list says that there were more" {
+    provide { Engine } {
+        for (order, expected) in [([0u32, 1], ["[256,false,true]", "[0,false,false]"]), ([1, 0], ["[0,true,false]", "[256,false,false]"])] {
+            let rt = open_with(FULL)?
+            defer Runtime.close(move rt)
+            for i in 0u64..2 { assert rt.evaluate("Title", "{}", order[i], 0.0)?.diagnostics == expected[i] }
+        }
+    }
+}
+
+test "that there were more stays until the list is taken" {
+    provide { Engine } {
+        let rt = open_with(FULL)?
+        defer Runtime.close(move rt)
+        assert rt.evaluate("Title", "{}", 1, 0.0)?.diagnostics == "[0,true,false]"
+        let other = open_with(FULL)?
+        defer Runtime.close(move other)
+        assert other.evaluate("Title", r#"{"keep":true}"#, 0, 0.0)?.diagnostics == "[0,false,\"not said\"]"
+        assert other.evaluate("Title", "{}", 1, 0.0)?.diagnostics.ends_with(",true]")
+        assert other.evaluate("Title", "{}", 1, 0.0)?.diagnostics == "[0,false,false]"
+    }
+}

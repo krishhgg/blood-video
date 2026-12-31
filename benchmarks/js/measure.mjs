@@ -13,7 +13,7 @@ const BUNDLE = "bundles/scene500.js";
 const CONFIGS = [["split", 1], ["split", 4], ["split", 8], ["split", 16], ["jump", 150], ["jump", 1]];
 const ENGINES = {
   "quickjs-ng source": (mode, count) => ["out/bench", [mode, BUNDLE, count]],
-  "quickjs-ng bytecode": (mode, count) => ["out/bench", [mode, BUNDLE, count, "out/scene500.bvjs"]],
+  "quickjs-ng bytecode": (mode, count) => ["out/bench", [mode, BUNDLE, count, "compiled"]],
   "v8 source": (mode, count) => ["node", ["run-v8.mjs", mode, BUNDLE, count]],
   "v8 code cache": (mode, count) => ["node", ["run-v8.mjs", mode, BUNDLE, count, "out/scene500.v8cache"]],
 };
@@ -77,7 +77,6 @@ function runOnce(command, args) {
 }
 
 async function run(output, repeats, anyLoad) {
-  runCommand("out/bench", ["compile", BUNDLE, "out/scene500.bvjs"]);
   runCommand("node", ["run-v8.mjs", "cache", BUNDLE, "out/scene500.v8cache"]);
   writeFileSync(output, "");
   for (let index = 1; index <= repeats; index++) {
@@ -110,12 +109,11 @@ async function runLengths(output, repeats) {
   writeFileSync(output, "");
   const rows = new Map();
   for (const [nodes, bundle] of [[100, "out/scene100.js"], [500, BUNDLE], [2000, "out/scene2000.js"]]) {
-    runCommand("out/bench", ["compile", bundle, `out/length${nodes}.bvjs`]);
     runCommand("node", ["run-v8.mjs", "cache", bundle, `out/length${nodes}.v8cache`]);
     for (let index = 1; index <= repeats; index++) {
       for (const frames of [150, 1200]) {
         for (const [engine, command] of [
-          ["quickjs-ng", ["out/bench", ["split", bundle, 8, `out/length${nodes}.bvjs`, frames]]],
+          ["quickjs-ng", ["out/bench", ["split", bundle, 8, "compiled", frames]]],
           ["v8", ["node", ["run-v8.mjs", "split", bundle, 8, `out/length${nodes}.v8cache`, frames]]],
         ]) {
           const since = mark();

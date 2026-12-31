@@ -6,7 +6,7 @@ The source assumes nothing but the JavaScript language: no DOM, no Node and no t
 
 ## Animation functions
 
-`interpolate`, `spring`, `measureSpring`, `Easing` and `staticFile` match the recorded values that Remotion returned within 1e-6, and exactly where it returned a whole number. The tables below name every exception.
+`interpolate`, `interpolateColors`, `spring`, `measureSpring`, `Easing` and `staticFile` match the recorded values that Remotion returned within 1e-6, and exactly where it returned a whole number. The tables below name every exception.
 
 We differ on purpose here:
 
@@ -17,6 +17,25 @@ We differ on purpose here:
 | `Easing.bezier()` with a vertical tangent, within about 1e-6 of that end | Up to 7.6e-5 away from the exact curve | The exact curve |
 | An unknown `extrapolateLeft` or `extrapolateRight` | Treats it as `extend` | Throws |
 | `spring({ delay: NaN })` | Returns the start value | Throws |
+| `interpolateColors()` called with NaN | Returns a colour | Throws |
+| `hwb()` in `interpolateColors()` with numbers that have no `%` | Draws a grey | Throws |
+
+`interpolateColors()` takes hex colours, the 148 names of CSS, `rgb()`, `rgba()`, `hsl()` and `hsla()` with commas, and `hwb()`, `lab()`, `lch()`, `oklab()` and `oklch()` with spaces. It mixes in sRGB and returns `rgba()`. **`lab()` and `lch()` give the colours that Remotion gives, and a browser shows others for the same text**, because Remotion's numbers do not have the step from D50 to D65 that CSS has.
+
+### Random numbers
+
+**`random()` with a seed does not give the numbers that Remotion gives, so the picture may differ.** The four values on [their page](https://www.remotion.dev/docs/random) are not ours either. A film that uses it gets one warning (BV3017), which names who called it first and with which seed. The same seed gives the same number in every frame, every render and every engine: the first 53 bits of the SHA-256 ([FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final)) of `s:` or `n:` and the seed, for a text or a number, divided by 2^53. `random(null)` is like `Math.random()`, see [below](#repeatable-frames).
+
+A new seed takes about 30 µs in the Blood engine, and one of the last 10,000 less than 1 µs. So 500 calls cost about 17 ms in a frame if the seeds are new in every frame, for example with the number of the frame in them, and 100 calls about 3 ms. With the same seeds in every frame, 500 calls cost about 0.3 ms.
+
+### Slides
+
+**`slide()` puts the scene that leaves in a slightly different place, and it does not center its content. Both give a warning (BV3003).** We made it from one sentence of [the documentation](https://www.remotion.dev/docs/transitions/presentations/slide), "the entering slide pushes out the exiting slide": both scenes move by their own size. So two scenes of the same size always touch, unless something else transforms them. We compared it with 540 recorded pages afterwards and did not change it.
+
+- The scene that enters is at the same place. The scene that leaves is 0.01% of its size further on, on the side it moves to, than in Remotion. In the recorded picture of 64 x 48 that is 0.0064 pixels across and 0.0048 pixels down. Calculated from it, and not recorded: 0.19 pixels at a width of 1,920, and 0.11 at a height of 1,080. **There an edge between black and white can be some 50 of 255 off, in every frame of the slide.** So every `slide()` gives this warning while the scene that leaves is shown, also before the slide begins, and it says how many pixels that is, for a scene as large as the composition or for the `width` or `height` that `exitStyle` gives as a number. The warning also comes for an empty scene if `exitStyle` may show something itself, such as a background. It does not come if `exitStyle` has a `transform`, which takes the place of ours.
+- In Remotion the element around a sliding scene has `justify-content: center` and `align-items: center`, and ours does not. This is so in every frame of the scene. Content that is neither absolute nor as large as the scene is in the middle there, and at the top left here. Such content gets a warning, and in the scene that leaves it is part of the one above. Put it into an `AbsoluteFill`, or give `slide()` an `enterStyle` and an `exitStyle` with `{ justifyContent: "center", alignItems: "center" }`, and both are the same. The check does not see what a stylesheet does.
+
+A `<TransitionSeries.Transition>` without a `presentation` is a `slide()` too.
 
 ### Limits
 
@@ -25,6 +44,7 @@ Everything here is refused with a diagnostic.
 - **The length of a spring that swings past its end, and that includes the default spring** (damping 10, mass 1, stiffness 100). This concerns `measureSpring()`, `Easing.spring()`, and `spring()` with `durationInFrames` or `reverse`. They work only with a damping of at least `2 * sqrt(mass * stiffness)`, which is 20 for the default mass and stiffness. `Easing.spring()` without a configuration is refused too. The diagnostic names the smallest damping that works.
 - **Such a length above 120 fps, or of more than 5 seconds.**
 - **`spring()` and `measureSpring()` below 23 fps.** How a spring moves there has not been worked out yet. 23.976 is the lowest frame rate that real projects use, and `frame / fps` is the time there and at 23.
+- **`springTiming()` without a `damping`**, because it needs the length of its spring, and the default spring swings. `springTiming({ config: { damping: 200 } })` works. The other limits of `spring()` apply too.
 - `interpolate()` to text, tuples or booleans, `outputType`, and `Easing.spring({ allowTail: true })`.
 
 `spring()` without `durationInFrames` and `reverse` works for every spring from 23 fps on.
@@ -59,11 +79,11 @@ npm ci
 node observe.mjs development ../../observed-development.json
 ```
 
-It downloads a browser into its own `node_modules`. For a call that failed it records only that, not the message. The other sets are `heldout`, `confirm`, `confirm2`, `confirm3`, `springs`, `springs60`, `springs50`, `limits`, `steady`, `edges`, `edges2`, `far1000`, `far10000`, `far100000`, `margin0`, `margin1000` and `margin100000`.
+It downloads a browser into its own `node_modules`. For a call that failed it records only that, not the message. The other sets are `heldout`, `confirm`, `confirm2`, `confirm3`, `springs`, `springs60`, `springs50`, `limits`, `steady`, `edges`, `edges2`, `far1000`, `far10000`, `far100000`, `margin0`, `margin1000`, `margin100000`, `still`, `freeze`, `series`, `loop`, `track`, `colors`, `mixed`, `mixed2`, `colors2`, `looks`, `order`, `scenes`, `whole`, `overlays`, `timings`, `slides`, `halves`, `drawn` and `drawn2`.
 
 Each constant and formula in the source says where it comes from: a page of the documentation, a recorded value, general maths, or, for `elastic`, `back` and `bounce`, memory of React Native's public Easing (MIT).
 
-The `development` cases were chosen by hand while the code was written. The others are drawn from a fixed seed. Each was recorded only after the code had been finished, and the first result is the one that counts:
+The `development` cases were chosen by hand while the code was written, and `still`, `freeze`, `series`, `loop`, `track`, `colors`, `looks`, `order`, `scenes`, `whole`, `overlays` and `timings` before it was. `slides` was chosen by hand after it, and `halves` to test one rule about overlays that `drawn` had shown. The others are drawn from a fixed seed. Each was recorded only after the code had been finished, and the first result is the one that counts:
 
 | Set | Values that differ at first | Pages that differ at first | Cause |
 | --- | --- | --- | --- |
@@ -74,14 +94,23 @@ The `development` cases were chosen by hand while the code was written. The othe
 | `edges` | – | 12 of 12,000 | The same. In this set every `Sequence` has fractional times that begin and end exactly on a frame. |
 | `edges2` | – | 0 of 12,000 | |
 | `far1000`, `far10000`, `far100000` | – | 0 of 27,000 | Like `edges`, for the 60 frames from frame 1,000, 10,000 and 100,000 |
+| `mixed` | – | Not counted, of 18,000 | `Sequence`, `Series`, `Loop`, `Freeze` and `Track` inside each other. `Freeze` counted from the composition and not from the nearest parent. Rounding kept a frame in the round of a loop before. Last digits, see below. |
+| `mixed2` | – | 9 of 12,000 | The same with more fractions. Only the last digit: `Series` added up the starts of its scenes in another order. |
+| `colors2` | 0 of 3,200 | – | `interpolateColors` |
+| `drawn` | – | 137 of 9,000 | `TransitionSeries` inside each other, without `slide()`. A mistake in a series was an error before the series was visible. The limits of an overlay of odd length were rounded. |
+| `drawn2` | – | 0 of 9,000 | The same with another seed |
 
-A page is one tree of `Sequence` elements at one frame. All causes are fixed.
+A page is one tree of `Sequence` elements at one frame. All causes are fixed, but for the last digit of a frame number in one tree of `mixed` (6 pages) and one of `mixed2` (1 page). There a `Loop` whose length is a fraction gives 7e-15 or -2e-15 where Remotion gives 0, so `useCurrentFrame() === 0` is false. The test names these pages. **A component in a loop that hands out a frame closer than 1e-9 to a whole one, but not whole, gives a warning (BV3003).** All 7 pages have it, and so do 236 others in which the frame is the same as in Remotion. Outside of loops such frames exist too. There they are the same on all recorded pages, so nothing is said.
 
 The last cause was rounding: `-5.13 + 10.13` is 5.000000000000001 in JavaScript, but Remotion ends that `Sequence` at frame 5. We count a begin or an end as being on a frame when only rounding keeps it off, with a margin of up to and including `4 * Number.EPSILON` of the largest number involved. The `margin0`, `margin1000` and `margin100000` sets were written by hand to find that border: they move a begin or an end by one step at a time, near frames 10, 15, 17, 1,010 and 100,010, and inside a `Sequence` that began long before. All 19 borders in them agree with it. They were recorded before the margin was set, so they are not a held-out test. The sets in the table do not reach the border.
 
 The first run of these sets used a formula for springs at low frame rates whose source could not be shown. It has been removed, so for springs these results say nothing about the code that is here now. The five sets under "Known gaps" were recorded later.
 
-All recorded values stay in the files, also those that we refuse. Of 110,261 values, the test compares 76,563 and counts the others by reason: 30,678 need the length of a spring that swings, 1,935 a length of more than 5 seconds, 260 a length above 120 fps, 803 are below 23 fps, and 22 differ on purpose.
+In the first recording of `drawn`, 272 pages were errors that Remotion does not have: after an error, our recorder showed one for all later frames of the same tab. Now each frame begins again. All sets for transitions were recorded again with it, and the 137 pages are the first code against that recording.
+
+In the sets for transitions, numbers count with 12 digits, because our springs differ in the last ones. An element that Remotion puts around overlays is not compared. It has `display: contents` and draws nothing, and we leave it out, so only CSS that counts children can see it.
+
+All recorded values stay in the files, also those that we refuse. Of 114,927 values, the test compares 81,225 and counts the others by reason: 30,678 need the length of a spring that swings, 1,935 a length of more than 5 seconds, 260 a length above 120 fps, 803 are below 23 fps, and 26 differ on purpose.
 
 Left out, because the installed Remotion did not return in time: `measureSpring()` with a stiffness of 0, `spring()` with a `durationInFrames` and a `durationRestThreshold` of 0, and `spring()` with a `delay` of -Infinity.
 
@@ -94,24 +123,56 @@ The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes
 | Name | Supported |
 | --- | --- |
 | `registerRoot`, `Composition` | `id`, `component`, `width`, `height`, `fps`, `durationInFrames`, `defaultProps`. Not `calculateMetadata` or `lazyComponent`. `schema` is not applied, with a warning. |
+| `Still`, `Folder` | Like `Composition`, always with one frame at 1 fps. A folder only checks its name. |
 | `useCurrentFrame`, `useVideoConfig` | Everything |
-| `Sequence`, `AbsoluteFill`, `Img` | `from`, `durationInFrames`, `trimBefore`, `freeze`, `hidden`, `layout`, `style`, `className`, `width`, `height`. Not `loop`, `playbackRate`, `crop…` or `effects`. `onError` of an `Img` never runs, because a picture that cannot be read is an error for the renderer. |
+| `Sequence`, `AbsoluteFill`, `Img` | `from`, `durationInFrames`, `trimBefore`, `freeze`, `hidden`, `loop`, `layout`, `style`, `className`, `width`, `height`. Not `playbackRate`, `crop…` or `effects`. `onError` of an `Img` never runs, because a picture that cannot be read is an error for the renderer. |
+| `Series`, `Series.Sequence` | `durationInFrames`, `offset` and what `Sequence` has, but not `loop` on a scene |
+| `Loop`, `Loop.useLoop` | `durationInFrames`, `times` and what `Sequence` has. Not `from`, which is not in the documentation: put the `Loop` into a `Sequence`. |
+| `Freeze` | Everything |
+| `Track` | The timing of a `Sequence`. It draws nothing itself. |
 | `delayRender`, `continueRender`, `cancelRender` | Everything except time limits and retries, which have no effect |
+| `useDelayRender` | The three functions above |
+| `useRemotionEnvironment`, `getRemotionEnvironment` | Always `isRendering: true`, and everything else false |
+| `random` | Everything, but [with other numbers](#random-numbers) |
 | `Audio` | Always refused, at the place where it is written |
+| `TransitionSeries` | What `Sequence` has |
+| `TransitionSeries.Sequence` | `durationInFrames`, `offset` and what `Sequence` has, but not `loop`. `from` has no effect. |
+| `TransitionSeries.Transition` | `timing` and `presentation`, also your own. Not `motionBlur`. |
+| `TransitionSeries.Overlay` | `durationInFrames`, `offset`, `hidden` |
+| `linearTiming`, `springTiming`, `useTransitionProgress` | Everything but the [springs that swing](#limits) |
+| `none`, `fade`, `slide` | Everything, but `slide` with [small differences](#slides) |
 
-Anything else in this table's right column is reported when it is used. Other names from `remotion` are reported by the bundler.
+Anything else in this table's right column is reported when it is used. Other names from `remotion` and `@remotion/transitions` are reported by the bundler, and so are the other presentations, such as `@remotion/transitions/wipe`.
 
 - **Styles** go out as React writes them for a browser: `marginTop: 5` is `margin-top` and `5px`. Shorthands stay as they are. The CSS side decides what is supported.
 - **Class names** that look like Tailwind's switch off the inline styles of `AbsoluteFill` and `Sequence` that they would override, as observed.
 - **`useId()`** gives React's ids while a component runs. In messages they are numbered from the top of the tree, because React's numbers depend on which frames came before.
-- **Refs** have no DOM element. Reading anything from one is an error.
+- **Refs** have no DOM element. Reading anything from one is an error, except `addEventListener` and `removeEventListener`.
 - **Events** such as `onLoad` never happen, so a function for one is an error. Events that need a person, such as `onClick`, are ignored.
+- **`addEventListener()` works for events that never come while a video is made**, on `window`, `document`, `document.documentElement` and refs. The function is never called. Any other event is an error (BV3007, on a ref BV3006). Recorded in Remotion 4.0.550 on Linux x64 and macOS, with the counts in [`observed-listeners.json`](test/observed-listeners.json):
+
+  | In Remotion | Events | Here |
+  | --- | --- | --- |
+  | Never | Keys, `pointermove`, `mousemove`, `scroll`, `focus`, `blur`, `visibilitychange`, `online`, `offline`, `storage`, `popstate`, `hashchange`, `message`, `pagehide`, `fullscreenchange`, `selectionchange`. The other events that need a person, such as `click`, follow from that, and so does `scrollend`, because nothing scrolls. | Never |
+  | For each browser tab, before the first effect | `load` and `pageshow` on `window`, `DOMContentLoaded` on both, `readystatechange` on `document` | Never in a component, but `load` on `document` with `capture` is an error, because it also hears images. All are an error at the top of a module |
+  | In every frame | `resize` | An error |
+  | By real time | `transitionend`, `animationend` and the like | An error |
+
+  **One known difference:** on Linux, Remotion's browser has a mouse at the corner 0,0. `window` and `document` get `mouseover`, and an element that covers the corner gets `mouseenter`, `pointerenter` and `mouseover` once for each tab, and is drawn with `:hover`. On macOS it does not. Here these events never come on any system.
+- **`MutationObserver`** works for the attributes of `document.documentElement`, which never change. Any other use is an error.
+- **`window.addEventListener` works, and there is still no `window`.** `typeof window` is `"undefined"`, so code that checks it first takes another path than in a browser, and the bundler warns about that. Only a name that is written in the code works: `globalThis[name]` is undefined.
 - **Components of `motion` and `framer-motion`**, such as `<motion.div>`, animate by real time, and here only their first render counts. Every frame with one starts from a fresh tree, so these are right:
   - `style` with values from `useCurrentFrame()`, also the shorthands such as `x` and `rotate`
   - `animate` with such values, if the component itself has `initial={false}`
   - `initial` alone, and `whileHover` and the like, which need a person
 
-  `animate` in any other way, `whileInView` and `exit` are errors (BV3016). So is a child that follows the `animate` of its parent but starts elsewhere, for example with an `initial` of its own: give it `inherit={false}`. **A prop that changes while the frame waits or renders again is an error too**, except for those that the packages read each time, such as `children`, `className`, handlers such as `onClick` and most of `style`. Render the component only when its values are known, and define other functions outside the component, because a new function counts as a change. In `<MotionConfig isStatic>` nothing moves and everything is read each time, so only `exit` is an error. `layout` and `layoutId` are warnings, because the element is at its new place at once. `<AnimatePresence initial={false}>` does not count: a browser would animate a child that appears later, and one frame alone cannot tell.
+  `animate` in any other way, `whileInView`, and `exit` inside `<AnimatePresence>` are errors (BV3016). So is a child that follows the `animate` of its parent but starts elsewhere, for example with an `initial` of its own: give it `inherit={false}`. **A prop that changes while the frame waits or renders again is an error too**, except for those that the packages read each time, such as `children`, `className`, handlers such as `onClick` and most of `style`. Render the component only when its values are known, and define other functions outside the component, because a new function counts as a change. In `<MotionConfig isStatic>` nothing moves and everything is read each time, so only `exit` in `<AnimatePresence>` is an error. `layout` and `layoutId` are warnings, because the element is at its new place at once. `<AnimatePresence initial={false}>` does not count: a browser would animate a child that appears later, and one frame alone cannot tell.
+
+  **`exit` in `<AnimatePresence>` is an error in every frame, also while nothing leaves.** `exit` moves nothing while the element is there. But when a child is removed or gets another `key`, a browser goes on showing the old one and moves it out by real time. We saw this with version 15.0.3 in a simulated page: a frame that came after the change still had the old child, and the same frame alone had only the new one, or nothing. So a frame alone looks right and may not be. Whether something has left depends on the frames before, which another worker may render, and on how long the exit takes. Without `<AnimatePresence>` a browser removes the element at once, as we do, so there `exit` is allowed.
+
+  **A still, or a range of frames that starts after a child has left, gets no error for it, and the old child is missing in the picture.** The child is no longer in the code of those frames, so there is no `exit` to see. In a browser that has drawn the earlier frames, the picture differs until the exit is over. If another child with `exit` is still in the frame, there is an error. A full render has the error too, from the frames in which the child is present.
+
+  **An old render in Remotion may differ from ours where `animate` with `initial={false}` gets new values from the frame.** There the component stays from frame to frame and moves to each new value by real time, so it lags behind and depends on the order of the frames, while we draw the exact value of each frame. With the frame as its key, as in `<motion.div key={frame} …>`, Remotion draws that value too.
 
   Hooks and functions such as `useMotionValue`, `useSpring`, `useTime` and `animate()` ask for the time, so they stop with BV3008. The packages turn `initial={{ opacity: 0 }}` into 0.001 by themselves.
 
@@ -121,7 +182,7 @@ Anything else in this table's right column is reported when it is used. Other na
 
 The same frame must look the same in every run and from every starting point. Remotion's documentation asks for this too, and warns against `Math.random()`.
 
-- During a frame, `Math.random()`, `crypto.randomUUID()`, `crypto.getRandomValues()`, `Date.now()`, `new Date()` and `performance.now()` are errors in the project's own code.
+- During a frame, `Math.random()`, `random(null)`, `crypto.randomUUID()`, `crypto.getRandomValues()`, `Date.now()`, `new Date()` and `performance.now()` are errors in the project's own code.
 - **An npm package gets an answer to them, and the render a warning (BV3008).** The time is that of the frame, counted from 1970-01-01, so `dayjs()` shows a date in 1970. Random numbers are the same in every frame. The next frame then starts from a fresh tree, which costs time; a project whose packages do not ask pays nothing.
   - An animation library is right if the project sets its time, for example with a function such as `seek()`. **If it runs by itself, the picture is wrong**, and we cannot tell the two apart. Such a library may ask only once, so the warning stays for all later frames of the same runtime.
   - For `motion`, `framer-motion` and `motion-dom` the clock stays an error. They move things by it on their own.
@@ -129,17 +190,27 @@ The same frame must look the same in every run and from every starting point. Re
   - The bundler writes down which lines of the bundle belong to which package. Everything else counts as the project, also code from `eval()` and packages of a workspace. Without this list all of them are errors.
 - While the project loads they give the same values in every run, with a warning.
 - Timers fire only while a frame waits for something. They run in the order in which they are due and take no real time. After 30 seconds of their time or 2000 timers, a frame that still waits is an error.
-- A timer that is left when the frame is complete is stopped, with a warning, so it cannot change a later frame. Timers set while the project loads run before the first frame.
+- **`setTimeout(run, 0)` also fires if the frame waits for nothing.** So does one that such a timer sets, up to five in a chain: Remotion 4.0.550 showed what the fifth did in all recorded frames. Nobody has recorded a longer chain, so its sixth timer is stopped and reported. These timers count towards the 2000 too, and what is left then is reported.
+- **Any other timer that is left when the frame is complete is stopped, and reported with BV3014.** In Remotion it fires at some moment of the render, so no frame is certain. It is an error in the project's own code and a warning in an npm package. In lodash and gsap it was a time limit or a clean-up that does not show. This also holds for a time limit of your own that you do not stop with `clearTimeout()`. Timers set while the project loads run before the first frame.
 - **A font belongs to the frames whose components add it.** The same holds for timers, for a `delayRender()` of the project that a component ends, and for everything else in the environment that a component changes. After such a frame, and after an error, the next one starts from a fresh tree and from the state after loading. That costs time in every frame, so load fonts outside the components if you can.
 - What a frame writes to `process.env` holds for that frame only, also if it deletes `process.env` or makes a getter of it. Putting another object in place of `process` or `process.env`, and changes that cannot be undone, such as `Object.freeze(process.env)`, are errors in a frame. While the project loads they are allowed. An object that becomes `process` is copied, so what the project writes to its own one later does not reach `process`. This also holds if the host brings its own `process`. Its `env` and its other plain values are kept, but not its functions and objects, such as `argv`. Only Node's own `process` is not protected, for a host that runs the bundle in Node's global realm.
 - `console` has the usual methods in every host. They go to the methods of the host where it has them, and otherwise do nothing. They never return anything, and an error while something is logged is ignored. Whether logging an object calls its `toJSON()` depends on the host.
-- **Fonts that the project asks for while it loads are settled before the first frame.** The code that waits for them, the fonts it asks for next and the timers it sets still count as loading. Loading and a frame settle fonts before any timer fires. Timers from loading always run, also one that is only a time limit for a font that has arrived, so what it does counts for every frame. Within a frame such a timer is stopped, with BV3014.
+- **Fonts that the project asks for while it loads are settled before the first frame.** The code that waits for them, the fonts it asks for next and the timers it sets still count as loading. Loading and a frame settle fonts before any timer fires. Timers from loading always run, also one that is only a time limit for a font that has arrived, so what it does counts for every frame. Within a frame such a timer is stopped, and reported with BV3014.
 - An error in a timer fails the frame, like an error in a component. An error in a timer while the project loads is reported once with every frame, and the timer is stopped.
 - A frame waits until no `<Suspense>` shows its fallback. If nothing is left that could finish it, that is an error. So a fallback is never part of a video.
 - After an error boundary has caught an error, the next frame starts from a fresh tree.
 - **The time zone is UTC on every computer.** Remotion uses the one of the computer, or of its browser. `new Date(2020, 0, 1)`, `getHours()` and text without a zone all mean UTC here.
 - **`new Date(text)` and `Date.parse(text)` read only forms with one clear meaning.** These are the forms of the language, such as `2020-06-01T10:00:00Z`, those that `Date` writes, and `2020-06-01 10:00`, `2020/6/1`, `6/1/2020`, `June 1, 2020` and `1 June 2020`, with or without a time. A zone is `Z`, `UTC`, `GMT`, an offset such as `+02:00`, or `EST` and the like. A text without a digit, such as `"nonsense"`, gives an invalid date, as in every engine we tested. Any other text is an error, also when the project catches it. Remotion gives an invalid date for some of those texts, and guesses others.
+- **`react-dom` has all its documented parts.** `flushSync()`, `unstable_batchedUpdates()` and `version` work. `preload()`, `preloadModule()`, `preconnect()` and `prefetchDNS()` do nothing, because they are only hints about what to load early. Everything else needs a page and is BV1006 when it is called: `preinit()`, `preinitModule()`, the functions for forms, and `createRoot()` and `hydrateRoot()` of `react-dom/client`. `createPortal()` is BV1006 when its result is in the tree. The report has the place of what is in the portal, or of the nearest element around it that the project has written.
 - **A package may look at `document` to find out where it runs.** `document.compatMode` and `document.childNodes` answer as in a browser, because packages were seen to look at them. Reading anything from `document.childNodes`, or any other part of `document` except `document.fonts`, is BV3007.
+- **Code that uses a global that only a browser has, such as `navigator` or `HTMLElement`, stops with BV3007.** The report names the global, and the npm package if one uses it. Nothing is put in its place: `typeof navigator` is `"undefined"`. So code that only asks whether such a part exists, or that catches the error itself, takes another way than in a browser, and the picture may differ. The bundler warns about such questions in the project's own code (BV1021), but not in that of an npm package. The known names are in `src/browser-names.ts`. A `ReferenceError` that code throws itself with the same text, such as "navigator is not defined", is reported in the same way. Any other name keeps the ordinary error, and so does `globalThis.navigator.userAgent`, because the engine only says that something is undefined there. If a module needs the browser while it loads, the bundle stops as with every error. A host with `onFailedLoad` gets the report as a diagnostic. For any other host, the error's message holds it.
+- **Code that asks for such a global and catches the error gets a warning, BV3018.** `try { localStorage.getItem("a") } catch {}` goes one way in a browser and another way here, so the picture may differ. This also covers npm packages, error boundaries and rejected promises.
+  - The warning names the global once for the whole video, but not the frame or who asked. A project may ask once and keep the answer, and then that depends on which frames a worker gets. So the warning belongs to the video, and it can come with a later frame than the one that asked.
+  - If the code asked for more undefined names in one frame than the host notes, which is 256, one warning says that the list is not complete (BV3032). Then the order of the frames can decide which names are missing. The order can also decide whether the limit is reached at all, because code that asks once and keeps the answer adds a name only to the first frame.
+  - **The order of the frames, and so the number of workers, can decide whether there is a warning.** We know of two ways: more than 256 names, as above, and a component that is removed while another frame is drawn, as below. If neither happens, the warnings of all frames together are the same in our tests, with 1, 4 and 8 workers.
+  - It needs a host that offers `bloodVideo.takeUndefinedNames()`. With one that does not, such as Node or a `pkg/js` without it, there is no warning.
+  - `typeof navigator`, `"navigator" in globalThis` and `globalThis.navigator` throw nothing, so this warning does not find them.
+  - What a component asks for while it is removed is left out if the whole tree goes. If it is removed because the next frame does not have it, React cleans up its effects during that frame, and then there is a warning. That depends on the frame before: if frame 5 has the component and frame 0 does not, the order 5, 0 gives the warning and the order 0, 5 does not. If code asks for the first time while its component is removed and keeps the answer, a later picture may use that answer without a warning.
 - `structuredClone()` copies plain objects, lists and simple values, also with loops. Dates, maps, functions, objects of a class and options with something in `transfer` are BV3007. Two copies are made where a browser throws or copies something else: of a `Proxy`, and of a built-in object such as a `Map` whose prototype was replaced by that of a plain object.
 - `Intl.getCanonicalLocales()` takes simple codes such as `en`, `zh-Hant` and `pt-BR`. Other codes, and those that have been renamed, are BV3007.
 - Everything else in `Intl`, `toLocaleString()` and its relatives, `localeCompare()` and `toLocaleUpperCase()` are errors, also while the project loads. Their results depend on the language of the computer, and not every engine has them. `Temporal` is removed.
@@ -174,6 +245,22 @@ The clean-up function of an effect belongs to this too. If its component is only
 
 Calculate what you show from `useCurrentFrame()` instead. Work that takes time belongs at the top of a module. In a component, keep the frame waiting with `delayRender()`, put the result into `useState`, and then call `continueRender()`.
 
+### Google Fonts
+
+`loadFont()` from `@remotion/google-fonts/Inter` and the other families takes font files that are in the project. **A render never loads them from the network.** The [font lock file](../../docs/contracts/font-lock.md) lists them with their SHA-256. For now you write it by hand.
+
+```ts
+import { loadFont } from "@remotion/google-fonts/Inter";
+const { fontFamily } = loadFont("normal", { weights: ["400", "700"], subsets: ["latin"] });
+```
+
+- The style, `weights` and `subsets` must be given, and only the subset `latin` works. Without them Remotion 4 loads everything, which is an error here (BV3003). So are `document`, `getInfo()` and `loadVariableFont()`. `ignoreTooManyRequestsWarning` does nothing.
+- **A font that is not in the project is an error** (BV4010) that says which one it is and where it belongs. All missing fonts are reported at once, also if the project catches errors.
+- Every error of this module stays for all later frames of the same bundle, because a project can keep what `loadFont()` returned.
+- Each file is one weight, declared with its `unicode-range`. Remotion 4.0.550 declares single weights too, as recorded for three families.
+- `fontFamily`, `waitUntilDone()`, `fonts` and `unicodeRanges` are returned. `fonts` lists only the Latin fonts in the project, with their addresses in the bundle. Remotion lists every font of the family there. If the lock file has two files for one style and weight, or files with different ranges, these fields cannot say so, and `loadFont()` is an error (BV3003).
+- The import name does not say how the family is written: `TitanOne` is "Titan One". So `fontFamily` of a family that is not in the lock file is an error as soon as the bundle contains a use of it (BV4010). `require()` and passing on the whole module count as a use.
+
 ### Fonts in components
 
 Load fonts at the top of a module, as Remotion's documentation shows. A component may load one too, but that has a price:
@@ -187,16 +274,21 @@ Load fonts at the top of a module, as Remotion's documentation shows. A componen
 
 A bundle connects itself in one of two ways.
 
-**A host with `bloodVideo.connect()`**, such as `pkg/js`, gets `{ compositions, evaluate, waitingFor }`. The bundle takes what the host offers before any module of the project runs, and removes the global, so a project cannot connect anything else or change the writer. `evaluate` returns two fields more than that host reads today:
+**A host with `bloodVideo.connect()`**, such as `pkg/js`, gets `{ compositions, evaluate, waitingFor }`. The bundle takes what the host offers before any module of the project runs, and removes the global, so a project cannot connect anything else or change the writer. Besides `ops` and `diagnostics`, `evaluate` returns three fields:
 
+- `made` says whether there is a picture. It is `false` for the status `failed`. An error among the diagnostics does not say it, because a frame can be made and still be wrong, and an empty message does not either, because an unchanged frame has one. After a failure the caller keeps its tree as it was: the next message removes what is in it.
 - `fonts` lists the font files that text may use. They are in the order in which the project added them to `document.fonts`, and one that was deleted and added again counts from the last time. This order is a promise, because with several files for one family the one added last wins. Such a host cannot load files while JavaScript waits, so the project is told that each font is ready before anyone has loaded it. **Whoever calls `evaluate` must load every file in `fonts` before drawing the first frame, and must stop with an error if one fails. A later frame can list more fonts, and the same holds for them before that frame is drawn. No frame may be drawn with another font without a report.**
 - `stack` belongs to an error that the project threw.
 
-If a diagnostic is an error, do not draw the frame. `ops` is then still a valid message, so the next one can follow it.
+`compositions` returns the list of compositions, each with its own `diagnostics`. If something is wrong with the project as a whole, such as two compositions with one id or a component that throws, the first entry is `{ diagnostics, stack }` instead of a composition. No composition has a `stack`.
+
+If a diagnostic of a frame is an error, do not draw the frame. `ops` is then still a valid message, so the next one can follow it.
 
 Such a host may also bring `bloodVideo.SceneWriter`, a class that writes the SceneOps message. If it is there when the bundle loads, it is used instead of the one in `src/wire.ts`. It must have the same methods and write the same bytes.
 
 It may also bring `bloodVideo.loaded()`. The bundle calls it once, in the first request: after the timers and fonts from loading, before the first component. From then on, a changed built-in object is a mistake of the project.
+
+It may also bring `bloodVideo.onFailedLoad(explain)`. The bundle calls it before any module of the project runs. If the project then throws while it loads, the host can call `explain(error)` and gets `{ diagnostics, explained }`: everything noted so far, each once, and whether the error is one of them. If it is, it is the last one, and names the npm package or the project as the one that caused it. The text of the error stays as it was. If `explained` is `false`, the project threw something else, and the host has to report that too. No frame can come from such a bundle.
 
 **Any other host** uses the global `bloodVideo`:
 

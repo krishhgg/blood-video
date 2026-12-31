@@ -2,9 +2,13 @@
 namespace bvideo.render
 
 /// A diagnostic with the first frame that has it, in how many frames it is, and the JavaScript stack of the
-/// first one if there is one. `frames` is 0 if it is not known.
+/// first one if there is one. `frames` is 0 if it is not known, or if it would depend on the number of workers.
 @derive(Eq, Show)
 pub struct Found { pub frame: Option<u32>, pub frames: u32 = 0, pub diagnostic: bvideo.contract.Diagnostic, pub stack: str = "" }
+
+/// Several problems at once, as an error.
+@derive(Show)
+pub struct Stopped { pub list: Vec<Found> }
 
 /// Most problems that are printed one by one.
 priv const MOST_SHOWN: u64 = 20
@@ -15,6 +19,8 @@ priv const MOST_KEPT: u64 = 200
 priv fn problem(code: str, feature: str, message: str, fix: Option<str>) -> bvideo.contract.Diagnostic {
     bvideo.contract.Diagnostic { code: code.clone(), severity: .Error, feature: feature.clone(), message: message.clone(), source: .None, fix: (fix ?? "").clone() }
 }
+
+priv fn stopped(move diagnostic: bvideo.contract.Diagnostic) -> Stopped { Stopped { list: [Found { frame: .None, diagnostic }] } }
 
 priv fn is_error(f: Found) -> bool { f.diagnostic.severity == .Error }
 
@@ -40,22 +46,36 @@ priv fn by_stack(a: Found, b: Found) -> std.Ordering {
     if step != .Equal { step } else { a.stack.cmp(b.stack) }
 }
 
-/// Adds what is new. A problem that is there already counts its frames together, and keeps the first frame and
-/// its stack, so that the result does not depend on who comes first.
+/// Warnings about the whole video. JavaScript gives them from the first frame that has the cause, and then in every
+/// frame of the same runtime. The text can name that first cause, which is another one in each worker.
+priv fn is_for_the_video(d: bvideo.contract.Diagnostic) -> bool { d.severity == .Warning && (d.code == "BV3008" || d.code == "BV3017") }
+
+/// Two reports with the same key become one.
+priv fn key_of(d: bvideo.contract.Diagnostic) -> str {
+    if is_for_the_video(d) { return "${d.code} ${d.feature}" }
+    let place = if d.source is .Some(p) { "${p.line}:${p.column} ${p.file.len()} ${p.file}" } else { "-" }
+    // With lengths, so that no text can look like the end of another one.
+    "${d.severity} $place ${d.code.len()} ${d.code} ${d.feature.len()} ${d.feature} ${d.message.len()} ${d.message} ${d.fix}"
+}
+
+/// Adds what is new. A problem that is there already counts its frames together, and keeps the first frame with
+/// its text and stack, so that the result does not depend on who comes first.
 priv fn collect(mut all: Vec<Found>, move more: Vec<Found>) {
+    if more.is_empty() { return }
+    let places: Map<str, u64> = Map.new()
+    for i in 0..all.len() { places.insert(key_of(all[i].diagnostic), i) }
     for new in move more {
-        let known = false
-        for old in mut all {
-            if old.diagnostic != new.diagnostic { continue }
-            known = true
-            old.frames += new.frames
-            let step = by_frame(new, old)
-            if step == .Less || (step == .Equal && by_stack(new, old) == .Less) {
-                old.frame = new.frame
-                old.stack = new.stack.clone()
-            }
+        let key = key_of(new.diagnostic)
+        let .Some(i) = places.lookup(key) else {
+            places.insert(move key, all.len())
+            all.push(move new)
+            continue
         }
-        if !known { all.push(move new) }
+        all[i].frames += new.frames
+        if order(new, all[i]) == .Less {
+            let frames = all[i].frames
+            all[i] = Found { frames, ..new }
+        }
     }
 }
 
@@ -63,9 +83,11 @@ priv fn collect(mut all: Vec<Found>, move more: Vec<Found>) {
 priv fn collect_frame(mut all: Vec<Found>, move more: Vec<Found>) {
     let once: Vec<Found> = []
     collect(mut once, move more)
-    for f in mut once { f.frames = 1 }
+    // How many frames have a warning about the whole video depends on the workers, but the first one does not.
+    for f in mut once { f.frames = if is_for_the_video(f.diagnostic) { 0 } else { 1 } }
     collect(mut all, move once)
-    limit(mut all)
+    // Not after each frame, because it sorts.
+    if all.len() > 4 * MOST_KEPT { limit(mut all) }
 }
 
 /// Keeps the first errors and the first warnings if there are too many. Each worker looks at its frames in order,
@@ -75,34 +97,45 @@ priv fn limit(mut all: Vec<Found>) {
         let n = 0u64
         for f in all { if is_kind(f, errors) { n += 1 } }
         if n <= MOST_KEPT { continue }
-        while n > MOST_KEPT {
-            // A frame adds few, so this is less work than to sort.
-            let last: Option<u64> = .None
-            for i in 0..all.len() {
-                if is_kind(all[i], errors) && (if last is .Some(k) { order(all[k], all[i]) == .Less } else { true }) { last = .Some(i) }
-            }
-            if last is .Some(k) { let _ = all.swap_remove(k) catch { std.NotFound { .. } => break } }
-            n -= 1
+        in_order(mut all)
+        let kept: Vec<Found> = []
+        n = 0
+        for f in all {
+            if is_kind(f, errors) { n += 1 }
+            if !is_kind(f, errors) || n <= MOST_KEPT { kept.push(f.clone()) }
         }
+        all = move kept
         collect(mut all, [left_out(errors)])
     }
 }
 
 priv fn is_kind(f: Found, errors: bool) -> bool { is_error(f) == errors && f.diagnostic.code != CUT }
 
+/// The first step that is not equal decides, and the others are not computed.
 priv fn order(a: Found, b: Found) -> std.Ordering {
-    let first = [(a.diagnostic.code == CUT).cmp(b.diagnostic.code == CUT), by_frame(a, b)]
-    for step in first { if step != .Equal { return step } }
-    let place: fn(Found) -> (str, u32, u32) = { f => if f.diagnostic.source is .Some(p) { (p.file.clone(), p.line, p.column) } else { ("", 0u32, 0u32) } }
-    let (file, line, column) = place(a)
-    let (other_file, other_line, other_column) = place(b)
-    let steps = [
-        file.cmp(other_file), line.cmp(other_line), column.cmp(other_column),
-        a.diagnostic.code.cmp(b.diagnostic.code), a.diagnostic.feature.cmp(b.diagnostic.feature),
-        a.diagnostic.message.cmp(b.diagnostic.message), a.diagnostic.fix.cmp(b.diagnostic.fix), is_error(b).cmp(is_error(a)), by_stack(a, b),
-    ]
-    for step in steps { if step != .Equal { return step } }
-    .Equal
+    let step = (a.diagnostic.code == CUT).cmp(b.diagnostic.code == CUT)
+    if step == .Equal { step = by_frame(a, b) }
+    if step == .Equal { step = by_source(a.diagnostic.source, b.diagnostic.source) }
+    if step == .Equal { step = a.diagnostic.code.cmp(b.diagnostic.code) }
+    if step == .Equal { step = a.diagnostic.feature.cmp(b.diagnostic.feature) }
+    if step == .Equal { step = a.diagnostic.message.cmp(b.diagnostic.message) }
+    if step == .Equal { step = a.diagnostic.fix.cmp(b.diagnostic.fix) }
+    if step == .Equal { step = is_error(b).cmp(is_error(a)) }
+    if step == .Equal { by_stack(a, b) } else { step }
+}
+
+/// By file, line and column. No place comes first.
+priv fn by_source(a: Option<bvideo.contract.SourcePos>, b: Option<bvideo.contract.SourcePos>) -> std.Ordering {
+    match (a, b) {
+        (.Some(p), .Some(q)) => {
+            let step = p.file.cmp(q.file)
+            if step == .Equal { step = p.line.cmp(q.line) }
+            if step == .Equal { p.column.cmp(q.column) } else { step }
+        },
+        (.None, .Some(_)) => .Less,
+        (.Some(_), .None) => .Greater,
+        (.None, .None) => .Equal,
+    }
 }
 
 /// By frame, then by file and line, so that the text does not depend on the workers.
@@ -123,15 +156,24 @@ priv fn left_out(errors: bool) -> Found {
 
 priv fn cut(why: str) -> Found { Found { frame: .None, diagnostic: problem(CUT, "render", "some frames were not checked, because $why", .Some("Correct the other problems, and start again.")) } }
 
-/// In which frames a problem is, as a line. `is_complete` says whether every frame was checked for it.
-priv fn frames_of(f: Found, is_complete: bool) -> str {
-    let .Some(first) = f.frame else { return "" }
-    // This warning about a package stays in a worker after the frame that caused it.
-    if f.diagnostic.code == "BV3008" && !is_error(f) { return "" }
-    if !is_complete || f.frames == 0 { return "  first in frame $first\n" }
-    if f.frames == 1 { return "  in frame $first\n" }
-    "  in ${f.frames} frames, first in frame $first\n"
+/// The first frame with a problem, and in how many it is if that is known. `is_complete` says whether every frame was
+/// checked for it.
+priv fn frames_of(f: Found, is_complete: bool) -> (Option<u32>, Option<u32>) {
+    if f.frame.is_none() || !is_complete || f.frames == 0 || is_for_the_video(f.diagnostic) { return (f.frame, .None) }
+    (f.frame, .Some(f.frames))
 }
+
+/// The same as a line.
+priv fn frames_line(f: Found, is_complete: bool) -> str {
+    match frames_of(f, is_complete) {
+        (.None, _) => "",
+        (.Some(first), .None) => "  first in frame $first\n",
+        (.Some(first), .Some(n)) => if n == 1 { "  in frame $first\n" } else { "  in $n frames, first in frame $first\n" },
+    }
+}
+
+/// Whether every frame was checked.
+priv fn is_whole(all: Vec<Found>) -> bool { !all.any({ f => f.diagnostic.code == CUT }) }
 
 /// The stack as lines that nobody can take for a report: without control characters, and further to the right.
 priv fn stack_of(f: Found) -> str {
@@ -151,7 +193,7 @@ priv fn to_text(all: Vec<Found>) -> str {
     let errors = std.num.min(errors_in([f.clone() for f in all if f.diagnostic.code != CUT]), MOST_SHOWN)
     let warnings = MOST_SHOWN - errors
     let left = 0u64
-    let is_complete = !all.any({ f => f.diagnostic.code == CUT })
+    let is_complete = is_whole(all)
     for f in all {
         if f.diagnostic.code == CUT { continue }
         if is_error(f) {
@@ -162,7 +204,7 @@ priv fn to_text(all: Vec<Found>) -> str {
             warnings -= 1
         }
         out.push("${f.diagnostic.to_text().trim()}\n")
-        out.push(frames_of(f, is_complete))
+        out.push(frames_line(f, is_complete))
         out.push(stack_of(f))
     }
     if left > 0 { out.push("and $left more. --json shows them too.\n") }
@@ -242,6 +284,8 @@ test "reports do not depend on the number of workers" {
         }
         // One worker sees this in more frames than each of several.
         if n >= 5 { out.push(warning(n, "BV3008", "stays")) }
+        // The text names another frame in each worker.
+        if n >= 6 { out.push(warning(n, "BV3017", "since ${std.num.min(n, 12)}")) }
         out
     }
     let one = shared_out(40, 1, few)
@@ -249,7 +293,8 @@ test "reports do not depend on the number of workers" {
     assert text.contains("in all\n  in 40 frames, first in frame 0\n    stack of 0\n")
     assert text.contains("in twelve\n  in 12 frames, first in frame 7\n")
     assert text.contains("a, in one\n  in frame 11\n")
-    assert text.contains("stays\n    stack of 5\n")
+    assert text.contains("stays\n  first in frame 5\n    stack of 5\n")
+    assert text.contains("since 6\n  first in frame 6\n") && !text.contains("since 7")
     // The first 200 of 250 different warnings, which come in another order than their text.
     let many: fn(u32) -> Vec<Found> = { n => [warning(n, "BV3001", "warning ${n * 7 % 250}"), warning(n, "BV3001", "again ${n % 100}")].to_vec() }
     let most = shared_out(500, 1, many)
@@ -272,6 +317,17 @@ test "reports do not depend on the number of workers" {
     }
 }
 
+test "one frame with very many different problems takes little time" {
+    let all: Vec<Found> = []
+    // Far more than a limit of 30 seconds allows if each is compared with each.
+    let n = 200_000u32
+    collect_frame(mut all, [warning(0, "BV3001", "warning ${i * 7919 % n}") for i in 0..n])
+    collect_frame(mut all, [warning(1, "BV3001", "warning ${i * 7919 % n}") for i in 0..n])
+    assert all.len() == 201 && all[200].diagnostic.code == CUT
+    in_order(mut all)
+    assert [f.diagnostic.message.clone() for f in all[0..3]] == ["warning 0", "warning 1", "warning 10"]
+}
+
 test "twenty problems are printed, then the number of the others, then that the list is not complete" {
     let all: Vec<Found> = [cut("there are many different problems")]
     for n in 0u32..25u32 { all.push(Found { frame: .Some(24 - n), diagnostic: problem("BV3001", "component", "problem ${24 - n}", .None) }) }
@@ -289,4 +345,83 @@ test "an error is printed even if many warnings come before it" {
     let text = to_text(all)
     assert text.contains("warning 18\n") && !text.contains("warning 19\n")
     assert text.contains("the reason\n  in frame 30\nand 11 more.")
+}
+
+/// The problems as one report. If the contract does not allow it, for example because it is too large, the report
+/// says that instead, so that a program can always read it.
+priv fn to_json(all: Vec<Found>) -> str {
+    let is_complete = is_whole(all)
+    let list: Vec<bvideo.contract.Diagnostic> = []
+    for f in all {
+        let (first_frame, frames) = frames_of(f, is_complete)
+        list.push(bvideo.contract.Diagnostic { first_frame, frames, ..f.diagnostic.clone() })
+    }
+    try { bvideo.contract.Report.new(move list).to_json()? } catch { e => {
+        let (code, why) = match e {
+            .TooLarge => ("BV9001", "it is too large"),
+            other => ("BV9004", "one of them is not valid: $other"),
+        }
+        let d = problem(code, "--json", "the report with ${all.len()} problems cannot be written, because $why", .Some("Start again without --json."))
+        if errors_in(all) == 0 { d.severity = .Warning }
+        std.json.encode(bvideo.contract.Report.new([move d]))
+    } }
+}
+
+/// A report goes to standard output, as from the bundler. Text goes to standard error.
+priv fn print(all: Vec<Found>, as_json: bool) needs { std.sys.Stdio } {
+    if as_json {
+        std.sys.Stdio.write_out("${to_json(all)}\n") catch { std.sys.IoError { kind, .. } => std.sys.Stdio.eprintln("the report cannot be written: ${kind.message()}") }
+        return
+    }
+    let text = to_text(all)
+    if !text.is_empty() { std.sys.Stdio.eprintln(text.trim()) }
+}
+
+/// The lines about frames in a report, as the text has them.
+priv fn lines_of(json: str) -> Vec<str> fails { bvideo.contract.Error } {
+    let out: Vec<str> = []
+    for d in bvideo.contract.Report.from_json(json)?.diagnostics {
+        if d.first_frame is .Some(first) { out.push(if d.frames is .Some(n) { if n == 1 { "  in frame $first" } else { "  in $n frames, first in frame $first" } } else { "  first in frame $first" }) }
+    }
+    out
+}
+
+test "the text and the JSON name the same frames, with any number of workers" {
+    let some: fn(u32) -> Vec<Found> = { n =>
+        let out = [warning(n, "BV3001", "in all")].to_vec()
+        if n >= 12 { out.push(warning(n, "BV3003", "in some")) }
+        if n == 7 { out.push(warning(n, "BV3003", "in one")) }
+        if n >= 5 { out.push(warning(n, "BV3008", "stays")) }
+        if n % 3 == 1 { out.push(warning(n, "BV5013", "element")) }
+        out
+    }
+    for workers in [1u32, 4, 8] {
+        let all = shared_out(50, workers, some)
+        all.push(Found { frame: .None, diagnostic: problem("BV6005", "a.mp4", "no", .None) })
+        let cut_off = [cut("of a test")].to_vec()
+        for f in all { cut_off.push(f.clone()) }
+        for (list, wanted) in [(all.clone(), "  in 50 frames, first in frame 0|  in 17 frames, first in frame 1|  first in frame 5|  in frame 7|  in 38 frames, first in frame 12"), (cut_off, "  first in frame 0|  first in frame 1|  first in frame 5|  first in frame 7|  first in frame 12")] {
+            let text = [l.clone() for l in to_text(list).split("\n") if l.starts_with("  in ") || l.starts_with("  first in ")]
+            assert std.text.join(text, "|") == wanted
+            assert lines_of(to_json(list))? == text
+        }
+    }
+    let plain = to_json([Found { frame: .None, diagnostic: problem("BV6005", "a.mp4", "no", .None) }])
+    assert !plain.contains("frame")
+}
+
+test "a report is always valid JSON" {
+    let small = Found { frame: .None, diagnostic: problem("BV3001", "Title", "no", .None) }
+    assert bvideo.contract.Report.from_json(to_json([]))?.diagnostics.is_empty()
+    assert bvideo.contract.Report.from_json(to_json([small.clone()]))?.diagnostics == [small.diagnostic.clone()]
+    let large = small.clone()
+    large.diagnostic.message = Vec.filled<u8>(bvideo.contract.MAX_JSON, 'a').to_str()?
+    let bad = small.clone()
+    bad.diagnostic.message = ""
+    for (f, code, why) in [(large, "BV9001", "it is too large"), (bad, "BV9004", "one of them is not valid")] { for severity in [bvideo.contract.Severity.Error, .Warning] {
+        let one = f.clone()
+        one.diagnostic.severity = severity
+        let list = bvideo.contract.Report.from_json(to_json([one]))?.diagnostics
+        assert list.len() == 1 && list[0].code == code && list[0].severity == severity && list[0].message.contains(why)
+    } }
 }

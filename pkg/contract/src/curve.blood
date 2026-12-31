@@ -1,0 +1,79 @@
+/// Powers and the curve of sRGB, with the same bits on every machine: only `+ - * /` in a fixed order, and no
+/// mathematics library of the system.
+namespace bvideo.contract
+
+priv const LN2: f64 = 0.6931471805599453
+priv const TWO_52: i64 = 4503599627370496
+priv const TWO_54: f64 = 18014398509481984.0
+/// 2^-1022
+priv const SMALLEST_NORMAL: f64 = 2.2250738585072014e-308
+priv const NAN: u64 = 0x7FF8_0000_0000_0000
+
+/// `x` to the power `y`. NaN if one of them is NaN, or if `y` is infinite. Otherwise 0 if `x` is 0 or below, whatever
+/// `y` is. A larger `x` can be any number up to infinity: a result that is too large for an `f64` is infinite, and one
+/// that is too small is 0. So close below the largest number that the error counts, a result may already be infinite.
+/// Not with an exponent of 1: that gives `x` itself.
+///
+/// Measured against the mathematics library, with the nine exponents that the curves of CSS Color 4 need. For
+/// 180,009 pairs of `x` and `y`, with `x` from 1.1e-10 to 1.4e10, no relative error reached 1e-13. For 28,660 pairs with
+/// `x` from 2^-1074 to 2^1024 and results from 2.3e-308 on, the largest was 2.2e-13. Smaller results have fewer
+/// digits. This is not a proof for the values between.
+pub fn power(x: f64, y: f64) -> f64 {
+    if x.is_nan() || y.is_nan() || y.is_infinite() { return std.f64.from_bits(NAN) }
+    if x <= 0.0 { return 0.0 }
+    if x.is_infinite() { return if y > 0.0 { x } else if y < 0.0 { 0.0 } else { 1.0 } }
+    if y == 1.0 { return x }
+    // x = m * 2^e, with m from 0.707 to 1.415. Numbers below 2^-1022 have no exponent of their own.
+    let is_tiny = x < SMALLEST_NORMAL
+    let bits = (if is_tiny { x * TWO_54 } else { x }).to_bits().to_i64()
+    let e = bits / TWO_52 - if is_tiny { 1077 } else { 1023 }
+    let m = std.f64.from_bits((bits % TWO_52 + 1023 * TWO_52).to_u64())
+    if m > 1.4142135623730951 {
+        m = m / 2.0
+        e += 1
+    }
+    // ln(m) = 2 (s + s^3/3 + s^5/5 + ...), with s below 0.1716. The first part left out is below 1e-17.
+    let s = (m - 1.0) / (m + 1.0)
+    let ss = s * s
+    let sum = 0.0f64
+    for n in [21.0f64, 19.0, 17.0, 15.0, 13.0, 11.0, 9.0, 7.0, 5.0, 3.0, 1.0] { sum = sum * ss + 1.0 / n }
+    // e^800 is far above the largest number, and e^-800 far below the smallest.
+    let t = std.f64.clamp(y * (e.to_f64() * LN2 + 2.0 * s * sum), -800.0, 800.0)
+    // e^t = 2^k e^r, with r at most 0.3466 from 0. The first part left out is below 1e-20.
+    let k = (t / LN2 + 0.5).floor()
+    let r = t - k * LN2
+    let out = 1.0f64
+    for i in 0..16u64 { out = 1.0 + out * r / (16 - i).to_f64() }
+    // In two steps, because 2^k alone can be too large or too small. Only the second one can round.
+    let half = k.to_i64() / 2
+    out * two_to(half) * two_to(k.to_i64() - half)
+}
+
+/// 2^k, for `k` from -1022 to 1023.
+priv fn two_to(k: i64) -> f64 { std.f64.from_bits(((k + 1023) * TWO_52).to_u64()) }
+
+/// `power` of the size of `x`, with its sign. NaN if `x` is NaN.
+pub fn signed_power(x: f64, y: f64) -> f64 { if x < 0.0 { -power(-x, y) } else { power(x, y) } }
+
+/// Defined for every number, also those below 1e-300, and infinity gives infinity.
+pub fn cube_root(x: f64) -> f64 { signed_power(x, 1.0 / 3.0) }
+
+/// Linear light to an sRGB-encoded channel, by CSS Color 4, section 10.2. Values below 0 are mirrored. Every number
+/// has a result, also far beyond 1, infinity gives infinity, and NaN gives NaN.
+///
+/// The two parts of the curve do not meet exactly in the standard: at 0.0031308 it goes down by 2.9e-8. That is kept.
+pub fn srgb_encoded(x: f64) -> f64 {
+    let size = x.abs()
+    if size <= 0.0031308 { return 12.92 * x }
+    let out = 1.055 * power(size, 1.0 / 2.4) - 0.055
+    if x < 0.0 { -out } else { out }
+}
+
+/// The other way round, with the same limits as `srgb_encoded`, but above about 1e128 the result is infinite. Going up
+/// and back changed 100,001 even steps from 0 to 1 by less than 1e-7, because the two parts do not meet exactly.
+pub fn srgb_linear(x: f64) -> f64 {
+    let size = x.abs()
+    if size <= 0.04045 { return x / 12.92 }
+    let out = power((size + 0.055) / 1.055, 2.4)
+    if x < 0.0 { -out } else { out }
+}

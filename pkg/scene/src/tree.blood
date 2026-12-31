@@ -2,8 +2,10 @@
 /// `docs/contracts/scene-ops.md`.
 namespace bvideo.scene
 
-/// Deepest nesting of elements. The root is at depth 0.
-pub const MAX_DEPTH: u64 = 512
+/// Deepest nesting of elements. The root is at depth 0. The functions that lay out and paint a page call
+/// themselves for each level. In a debug build that took up to 17 KB of stack for a level, on Linux arm64, so
+/// this leaves about half of the 8 MiB of a thread.
+pub const MAX_DEPTH: u64 = 256
 /// Most declarations or attributes of one element. Finding one is a search through all of them.
 pub const MAX_NAMES: u64 = 512
 
@@ -113,6 +115,12 @@ pub fn Tree.node(t: Tree, place: u64) -> view Node { t.nodes[place] }
 
 /// How many nodes there are, the root included.
 pub fn Tree.len(t: Tree) -> u64 { t.nodes.len() - t.free.len() }
+
+/// Whether an element brings a style sheet of its own, also where nothing is displayed.
+fn Tree.has_sheet(t: Tree) -> bool {
+    // A removed node is an empty text until its place is used again.
+    t.nodes.any({ n => n.kind == .Element && (n.text.eq_ignore_ascii_case("style") || n.text.eq_ignore_ascii_case("link")) })
+}
 
 /// The places of the children, in order.
 pub fn Tree.children(t: Tree, place: u64) -> Vec<u64> {

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
-import { createElement as h, Fragment } from "react";
+import { createElement as h, Fragment, useEffect } from "react";
 
 const { ask, frame, Replayer } = await import("./engine-host.ts");
 const { Composition, registerRoot, useCurrentFrame } = await import("../src/index.ts");
@@ -22,8 +22,15 @@ const styled = (left: number) => {
   return style;
 };
 const fails = new Set<number>();
+/** An error of the project that holds a style. */
+const holding = (text: string) => Object.assign(new Error(text), { held: styled(9) });
+const throws = new Set<string>();
 const Scene = () => {
   const f = useCurrentFrame();
+  useEffect(() => () => {
+    if (throws.delete("clean-up")) throw holding("in a clean-up");
+  }, []);
+  if (throws.has("render")) throw holding("in a render");
   if (fails.has(f)) throw new Error("on purpose");
   return h(Fragment, null, h("div", { style: styled(f) }, h("p", { style: styled(f + 1) }, "text"), h("p", { style: styled(f + 2) }, h("b", { style: styled(f + 3) }))), "between", h("div", { style: styled(f + 4) }));
 };
@@ -70,4 +77,46 @@ test("frames that fail leave no element either, and the next good one removes wh
   assert.equal(removed(), 3);
   replayer.apply((await frame(host, "Scene", 4)).bytes);
   assert.equal(removed(), 0);
+});
+
+test("an error that holds an element is reported, and then nothing keeps it", async () => {
+  throws.add("render");
+  const failed = await ask(host, { kind: "frame", composition: "Scene", props: "{}", frame: 5 });
+  throws.clear();
+  assert.equal(failed.status, "failed");
+  assert.match(failed.diagnostics.map(({ message }) => message).join(), /in a render/);
+  assert.match(failed.stack ?? "", /in a render/);
+  assert.equal(await left(), 0);
+});
+
+test("neither does an error from a clean-up function while the tree is dropped", async () => {
+  const shown = replayer.apply((await frame(host, "Scene", 6)).bytes).tree();
+  throws.add("clean-up");
+  engine.start({ kind: "frame", composition: "Scene", props: '{"other":2}', frame: 6 });
+  assert.equal(throws.size, 0, "it was thrown");
+  assert.equal(await left(), 0);
+  // As before, it does not disturb the next frame.
+  let result = engine.poll();
+  while (result.status === "waiting") {
+    await runJobs();
+    result = engine.poll();
+  }
+  assert.equal(result.status, "frame");
+  assert.deepEqual([replayer.apply(result.bytes).tree(), result.diagnostics], [shown, []]);
+});
+
+test("if the next tree throws too, its error is the one that is reported, and nothing keeps either", async () => {
+  await frame(host, "Scene", 7);
+  assert.equal(await left(), 5, "the tree that is shown is there");
+  throws.add("clean-up").add("render");
+  const failed = await ask(host, { kind: "frame", composition: "Scene", props: '{"other":3}', frame: 7 });
+  assert.deepEqual([...throws], ["render"], "both were thrown");
+  throws.clear();
+  assert.equal(failed.status, "failed");
+  const messages = failed.diagnostics.map(({ message }) => message).join();
+  for (const text of [messages, failed.stack ?? ""]) {
+    assert.match(text, /in a render/);
+    assert.doesNotMatch(text, /in a clean-up/);
+  }
+  assert.equal(await left(), 0);
 });

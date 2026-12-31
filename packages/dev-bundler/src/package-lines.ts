@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { SourceMapPayload } from "node:module";
 import { isInside, toPosix } from "./assets.ts";
+import { isPackageName } from "./not-found.ts";
 import { sourcePath, sourcesOfLines } from "./source-map.ts";
 
 /** The first and the last line, from 1, and the package's name. Null is code that only calls others: React, our API, and what the bundler makes up. */
@@ -23,7 +24,8 @@ export function packageOf(file: string, entry: string): string | null | undefine
   } catch {
     // Missing, or not JSON. The folder has a name too.
   }
-  const text: string = typeof name === "string" && name !== "" ? name : folder.slice(folder.lastIndexOf("/node_modules/") + "/node_modules/".length);
+  // The name comes up in messages, so it has to be one.
+  const text: string = isPackageName(name) ? name : folder.slice(folder.lastIndexOf("/node_modules/") + "/node_modules/".length);
   return CALLERS.has(text) ? null : text;
 }
 
