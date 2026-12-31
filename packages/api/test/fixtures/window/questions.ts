@@ -131,3 +131,24 @@ export const CODING: [code: string, answer: unknown][] = [
   // What comes after an error in a part. We had expected "bc", because the standard keeps the bytes that were not read. Chrome drops them.
   ["((d) => { const out = []; for (const bytes of [[97, 255, 98], [99]]) try { out.push(d.decode(new Uint8Array(bytes), { stream: true })); } catch (error) { out.push(error.name); } return out; })(new TextDecoder('utf-8', { fatal: true }))", ["TypeError", "c"]],
 ];
+/**
+ * https://html.spec.whatwg.org/multipage/system-state.html#the-navigator-object, in a page that is no secure context. There a browser leaves out
+ * the clipboard, service workers and the like, and packages take the way that they have for this. The names and fixed values were not
+ * expected here first: record.mjs writes them into src/navigator-parts.ts. Asked in the test of the writing API too.
+ */
+export const NAVIGATOR: [code: string, answer: unknown][] = [
+  ["[typeof navigator, navigator === window.navigator, Object.prototype.toString.call(navigator), 'navigator' in window]", ["object", true, "[object Navigator]", true]],
+  ["['serviceWorker', 'clipboard', 'mediaDevices', 'gpu', 'credentials', 'locks', 'storage', 'userAgentData', 'requestMediaKeySystemAccess', 'share', 'wakeLock'].filter((name) => name in navigator || navigator[name] !== undefined)", []],
+  ["[isSecureContext, typeof caches, 'isSecureContext' in window]", [false, "undefined", true]],
+  // Names that other browsers have.
+  ["['msMaxTouchPoints', 'brave', 'standalone', 'oscpu', 'buildID'].map((name) => typeof navigator[name])", Array(5).fill("undefined")],
+  ["[navigator.languages[0] === navigator.language, Object.isFrozen(navigator.languages), navigator.languages === navigator.languages]", [true, true, true]],
+  ["[navigator.userAgent.startsWith(`${navigator.appCodeName}/`), navigator.userAgent.endsWith(navigator.appVersion)]", [true, true]],
+  ["[navigator.userActivation.isActive, navigator.userActivation.hasBeenActive, navigator.javaEnabled(), navigator.plugins.length, navigator.mimeTypes.length]", [false, false, false, 0, 0]],
+  ["[typeof navigator.permissions, typeof navigator.connection, typeof navigator.sendBeacon, typeof navigator.vibrate]", ["object", "object", "function", "function"]],
+  // Everything is on the prototype, and only read. A new name can be written.
+  ["[Object.keys(navigator).length, 'userAgent' in navigator, Object.hasOwn(navigator, 'userAgent'), Object.hasOwn(Object.getPrototypeOf(navigator), 'userAgent')]", [0, true, false, true]],
+  ["['userAgent', 'plugins'].map((name) => { try { navigator[name] = 'own'; } catch (error) { return error.name; } })", ["TypeError", "TypeError"]],
+  ["(() => { try { navigator = 1; } catch (error) { return error.name; } })()", "TypeError"],
+  ["(navigator.madeUp = 1, [navigator.madeUp, delete navigator.madeUp, navigator.madeUp === undefined])", [1, true, true]],
+];

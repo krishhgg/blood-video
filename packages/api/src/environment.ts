@@ -370,6 +370,18 @@ function tellOnce(what: string, code: "timeFollows" | "randomRepeats", feature: 
   keep([problem(code, feature, message, fix, null, "warning")]);
 }
 
+let askedNavigator: { readonly names: string; readonly found: Diagnostic } | null = null;
+/** One report with all names, because many packages only look. A later one takes the place of the one before. */
+export function tellAsked(name: string): void {
+  const names = askedNavigator === null ? name : askedNavigator.names + ", " + name;
+  const found = problem("caughtBrowserGlobal", "navigator", `the code asked for ${names}, which a page of Remotion has and ours does not. It was told that there is none, so it may take another path, and the picture may differ`, "Compare the picture. If it is wrong, remove the code that asks, or pass the value in as a prop.", null, "warning");
+  const others: Diagnostic[] = [];
+  for (let i = 0; i < loadProblems.length; i++) if (loadProblems[i] !== askedNavigator?.found) addNew(others, loadProblems[i]!);
+  loadProblems = others;
+  keep([found]);
+  askedNavigator = { names, found };
+}
+
 /** Packages that move things by the clock on their own. With us they have no correct use of it, so for them it stays an error. */
 const MOVES_BY_CLOCK = ["motion", "framer-motion", "motion-dom"];
 

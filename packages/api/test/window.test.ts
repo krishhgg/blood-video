@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { WINDOW_ATTRIBUTES, WINDOW_FUNCTIONS, WINDOW_READ_ONLY, WINDOW_VALUES } from "../src/window-names.ts";
-import { ABORTING, DETACHED, HEARD, IN_BODY, LOADING } from "./fixtures/window/questions.ts";
+import { ABORTING, DETACHED, HEARD, IN_BODY, LOADING, NAVIGATOR } from "./fixtures/window/questions.ts";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import { ask, Replayer, type ReplayedNode, shuffled } from "./engine-host.ts";
 
@@ -30,6 +30,9 @@ const ASKS: Record<string, [code: string, answer: unknown]> = {
   // The last one is about names that are not allowed, which are BV3007 here.
   ...Object.fromEntries(DETACHED.slice(0, -1).map((one, at) => [`detached${at}`, one])),
   ...Object.fromEntries(IN_BODY.map((one, at) => [`inBody${at}`, one])),
+  ...Object.fromEntries(NAVIGATOR.map((one, at) => [`navigator${at}`, one])),
+  // Not from the computer. The version is that of our reference Chromium.
+  navigatorValues: ["[navigator.userAgent, navigator.platform, navigator.vendor, navigator.language, navigator.languages, navigator.hardwareConcurrency, navigator.maxTouchPoints, navigator.onLine]", ["Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36", "Linux x86_64", "Google Inc.", "en-US", ["en-US"], 4, 0, true]],
   keeps: ["(window.madeUp = 1, madeUp)", 1],
   removes: ["(delete window.madeUp, [typeof madeUp, 'madeUp' in window])", ["undefined", false]],
   replaces: ["(window.innerWidth = 5, [innerWidth, window.innerWidth, globalThis.innerWidth])", [5, 5, 5]],
@@ -64,7 +67,10 @@ const REFUSED: Record<string, [code: string, feature: string]> = {
   list: ["Object.keys(window)", "the list of what is in window"],
   freezes: ["(Object.freeze(window), 1)", "Object.freeze(), Object.seal() or Object.preventExtensions() on window"],
   described: ["Object.getOwnPropertyDescriptor(window, 'fetch')", "window.fetch"],
-  bare: ["navigator", "navigator"],
+  bare: ["location", "location"],
+  navigatorPart: ["navigator.permissions.query({ name: 'midi' })", "navigator.permissions.query"],
+  navigatorCall: ["navigator.sendBeacon('/a')", "navigator.sendBeacon()"],
+  navigatorAbsent: ["navigator.clipboard.writeText('a')", "navigator.clipboard"],
   event: ["(window.addEventListener('devicemotion', () => {}), 1)", 'window.addEventListener("devicemotion")'],
 };
 const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
@@ -93,6 +99,7 @@ const script = await (async () => {
       const scenes = { ${Object.entries({ ...ASKS, ...REFUSED }).map((one) => answer(one as [string, [string, unknown]])).join(",\n")},
         loaded: () => { w.addEventListener("load", () => heard.push("later")); return h("p", null, JSON.stringify(heard)); },
         inPackage: () => h("p", null, JSON.stringify([early, loaded, same(window)])),
+        asksTwice: () => h("p", null, ["gpu" in navigator, "gpu" in navigator, navigator.clipboard, navigator.madeUp, useCurrentFrame() > 3 && navigator.usb].join()),
         /** What a frame writes is there in every later one. */
         counts: () => { const frame = useCurrentFrame(); window.count = (window.count ?? 0) + frame; return h("p", null, window.count); },
         inJob: () => { useEffect(() => { const fetchLater = () => window.fetch(); queueMicrotask(fetchLater); }, []); return h("p", null, "x"); },
@@ -199,6 +206,17 @@ test("1, 4 and 8 workers give the same frames, also the last one alone", async (
   }
 });
 
+test("asking for what navigator has only in a secure context is one warning with all names", async () => {
+  for (const realm of [bareRealm(), await quickJsRealm()]) {
+    const host = await load(realm, FOLLOWS + script);
+    for (const [frame, names] of [[1, "gpu, clipboard"], [2, "gpu, clipboard"], [5, "gpu, clipboard, usb"], [6, "gpu, clipboard, usb"]] as const) {
+      const { status, diagnostics } = await ask(host, { kind: "frame", composition: "asksTwice", props: "{}", frame });
+      assert.equal(status, "frame");
+      assert.deepEqual(diagnostics.map(({ code, severity, feature, message }) => [code, severity, feature, /asked for (.*), which/.exec(message)?.[1]]), [["BV3018", "warning", "navigator", names]]);
+    }
+    if ("dispose" in realm) (realm as { dispose(): void }).dispose();
+  }
+});
 test("without the time of the video there is no window, as before", async () => {
   const show = await viewer(bareRealm(), "");
   assert.deepEqual(await show("inPackage"), { text: null, said: ["BV3007 window"] });

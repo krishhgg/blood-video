@@ -1,4 +1,4 @@
-// Writes ../../../src/window-names.ts, the names that Chrome has in `window`, after it has checked questions.ts there.
+// Writes ../../../src/window-names.ts, the names that Chrome has in `window`, and ../../../src/navigator-parts.ts, after it has checked questions.ts there.
 //   node packages/api/test/fixtures/window/record.mjs path/to/chrome [--check]
 // The page has nothing in it but this script. No package is loaded, and nothing of ours is measured. --check only compares.
 import { execFile, execFileSync } from "node:child_process";
@@ -15,6 +15,7 @@ const QUESTIONS = [...asked.QUESTIONS, ...asked.ABORTING, ...asked.DETACHED, ...
 const [chrome, check] = process.argv.slice(2);
 if (chrome === undefined) throw new Error("Give the path of Chrome");
 const target = join(import.meta.dirname, "../../../src/window-names.ts");
+const navigatorTarget = join(import.meta.dirname, "../../../src/navigator-parts.ts");
 
 function inPage(questions, loading) {
   const heard = [];
@@ -23,6 +24,12 @@ function inPage(questions, loading) {
   const documentMethods = [];
   for (let from = document; from !== Object.prototype; from = Object.getPrototypeOf(from)) {
     for (const name of Object.getOwnPropertyNames(from)) if (name !== "constructor" && typeof Object.getOwnPropertyDescriptor(from, name).value === "function") documentMethods.push(name);
+  }
+  // What each object of `navigator` has itself, and null for a function.
+  const inNavigator = {};
+  for (const name of Object.getOwnPropertyNames(Object.getPrototypeOf(navigator))) {
+    const value = navigator[name];
+    inNavigator[name] = typeof value === "object" && value !== null ? Object.getOwnPropertyNames(Object.getPrototypeOf(value)).filter((part) => part !== "constructor").sort() : null;
   }
   // Before the questions, because they change something. Without the names that every object has.
   const kinds = { functions: [], values: [], attributes: [], readOnly: [] };
@@ -34,21 +41,43 @@ function inPage(questions, loading) {
   }
   const answers = questions.map(([code]) => (0, eval)(`"use strict"; ${code}`));
   for (const list of [...Object.values(kinds), documentMethods]) list.sort();
-  const facts = { isSecure: isSecureContext, answers, documentMethods, ...kinds };
+  const facts = { isSecure: isSecureContext, answers, documentMethods, inNavigator, ...kinds };
   window.addEventListener("pageshow", () => void (document.body.textContent = btoa(JSON.stringify({ ...facts, heard }).replace(/[^\0-\x7f]/g, (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`))));
+}
+/** In a second page, which is no secure context. */
+function inOpenPage(questions) {
+  const parts = {};
+  for (let from = navigator; from !== Object.prototype; from = Object.getPrototypeOf(from)) {
+    for (const name of Object.getOwnPropertyNames(from)) {
+      const value = navigator[name];
+      if (name !== "constructor") parts[name] = typeof value === "function" ? { is: "function" } : typeof value === "object" && value !== null && !Array.isArray(value) ? { is: "object" } : { value };
+    }
+  }
+  const answers = questions.map(([code]) => (0, eval)(`"use strict"; ${code}`));
+  document.body.textContent = btoa(JSON.stringify({ isSecure: isSecureContext, parts, answers }));
 }
 const html = `<!doctype html><meta charset="utf-8"><style>body { margin: 0; height: 100vh; overflow: hidden }</style><body><script>"use strict";(${inPage})(${JSON.stringify(QUESTIONS)}, ${JSON.stringify(LOADING)})</script>`;
 // From a server on this machine, as in a render, because a file has fewer names: https://w3c.github.io/webappsec-secure-contexts/#is-origin-trustworthy
-const server = createServer((_, response) => response.setHeader("content-type", "text/html").end(html)).listen(0, "127.0.0.1");
+const openHtml = `<!doctype html><meta charset="utf-8"><body><script>"use strict";(${inOpenPage})(${JSON.stringify(asked.NAVIGATOR)})</script>`;
+const server = createServer(({ url }, response) => response.setHeader("content-type", "text/html").end(url === "/open" ? openHtml : html)).listen(0, "127.0.0.1");
 await new Promise((resolve) => server.on("listening", resolve));
 const profile = mkdtempSync(join(tmpdir(), "blood-video-window-"));
+/** `more` are flags of the browser. */
+async function look(address, ...more) {
+  const { stdout } = await promisify(execFile)(chrome, ["--headless", "--no-sandbox", "--disable-gpu", `--user-data-dir=${profile}`, ...more, "--dump-dom", address], { maxBuffer: 1 << 26 });
+  return JSON.parse(Buffer.from(/<body>([\w+/=]+)<\/body>/.exec(stdout)[1], "base64").toString());
+}
 try {
-  const { stdout } = await promisify(execFile)(chrome, ["--headless", "--no-sandbox", "--disable-gpu", `--user-data-dir=${profile}`, "--dump-dom", `http://127.0.0.1:${server.address().port}/`], { maxBuffer: 1 << 26 });
-  const facts = JSON.parse(Buffer.from(/<body>([\w+/=]+)<\/body>/.exec(stdout)[1], "base64").toString());
-  if (!facts.isSecure) throw new Error("The page is not a secure context");
+  const { port } = server.address();
+  const facts = await look(`http://127.0.0.1:${port}/`);
+  const open = await look(`http://page.test:${port}/open`, "--host-resolver-rules=MAP page.test 127.0.0.1");
+  if (!facts.isSecure || open.isSecure) throw new Error("The first page is not a secure context, or the second one is");
   const wrong = QUESTIONS.flatMap(([code, expected], at) => (JSON.stringify(facts.answers[at]) === JSON.stringify(expected) ? [] : [`${code}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(facts.answers[at])}`]));
+  asked.NAVIGATOR.forEach(([code, expected], at) => {
+    if (JSON.stringify(open.answers[at]) !== JSON.stringify(expected)) wrong.push(`${code}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(open.answers[at])}`);
+  });
   if (JSON.stringify(facts.heard) !== JSON.stringify(HEARD)) wrong.push(`while the page loads: expected ${JSON.stringify(HEARD)}, got ${JSON.stringify(facts.heard)}`);
-  console.log(`${QUESTIONS.length + 1 - wrong.length} of ${QUESTIONS.length + 1} as expected`, ...wrong.map((line) => `\n${line}`));
+  console.log(`${QUESTIONS.length + asked.NAVIGATOR.length + 1 - wrong.length} of ${QUESTIONS.length + asked.NAVIGATOR.length + 1} as expected`, ...wrong.map((line) => `\n${line}`));
   const version = execFileSync(chrome, ["--version"], { encoding: "utf8" }).trim();
   const lines = (names) => names.join(" ").replace(/(.{1,150})(?: |$)/g, "$1\n").trimEnd();
   const text = `// Written by test/fixtures/window/record.mjs, from ${version} on ${process.platform} ${process.arch}. Do not change it by hand.
@@ -69,11 +98,33 @@ ${lines(facts.readOnly)}\`;
 export const DOCUMENT_METHODS = \`
 ${lines(facts.documentMethods).replace(/create(?=Element)|getElements(?=ByTagName)|query(?=Selector)/g, "$&.")}\`;
 `;
+  const of = (is) => Object.keys(open.parts).filter((name) => open.parts[name].is === is).sort();
+  const valued = Object.keys(open.parts).filter((name) => "value" in open.parts[name]).sort();
+  const parts = `// Written by test/fixtures/window/record.mjs, from ${version} on ${process.platform} ${process.arch}. Do not change it by hand.
+// What \`navigator\` has in a page that is no secure context. navigator.ts has the values that come from the computer.
+export const NAVIGATOR_VALUES: Readonly<Record<string, unknown>> = {
+${valued.map((name) => `  ${name}: ${open.parts[name].value === undefined ? "undefined" : JSON.stringify(open.parts[name].value)},`).join("\n")}
+};
+export const NAVIGATOR_OBJECTS = \`
+${lines(of("object"))}\`;
+export const NAVIGATOR_FUNCTIONS = \`
+${lines(of("function"))}\`;
+/** What is there only in a secure context, with the parts of each object. A function has none. */
+export const NAVIGATOR_SECURE: Readonly<Record<string, string>> = {
+${Object.keys(facts.inNavigator).filter((name) => !(name in open.parts)).sort().map((name) => `  ${name}: ${JSON.stringify((facts.inNavigator[name] ?? []).join(" "))},`).join("\n")}
+};
+`;
   if (check === "--check") {
     const names = (source) => new Set(source.replace(/^\/\/.*$|\/\*\*.*$|\./gm, "").match(/[\w$]+/g));
     const [ours, theirs] = [names(readFileSync(target, "utf8")), names(text)];
     console.log(version, process.platform, process.arch, "only in the file:", [...ours].filter((name) => !theirs.has(name)), "only here:", [...theirs].filter((name) => !ours.has(name)));
-  } else writeFileSync(target, text);
+    // The numbers that come from the computer differ between two of them.
+    const own = /^ {2}(hardwareConcurrency|deviceMemory|cpuPerformance): .*$|^\/\/ Written.*$/gm;
+    console.log("navigator:", readFileSync(navigatorTarget, "utf8").replace(own, "") === parts.replace(own, "") ? "the same" : "not the same");
+  } else {
+    writeFileSync(target, text);
+    writeFileSync(navigatorTarget, parts);
+  }
   if (wrong.length > 0) process.exitCode = 1;
 } finally {
   server.close();
