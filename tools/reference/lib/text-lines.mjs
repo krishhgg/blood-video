@@ -128,7 +128,7 @@ export function textLines({ characters, unplaced }, width, height) {
   return { characters: found.reduce((sum, l) => sum + l.characters, 0) + unplaced, lines: found, outside };
 }
 
-/** The part of these edges that is in the picture, in whole pixels, and at least 2 px wide and high. */
+/** The part of these edges that is in the picture, in whole pixels, and at least 2 px wide and high. Parts of it can be smaller. */
 function place(left, top, right, bottom, width, height) {
   const within = (value, least, most) => Math.max(least, Math.min(value, most));
   const [x, y] = [within(Math.floor(left), 0, Math.max(0, width - 2)), within(Math.floor(top), 0, Math.max(0, height - 2))];
@@ -146,7 +146,7 @@ function plainParts({ x, y, width, height }, isPlain) {
   const parts = [];
   for (let from = 0, to; from < length; from = to) {
     to = from + 1;
-    while (to < length && isPlain(part(from, to + 1))) to++;
+    while (to < length && isPlain(part(to - 1, to + 1))) to++; // Only neighbours, so that a long run is not read again and again.
     const [start, end] = [from === 0 ? 0 : from + 2, to === length ? length : to - 2];
     if (to - from >= 5 && isPlain(part(from, to)) && end > start) parts.push(part(start, end));
   }

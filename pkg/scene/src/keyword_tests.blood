@@ -15,7 +15,7 @@ priv fn are_near(a: str, b: str) -> bool {
 /// `getComputedStyle` gives `auto` as 0 where it makes no difference.
 priv fn least(size: Size) -> Size { if size == .Auto { ZERO_SIZE } else { size } }
 
-/// Everything about a style but the way in which it was written.
+/// Everything about a style but the way in which it was written. `shows_overflow` counts only for images, see the test below.
 priv fn seen(s: Style) -> str {
     let line_height = match s.text.line_height {
         .Normal => "normal",
@@ -23,7 +23,7 @@ priv fn seen(s: Style) -> str {
         .Px(n) => "$n",
     }
     let text = TextStyle { has_size: false, families: [], line_height: .Normal, ..s.text.clone() }
-    "$line_height ${Style { text, sides: NO_SIDES, min_width: least(s.min_width), min_height: least(s.min_height), ..s.clone() }}"
+    "$line_height ${Style { text, sides: NO_SIDES, shows_overflow: false, min_width: least(s.min_width), min_height: least(s.min_height), ..s.clone() }}"
 }
 
 /// Compares recorded declarations, and returns those that are refused though the browser takes them.
@@ -40,9 +40,9 @@ priv fn compare_changes(file: str) -> Vec<str> needs { std.sys.Fs } fails { std.
         let (outside, own) = (styles[std.num.parse_u64(p[1])?].clone(), styles[std.num.parse_u64(p[2])?].clone())
         let found = Findings { list: [] }
         let page = Style { text: TextStyle { families: ["Page"] } }
-        let parent = style_of(Node { style: declarations(outside), ..element("div", [], "") }, page, true, mut found)
+        let parent = style_of(Node { style: declarations(outside), ..element("div", [], "") }, page, true, false, mut found)
         assert found.list == []
-        let got = style_of(Node { style: declarations("$own; ${p[3]}"), ..element(p[0], [], "") }, parent, true, mut found)
+        let got = style_of(Node { style: declarations("$own; ${p[3]}"), ..element(p[0], [], "") }, parent, true, false, mut found)
         if p[4] == "-" {
             if found.list.is_empty() { bad.push(line.clone()) }
             continue
@@ -51,7 +51,7 @@ priv fn compare_changes(file: str) -> Vec<str> needs { std.sys.Fs } fails { std.
             refused.push(line.clone())
             continue
         }
-        let wanted = style_of(Node { style: declarations("$own; ${p[4]}"), ..element(p[0], [], "") }, parent, true, mut found)
+        let wanted = style_of(Node { style: declarations("$own; ${p[4]}"), ..element(p[0], [], "") }, parent, true, false, mut found)
         if !found.list.is_empty() { refused.push("$line ${found.list}") }
         if !are_near(seen(got), seen(wanted)) { bad.push("$line\n${seen(got)}\n${seen(wanted)}") }
     }
@@ -67,7 +67,7 @@ test "short and logical names are read as in Chromium" {
     provide { std.sys.Host } { assert compare_changes("shorthands.tsv")? == [] }
 }
 
-priv fn child_of(outside: str, own: str, mut found: Findings) -> Style { style_of(Node { style: declarations(own), ..element("span", [], "") }, styled(outside), true, mut found) }
+priv fn child_of(outside: str, own: str, mut found: Findings) -> Style { style_of(Node { style: declarations(own), ..element("span", [], "") }, styled(outside), true, false, mut found) }
 
 test "what is inherited keeps its meaning" {
     let found = Findings { list: [] }
@@ -126,11 +126,20 @@ test "a colour made from currentcolor is not inherited as another one" {
     assert middle.mixes_current && !child_of(parent, "width: inherit", mut found).mixes_current
 }
 
+test "an image is cut off without overflow and with revert, but not with the value of the standard" {
+    let found = Findings { list: [] }
+    for (value, shows) in [("inherit", true), ("initial", true), ("unset", true), ("visible", true), ("hidden", false), ("revert", false)] {
+        assert "$value ${child_of("", "overflow: hidden; overflow: $value", mut found).shows_overflow}" == "$value $shows"
+    }
+    assert !child_of("overflow: hidden", "overflow: inherit", mut found).shows_overflow
+    assert found.list == []
+}
+
 test "another direction is refused" {
     // Without this, `margin-inline-start` could be another side than the left one.
     assert refusals("direction: rtl; writing-mode: vertical-rl; margin-inline-start: 1px") == ["BV2001", "BV2001"]
     let found = Findings { list: [] }
-    let _ = style_of(element("div", [named("dir", "rtl")], ""), Style {}, true, mut found)
+    let _ = style_of(element("div", [named("dir", "rtl")], ""), Style {}, true, false, mut found)
     assert [d.code.clone() for d in found.list] == ["BV3021"]
 }
 
@@ -139,7 +148,7 @@ test "words that stand alone or have no known answer are reported" {
     // The page around the video may have any width. What it passes on to all text is known.
     let found = Findings { list: [] }
     let n = Node { style: declarations("width: inherit; color: inherit; height: initial; margin: unset; filter: inherit"), ..element("div", [], "") }
-    let _ = style_of(n, Style {}, false, mut found)
+    let _ = style_of(n, Style {}, false, false, mut found)
     assert [d.feature.clone() for d in found.list] == ["width: inherit"]
 }
 

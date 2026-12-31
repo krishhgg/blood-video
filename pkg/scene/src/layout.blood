@@ -51,6 +51,10 @@ priv struct Outcome {
     is_through: bool
     /// Distance from the top to the baseline of the first line.
     baseline: Option<i64>
+    /// The baseline that the box has in a line of text: that of its last line, or of a flex box the first. Of a box
+    /// that clips, it is the lower margin edge, from CSS 2.2 section 10.8.1. Recorded in
+    /// `testdata/inline-blocks.txt`, also for boxes inside of it.
+    last: Option<i64>
 }
 
 priv struct Layout {
@@ -61,6 +65,9 @@ priv struct Layout {
     widths: Vec<Option<(Option<i64>, (i64, i64))>>
     /// The height that percentages in the children of each box refer to.
     heights: Vec<Option<i64>>
+    /// It is an inline element with blocks in it, and Chromium gives its absolute boxes another area than its box: if
+    /// there is text in it or beside it, or a margin at its start or end, or if it is empty.
+    is_uncertain: Vec<bool>
     work: u64
     /// How many lines a column with flex-wrap had when its contents were measured.
     columns: Vec<u64>
@@ -100,11 +107,11 @@ priv fn margins(s: Style, base: i64) -> Edges {
 
 /// None for `auto`.
 priv fn offset(size: Size, base: i64) -> Option<i64> {
-    match size { .Auto => .None, .Set(length) => .Some(resolve(length, base)) }
+    match size { .Set(length) => .Some(resolve(length, base)), _ => .None }
 }
 
 priv fn offset_in(size: Size, base: Option<i64>) -> Option<i64> {
-    match size { .Auto => .None, .Set(length) => resolve_in(length, base) }
+    match size { .Set(length) => resolve_in(length, base), _ => .None }
 }
 
 /// The border box that a `width` or `height` asks for, or none if the contents decide it. `frame` is
@@ -160,7 +167,11 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     } else if space.width is .Some(w) {
         width = w
     } else {
-        let wanted = outer(s.width, .Some(space.base), s.border_box, frame.across()) ?? limited(space.base - margin.left - margin.right)
+        let room = limited(space.base - margin.left - margin.right)
+        let wanted = if s.width is .Content(fit) {
+            let inner = known_height.map({ move h => std.num.max(h - frame.down(), 0) })
+            by_contents(fit, child_widths(boxes, faces, at, inner, space.base_height, .Some(space.base), mut l)?, room)
+        } else { outer(s.width, .Some(space.base), s.border_box, frame.across()) ?? room }
         width = fit_width(s, wanted, .Some(space.base), frame.across())
     }
     let least = std.num.max((least_outer(s.min_height, space.base_height, s.border_box, frame.down()) ?? 0) - frame.down(), 0)
@@ -175,6 +186,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
         most: if space.is_natural { Option<i64>.None } else { most }
         room: .None
         is_late: (space.height.is_some() && set_height.is_none() && s.position != .Absolute) || (space.is_late && s.height.is_share())
+        outer: if passes_height(boxes[at]) && boxes[at].content != .Flex { Option.Some(space.base_height) } else { .None }
     }
     inside.room = if space.is_natural || space.is_same { wrap_height(s, space, frame.down()) } else if inside.height.is_some() { inside.height } else { most.map({ move m => std.num.max(m, least) }) }
     if write {
@@ -213,12 +225,16 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     if open_bottom && height != natural { bottom = Strut.of(margin.bottom) }
     if write {
         l.placed[at].height = height
+        l.is_uncertain[at] = boxes[at].holds_blocks && (boxes[at].has_lines || is_flat || top.sum() != 0 || bottom.sum() != 0)
         // Its height counts in the parent.
         check_reach(boxes, at, width + frame.across() + margin.left.abs() + margin.right.abs(), mut l)
     }
     // Of a box that clips, the baseline stays inside.
     let baseline = if s.clips { filled.baseline.map({ move b => std.num.clamp(b, 0, height) }) } else { filled.baseline }
-    let outcome = Outcome { width, height, top, bottom, is_through: is_flat, baseline }
+    // A picture has none, also if it clips: `testdata/clipped-pictures.txt`.
+    let is_picture = boxes[at].content is .Image { .. }
+    let last = if boxes[at].content == .Flex { baseline } else if s.clips && !is_picture { Option.Some(height + margin.bottom) } else { filled.last }
+    let outcome = Outcome { width, height, top, bottom, is_through: is_flat, baseline, last }
     if !write { l.measured[at].push((space, outcome.clone())) }
     outcome
 }
@@ -248,10 +264,14 @@ priv struct Inside {
     room: Option<i64>
     /// The height followed from the contents at first.
     is_late: bool = false
+    /// What heights in % refer to instead, in a box that passes them on.
+    /// Lines beside a block have a box around them that no element has. Shares of a height refer to the box around that one,
+    /// from CSS 2.2, section 9.2.1.1: this is its height, if it is known.
+    outer: Option<Option<i64>> = .None
 }
 
 /// The height that percentages in the children refer to.
-priv fn base_height(i: Inside) -> Option<i64> { if i.is_definite { i.height } else { .None } }
+priv fn base_height(i: Inside) -> Option<i64> { if i.outer is .Some(h) { h } else if i.is_definite { i.height } else { .None } }
 
 /// What the contents of a box take up. The margins that could move out are not part of the height.
 priv struct Filled {
@@ -264,6 +284,7 @@ priv struct Filled {
     /// There is nothing but margins, all of them in both `top` and `bottom`.
     is_through: bool = false
     baseline: Option<i64> = .None
+    last: Option<i64> = .None
 }
 
 priv fn scaled(length: i64, from: i64, to: i64) -> i64 { if from == 0 { 0 } else { limit(length.to_f64() * to.to_f64() / from.to_f64()) } }
@@ -300,8 +321,8 @@ priv fn image_size(s: Style, is_limited: bool, natural_width: i64, natural_heigh
     let by_width = if is_narrower && is_lower { from_w <= fit_h } else if is_wider && is_higher { from_w >= fit_h } else { fit_w != width }
     if by_width {
         let limited_h = if space.is_natural { from_w } else { fit_height(s, from_w, space.base_height, down) }
-        // Rounding the height changes the width again, by less than one unit.
-        return (if is_narrower && limited_h == from_w { scaled(from_w - down, natural_height, natural_width) + across } else { fit_w }, limited_h)
+        // Rounding the height changes the width again, but not to less than the `min-width`.
+        return (if is_narrower && limited_h == from_w { fit_image(s, is_limited, scaled(from_w - down, natural_height, natural_width) + across, base, across) } else { fit_w }, limited_h)
     }
     (fit_image(s, is_limited, from_h, base, across), fit_h)
 }
@@ -318,6 +339,10 @@ priv fn stack(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
     let strut = Strut {}
     let is_first = true
     let baseline: Option<i64> = .None
+    let last: Option<i64> = .None
+    // The margin above the first of the empty blocks since the last one that is not empty, if an inline element with
+    // blocks in it is around it.
+    let above: Option<i64> = .None
     for child in boxes[at].children {
         let s = boxes[child].style
         let pending = is_first && !holds
@@ -342,35 +367,60 @@ priv fn stack(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
             l.placed[child].y = inside.y + place
         }
         if baseline.is_none() { baseline = done.baseline.map({ move b => inside.y + place + b }) }
+        if done.last is .Some(b) { last = .Some(inside.y + place + b) }
+        if above is .Some(margin) && !done.is_through && margin != strut.sum() { refuse_empty(boxes[at], write, mut l) }
         if done.is_through {
+            if (boxes[at].holds_blocks || boxes[child].holds_blocks) && above.is_none() { above = .Some(strut.sum()) }
             strut = strut.join(done.bottom)
             continue
         }
+        above = .None
         if pending { top = strut }
         is_first = false
         y = place + done.height
         strut = done.bottom
     }
+    if above is .Some(margin) && margin != strut.sum() { refuse_empty(boxes[at], write, mut l) }
     if write { check_reach(boxes, at, reach, mut l) }
-    Filled { height: y, top: if is_first { strut } else { top }, bottom: strut, is_through: is_first, baseline }
+    Filled { height: y, top: if is_first { strut } else { top }, bottom: strut, is_through: is_first, baseline, last }
+}
+
+/// In an inline element, Chromium places an empty block now above and now below the margins that collapse there.
+priv fn refuse_empty(b: LayoutBox, write: bool, mut l: Layout) {
+    if !write { return }
+    l.found.error("BV5001", IN_ELEMENT, "it is not supported if there is an empty block in it and a margin next to that", b.source, "Remove the empty block, or set `display: block` on the inline element.")
 }
 
 /// The boxes of a frame and where they are.
-pub struct Laid { priv boxes: Vec<LayoutBox>, pub placed: Vec<Placed>, pub lines: Vec<Lines>, pub found: Findings }
+pub struct Laid {
+    priv boxes: Vec<LayoutBox>
+    pub placed: Vec<Placed>
+    pub lines: Vec<Lines>
+    pub found: Findings
+    /// How many steps the layout took, see `spend`.
+    priv work: u64
+}
 
 /// Lays out a tree in a frame of this size, in pixels.
-pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Laid { lay_out_in(t, images, faces, width, height, page_style()) }
+///
+/// A class is an error, because style sheets are not applied. With `WithoutRules` it has no effect
+/// and is none, unless the tree has a style sheet of its own.
+pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets = .MayHaveRules) -> Laid { lay_out_in(t, images, faces, width, height, page_style(), sheets) }
 
 /// The same with another element around the tree, for recorded pages.
-priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, move host: Style) -> Laid {
-    let Builder { boxes, found } = build(t, images, faces, host, Findings { list: [] })
+priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, move host: Style, sheets: Sheets = .MayHaveRules) -> Laid {
+    let Builder { boxes, found, .. } = build(t, images, faces, sheets == .WithoutRules && !t.has_sheet(), host, Findings { list: [] })
     let n = boxes.len()
-    let letters = 0u64
-    for b in boxes { letters += b.paragraph.text.len() }
+    let (letters, looks) = (0u64, 0u64)
+    for b in boxes {
+        letters += b.paragraph.text.len()
+        looks += b.paragraph.looks.len()
+    }
+    let most = std.num.max((n + looks + letters / STEP) * WORK_PER_BOX, LEAST_WORK)
     let empty: Vec<(Space, Outcome)> = []
     let l = Layout {
-        placed: Vec.filled(n, Placed {}), measured: Vec.filled(n, move empty), widths: Vec.filled(n, .None), heights: Vec.filled(n, .None), columns: Vec.filled(n, 0), lines: [Lines {} for _ in 0..n]
-        work: std.num.max((n + letters / STEP) * WORK_PER_BOX, LEAST_WORK), found: move found
+        placed: Vec.filled(n, Placed {}), measured: Vec.filled(n, move empty), widths: Vec.filled(n, .None), heights: Vec.filled(n, .None), is_uncertain: Vec.filled(n, false), columns: Vec.filled(n, 0), lines: [Lines {} for _ in 0..n]
+        work: most, found: move found
     }
     let w = limited(width.to_i64() * PX)
     let h = limited(height.to_i64() * PX)
@@ -384,8 +434,8 @@ priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u3
     if !done {
         l.found.error("BV5002", "layout", "flex boxes are nested in a way that takes too long to lay out", .None, "Use fewer flex boxes inside each other.")
     }
-    let Layout { placed, lines, found, .. } = move l
-    Laid { boxes, placed, lines, found }
+    let Layout { placed, lines, found, work, .. } = move l
+    Laid { boxes, placed, lines, found, work: most - work }
 }
 
 /// Where a line starts that leaves `free` empty.

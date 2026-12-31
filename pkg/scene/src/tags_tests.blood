@@ -3,7 +3,7 @@ namespace bvideo.scene
 /// The style of an element with this tag and `style`, in a parent with this text style.
 priv fn tag_style(tag: str, parent: TextStyle, own: str, mut found: Findings) -> Style {
     let n = Node { style: declarations(own), ..element(tag, [], "") }
-    style_of(n, Style { text: parent.clone() }, true, mut found)
+    style_of(n, Style { text: parent.clone() }, true, false, mut found)
 }
 
 /// The browser writes six digits.
@@ -20,12 +20,13 @@ priv fn same_px(a: Size, b: Size) -> bool {
 priv fn has_value(s: Style, name: str, value: str, reports: Vec<str>) -> Option<bool> {
     // None of these is drawn, so each has to be reported.
     if name == "text-decoration-line" { return .Some(reports.contains("text-decoration-line: $value")) }
-    if name == "white-space-collapse" { return .Some(reports.contains("white-space: pre")) }
     if reports.contains("font-family: monospace") && (name == "font-size" || name.starts_with("margin")) { return .None }
     let wanted = styled("$name: $value")
     .Some(match name {
         "display" => s.display == wanted.display && s.is_list_item == wanted.is_list_item,
         "font-style" => s.text.italic == wanted.text.italic,
+        "white-space-collapse" => s.text.spaces == match value { "preserve" => KeptSpaces.Keep, "preserve-breaks" => .KeepLines, _ => .Collapse },
+        "text-wrap-mode" => s.text.wraps == (value != "nowrap"),
         "list-style-type" => s.text.has_marker == wanted.text.has_marker,
         "padding" => s.padding == wanted.padding,
         "font-size" => near(s.text.size, wanted.text.size),
@@ -41,21 +42,23 @@ priv fn has_value(s: Style, name: str, value: str, reports: Vec<str>) -> Option<
         "padding-right" => s.padding.b == wanted.padding.b,
         "padding-bottom" => s.padding.c == wanted.padding.c,
         "padding-left" => s.padding.d == wanted.padding.d,
-        // What no picture shows, and what `text-decoration-line` and `white-space-collapse` say.
-        "cursor" | "text-decoration-style" | "-webkit-text-decorations-in-effect" | "text-wrap-mode" => return .None,
+        // What no picture shows, and what `text-decoration-line` says.
+        "cursor" | "text-decoration-style" | "-webkit-text-decorations-in-effect" => return .None,
         // Only text from right to left could show it.
         "unicode-bidi" if value == "isolate" => return .None,
         _ => false,
     })
 }
 
-priv const COMPARED: [str; 14] = ["font-style", "list-style-type", "font-family", "padding-left", "padding-top", "display", "font-size", "font-weight", "margin-top", "margin-right", "margin-bottom", "margin-left", "color", "background-color"]
+priv const COMPARED: [str; 16] = ["font-style", "white-space-collapse", "text-wrap-mode", "list-style-type", "font-family", "padding-left", "padding-top", "display", "font-size", "font-weight", "margin-top", "margin-right", "margin-bottom", "margin-left", "color", "background-color"]
 
 /// The value of one of these properties as text, to see whether it is that of a plain element.
 priv fn shown_value(s: Style, name: str) -> str {
     match name {
         "display" => "${s.display} ${s.is_list_item}",
         "font-style" => "${s.text.italic}",
+        "white-space-collapse" => "${s.text.spaces}",
+        "text-wrap-mode" => "${s.text.wraps}",
         "list-style-type" => "${s.text.has_marker}",
         "font-family" => "${s.text.families}",
         "padding-left" => "${s.padding.d}",
@@ -87,13 +90,13 @@ test "every tag has the computed style of Chromium or is refused" { provide { st
         if !p[1].contains("color") { parent.color = BLACK }
         let above = Findings { list: [] }
         for step in path[0..path.len() - 1] {
-            parent = style_of(element(step, [], ""), Style { text: parent.clone() }, true, mut above).text
+            parent = style_of(element(step, [], ""), Style { text: parent.clone() }, true, false, mut above).text
         }
         // Everything in it counts from a size that is reported.
         if above.list.any({ f => f.code == "BV4004" }) { continue }
         let n = Node { style: declarations(own), ..element(tag, attributes, "") }
         let found = Findings { list: [] }
-        let s = style_of(n, Style { text: parent.clone() }, true, mut found)
+        let s = style_of(n, Style { text: parent.clone() }, true, false, mut found)
         let reports = [f.feature.clone() for f in found.list]
         if own_styles(n, false) is .None {
             if found.list.len() != 1 || found.list[0].code != "BV3020" { wrong.push(line.clone()) }
@@ -110,7 +113,6 @@ test "every tag has the computed style of Chromium or is refused" { provide { st
         let is_right = reports.all({ r => match r.clone() {
             // Each of these is looked for below, but only if Chromium has it.
             "text-decoration-line: underline" | "text-decoration-line: line-through" => p[3].contains("text-decoration-line"),
-            "white-space: pre" => p[3].contains("white-space-collapse"),
             "font-family: monospace" => p[3].contains("font-family: monospace") && !p[1].contains("font-size"),
             _ => false,
         } })
@@ -209,7 +211,7 @@ test "links and the attributes of tags" {
     for (style, wanted) in [("text-decoration: none", 0u64), ("text-decoration-line: inherit", 0), ("text-decoration: revert", 1), ("text-decoration-line: revert", 1), ("text-decoration: none; margin: revert", 0)] {
         assert element_refusals(Node { style: declarations(style), ..element("u", [], "") }).len() == wanted
     }
-    assert element_refusals(Node { style: declarations("font-family: A; white-space: revert"), ..element("pre", [], "") }).len() == 1
+    assert element_refusals(Node { style: declarations("font-family: A; white-space: revert"), ..element("pre", [], "") }).is_empty()
     assert element_refusals(element("label", [Named { name: "for", value: "a" }], "")).is_empty()
 }
 
@@ -363,25 +365,34 @@ test "kerning goes over the border of an element only if the size has the same 3
 } }
 
 test "the last declaration decides whether a line or a space of the browser counts" {
-    for (tag, more, style, wanted) in [
-        ("u", "", "text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
-        ("u", "", "text-decoration-line: none; text-decoration: revert", "BV2001 text-decoration-line: underline"),
-        ("u", "", "text-decoration-line: revert; text-decoration: none", ""),
-        ("u", "", "text-decoration: revert; text-decoration-line: none", ""),
-        ("u", "", "text-decoration: none; text-decoration: revert; text-decoration-line: none", ""),
-        ("u", "", "text-decoration: revert; text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
-        ("u", "", "text-decoration: initial; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
-        ("u", "", "text-decoration-line: revert; text-decoration: unset", ""),
-        ("s", "", "text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: line-through"),
-        ("pre", "font-family: A; ", "white-space: normal; white-space: revert", "BV2002 white-space: pre"),
-        ("pre", "font-family: A; ", "white-space: revert; white-space: nowrap", ""),
+    for (tag, style, wanted) in [
+        ("u", "text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
+        ("u", "text-decoration-line: none; text-decoration: revert", "BV2001 text-decoration-line: underline"),
+        ("u", "text-decoration-line: revert; text-decoration: none", ""),
+        ("u", "text-decoration: revert; text-decoration-line: none", ""),
+        ("u", "text-decoration: none; text-decoration: revert; text-decoration-line: none", ""),
+        ("u", "text-decoration: revert; text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
+        ("u", "text-decoration: initial; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
+        ("u", "text-decoration-line: revert; text-decoration: unset", ""),
+        ("s", "text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: line-through"),
         // It is not read, and reported itself.
-        ("u", "", "text-decoration: none !important; text-decoration-line: revert", "BV2001 text-decoration-line: underline, BV2002 text-decoration: none !important"),
-        ("u", "", "text-decoration: none; text-decoration-line: revert !important", "BV2002 text-decoration-line: revert !important"),
+        ("u", "text-decoration: none !important; text-decoration-line: revert", "BV2001 text-decoration-line: underline, BV2002 text-decoration: none !important"),
+        ("u", "text-decoration: none; text-decoration-line: revert !important", "BV2002 text-decoration-line: revert !important"),
     ] {
         let found = Findings { list: [] }
-        let _ = tag_style(tag, TextStyle {}, "$more$style", mut found)
+        let _ = tag_style(tag, TextStyle {}, style, mut found)
         let got = std.text.join(["${d.code} ${d.feature}" for d in found.list], ", ")
         assert "<$tag> $style: $got" == "<$tag> $style: $wanted"
+    }
+    // The spaces of `<pre>` can be drawn, so nothing is reported, and the style has to say it.
+    for (style, spaces, wraps) in [
+        ("white-space: normal; white-space: revert", KeptSpaces.Keep, false)
+        ("white-space: revert; white-space: nowrap", .Collapse, false)
+        ("white-space: revert; white-space: normal", .Collapse, true)
+    ] {
+        let found = Findings { list: [] }
+        let s = tag_style("pre", TextStyle {}, "font-family: A; $style", mut found)
+        assert found.list.is_empty()
+        assert "$style: ${s.text.spaces} ${s.text.wraps}" == "$style: $spaces $wraps"
     }
 }

@@ -7,7 +7,12 @@ import { jsonOf } from "./text.ts";
 import { SceneWriter } from "./wire.ts";
 
 export interface Evaluation {
-  /** Always a whole SceneOps message. It changes nothing if there is no picture, and then `diagnostics` has an error. */
+  /**
+   * Whether there is a picture. If not, `diagnostics` has an error, and the tree of the caller stays as it was.
+   * A picture can have an error too, and then it is wrong.
+   */
+  made: boolean;
+  /** Always a whole SceneOps message. It changes nothing if there is no picture. */
   ops: Uint8Array;
   diagnostics: Diagnostic[];
   /**
@@ -25,7 +30,6 @@ export interface ProjectProblems {
   stack: string | null;
 }
 export interface Project {
-  /** The props change nothing until calculateMetadata is supported. */
   compositions(request: { props: object }): Promise<(ProjectProblems | CompositionInfo)[]>;
   evaluate(request: { composition: string; frame: number; props: object }): Promise<Evaluation>;
   waitingFor(): string[];
@@ -72,8 +76,8 @@ export function projectFor(afterJobs: (run: () => void) => void): Project {
 
   return {
     waitingFor: () => waitingFor,
-    async compositions() {
-      await settle({ kind: "list" });
+    async compositions({ props }) {
+      await settle({ kind: "list", props: jsonOf(props) });
       const result = takeAnswer();
       const { diagnostics } = result;
       const list: (ProjectProblems | CompositionInfo)[] = result.status === "compositions" ? result.compositions : [];
@@ -85,8 +89,8 @@ export function projectFor(afterJobs: (run: () => void) => void): Project {
     async evaluate({ composition, frame, props }) {
       await settle({ kind: "frame", composition, frame, props: jsonOf(props) });
       const result = takeAnswer();
-      if (result.status === "frame") return { __proto__: null, ops: result.bytes, diagnostics: result.diagnostics, fonts: result.fonts, stack: null };
-      return { __proto__: null, ops: new SceneWriter(frame).finish()!, diagnostics: result.diagnostics, fonts: [], stack: result.status === "failed" ? result.stack : null };
+      if (result.status === "frame") return { __proto__: null, made: true, ops: result.bytes, diagnostics: result.diagnostics, fonts: result.fonts, stack: null };
+      return { __proto__: null, made: false, ops: new SceneWriter(frame).finish()!, diagnostics: result.diagnostics, fonts: [], stack: result.status === "failed" ? result.stack : null };
     },
   };
 }

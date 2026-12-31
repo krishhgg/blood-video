@@ -720,3 +720,15 @@
 0,0,40960,23040 0,0,2560,4512 0,0,2560,4512 0,0,2560,4512 0,0,2560,4512 0,512,3200,4000
 <div style="position: relative; width: 640px; height: 360px"><div style="position: absolute"><div style="display: flex; flex-direction: column"><div style="box-sizing: border-box; width: 40px; padding: 0 5%"><div style="display: flex"><img src="../title-card/public/river.png" style="display: block; width: 50px; margin-top: 20%" /></div></div></div></div></div>
 0,0,40960,23040 0,0,2560,4460 0,0,2560,4460 0,0,2560,4460 128,0,2304,4460 128,460,3200,4000
+<div style="position: relative; width: 640px; height: 360px"><img src="../title-card/public/river.png" style="display: block; max-width: 150.3px; min-width: 150.3px" /></div>
+0,0,40960,23040 0,0,9619,12023
+<div style="position: relative; width: 640px; height: 360px"><img src="../title-card/public/river.png" style="display: block; max-width: 150.3px; min-width: 150.3px; padding: 3px 11.3px" /></div>
+0,0,40960,23040 0,0,11065,12407
+<div style="position: relative; width: 640px; height: 360px"><img src="../title-card/public/river.png" style="display: block; max-width: 77.7px; min-width: 90.1px" /></div>
+0,0,40960,23040 0,0,5766,7207
+<div style="position: relative; width: 640px; height: 360px"><img src="../title-card/public/river.png" style="display: block; max-width: 33.3%; min-width: 33.3%" /></div>
+0,0,40960,23040 0,0,13639,17048
+<div style="position: relative; width: 640px; height: 360px"><img src="../title-card/public/river.png" style="display: block; max-width: 90.1px; min-width: 77.7px" /></div>
+0,0,40960,23040 0,0,5765,7207
+<div style="position: relative; width: 640px; height: 360px"><img src="../title-card/public/river.png" style="display: block; max-width: 211.9px; min-width: 211.9px; box-sizing: border-box; padding: 11.3px 3px; border: 1px solid #000" /></div>
+0,0,40960,23040 0,0,13561,17885
