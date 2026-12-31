@@ -1,0 +1,192 @@
+/// The `blood-video` program.
+namespace bvideo.cli
+
+/// How often the task that reads Ctrl-C looks whether the render is over.
+priv const TICK_NS: u64 = 20_000_000
+
+/// The props as JSON, from the argument itself or from the file that it names. Only an object can be props.
+priv fn read_props(text: str) -> str needs { std.sys.Fs } fails { bvideo.render.Stopped } {
+    let way = "Give a JSON object, or a file with one."
+    let is_json = text.trim().starts_with("{")
+    let props = if is_json { text.clone() } else { std.sys.Fs.read_text(text) catch { _ => fail bvideo.render.stopped(bvideo.render.problem("BV3031", "--props", "the file $text cannot be read", .Some(way))) } }
+    let place = if is_json { "this" } else { "the text of $text" }
+    match std.json.decode<std.json.Value>(props) catch { std.json.Bad { .. } => fail bvideo.render.stopped(bvideo.render.problem("BV3031", "--props", "$place is not valid JSON", .Some(way))) } {
+        .Object { .. } => props,
+        _ => fail bvideo.render.stopped(bvideo.render.problem("BV3031", "--props", "$place is not a JSON object", .Some(way))),
+    }
+}
+
+/// The props, or the code and the message.
+priv fn props_or_why(text: str) -> str needs { std.sys.Fs } { read_props(text) catch { bvideo.render.Stopped { list } => "${list[0].diagnostic.code} ${list[0].diagnostic.message}" } }
+
+test "props are an object, from the argument or from a file" {
+    provide { std.sys.MemFs } {
+        for (name, text) in [("good.json", " {\"a\": [1]}\n"), ("list.json", "[{}]"), ("null.json", "null"), ("empty.json", ""), ("half.json", "{\"a\":")] { std.sys.Fs.write("/$name", std.bytes.of_str(text))? }
+        assert props_or_why(" {\"a\": null}") == " {\"a\": null}"
+        assert props_or_why("/good.json") == " {\"a\": [1]}\n"
+        assert props_or_why("{a: 1}") == "BV3031 this is not valid JSON"
+        assert props_or_why("{} {}") == "BV3031 this is not valid JSON"
+        assert props_or_why("/list.json") == "BV3031 the text of /list.json is not a JSON object"
+        assert props_or_why("/null.json") == "BV3031 the text of /null.json is not a JSON object"
+        assert props_or_why("/empty.json") == "BV3031 the text of /empty.json is not valid JSON"
+        assert props_or_why("/half.json") == "BV3031 the text of /half.json is not valid JSON"
+        assert props_or_why("[1]") == "BV3031 the file [1] cannot be read"
+    }
+}
+
+/// Deletes temporary files. If that fails, the user has to know where they are.
+priv fn remove_all(path: str) needs { std.sys.Fs, std.sys.Stdio } {
+    std.sys.Fs.remove_tree(path) catch {
+        std.sys.IoError { kind, .. } => if kind != .NotFound { std.sys.Stdio.eprintln("temporary files are left in $path: ${kind.message()}") }
+    }
+}
+
+priv fn close_signals(move signals: std.sys.SignalWatcher) needs { std.sys.Signals, std.sys.Stdio } {
+    std.sys.Signals.close(move signals) catch { std.sys.IoError { kind, .. } => std.sys.Stdio.eprintln("Ctrl-C is still watched: ${kind.message()}") }
+}
+
+/// Asks for a stop at the first signal. `ready` hears whether signals can be read.
+priv fn watch(stop: bvideo.render.Stop, over: std.sync.Atomic<bool>, ready: std.sync.Channel<bool>) needs { std.sys.Signals, std.sys.Stdio } {
+    let signals = std.sys.Signals.open([.Int, .Term]) catch { std.sys.IoError { kind, .. } => {
+        std.sys.Stdio.eprintln("Ctrl-C cannot be watched: ${kind.message()}")
+        let _ = ready.send(false)
+        return
+    } }
+    defer close_signals(move signals)
+    let _ = ready.send(true)
+    while !over.load(.SeqCst) {
+        let signal = std.sys.Signals.wait(signals, .Some(TICK_NS)) catch { std.sys.IoError { .. } => Option<std.sys.Signal>.None }
+        if signal.is_some() { stop.ask() }
+    }
+}
+
+/// This version has no encoder in the command, so it stops before any work. The command in `fix` works.
+priv fn no_video(o: Options) -> bvideo.render.Stopped {
+    let format = if o.kind == .Mp4 { "H.264" } else { "VP9" }
+    bvideo.render.stopped(bvideo.render.problem("BV6005", o.output, "this version cannot write a video with $format yet", .Some("Render a folder of PNG files: ${o.with_pictures}")))
+}
+
+/// Whether a folder above `path` has a remotion.config.ts, or one with another ending of a script.
+priv fn has_config(path: str) -> bool needs { std.sys.Fs } {
+    // What cannot be looked at counts as a yes, because then only more is kept.
+    let at = std.sys.Fs.resolve(path) catch { std.sys.IoError { .. } => return true }
+    while true {
+        let above = std.path.parent(at) catch { std.NotFound { .. } => return false }
+        if above == at { return false }
+        at = above
+        for end in ["ts", "js", "mts", "mjs", "cts", "cjs"] {
+            if std.sys.Fs.exists(std.path.join(at, "remotion.config.$end")) catch { std.sys.IoError { .. } => true } { return true }
+        }
+    }
+    false
+}
+
+/// Whether an old output may be replaced. An argument comes before the config. If there is a config and nobody has read
+/// what it says about this, it could say no, so an old output stays, and the user has to decide.
+priv fn may_replace(output: str, entry: str, argument: Option<bool>, command: Option<ForCommand>) -> bool needs { std.sys.Fs } fails { bvideo.render.Stopped } {
+    if argument is .Some(yes) { return yes }
+    if command is .Some(set) { return set.overwrite ?? true }
+    if !has_config(entry) { return true }
+    if bvideo.render.look_at_place(output, true)? {
+        fail bvideo.render.stopped(bvideo.render.problem("BV6020", output, "something with this name exists, and this version does not read whether remotion.config.ts lets it be replaced", .Some("Give --overwrite to replace it, or the name of a new folder.")))
+    }
+    false
+}
+
+/// Bundles the project if it is not a bundle, and renders it. Returns the warnings.
+priv fn render(o: Options, folder: str, stop: bvideo.render.Stop) -> Vec<bvideo.render.Found> needs { bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
+    if o.kind != .Png { fail no_video(o) }
+    let entry = o.entry ?? ""
+    let _ = bvideo.render.look_at_place(o.output, o.overwrite ?? true)?
+    let props = read_props(o.props)?
+    let ready = if is_bundle(entry) { Option<str>.Some(entry.clone()) } else { Option<str>.None }
+    // The bundler gets Ctrl-C too, and then fails. That is no problem of the project.
+    let bundled: Result<Bundled, bvideo.render.Stopped> = if ready.is_some() { .Ok(Bundled {}) } else { try bundle(entry, folder, o.ignore_settings) }
+    if stop.is_asked() { fail bvideo.render.interrupted() }
+    let Bundled { found: all, command } = bundled?
+    let overwrite = may_replace(o.output, entry, o.overwrite, command)?
+    if !overwrite { let _ = bvideo.render.look_at_place(o.output, false)? }
+    bvideo.render.collect(mut all, o.warnings.clone())
+    let more = try render_bundle(o, ready ?? folder, props, overwrite, stop)
+    if stop.is_asked() && more.is_err() { return more? }
+    match move more {
+        .Ok(list) => { bvideo.render.collect(mut all, move list); all }
+        .Err(s) => { bvideo.render.collect(mut all, s.list.clone()); fail bvideo.render.Stopped { list: move all } }
+    }
+}
+
+priv fn render_bundle(o: Options, folder: str, props: str, overwrite: bool, stop: bvideo.render.Stop) -> Vec<bvideo.render.Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
+    let project = bvideo.render.open_project(folder)?
+    defer bvideo.render.Project.close(move project)
+    let video = project.composition(props, o.composition)?
+    let (first, end) = o.frames ?? (0, .None)
+    let last = end ?? video.duration - 1
+    if last >= video.duration || first > last { fail bvideo.render.stopped(bvideo.render.problem("BV3010", "--frames", "the composition ends at frame ${video.duration - 1}", .Some("Give frames that it has."))) }
+    project.save_pngs(video, props, first, last, o.workers.threads(std.tasks.Tasks.width()), stop, o.output, overwrite)?
+}
+
+priv fn run(o: Options) -> Vec<bvideo.render.Found> needs { bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Signals, std.sys.Stdio, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
+    // A signal ends the process if one thread does not hold it back. Threads take that over from the one that starts
+    // them, so this comes before the first task. Only the thread that opened a watcher can read it, so `watch` has its own.
+    let held = std.sys.Signals.open([.Int, .Term]) catch { std.sys.IoError { kind, .. } => fail bvideo.render.stopped(bvideo.render.problem("BV9004", "signals", "Ctrl-C cannot be watched: ${kind.message()}", .None)) }
+    defer close_signals(move held)
+    let folder = bvideo.render.beside(o.output, "bundle")
+    defer remove_all(folder)
+    let stop = bvideo.render.Stop.new()
+    defer stop.close()
+    let flag = stop.flag()
+    defer std.sync.Shared.release_atomic(move flag)
+    let over: std.sync.Atomic<bool> = std.sync.Atomic.new(false)
+    let ready: std.sync.Channel<bool> = std.sync.Channel.new(1)
+    defer std.sync.Channel.release(move ready)
+    let result: Result<Vec<bvideo.render.Found>, bvideo.render.Stopped> = scope {
+        let watching = fork {
+            let asked = bvideo.render.Stop.of(flag.share())
+            defer asked.close()
+            watch(asked, over, ready)
+        }
+        // Without a watcher, Ctrl-C would leave temporary files.
+        let is_watched = ready.recv() catch { std.sync.ChannelClosed { .. } => false }
+        let done = try {
+            if !is_watched { fail bvideo.render.stopped(bvideo.render.problem("BV9004", "signals", "Ctrl-C cannot be watched", .None)) }
+            render(o, folder, stop)?
+        }
+        over.store(true, .SeqCst)
+        std.tasks.Task.join_ok(move watching)
+        done
+    }
+    result?
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.tasks.PoolTasks, std.sys.Threads.Live, bvideo.js.Engine } {
+        let args = std.os.args()
+        if args.is_empty() { std.sys.Stdio.eprintln(USAGE); return 2 }
+        if args.contains("--help") || args[0] == "help" || args[0] == "-h" {
+            std.sys.Stdio.write_out(USAGE) catch { std.sys.IoError { .. } => return 1 }
+            return 0
+        }
+        let options = try {
+            if args[0] != "render" { fail BadUsage { wrong: [bad(shown(args[0]), "this command is not known", "Only `render` is supported.")] } }
+            with_entry(parse(args.slice(1, args.len()))?)?
+        } catch {
+            BadUsage { wrong } => {
+                bvideo.render.print(wrong, wants_json(args))
+                std.sys.Stdio.eprintln("Nothing was rendered. `blood-video render --help` shows the arguments.")
+                return 2
+            }
+        }
+        try {
+            let warnings = run(options)?
+            bvideo.render.in_order(mut warnings)
+            bvideo.render.print(warnings, options.json)
+            0
+        } catch {
+            bvideo.render.Stopped { list } => {
+                bvideo.render.in_order(mut list)
+                bvideo.render.print(list, options.json)
+                if list.any({ f => f.diagnostic.code == "BV6021" }) { 130 } else { 1 }
+            }
+        }
+    }
+}
