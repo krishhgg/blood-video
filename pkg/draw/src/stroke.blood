@@ -6,6 +6,9 @@ namespace bvideo.draw
 /// A side of a line may be this far from where it should be, in pixels on the surface.
 priv const SIDE_TOLERANCE: f64 = 0.25
 
+/// How many parts of each piece of a side end where its distance is measured. The outline does not depend on it.
+priv const SIDE_PLACES: u64 = 16
+
 /// Two pieces of a path go on smoothly, without a join, if the cosine of the angle between them is above this.
 priv const SMOOTH: f64 = 0.9999
 
@@ -39,6 +42,9 @@ priv struct Outliner {
     /// How many segments fit below `MAX_PIECES`.
     room: u64
     command: u64
+    /// Whether to measure how far the sides are from where they should be, and the largest distance in the space of the path.
+    measures: bool
+    worst: f64
 }
 
 /// Whether a line is at most 1 px wide on the surface. Chromium draws such a line in another way. Each step has an `f32`,
@@ -55,8 +61,14 @@ priv fn largest_scale(m: Matrix) -> f64 { std.f64.max(std.f64.sqrt(m.a * m.a + m
 
 /// The outline of the line along `path`, to fill with the nonzero rule. `used` pieces are there already.
 priv fn outline_of_stroke(path: Vec<bvideo.contract.Segment>, stroke: Stroke, m: Matrix, used: u64, command: u64) -> Vec<bvideo.contract.Segment> fails { Error } {
+    let o = outliner_along(path, stroke, m, used, command, false)?
+    o.out
+}
+
+/// The same with all that is known at the end.
+priv fn outliner_along(path: Vec<bvideo.contract.Segment>, stroke: Stroke, m: Matrix, used: u64, command: u64, measures: bool) -> Outliner fails { Error } {
     check_reach(path, m, command)?
-    let o = Outliner { stroke, half: stroke.width / 2.0, tolerance: SIDE_TOLERANCE / largest_scale(m), out: [], room: MAX_PIECES - used, command }
+    let o = Outliner { stroke, half: stroke.width / 2.0, tolerance: SIDE_TOLERANCE / largest_scale(m), out: [], room: MAX_PIECES - used, command, measures, worst: 0.0 }
     let arms: Vec<Arm> = []
     let (start, at) = (CORNER_SPOT, CORNER_SPOT)
     for i in 0..path.len() {
@@ -108,7 +120,7 @@ priv fn outline_of_stroke(path: Vec<bvideo.contract.Segment>, stroke: Stroke, m:
         }
     }
     if !(path[path.len() - 1] is .Close) { o.add_subpath(arms, start, false)? }
-    o.out
+    o
 }
 
 /// Where a cubic curve changes the side to which it bends.
@@ -365,7 +377,15 @@ priv fn Outliner.add_side(mut o: Outliner, arm: Arm, half: f64, from: f64, to: f
         let (k, j) = (cross(less(b, a), v) / turn, cross(less(b, a), u) / turn)
         if dot(u, v) > -1e-9 && ((k >= 0.0 && j <= 0.0) || (k <= 0.0 && j >= 0.0)) {
             let c = plus(a, u, k)
-            if gap(a, c, b, middle, way) <= o.tolerance { return o.add(.Quad { control: point_of(c), to: point_of(b) })? }
+            if gap(a, c, b, middle, way) <= o.tolerance {
+                if o.measures {
+                    for k in 1..SIDE_PLACES {
+                        let place = from + (to - from) * k.to_f64() / SIDE_PLACES.to_f64()
+                        o.worst = std.f64.max(o.worst, distance_to(a, c, b, beside(arm.at(place), arm.way(place), half)))
+                    }
+                }
+                return o.add(.Quad { control: point_of(c), to: point_of(b) })?
+            }
         }
     } else if dot(u, v) > 0.0 && cross(less(middle, a), u).abs() < o.tolerance / 8.0 { return o.line(b)? }
     o.add_side(arm, half, from, t, depth + 1)?
@@ -382,6 +402,21 @@ priv fn gap(a: Spot, c: Spot, b: Spot, p: Spot, way: Spot) -> f64 {
     for t in places {
         if !(t > -1e-6 && t < 1.0 + 1e-6) { continue }
         best = std.f64.min(best, size_of(less(between(between(a, c, t), between(c, b, t), t), p)))
+    }
+    best
+}
+
+/// How far `p` is from a quadratic curve: the nearest of 64 straight pieces of it.
+priv fn distance_to(a: Spot, c: Spot, b: Spot, p: Spot) -> f64 {
+    let (best, from) = (1e300f64, a)
+    for i in 1..65u64 {
+        let t = i.to_f64() / 64.0
+        let to = between(between(a, c, t), between(c, b, t), t)
+        let (way, to_p) = (less(to, from), less(p, from))
+        let length = dot(way, way)
+        let along = if length > 0.0 { std.f64.min(1.0, std.f64.max(0.0, dot(to_p, way) / length)) } else { 0.0 }
+        best = std.f64.min(best, size_of(less(p, between(from, to, along))))
+        from = to
     }
     best
 }

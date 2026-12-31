@@ -467,6 +467,8 @@ fn Painter.drawing(mut p: Painter, at: u64) {
     p.push_clip(at, "<svg>", bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: w.to_f32(), height: h.to_f32() }, radii: SQUARE_RADII })
     let page = times(p.map(), start)
     let before = p.layers
+    // Said once for the whole <svg>.
+    let is_doubtful = false
     for mark in d.marks {
         match mark {
             .Open(opacity) => {
@@ -497,6 +499,10 @@ fn Painter.drawing(mut p: Painter, at: u64) {
                 } else if stroke.a > 0.0 && width > 0.0 {
                     if is_on_page && bvideo.draw.has_dash_end_on_curve(path, dashes, dash_offset, s.cap, map) {
                         p.found.warning("BV5013", "stroke-dasharray", "dashes on a curve can sit a little further along than in a browser", source, "Compare this frame with a browser. If you see a difference, draw the curve in one dash, or with straight lines.")
+                    }
+                    if is_on_page && !is_doubtful && bvideo.draw.has_doubtful_side(path, width, dashes, dash_offset, map) {
+                        is_doubtful = true
+                        p.found.warning("BV5013", "stroke-width", "the edge of a wide curved line can differ from Chromium's by a part of a pixel", p.boxes[at].source.clone(), "Compare this frame with a browser, and look at the edge of the curve or ring.")
                     }
                     // Only miter joins have a limit, and only dashes an offset.
                     p.commands.push(.StrokePath {

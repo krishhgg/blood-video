@@ -46,3 +46,21 @@ test "a thin line that is refused is found before" {
         }
     }
 }
+
+test "a side that is too far away is found once a curve is long enough" {
+    // A quarter of a ring, and a curve of the recorded set, 140 px long.
+    let (ring, larger) = ("M78,0 W78,78,0,78,0.70710677", "M100,0 W100,100,0,100,0.70710677")
+    let curve = "M384.27,393.12 C354.01,353.68,437.9,490.09,344.93,312.34"
+    let cases: Vec<(str, f32, Vec<f32>, bvideo.contract.Transform, bool)> = [
+        (ring.clone(), 2.0, [], AS_IS, true), (larger, 2.0, [], AS_IS, false), (curve, 12.0, [], AS_IS, true)
+        // The same lines smaller or larger on the page. The first is a ring of 39, and the second one of 78 whose line gets thin.
+        (ring.clone(), 4.0, [], HALF, false), ("M156,0 W156,156,0,156,0.70710677", 4.0, [], HALF, true), ("M156,0 W156,156,0,156,0.70710677", 2.0, [], HALF, false)
+        // Too short: a ring of 8 whose side is 0.24 px off, and dashes of 20 px along the large one.
+        ("M8,0 W8,8,0,8,0.70710677", 8.0, [], AS_IS, false), (ring.clone(), 2.0, [20.0, 5.0], AS_IS, false)
+        // After a line, and from the start of a contour that is closed.
+        ("M0,0 L78,0 W78,78,0,78,0.70710677", 2.0, [], AS_IS, true), ("M0,0 L78,0 L78,78 Z L90,90", 12.0, [], AS_IS, false), ("M0,0", 12.0, [], AS_IS, false)
+    ]
+    for (path, width, dashes, m, wanted) in cases {
+        assert "$path $width ${has_doubtful_side(segments_of(path.split(" ")), width, dashes, 0.0, m)}" == "$path $width $wanted"
+    }
+}
