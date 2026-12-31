@@ -322,7 +322,7 @@ These have the styles that a browser gives them, from the [HTML standard, "Rende
 - **A bold font file is needed** for headings, `strong` and `b`. Without it there is BV4005.
 - **An italic font file is needed** for `em`, `i` and the like. Without it there is BV4005. `font-style: normal` needs none.
 - **Bullets and numbers** are not drawn. A list needs `list-style: none`, as the reset sheets of Tailwind and others have it. A list in a list starts with a marker again.
-- **Lines under and through text** are not drawn. They are reported with BV2002, unless there is `text-decoration: none` or `inherit`.
+- **Lines under and through text** are not drawn. They are reported with BV2001, unless there is `text-decoration: none` or `inherit`.
 - **`monospace`** is a font of the computer, so text in `code` or `pre` needs a `font-family` of its own.
 - **`href`** may not be empty, or only spaces: such a link leads to the page itself. Chromium paints `href=""` as visited, in another colour. All other links are painted as not visited, also `#` and the page's own address. That was recorded in a browser started fresh, as for a render. One that has been to other pages before could paint links to them as visited.
 - **An `h1` is as large in a `section`** as anywhere else. Chromium 161 does the same.
