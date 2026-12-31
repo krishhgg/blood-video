@@ -163,3 +163,58 @@ test "backdrops that would differ from Chromium are refused" {
         }
     }
 }
+
+priv fn on_page(page: Vec<bvideo.contract.Command>, parts: Vec<Vec<bvideo.contract.Command>>) -> Vec<bvideo.contract.Command> {
+    let out = page.clone()
+    for part in parts { for c in part { out.push(c.clone()) } }
+    out
+}
+
+test "a backdrop sees paths, thin lines and gradient tiles, and draws them" {
+    provide { std.tasks.PoolTasks } {
+        let still: fn(f32) -> bvideo.contract.Command = { opacity => .PushBackdrop { shape: rounded(box(0.0, 0.0, 64.0, 48.0), 0.0, 0.0, 0.0, 0.0), functions: [.Brightness { amount: 1.0 }], opacity } }
+        let grey: bvideo.contract.Command = .PushBackdrop { shape: rounded(box(0.0, 0.0, 64.0, 48.0), 0.0, 0.0, 0.0, 0.0), functions: [.Grayscale { amount: 1.0 }], opacity: 1.0 }
+        let page: Vec<bvideo.contract.Command> = [fill(box(0.0, 0.0, 64.0, 48.0), 0xf0e8d0), tiled(box(0.0, 0.0, 2.0, 2.0), box(0.0, 0.0, 4.0, 4.0))]
+        for c in one_of_each() {
+            let alone = with_tile(on_page(page, [[c.clone()]]))?
+            let group = held_by(.PushGroup, c, .PopLayer)
+            // What it sees, drawn once more at the same place, changes nothing.
+            assert with_tile(on_page(page, [[c.clone(), still(1.0), .PopBackdrop]]))? == alone
+            assert with_tile(on_page(page, [group.clone(), [still(1.0), .PopBackdrop]]))? == with_tile(on_page(page, [group]))?
+            // And it does see it: all of it is grey.
+            let bytes = with_tile(on_page(page, [[c.clone(), grey.clone(), .PopBackdrop]]))?
+            for i in 0..bytes.len() / 4 { assert bytes[i * 4] == bytes[i * 4 + 1] && bytes[i * 4 + 1] == bytes[i * 4 + 2] }
+            // Its contents are drawn as in a group.
+            assert with_tile(on_page(page, [[still(1.0)], [c.clone(), .PopBackdrop]]))? == with_tile(on_page(page, [[.PushGroup, c.clone(), .PopLayer]]))?
+        }
+    }
+}
+
+test "a group for one box counts in a backdrop as one for a scale" {
+    provide { std.tasks.PoolTasks } {
+        let larger = bvideo.contract.Transform { a: 1.25, b: 0.0, c: 0.0, d: 1.25, e: 0.0, f: 0.0 }
+        let page = fill(box(0.0, 0.0, 64.0, 48.0), 0xf0e8d0)
+        // A clip between two pixels, a layer and a backdrop with the group in it, and more after them. So all that they opened has to be closed.
+        let pictures: Vec<Vec<u8>> = []
+        for is_group in [true, false] {
+            let list: Vec<bvideo.contract.Command> = [page.clone(), tiled(box(0.0, 0.0, 2.0, 2.0), box(0.0, 0.0, 4.0, 4.0)), .PushClip { shape: rounded(box(4.4, 3.3, 50.0, 40.0), 0.0, 0.0, 0.0, 0.0) }, .PushLayer { opacity: 0.6 }]
+            for around in [true, false] {
+                if around { list.push(.PushBackdrop { shape: rounded(box(6.0, 5.0, 30.0, 24.0), 4.0, 4.0, 4.0, 4.0), functions: [.Grayscale { amount: 1.0 }], opacity: 1.0 }) }
+                list.push(.PushTransform { matrix: larger, pure_scale: !is_group })
+                if is_group { list.push(.PushGroup) }
+                for c in one_of_each()[..2] { list.push(c.clone()) }
+                // It is no end of what this one sees.
+                list.push(.PushBackdrop { shape: rounded(box(20.0, 9.0, 30.0, 24.0), 0.0, 0.0, 0.0, 0.0), functions: [.Saturate { amount: 0.3 }], opacity: 1.0 })
+                list.push(.PopBackdrop)
+                if is_group { list.push(.PopLayer) }
+                list.push(.PopTransform)
+                if around { list.push(.PopBackdrop) }
+            }
+            list.push(.PopLayer)
+            list.push(.PopClip)
+            list.push(fill(box(50.0, 40.0, 14.0, 8.0), 0x204080))
+            pictures.push(with_tile(list)?)
+        }
+        assert pictures[0] == pictures[1]
+    }
+}
