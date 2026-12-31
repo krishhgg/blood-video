@@ -298,6 +298,9 @@ fn Painter.open_filter(mut p: Painter, at: u64, functions: Vec<bvideo.contract.F
     } else if m[1] != 0.0 || m[2] != 0.0 || m[0] < 0.0 || m[3] < 0.0 {
         p.refuse(at, "filter", "`blur()` and `drop-shadow()` are not supported in an element that is turned, skewed or mirrored", "Put the turn on an element inside of the one with the filter.")
         p.commands.push(.PushFilter { functions: [.Blur { deviation: 0.0 }] })
+    } else if bvideo.draw.moves_by_parts(functions, m[0], m[3]) {
+        p.refuse(at, "filter", "a `drop-shadow()` without a blur is not supported in an element that is scaled so that the shadow moves by a part of a pixel", "Give the shadow a blur, or a scale at which it moves by whole pixels.")
+        p.commands.push(.PushFilter { functions: [.Blur { deviation: 0.0 }] })
     } else { p.commands.push(.PushFilter { functions: functions.clone() }) }
     if reach == 0.0 { return }
     p.around.push((p.open.len(), p.page))
@@ -403,6 +406,15 @@ priv fn is_lone_image(commands: Vec<bvideo.contract.Command>, first: u64) -> boo
     images == 1 && scaled
 }
 
+/// `blur(0)` changes no pixel, but Chromium still draws what is in it upright and turns the finished picture. We draw it turned. Mirrored, or
+/// turned by 180 degrees, both are the same but for a few pixels at round corners. To be called when all of the element is in the list.
+fn Painter.look_at_empty_blur(mut p: Painter, at: u64) {
+    let (functions, m) = (p.boxes[at].style.filters.clone(), p.map())
+    if reach_of(functions) > 0.0 || !functions.any({ f => f is .Blur { .. } }) || m[0] * m[3] == m[1] * m[2] || m[1] == 0.0 && m[2] == 0.0 { return }
+    if p.commands[p.commands.len() - 1] is .PushFilter { .. } { return }
+    p.found.warning("BV5013", "filter", "`blur(0)` is on or in an element that is turned or skewed. A browser then turns the finished picture of this element, and we draw it turned, so the picture may differ. Look at its edges, texts and images: they can be a little softer in a browser", p.boxes[at].source.clone(), "Use `filter: none` while the blur is 0, or put the turn on an element inside of the one with the filter.")
+}
+
 fn Painter.leave(mut p: Painter, at: u64, before: u64) {
     let s = p.boxes[at].style
     if !is_group(s) {
@@ -411,6 +423,7 @@ fn Painter.leave(mut p: Painter, at: u64, before: u64) {
     }
     while p.open.len() > p.base { p.close_clip() }
     if !s.filters.is_empty() {
+        p.look_at_empty_blur(at)
         p.commands.push(.PopFilter)
         p.layers -= 1
         p.strengths.truncate(p.strengths.len() - 1)

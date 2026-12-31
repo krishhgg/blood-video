@@ -16,7 +16,7 @@ The caller decides between the last two with `Sheets.of`. A class stays BV2003 i
   - **Not found:** names and tags that are put together from pieces, and a `<style>` of the page that is found without its name, as in `document.head.firstChild` or `querySelector(name)`. A text that has all of the bundler's code around React, in a script without React, would give its name to something else.
 - The frame has a `<style>` or a `<link>`.
 
-There is one exception. These have no effect, so they are allowed: custom properties such as `--accent`, and properties such as `filter: none` or `visibility: visible`, where the value is what every element has anyway. `WITHOUT_EFFECT` in `declaration.blood` lists them.
+There is one exception. These have no effect, so they are allowed: custom properties such as `--accent`, and properties such as `float: none` or `visibility: visible`, where the value is what every element has anyway. `WITHOUT_EFFECT` in `declaration.blood` lists them.
 
 Reading a value does not mean that it can be laid out or drawn. Layout and drawing report their own limits.
 
@@ -175,7 +175,8 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 | Content of a box with `overflow: hidden` that is thinner than half a pixel, if it has both a border and round corners, or if a box ends exactly at its edge under a scale or rotation | Round its size to whole pixels. |
 | A gradient under a translucent border | Make the border opaque, or put the gradient on an element inside. |
 | A gradient, a radius with a background, a shadow, an opacity, a `filter`, a `backdrop-filter`, a mask or a `z-index` on an inline element. The opacity also if only an absolute box is in the element, and the filters or a mask also if nothing of it can be seen. | Make the element a flex item. |
-| `blur()` or `drop-shadow()` on an element that is turned, skewed or mirrored, or in one | Put the turn on an element inside of the one with the filter. |
+| `blur()` or `drop-shadow()` on an element that is turned, skewed or mirrored, or in one. A blur of 0 is drawn, see below. | Put the turn on an element inside of the one with the filter. |
+| `drop-shadow()` without a blur on an element that is scaled, or in one, if the scale moves the shadow by a part of a pixel | Give the shadow a blur. |
 | `backdrop-filter` on an element that is scaled more in one direction than in the other, or in one. Of 37 random drawings, 30 were up to 110 of 255 off. | Use the same scale in both directions, or put it on an element inside of the one with the filter. |
 | `backdrop-filter` on an element that is turned, skewed or mirrored, or in one | Put the turn on an element inside of the one with the filter. |
 | `backdrop-filter` in an element with `blur()` or `drop-shadow()` | Put the element beside the one with the filter. |
@@ -199,6 +200,7 @@ Drawn with the warning BV5013:
 | An element with `backdrop-filter` that is less than half a pixel wide or high | Chromium changes one column or row of pixels, and we change none. Seen on Linux arm64, up to 151 of 255. |
 | An upright clip whose edge rounding may move: `overflow: hidden`, or a background, border or image that is cut off. Each transform around it adds to what rounding can change, so it is mostly for several transforms inside each other, also if they change nothing. One possible reason is an edge half way between two quarters of a pixel. | A straight edge can be up to a quarter of a pixel elsewhere. That changes what it covers of a pixel by up to 64 of 255. Drawings over each other, or two edges in one pixel, can make the difference larger. The curve of a round corner is not looked at. With very many transforms, or with sizes that an `f32` cannot hold, we cannot tell how far. This is a bound, so many clips with the warning are right. Of 3,601 edges in made-up cases that lay exactly half way between two quarters, 265 were wrong. See [the last digit of a clip](drawing.md#known-differences). |
 | A character that is a picture in colour (from the tables `CBDT` and `CBLC` of a font), if it is turned, or if only its height is changed | In 52 rows of text on Linux x86-64 the SSIM was at least 0.987. Single pixels at the edge were up to 251 off. Of 12 rows turned by 90, 180 or 270 degrees, two missed their line: one picture has one column of pixels too many at one edge, up to 171 off. Turned and scaled at once was not recorded. |
+| `blur(0)` on an element that is turned or skewed, or in one, also by 90 degrees, if something is drawn in it. The blur changes nothing, but Chromium draws the element upright and turns the finished picture, and we draw it turned. Mirrored or turned by 180 degrees both are the same, except for a few pixels at round corners. | Two pages with a line of 60 px text on Linux x86-64: the worst block of 32 by 32 px has an SSIM of 0.958 under `rotate(-5deg)` and 0.948 under `skewX(5deg)`. On Linux arm64 single pixels were up to 45 of 255 off at the edges of boxes, 130 in an image and 146 in a text. |
 
 The tests draw every page of `fixtures/layout` and compare it with the picture of Chromium: SSIM of at least 0.985 for the page and 0.95 for each line of text, and at most 2 of 255 in flat areas.
 

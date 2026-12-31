@@ -68,13 +68,17 @@ priv fn reason_against(functions: Vec<bvideo.contract.Filter>, m: Matrix) -> Opt
     for f in functions {
         let deviation = match f { .Blur { deviation } => deviation.to_f64(), .DropShadow { deviation, .. } => deviation.to_f64(), _ => 0.0 }
         if deviation * std.f64.max(m.a, m.d) > MAX_FILTER_BLUR { return .Some("a blur of more than 200 pixels is not supported") }
-        if f is .DropShadow { offset, .. } {
-            if boxes_of(deviation * m.a).is_none() && way_of(offset.x, m.a).1 > 0.0 || boxes_of(deviation * m.d).is_none() && way_of(offset.y, m.d).1 > 0.0 {
-                return .Some("a `drop-shadow()` without a blur, in an element that is scaled so that the shadow moves by a part of a pixel, is not supported")
-            }
-        }
     }
+    if moves_by_parts(functions, m.a, m.d) { return .Some("a `drop-shadow()` without a blur, in an element that is scaled so that the shadow moves by a part of a pixel, is not supported") }
     .None
+}
+
+/// Whether a `drop-shadow()` without a blur moves by a part of a pixel at this scale, across or down. Drawing refuses that, and a writer
+/// can say so before.
+pub fn moves_by_parts(functions: Vec<bvideo.contract.Filter>, scale_x: f64, scale_y: f64) -> bool {
+    functions.any({ f => if f is .DropShadow { offset, deviation, .. } {
+        boxes_of(deviation.to_f64() * scale_x).is_none() && way_of(offset.x, scale_x).1 > 0.0 || boxes_of(deviation.to_f64() * scale_y).is_none() && way_of(offset.y, scale_y).1 > 0.0
+    } else { false } })
 }
 
 /// How far pixels before and after a pixel count for it, in columns and in rows.
