@@ -106,7 +106,7 @@ priv fn open_page(t: Tree, images: Vec<ImageFacts>, move around: Vec<Style>, mut
     let at = 0u64
     for i in 0..around.len() {
         if around[i].display == .None { return .None }
-        at = open_box(t, images, at, ROOT, std.mem.replace(mut around[i], Style {}), mut b)
+        at = open_box(t, images, at, ROOT, std.mem.replace(mut around[i], Style {}), [], mut b)
         // Margins do not leave the root.
         if i == 0 {
             b.boxes[at].isolated = true
