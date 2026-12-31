@@ -223,6 +223,14 @@ These have the styles that a browser gives them, from the [HTML standard, "Rende
 
 Every element starts with `box-sizing: border-box`, and the language of the page is `en`. That is how the pages of a Remotion project are, unlike an empty page in a browser. [`page.json`](../fixtures/title-card/reference/linux-x64/values/page.json) has the recorded values.
 
+## Attributes
+
+- **An attribute that the HTML standard does not define draws nothing,** so `<div videoWidth={1920}>` is taken without a message. Styled components often hand such props on.
+- **One that the standard defines for other elements only** draws nothing on a `<div>` or `<span>`, such as `width` or `color`. This includes the old ones, such as `bgcolor`.
+- **All others that we do not follow** are reported with BV3021: `hidden`, `align`, `width` on an image, `colSpan` on a paragraph. So are names with a colon, such as `xml:lang`, and names that begin with `on`.
+
+This is about HTML elements only.
+
 ## How it is checked
 
 `pkg/scene/testdata/record_css.mjs` puts values together from pieces, with a fixed seed, and records what Chrome Headless Shell 161.0.8219.4 does with them: whether it takes the value, and the computed colour. The tests compare all of them. Whatever we read, Chromium must take, and each value that Chromium takes and we refuse belongs to a gap named on this page.
@@ -235,7 +243,7 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `record_tags.mjs` records every computed value of about 110 tags that differs from that of a `<span>`, also in parents of 25 different weights, with styles of their own, with attributes such as `href`, and lists in each other. Each tag must have exactly these values or be refused. `tags.txt` has 360 layouts with the tags above: chosen ones, such as headings in two sections, margins that touch and flex items, and random ones. All of them match. `lists.txt` has 400 with lists without markers, links and italic and small text. Its italic font is another one, so that a wrong choice shows. Eleven of them use `font`, which is not supported yet.
 
-`record_lists.mjs` records what `list-style` and its parts mean with every pair of 30 words and other pieces, and with random longer values. `record_links.mjs` records which of 48 values of `href` are painted as visited, on five page addresses. `record_kerning.mjs` records whether two letters are kerned where the font size changes between them: only if both sizes are the same 32-bit number. All three were recorded on Linux x86-64, and the same scripts gave the same files on arm64.
+`record_lists.mjs` records what `list-style` and its parts mean with every pair of 30 words and other pieces, and with random longer values. `record_links.mjs` records which of 48 values of `href` are painted as visited, on five page addresses. `record_kerning.mjs` records whether two letters are kerned where the font size changes between them: only if both sizes are the same 32-bit number. All three were recorded on Linux x86-64, and the same scripts gave the same files on arm64. `record_attributes.mjs` records whether 69 attributes that React writes change the picture of an element, also on both.
 
 `words.txt` comes from the same script as `text.txt`. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border.
 

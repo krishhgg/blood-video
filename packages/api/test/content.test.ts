@@ -1,5 +1,6 @@
 // Styles and attributes against what react-dom writes for the same props.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { type Content, contentOf, hasId } from "../src/style.ts";
 
@@ -64,6 +65,19 @@ test("attributes", () => {
   same("img", { src: "", alt: "x" });
   same("a", { href: "" });
   same("p", { title: () => 1, "data-f": () => 1, "bad name": "x", 'x"y': "z" });
+});
+
+test("the attributes that pkg/scene compares with Chromium are written as React writes them", () => {
+  const rows = readFileSync(new URL("../../../pkg/scene/testdata/attributes.tsv", import.meta.url), "utf8").trimEnd().split("\n").slice(1).map((line) => line.split("\t"));
+  assert.equal(rows.length, 69);
+  for (const [tag, prop, attribute, value] of rows) {
+    const props = { [prop!]: value === "" ? true : value };
+    // React leaves out `nowrap` with true, because it does not know that name.
+    if (prop === "nowrap") props[prop] = "";
+    same(tag!, props);
+    // A page makes small letters of the name, and pkg/scene does the same.
+    assert.deepEqual(ours(tag!, props).attributes.map(([name, text]) => [name.toLowerCase(), text]), [[attribute, value]]);
+  }
 });
 
 test("what is reported instead of written", () => {

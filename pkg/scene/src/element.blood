@@ -61,7 +61,7 @@ priv fn is_known(tag: str, a: Named) -> bool {
         "target" | "rel" | "download" | "hreflang" | "referrerpolicy" => tag == "a",
         "for" => tag == "label",
         "dir" => a.value == "ltr",
-        name => name.starts_with("data-") || name.starts_with("aria-"),
+        name => name.starts_with("data-") || name.starts_with("aria-") || draws_nothing(tag, name),
     }
 }
 
