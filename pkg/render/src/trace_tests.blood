@@ -26,6 +26,10 @@ test "a stack names the files of the project, and the error the first place in t
         let stack = "    at boom (bundle.js:2:4)\n    at map (native)\n    at A (bundle.js:2:1)\n    at renderWithHooks (bundle.js:1:1)\n"
         assert placed(stack) == ("src/A.tsx:5:3", "    at boom (node_modules/dep/i.js:1:1)\n    at A (src/A.tsx:5:3)")
         assert placed("at bundle.js:2:2") == ("src/A.tsx:5:3", "at src/A.tsx:5:3")
+        // In a repository with several projects a package lies above the project, and so may a file of the user's.
+        write_mapped(mapped().replace("node_modules/dep", "../../node_modules/dep").replace("src/A", "../shared/A"))?
+        assert placed("at boom (bundle.js:2:4)\nat A (bundle.js:2:1)") == ("../shared/A.tsx:5:3", "at boom (../../node_modules/dep/i.js:1:1)\nat A (../shared/A.tsx:5:3)")
+        write_mapped(mapped())?
         // Only a package, and only React.
         assert placed("at boom (bundle.js:2:4)") == ("-", "at boom (node_modules/dep/i.js:1:1)")
         assert placed("at x (bundle.js:3:1)") == ("-", "at x (blood-video:npm/react/index.js:1:1)")

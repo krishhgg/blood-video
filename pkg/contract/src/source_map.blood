@@ -35,11 +35,16 @@ priv struct RawMap {
 /// Reads the source map `json` of `sheet`. `at` in an error is a byte offset into `json`, or 0 where that is not known.
 pub fn SheetMap.read(json: str, sheet: str) -> SheetMap fails { Error } { read_map(json, sheet, false)? }
 
-/// The same for the script of a bundle, whose map also has the texts of the files.
+/// The largest map of a script. With the texts of all files it is often larger than the script itself.
+pub const MAX_SCRIPT_MAP: u64 = 67108864
+
+/// The same for the script of a bundle, whose map also has the texts of the files. In a repository with several projects the
+/// packages often lie above the project, so here a name may start with "../". It is only for people to read.
+/// A source with any other name that is no path counts as none, so that it does not hide the places in all other files.
 pub fn SheetMap.read_script(json: str, script: str) -> SheetMap fails { Error } { read_map(json, script, true)? }
 
 priv fn read_map(json: str, sheet: str, has_texts: bool) -> SheetMap fails { Error } {
-    if json.len() > MAX_JSON { fail Error.TooLarge }
+    if json.len() > (if has_texts { MAX_SCRIPT_MAP } else { MAX_JSON }) { fail Error.TooLarge }
     let raw = try { std.json.decode<RawMap>(json)? } catch {
         std.json.Bad { at, .. } => fail invalid(at, "JSON does not match the source map form"),
     }
@@ -48,7 +53,7 @@ priv fn read_map(json: str, sheet: str, has_texts: bool) -> SheetMap fails { Err
     let files: Vec<Option<str>> = []
     for source in raw.sources {
         files.push(match source {
-            .Some(name) => .Some(file_of(name)?),
+            .Some(name) => if has_texts { (try file_of(name, true)).ok() } else { .Some(file_of(name, false)?) },
             .None => .None,
         })
     }
@@ -75,15 +80,19 @@ pub fn SheetMap.find(m: SheetMap, at: u64) -> Option<SourcePos> fails { Error } 
 }
 
 /// Source names are written as in a URL, with "./" before a name that has a colon.
-priv fn file_of(name: str) -> str fails { Error } {
+/// With `may_leave` it may start with "../", once or more.
+priv fn file_of(name: str, may_leave: bool) -> str fails { Error } {
     let why = "source name is not a path inside the project"
     let bytes = try { std.enc.percent_decode_bytes(std.bytes.of_str(name))? } catch { std.Malformed { .. } => fail invalid(0, why) }
     let path = try { std.text.from_utf8(bytes)? } catch { std.Malformed { .. } => fail invalid(0, why) }
     let file = if path.starts_with("./") { path[2..path.len()].clone() } else { path }
+    let is_above = may_leave
     for part in file.split("/") {
+        if is_above && part == ".." { continue }
+        is_above = false
         if part.is_empty() || part == "." || part == ".." { fail invalid(0, why) }
     }
-    if file.contains("\\") { fail invalid(0, why) }
+    if is_above || file.contains("\\") { fail invalid(0, why) }
     file
 }
 

@@ -41,7 +41,10 @@ priv fn places_of(folder: str, stacks: Vec<str>) -> Vec<Vec<Step>> needs { std.s
             all.push(steps)
         }
         all
-    } catch { _ => fail unreadable(bundle.source_map.path, "the source map is damaged, so the places of errors are those in the bundle") }
+    } catch {
+        bvideo.contract.Error.TooLarge => fail unreadable(bundle.source_map.path, "the source map is over ${bvideo.contract.MAX_SCRIPT_MAP / 1048576} MiB, so the places of errors are those in the bundle"),
+        _ => fail unreadable(bundle.source_map.path, "the source map is damaged, so the places of errors are those in the bundle"),
+    }
 }
 
 priv fn step_of(line: str, script: str, lines: Vec<u64>, map: bvideo.contract.SheetMap) -> Step fails { bvideo.contract.Error } {
