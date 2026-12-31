@@ -113,7 +113,7 @@ function missed(now: Values, first: Values): string[] {
 function styleFor({ initial, animate }: Values): string {
   const [from, to] = [initial, animate].map((one) => (isPlain(one) ? one : {})) as [Values, Values];
   const isFinite = (value: unknown) => typeof value === "number" && Number.isFinite(value);
-  const name = Object.keys(to).find((name) => /^[a-zA-Z]+$/.test(name) && isFinite(from[name]) && isFinite(to[name]));
+  const name = Object.keys(to).find((name) => /^[a-zA-Z]+$/.test(name) && isFinite(from[name]) && isFinite(to[name]) && from[name] !== to[name]);
   const line = name === undefined ? `opacity: ${BY_FRAME}` : `${name}: interpolate(frame, [0, 30], [${String(from[name])}, ${String(to[name])}])`;
   return `Calculate the values from the frame and pass them in style, for example style={{ ${line} }}, with frame from useCurrentFrame().`;
 }

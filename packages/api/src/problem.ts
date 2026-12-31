@@ -79,7 +79,14 @@ export function takeNoted(): Diagnostic[] {
   return taken;
 }
 
-export const errorText = (error: unknown): string => (error instanceof Error ? `${error.name}: ${error.message}` : String(error));
+/** A project can throw anything, also something that throws again when it is read. */
+export function errorText(error: unknown): string {
+  try {
+    return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+  } catch {
+    return "one that cannot be read as text";
+  }
+}
 
 /** null also if whoever made the error has put something there that is no text, or that throws when it is read. */
 export function stackOf(error: Error): string | null {

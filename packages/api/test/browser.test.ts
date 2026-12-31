@@ -53,6 +53,15 @@ test("an error whose stack cannot be read keeps its own text", async () => {
   });
 });
 
+test("something that cannot be read as text stops the frame with a message", () =>
+  inBoth(async (realm) => {
+    const show = await viewer(realm);
+    for (const scene of ["OwnMessage", "OwnSymbol", "OwnNothing"]) {
+      const { text, said } = await show(scene);
+      assert.deepEqual([text, said.map(({ code, message }) => [code, message])], [null, [["error BV3001 component", "it threw an error: one that cannot be read as text"]]], scene);
+    }
+  }));
+
 test("for code that moves by real time, the report shows how to calculate with the frame", () =>
   inBoth(async (realm) => {
     const { said } = await (await viewer(realm))("OwnMoves");

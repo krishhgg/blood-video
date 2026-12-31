@@ -26,7 +26,7 @@ We differ on purpose here:
 
 **`random()` with a seed does not give the numbers that Remotion gives, so the picture may differ.** The four values on [their page](https://www.remotion.dev/docs/random) are not ours either. A film that uses it gets one warning (BV3017), which names who called it first and with which seed. The same seed gives the same number in every frame, every render and every engine: the first 53 bits of the SHA-256 ([FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final)) of `s:` or `n:` and the seed, for a text or a number, divided by 2^53. `random(null)` is like `Math.random()`, see [below](#repeatable-frames).
 
-A new seed takes about 30 µs in the Blood engine, and one of the last 10,000 less than 1 µs. So 500 calls cost about 17 ms in a frame if the seeds are new in every frame, for example with the number of the frame in them, and 100 calls about 3 ms. With the same seeds in every frame, 500 calls cost about 0.3 ms.
+A new seed takes about 30 µs in the Blood engine, and one that it still knows less than 1 µs. It keeps seeds of up to 198 characters, and forgets all of them when there are 10,000. So 500 calls cost about 17 ms in a frame if the seeds are new in every frame, for example with the number of the frame in them, and 100 calls about 3 ms. With the same seeds in every frame, 500 calls cost about 0.3 ms.
 
 ### Slides
 
