@@ -9,6 +9,7 @@ import { Script } from "node:vm";
 import * as esbuild from "esbuild";
 import { type ApiPackage, readApiPackage } from "./api-package.ts";
 import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLocation, toPosix, walk } from "./assets.ts";
+import { browserChecks, type Question } from "./browser-checks.ts";
 import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, customJsx, fromEsbuild, locate, problem, type SourcePosition } from "./diagnostics.ts";
 import { readConfig } from "./bundler-settings.ts";
 import { type LockedFamily, missingLicenses, readFontLock } from "./font-lock.ts";
@@ -27,7 +28,6 @@ import { isPartOfReactDom, pageProblems, reactDomText } from "./react-dom.ts";
 import { realPath } from "./real-path.ts";
 import { joinMaps, sourcePath } from "./source-map.ts";
 import { FRAME, isLoose, LOOSE_ENTRY, type Place, Sides } from "./strict-mode.ts";
-import { windowChecks } from "./window-checks.ts";
 
 export type { Asset } from "./assets.ts";
 export type { ApiManifest } from "./api-package.ts";
@@ -136,8 +136,8 @@ interface Context {
   readable: readonly string[];
   entry: string;
   publicFolder: string;
-  /** Whether the config leaves the public folder at public/, as far as that can be told. */
-  usualPublicFolder: boolean;
+  /** Whether the config can set no other public folder than this one. */
+  isPublicFolderSure: boolean;
   api: ApiPackage;
   own: OwnFiles;
   /** By absolute path. */
@@ -160,10 +160,10 @@ const TAILWIND = {
  * The file a/b.png of the project, if `/a/b.png` in a stylesheet can only mean that one: not a file in public/, and none outside,
  * also through a link. It is not recorded what `%20` in such a path means.
  */
-function projectFile({ root, publicFolder, usualPublicFolder }: Context, name: string): string | null {
+function projectFile({ root, publicFolder, isPublicFolderSure }: Context, name: string): string | null {
   const isFile = (file: string) => statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
   const file = join(root, name);
-  if (!usualPublicFolder || name.includes("%") || name.split(/[\\/]/).includes("..") || !isFile(file) || isFile(join(publicFolder, name))) return null;
+  if (!isPublicFolderSure || name.includes("%") || name.split(/[\\/]/).includes("..") || !isFile(file) || isFile(join(publicFolder, name))) return null;
   return isInside(realPath(root), realPath(file)) ? realPath(file) : null;
 }
 
@@ -235,6 +235,19 @@ function redirects(context: Context): esbuild.Plugin {
       build.onLoad({ filter: /.*/, namespace: OWN }, ({ path }) => {
         const file = own.file(path);
         return { contents: readable(readFileSync(file, "utf8")), loader: "default", resolveDir: dirname(file) };
+      });
+
+      // Its build for browsers reads each character from an element of the page. The default one has a table.
+      build.onResolve({ filter: /^decode-named-character-reference$/ }, async ({ path, kind, importer, namespace, resolveDir, pluginData }) => {
+        if (pluginData === RESOLVING) return undefined;
+        const found = await build.resolve(path, { kind, importer, namespace, resolveDir, pluginData: RESOLVING });
+        if (found.errors.length > 0) return { errors: found.errors };
+        try {
+          // Node takes neither the build for browsers nor the one for workers.
+          return { path: realPath(createRequire(join(resolveDir, "index.js")).resolve(path)), sideEffects: found.sideEffects };
+        } catch {
+          return undefined;
+        }
       });
 
       // Tailwind 4 starts with an import. Its reset is plain CSS.
@@ -441,14 +454,22 @@ async function silentProblems(root: string, inputs: esbuild.Metafile["inputs"]):
 /** A dependency is made for pages without a window too, and mostly does the right thing there. */
 const inDependency = (input: string) => /(^|\/)node_modules\/|^blood-video:/.test(input);
 
-/** The project's own files that are in the output and look for a `window`. */
-async function windowProblems(root: string, inputs: readonly string[], { sizes }: Output): Promise<Diagnostic[]> {
+const ASKED: Record<Question["form"], (name: string) => [feature: string, answer: string]> = {
+  typeof: (name) => [`typeof ${name}`, 'this gives "undefined" and the code for a browser does not run'],
+  in: (name) => [`"${name}" in globalThis`, "this gives false and the code for a browser does not run"],
+  read: (name) => [`globalThis.${name}`, "this gives undefined, and the code for a browser does not run or stops with an error"],
+};
+/** The project's own files that are in the output and ask for something that only a browser has. One warning for each file and name. */
+async function browserProblems(root: string, inputs: readonly string[], { sizes }: Output): Promise<Diagnostic[]> {
   const files = inputs.filter((input) => (sizes.get(input) ?? 0) > 0 && isOnDisk(input) && !inDependency(input) && /\.[cm]?[jt]sx?$/.test(input));
-  const checks = await Promise.all(files.map((input) => windowChecks(input, readable(readFileSync(resolve(root, input), "utf8")))));
-  return checks.flat().map((at) => ({
-    ...problem("windowCheck", "typeof window", "there is no window here, so this gives \"undefined\" and the code for a browser does not run", "Remove the check and keep the code that the video needs. FontFace and document.fonts.add() work without a window.", at),
-    severity: "warning" as const,
-  }));
+  const checks = await Promise.all(files.map((input) => browserChecks(input, readable(readFileSync(resolve(root, input), "utf8")))));
+  // The project may bring its own.
+  const own = new Set(checks.flatMap(({ sets }) => sets));
+  return checks.flatMap(({ asks }) => asks).filter(({ name }) => !own.has(name)).map(({ name, form, at }) => {
+    const [feature, answer] = ASKED[form](name);
+    const fix = `Remove the check and keep the code that the video needs${name === "window" ? ". FontFace and document.fonts.add() work without a window." : ", or pass the value in as a prop."}`;
+    return { ...problem("browserCheck", feature, `there is no ${name} here, so ${answer}`, fix, at), severity: "warning" as const };
+  });
 }
 
 function installedReact(root: string): string | null {
@@ -845,8 +866,20 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   if (entryPath.startsWith("../") || isAbsolute(entryPath)) {
     return fail(problem("badOption", options.entry, "this entry file is outside the project root", "Pass a root that contains the entry file."));
   }
-  if (lstatSync(join(root, "public"), { throwIfNoEntry: false }) && !statSync(join(root, "public"), { throwIfNoEntry: false })?.isDirectory()) {
-    return fail(problem("notFound", "public", "this is not a folder, or a link that leads nowhere", "Make it a folder, or remove it.", { file: "public", line: 1, column: 1 }));
+  const config = await readConfig(root);
+  // Recorded with Remotion 4.0.550: a relative path starts at the project's folder, wherever the config is.
+  const publicPath = resolve(root, config.publicFolder?.path ?? "public");
+  const publicName = toPosix(relative(root, publicPath));
+  const publicAt = config.publicFolder?.at ?? { file: "public", line: 1, column: 1 };
+  if (config.publicFolder !== null && isInside(realLocation(publicPath), root)) {
+    return fail(problem("ignoredSettings", "setPublicDir", "this folder has the whole project in it", "Set a folder that only has files for the video.", publicAt));
+  }
+  const setWarnings: Diagnostic[] = [];
+  if (!statSync(publicPath, { throwIfNoEntry: false })?.isDirectory()) {
+    if (lstatSync(publicPath, { throwIfNoEntry: false })) {
+      return fail(problem("notFound", config.publicFolder === null ? "public" : "setPublicDir", "this is not a folder, or a link that leads nowhere", "Make it a folder, or remove it.", publicAt));
+    }
+    if (config.publicFolder !== null) setWarnings.push({ ...problem("ignoredSettings", "setPublicDir", "this folder does not exist, so staticFile() finds no file", "Correct the path, or make the folder. A relative path starts at the project's folder.", publicAt), severity: "warning" });
   }
   const readable = [root];
   for (const folder of options.alsoRead ?? []) {
@@ -857,11 +890,11 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     }
     readable.push(realPath(path));
   }
-  const publicFolder = realLocation(join(root, "public"));
+  const publicFolder = realLocation(publicPath);
   const publicFiles = existsSync(publicFolder) ? walk(readable, publicFolder) : { files: [], folders: [publicFolder], unreadable: [], outside: [] };
   const outFolder = options.outFolder === undefined ? null : realLocation(resolve(options.outFolder));
   if (options.outFolder !== undefined && outFolder !== null && publicFiles.folders.some((folder) => isInside(folder, outFolder))) {
-    return fail(problem("badOption", options.outFolder, "the output folder is inside public/, so the next run would bundle this one", "Choose an output folder outside public/."));
+    return fail(problem("badOption", options.outFolder, "the output folder is inside the public folder, so the next run would bundle this one", "Choose an output folder outside the public folder."));
   }
   if (options.outFolder !== undefined && !isReplaceable(options.outFolder)) {
     return fail(problem("badOption", options.outFolder, "this is not a folder that holds a bundle and nothing else", "Choose a new or empty folder, or one with an unchanged earlier bundle."));
@@ -883,12 +916,12 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     return fail(problem("badOption", options.tsconfig, "this tsconfig file does not exist", "Pass an existing tsconfig file."));
   }
 
-  const { ignored, publicFolders, usualPublicFolder } = await readConfig(root);
+  const { ignored, publicFolders, isPublicFolderSure } = config;
   const lock = readFontLock(root);
-  const context: Context = { root, readable, entry, publicFolder, usualPublicFolder, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [], fonts: lock.families, loaded: new Set() };
+  const context: Context = { root, readable, entry, publicFolder, isPublicFolderSure, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [], fonts: lock.families, loaded: new Set() };
   // Who accepts a missing override may not know that files come from another folder. So that is still said.
   const ofConfig = options.ignoreBundlerSettings ? publicFolders.map((one): Diagnostic => ({ ...one, severity: "warning" })) : [...ignored, ...publicFolders];
-  const settings = [...ofConfig, ...lock.problems];
+  const settings = [...setWarnings, ...ofConfig, ...lock.problems];
   const linesOf = linesIn(root);
   const build: Build = async (stdin, { banner, footer }, plugins) => {
     const temp = mkdtempSync(join(tmpdir(), "blood-video-bundle-"));
@@ -910,9 +943,11 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
         sourcemap: "external",
         format: "iife",
         platform: "browser",
-        // Like a video, a worker has no page. In a package that lists several builds, the first that fits is used.
+        // In a package that lists several builds, the first that fits is used. Not the one for "worker": in a package that
+        // makes styles this is often the one for servers, which gives each rule only once, so later frames would lose it
+        // without an error. The one for browsers may ask for a page that is not there, but that is reported.
         // "module" is esbuild's own default, which a list replaces. "browser" comes from the platform.
-        conditions: ["worker", "module"],
+        conditions: ["module"],
         target: "es2023",
         jsx: "automatic",
         jsxDev: true,
@@ -1001,10 +1036,10 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     const breaks = diagnostic.code === CODES.computedImport || diagnostic.code === CODES.remotionExport;
     return (breaks && !fromDependency) || diagnostic.code === CODES.needsBrowser ? { ...diagnostic, severity: "error" as const } : diagnostic;
   });
-  const nameOf = (file: string) => (file === publicFolder ? "public" : toPosix(relative(root, file)));
+  const nameOf = (file: string) => (file === publicFolder ? publicName : toPosix(relative(root, file)));
   const publicProblems = [
-    ...publicFiles.unreadable.map(nameOf).map((file) => problem("notFound", file, "this is a link that leads nowhere, or not a file", "Remove it from public/ or correct the link.", { file, line: 1, column: 1 })),
-    ...publicFiles.outside.map((folder) => outsideRoot(root, realPath(folder), nameOf(folder), { file: nameOf(folder), line: 1, column: 1 })),
+    ...publicFiles.unreadable.map(nameOf).map((file) => problem("notFound", file, "this is a link that leads nowhere, or not a file", "Remove it from the public folder or correct the link.", { file, line: 1, column: 1 })),
+    ...publicFiles.outside.map((folder) => outsideRoot(root, realPath(folder), nameOf(folder), folder === publicFolder ? publicAt : { file: nameOf(folder), line: 1, column: 1 })),
   ];
   const diagnostics = [
     ...messages,
@@ -1016,7 +1051,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
       const apart = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), [plugin, ...always]);
       return { inputs: apart.metafile.inputs, sizes: outputOf(apart).sizes };
     })),
-    ...(await windowProblems(root, inputNames, first)),
+    ...(await browserProblems(root, inputNames, first)),
     ...oldReactIs(root, built.metafile.inputs, first.sizes),
     ...settings,
   ];
@@ -1046,8 +1081,10 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   // Our own files and React are in a namespace.
   const fileOf = (path: string) => (path.startsWith(`${OWN}:`) ? null : isOnDisk(path) && Object.hasOwn(built.metafile.inputs, path) ? resolve(root, path) : undefined);
   const table = packageLines(JSON.parse(map) as SourceMapPayload, starts, fileOf, entry);
-  // Last, so that no other line moves. Unlike an assignment, this always throws if the project has frozen the object.
-  const script = Buffer.from(`${addKeyedPositions(code, map)}Object.defineProperty(globalThis, "__bloodVideoLines", { value: ${JSON.stringify(table)}, configurable: true });\n//# sourceMappingURL=bundle.js.map\n`);
+  // Last, so that no other line moves. Unlike an assignment, this always throws if the project has frozen the object. The name is from FRAME.
+  const lines = `bloodVideoDefine(globalThis, "__bloodVideoLines", { value: ${JSON.stringify(table)}, configurable: true });`;
+  // The writing API can say more about an error in a module if it has the table, so the table is also set then.
+  const script = Buffer.from(`${addKeyedPositions(code, map)}} finally {\n${lines}\n} } catch (error) { globalThis.__bloodVideoLoadFailed?.(error); throw error; } })(Object.defineProperty);\n//# sourceMappingURL=bundle.js.map\n`);
   const invalid = syntaxProblem(script.toString(), map);
   if (invalid) return fail(...diagnostics, invalid);
   const inputOf = (source: string) => inputPath(source, built.metafile.inputs);

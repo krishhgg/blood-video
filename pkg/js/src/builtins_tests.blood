@@ -209,6 +209,18 @@ test "the function that the writing API puts in the place of Symbol.for is no ch
     }
 }
 
+/// The bundler warns when a project asks for a name of this list that is not here.
+/// If this changes, change HERE in packages/api/src/browser-names.ts too.
+test "of the names of a browser in packages/api/src/browser-names.ts this engine has three" {
+    provide { std.sys.Host, Engine } {
+        let names = std.sys.Fs.read_text("packages/api/src/browser-names.ts")?.split("`")
+        assert names.len() > 2 && names[1].contains("localStorage")
+        let rt = open_with("const names = `${names[1]}`.trim().split(/\\s+/); const there = names.filter((name) => name in globalThis).join(); bloodVideo.onFrame(() => Uint8Array.from((names.length > 300) + ' ' + there, (c) => c.charCodeAt(0)))")?
+        defer Runtime.close(move rt)
+        assert rt.render(0, 0.0)? == std.bytes.of_str("true atob,btoa,DOMException")
+    }
+}
+
 /// Raises the memory limit until loading `source` and frame 0 work. Returns every outcome on the way, once each.
 priv fn outcomes(source: str) -> str needs { Engine } fails { Error } {
     let seen = ""

@@ -7,8 +7,8 @@ The pictures move as a whole, so that a picture that comes late does not look li
 16 squares of flat colour are at the top. Over 32 pictures they show 512 colours. At 2 seconds one
 picture is white below the squares, and a tone starts.
 
-After the good videos, the same check gets videos made from wrong input. It has to refuse each
-of them.
+The good videos have 30 and 30000/1001 pictures in a second, and one without sound has half a picture in
+a second. After them, the same check gets videos made from wrong input. It has to refuse each of them.
 
 Usage: python3 pkg/encode_frames/check.py PATH_TO_ENCODE_FRAMES [WIDTH HEIGHT]
        python3 pkg/encode_frames/check.py PATH_TO_ENCODE_FRAMES WIDTH HEIGHT memory [PICTURES]
@@ -170,7 +170,8 @@ def check_pictures(path, pictures, folder):
 
     SSIM compares Y, Cb and Cr after ffmpeg, not our code, converts the input. In RGB the halved
     chroma alone brings these pictures to 0.93, without any encoder. The lowest of the three counts.
-    The flat colours are compared in RGB.
+    The flat colours are compared in RGB. ffmpeg is told where chroma sits: at the left, between two
+    rows, as docs/contracts/media.md says. It counts that in 1/256 of a pixel.
     """
     exact = "flags=bicubic+accurate_rnd+full_chroma_inp+full_chroma_int"
     # Where the video has its colour. docs/decisions/chroma-filter.md says why ffmpeg's default is not fair.
@@ -327,13 +328,21 @@ def main():
             before = os.getloadavg()[0]
             sound = make_sound(folder, FLASH / Fraction(rate), COUNT / Fraction(rate), channels)
             said, _ = make(program, pictures, output, rate, sound=sound)
-            print(f"ok: {rate}, channels: {channels}: {check(output, rate, pictures, folder, sound)}\n    {said} Load {before:.1f}.", flush=True)
+            try:
+                found = check(output, rate, pictures, folder, sound)
+            except Wrong as why:
+                sys.exit(f"FAILED: {rate}, channels: {channels}: {why}")
+            print(f"ok: {rate}, channels: {channels}: {found}\n    {said} Load {before:.1f}.", flush=True)
 
-        make(program, pictures, output, "30/1")
-        check_stream(output, "30/1", pictures)
+        make(program, pictures, output, "1/2")
+        try:
+            check_stream(output, "1/2", pictures)
+            lowest, error = check_pictures(output, pictures, folder)
+        except Wrong as why:
+            sys.exit(f"FAILED: 1/2 without sound: {why}")
         if json.loads(run("ffprobe", "-v", "error", "-select_streams", "a", "-show_streams", "-of", "json", output).stdout)["streams"]:
             sys.exit("FAILED: a video without sound has a sound track")
-        print("ok: a video without sound")
+        print(f"ok: 1/2 without sound: lowest SSIM {lowest:.4f}, flat colours within {error}")
 
         # Chroma that a player puts half a pixel off would show as a coloured fringe.
         errors = [edge_error(program, folder, edge, edge) for edge in (320, 321)]

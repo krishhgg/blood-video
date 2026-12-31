@@ -133,7 +133,9 @@ test "I420 with padding gives the same video as RGB" {
 @target(os: "linux")
 test "the smallest picture and odd rates work" {
     provide { Vpx } {
-        for (width, height, rate) in [(2u32, 2u32, timeline.Timebase.NTSC_29_97), (2, 200, timeline.Timebase.NTSC_29_97), (4098, 2, timeline.Timebase.NTSC_29_97)] {
+        let slow = timeline.Timebase.new(1, 2)?
+        let slowest = timeline.Timebase.new(1, 1000000000)?
+        for (width, height, rate) in [(2u32, 2u32, timeline.Timebase.NTSC_29_97), (2, 200, timeline.Timebase.NTSC_29_97), (4098, 2, timeline.Timebase.NTSC_29_97), (320, 180, slow), (320, 180, slowest)] {
             let (packets, _, _) = encode_all(Vp9Config { width, height, rate, key_interval: 150 }, 3)?
             assert packets.len() == 3
         }
@@ -149,10 +151,9 @@ test "wrong settings are refused" {
         }
         for config in [Vp9Config { quality: 0, ..SMALL }, Vp9Config { quality: 63, speed: 5, key_interval: 1, threads: 64, ..SMALL }] { assert open_error(config) == "" }
         assert open_error(Vp9Config { width: 321, ..SMALL }) == "invalid: this pixel format needs an even width and height"
-        let rates = "unsupported: libvpx takes from 1 to 1000000000 pictures in a second"
-        assert open_error(Vp9Config { rate: timeline.Timebase.new(1, 2)?, ..SMALL }) == rates
-        assert open_error(Vp9Config { rate: timeline.Timebase.new(1000000001, 1)?, ..SMALL }) == rates
-        assert open_error(Vp9Config { rate: timeline.Timebase.new(1, 1)?, ..SMALL }) == ""
+        let rates = "unsupported: libvpx takes no rate with a number above 1000000000"
+        for (num, den) in [(1000000001u64, 1u64), (1, 1000000001), (1, 4294967298)] { assert open_error(Vp9Config { rate: timeline.Timebase.new(num, den)?, ..SMALL }) == rates }
+        for (num, den) in [(1000000000u64, 1u64), (1, 1), (1, 1000000000)] { assert open_error(Vp9Config { rate: timeline.Timebase.new(num, den)?, ..SMALL }) == "" }
     }
 }
 
