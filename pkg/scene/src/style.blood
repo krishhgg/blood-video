@@ -162,6 +162,8 @@ pub struct Style {
     pub opacity: f64 = 1.0
     /// Empty for `none`.
     pub filters: Vec<bvideo.contract.Filter> = []
+    /// Those of `backdrop-filter`.
+    pub backdrop: Vec<bvideo.contract.Filter> = []
     /// The picture that an element is masked with.
     pub mask: Option<Gradient> = .None
     /// Empty for `none`.

@@ -229,6 +229,7 @@ test "text that we cannot set as Chromium does is refused" {
             ("", "a <span style=\"margin: 0 1px\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
             ("", "a <span style=\"border: 1px solid red\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
             ("", "a <span style=\"filter: grayscale(1)\">b</span>", "BV5010 filter"),
+            ("", "a <span style=\"backdrop-filter: blur(1px)\">b</span>", "BV5010 backdrop-filter"),
             ("", "a <span style=\"mask-image: linear-gradient(#000, #fff)\">b</span>", "BV5010 mask-image"),
             ("", "a <span style=\"position: relative\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
             ("", "a <span style=\"white-space: nowrap\">b</span>", "BV5001 white-space"),

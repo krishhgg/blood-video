@@ -186,6 +186,9 @@ priv fn is_supported(n: Node, s: Style, p: Paragraph, mut found: Findings) -> bo
     if !s.filters.is_empty() {
         found.error("BV5010", "filter", "it is not supported on an inline element", n.source, "Make the element a flex item, or put the filter on an element around it or in it.")
     }
+    if !s.backdrop.is_empty() {
+        found.error("BV5010", "backdrop-filter", "it is not supported on an inline element", n.source, "Make the element a flex item, or put the filter on an element around it.")
+    }
     if s.mask.is_some() {
         found.error("BV5010", "mask-image", "it is not supported on an inline element", n.source, "Make the element a flex item, or put the mask on an element around it or in it.")
     }

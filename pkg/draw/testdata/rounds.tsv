@@ -1,0 +1,96 @@
+still, 9 around 3, fill	move 1 0 0 1 0 0;clip 8 7 38 28 9;clip 8 7 38 28 3;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end
+still, 9 around 3, two things	move 1 0 0 1 0 0;clip 8 7 38 28 9;clip 8 7 38 28 3;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end
+still, 9 around 3, nothing	move 1 0 0 1 0 0;clip 8 7 38 28 9;clip 8 7 38 28 3;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end
+still, 9 around 3, text	move 1 0 0 1 0 0;clip 8 7 38 28 9;clip 8 7 38 28 3;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end
+still, 3 around 9, fill	move 1 0 0 1 0 0;clip 8 7 38 28 3;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end
+still, 3 around 9, two things	move 1 0 0 1 0 0;clip 8 7 38 28 3;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end
+still, 3 around 9, nothing	move 1 0 0 1 0 0;clip 8 7 38 28 3;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end
+still, 3 around 9, text	move 1 0 0 1 0 0;clip 8 7 38 28 3;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end
+still, 9 around 9, fill	move 1 0 0 1 0 0;clip 8 7 38 28 9;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end
+still, 9 around 9, two things	move 1 0 0 1 0 0;clip 8 7 38 28 9;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end
+still, 9 around 9, nothing	move 1 0 0 1 0 0;clip 8 7 38 28 9;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end
+still, 9 around 9, text	move 1 0 0 1 0 0;clip 8 7 38 28 9;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end
+still, 14 around 6, fill	move 1 0 0 1 0 0;clip 8 7 38 28 14;clip 8 7 38 28 6;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end
+still, 14 around 6, two things	move 1 0 0 1 0 0;clip 8 7 38 28 14;clip 8 7 38 28 6;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end
+still, 14 around 6, nothing	move 1 0 0 1 0 0;clip 8 7 38 28 14;clip 8 7 38 28 6;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end
+still, 14 around 6, text	move 1 0 0 1 0 0;clip 8 7 38 28 14;clip 8 7 38 28 6;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end
+still, 9 around a smaller 5, fill	move 1 0 0 1 0 0;clip 8 7 38 28 9;clip 11 9 30 21 5;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end
+still, 9 around a smaller 5, two things	move 1 0 0 1 0 0;clip 8 7 38 28 9;clip 11 9 30 21 5;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end
+still, 9 around a smaller 5, nothing	move 1 0 0 1 0 0;clip 8 7 38 28 9;clip 11 9 30 21 5;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end
+still, 9 around a smaller 5, text	move 1 0 0 1 0 0;clip 8 7 38 28 9;clip 11 9 30 21 5;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end
+still, 4 around a smaller 10, fill	move 1 0 0 1 0 0;clip 8 7 38 28 4;clip 11 9 30 21 10;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end
+still, 4 around a smaller 10, two things	move 1 0 0 1 0 0;clip 8 7 38 28 4;clip 11 9 30 21 10;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end
+still, 4 around a smaller 10, nothing	move 1 0 0 1 0 0;clip 8 7 38 28 4;clip 11 9 30 21 10;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end
+still, 4 around a smaller 10, text	move 1 0 0 1 0 0;clip 8 7 38 28 4;clip 11 9 30 21 10;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end
+still, 3 around 7 around 12, fill	move 1 0 0 1 0 0;clip 8 7 38 28 3;clip 8 7 38 28 7;clip 8 7 38 28 12;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end;end
+still, 3 around 7 around 12, two things	move 1 0 0 1 0 0;clip 8 7 38 28 3;clip 8 7 38 28 7;clip 8 7 38 28 12;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end;end
+still, 3 around 7 around 12, nothing	move 1 0 0 1 0 0;clip 8 7 38 28 3;clip 8 7 38 28 7;clip 8 7 38 28 12;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end;end
+still, 3 around 7 around 12, text	move 1 0 0 1 0 0;clip 8 7 38 28 3;clip 8 7 38 28 7;clip 8 7 38 28 12;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end;end
+still, 4 around a square around 11, fill	move 1 0 0 1 0 0;clip 8 7 38 28 4;clip 10 7 32 28 0;clip 8 7 38 28 11;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end;end
+still, 4 around a square around 11, two things	move 1 0 0 1 0 0;clip 8 7 38 28 4;clip 10 7 32 28 0;clip 8 7 38 28 11;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end;end
+still, 4 around a square around 11, nothing	move 1 0 0 1 0 0;clip 8 7 38 28 4;clip 10 7 32 28 0;clip 8 7 38 28 11;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end;end
+still, 4 around a square around 11, text	move 1 0 0 1 0 0;clip 8 7 38 28 4;clip 10 7 32 28 0;clip 8 7 38 28 11;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end;end
+moved, 9 around 3, fill	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 9;clip 8 7 38 28 3;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end
+moved, 9 around 3, two things	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 9;clip 8 7 38 28 3;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end
+moved, 9 around 3, nothing	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 9;clip 8 7 38 28 3;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end
+moved, 9 around 3, text	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 9;clip 8 7 38 28 3;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end
+moved, 3 around 9, fill	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 3;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end
+moved, 3 around 9, two things	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 3;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end
+moved, 3 around 9, nothing	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 3;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end
+moved, 3 around 9, text	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 3;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end
+moved, 9 around 9, fill	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 9;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end
+moved, 9 around 9, two things	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 9;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end
+moved, 9 around 9, nothing	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 9;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end
+moved, 9 around 9, text	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 9;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end
+moved, 14 around 6, fill	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 14;clip 8 7 38 28 6;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end
+moved, 14 around 6, two things	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 14;clip 8 7 38 28 6;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end
+moved, 14 around 6, nothing	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 14;clip 8 7 38 28 6;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end
+moved, 14 around 6, text	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 14;clip 8 7 38 28 6;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end
+moved, 9 around a smaller 5, fill	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 9;clip 11 9 30 21 5;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end
+moved, 9 around a smaller 5, two things	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 9;clip 11 9 30 21 5;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end
+moved, 9 around a smaller 5, nothing	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 9;clip 11 9 30 21 5;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end
+moved, 9 around a smaller 5, text	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 9;clip 11 9 30 21 5;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end
+moved, 4 around a smaller 10, fill	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 4;clip 11 9 30 21 10;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end
+moved, 4 around a smaller 10, two things	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 4;clip 11 9 30 21 10;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end
+moved, 4 around a smaller 10, nothing	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 4;clip 11 9 30 21 10;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end
+moved, 4 around a smaller 10, text	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 4;clip 11 9 30 21 10;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end
+moved, 3 around 7 around 12, fill	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 3;clip 8 7 38 28 7;clip 8 7 38 28 12;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end;end
+moved, 3 around 7 around 12, two things	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 3;clip 8 7 38 28 7;clip 8 7 38 28 12;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end;end
+moved, 3 around 7 around 12, nothing	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 3;clip 8 7 38 28 7;clip 8 7 38 28 12;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end;end
+moved, 3 around 7 around 12, text	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 3;clip 8 7 38 28 7;clip 8 7 38 28 12;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end;end
+moved, 4 around a square around 11, fill	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 4;clip 10 7 32 28 0;clip 8 7 38 28 11;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end;end
+moved, 4 around a square around 11, two things	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 4;clip 10 7 32 28 0;clip 8 7 38 28 11;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end;end
+moved, 4 around a square around 11, nothing	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 4;clip 10 7 32 28 0;clip 8 7 38 28 11;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end;end
+moved, 4 around a square around 11, text	move 1 0 0 1 0.3 0.6;clip 8 7 38 28 4;clip 10 7 32 28 0;clip 8 7 38 28 11;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end;end
+moved back, 9 around 3, fill	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 9;clip 8 7 38 28 3;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end
+moved back, 9 around 3, two things	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 9;clip 8 7 38 28 3;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end
+moved back, 9 around 3, nothing	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 9;clip 8 7 38 28 3;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end
+moved back, 9 around 3, text	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 9;clip 8 7 38 28 3;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end
+moved back, 3 around 9, fill	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 3;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end
+moved back, 3 around 9, two things	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 3;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end
+moved back, 3 around 9, nothing	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 3;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end
+moved back, 3 around 9, text	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 3;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end
+moved back, 9 around 9, fill	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 9;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end
+moved back, 9 around 9, two things	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 9;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end
+moved back, 9 around 9, nothing	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 9;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end
+moved back, 9 around 9, text	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 9;clip 8 7 38 28 9;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end
+moved back, 14 around 6, fill	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 14;clip 8 7 38 28 6;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end
+moved back, 14 around 6, two things	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 14;clip 8 7 38 28 6;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end
+moved back, 14 around 6, nothing	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 14;clip 8 7 38 28 6;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end
+moved back, 14 around 6, text	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 14;clip 8 7 38 28 6;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end
+moved back, 9 around a smaller 5, fill	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 9;clip 11 9 30 21 5;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end
+moved back, 9 around a smaller 5, two things	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 9;clip 11 9 30 21 5;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end
+moved back, 9 around a smaller 5, nothing	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 9;clip 11 9 30 21 5;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end
+moved back, 9 around a smaller 5, text	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 9;clip 11 9 30 21 5;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end
+moved back, 4 around a smaller 10, fill	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 4;clip 11 9 30 21 10;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end
+moved back, 4 around a smaller 10, two things	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 4;clip 11 9 30 21 10;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end
+moved back, 4 around a smaller 10, nothing	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 4;clip 11 9 30 21 10;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end
+moved back, 4 around a smaller 10, text	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 4;clip 11 9 30 21 10;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end
+moved back, 3 around 7 around 12, fill	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 3;clip 8 7 38 28 7;clip 8 7 38 28 12;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end;end
+moved back, 3 around 7 around 12, two things	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 3;clip 8 7 38 28 7;clip 8 7 38 28 12;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end;end
+moved back, 3 around 7 around 12, nothing	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 3;clip 8 7 38 28 7;clip 8 7 38 28 12;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end;end
+moved back, 3 around 7 around 12, text	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 3;clip 8 7 38 28 7;clip 8 7 38 28 12;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end;end
+moved back, 4 around a square around 11, fill	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 4;clip 10 7 32 28 0;clip 8 7 38 28 11;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.7 0;end;end;end;end;end
+moved back, 4 around a square around 11, two things	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 4;clip 10 7 32 28 0;clip 8 7 38 28 11;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;fill 10 8 14 12 200,40,90,1 0;end;end;end;end;end
+moved back, 4 around a square around 11, nothing	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 4;clip 10 7 32 28 0;clip 8 7 38 28 11;backdrop 8 7 38 28 0 1 blur 3;end;end;end;end;end
+moved back, 4 around a square around 11, text	move 1 0 0 1 -0.9 -0.4;clip 8 7 38 28 4;clip 10 7 32 28 0;clip 8 7 38 28 11;backdrop 8 7 38 28 0 1 blur 3;fill 8 7 38 28 255,255,255,0.4 0;text 10 26 16 0,0,0,1 Hago;end;end;end;end;end

@@ -51,8 +51,12 @@ priv struct Group {
     opacity: f32
     /// Empty unless it is a filter.
     filters: Vec<bvideo.contract.Filter>
+    /// Whether a `backdrop-filter` in it sees only what is in it. A group for a scale is not in CSS, and does not count.
+    root: bool
     /// Whether it is the content of a mask.
     masked: bool
+    /// Whether a backdrop is in it. Then Chromium does not draw all of its contents together.
+    split: bool
     /// Its push in the list.
     command: u64
     /// Where its steps begin.
@@ -180,6 +184,10 @@ priv struct Fence {
     /// The clip in its own space, with those around it that became one with it, and how many are around those.
     frame: Frame
     outside: u64
+    /// Where it lies on the surface, if it is a box there.
+    exact: Option<Bounds>
+    /// The box around it on the surface, if it has round corners and is upright.
+    around: Option<Bounds> = .None
     /// The transforms and the groups that were open.
     space: (u64, u64)
     /// Whether something was drawn that needed this clip. Then clips inside it no longer become one with it.

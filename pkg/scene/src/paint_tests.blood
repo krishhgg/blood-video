@@ -173,8 +173,8 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
         let at = "fixtures/layout/reference/linux-x64/$name"
         let page = std.json.decode<Reference>(std.sys.Fs.read_text("$at.json")?)?
         // The boxes in the lower half of one page are stretched by more than 4 to 1. The others have borders of one pixel
-        // under `scale(0.9)` and other scales below 1. Equal warnings count once.
-        match draw_page(fonts, images, files, html, page.width, page.height, if name == "stretched-shadows" { "BV5013 box-shadow" } else if name == "decorations" || name.starts_with("border-widths") { "BV5013 border" } else { "" })? {
+        // under `scale(0.9)` and other scales below 1. One has a scaled card with `backdrop-filter`. Equal warnings count once.
+        match draw_page(fonts, images, files, html, page.width, page.height, if name == "stretched-shadows" { "BV5013 box-shadow" } else if name == "decorations" || name.starts_with("border-widths") { "BV5013 border" } else if name == "backdrops" { "BV5013 backdrop-filter" } else { "" })? {
             .Ok(pixels) => {
                 let wanted = image.decode(std.sys.Fs.read("$at.png")?, image.Caps.default())?.pixels
                 if pixels == wanted { continue }
@@ -281,6 +281,8 @@ test "a mask and round corners on one element are refused, and drawn on two" {
         ("<div style=\"$box; $round; $mask\">$child</div>", ["BV5010 mask-image"].to_vec())
         ("<div style=\"$box; $round; $mask; overflow: hidden\">$child</div>", ["BV5010 mask-image"])
         ("<div style=\"$box; border-top-left-radius: 2px; $mask\">$child</div>", ["BV5010 mask-image"])
+        // Once, and without that advice: a backdrop in an element with a mask sees nothing of what lies behind the mask.
+        ("<div style=\"$box; $round; $mask; backdrop-filter: grayscale(1)\">$child</div>", ["BV5010 backdrop-filter"])
         // What the message advises.
         ("<div style=\"$box; $mask\"><div style=\"$box; $round; overflow: hidden\">$child</div></div>", [])
         // Nothing of these can be seen.
@@ -340,8 +342,9 @@ priv fn painted_words(faces: Vec<Face>, html: str) -> str fails { BadScene } {
             .PopTransform => "back",
             .PushLayer { .. } => "layer",
             .PushGroup => "group",
-            .PopLayer | .PopFilter | .PopMask => "end",
+            .PopLayer | .PopFilter | .PopMask | .PopBackdrop => "end",
             .PushMask => "mask",
+            .PushBackdrop { .. } => "behind",
             .UseMask => "on",
             .PushFilter { .. } => "filter",
             .FillRect { .. } | .FillRoundedRect { .. } => "fill",
@@ -359,6 +362,162 @@ test "a mask is cut at the border box, and lies between the opacity and the filt
     for (style, wanted) in [("", "mask other on [ fill ] end"), ("opacity: 0.5; filter: grayscale(1); transform: scale(2)", "move layer mask other on [ filter fill end ] end end back"), ("height: 0", "mask on [ ] end")] {
         assert "$style: ${painted_words([], "<div style=\"$box; $style\"></div>")?}" == "$style: $wanted"
     }
+}
+
+priv fn glass(style: str, inside: str) -> str { "<div style=\"position: absolute; left: 0; top: 0; width: 60px; height: 40px; backdrop-filter: blur(2px); $style\">$inside</div>" }
+
+test "a scaled image that is alone in a backdrop, or before it in a group, gets a warning" {
+    let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 30, height: 20, opaque: false, sha256: [7; 32] }]
+    let place = "position: absolute; left: 0; top: 0; width: 60px; height: 40px"
+    let (image, own, box) = ("<img src=\"a.png\" style=\"$place\"/>", "<img src=\"a.png\" style=\"position: absolute; left: 0; top: 0\"/>", "<div style=\"$place; background-color: #123\"></div>")
+    for (html, wanted) in [
+        (glass("", image), 1u64), (glass("", own), 0), (glass("", "$image$box"), 0), (glass("background-color: #fff3", image), 0), (glass("opacity: 0", image), 0), (glass("", ""), 0)
+        (glass("", "<div style=\"transform: scale(1.1)\">$own</div>"), 1), (glass("", "<div style=\"position: relative; width: 50px; height: 30px; overflow: hidden\">$image</div>"), 0)
+        // It sees the page, where images are always the same.
+        ("$image${glass("", box)}", 0), ("<div style=\"opacity: 0.9\">$image${glass("", box)}</div>", 1), ("<div style=\"opacity: 0.9\">$box$image${glass("", box)}</div>", 0), ("<div style=\"opacity: 0.9\">$own${glass("", box)}</div>", 0)
+        ("<div style=\"opacity: 0.9\">$box${glass("", box)}$image</div>", 0), ("<div style=\"filter: grayscale(1)\"><div style=\"opacity: 0.5\">$box</div>$image${glass("", image)}</div>", 1)
+    ] {
+        let t = Tree.new()
+        t.apply(operations(html))?
+        let found = paint(lay_out(t, images, [], 640, 360), images, [], 640, 360).found.list
+        assert "$html: ${found.len()}" == "$html: $wanted"
+        assert found.all({ d => d.code == "BV5013" && d.feature == "backdrop-filter" })
+    }
+}
+
+priv fn card(move_by: str, inside: str) -> str { "<div style=\"transform: translate($move_by, 0); width: 80px\"><div style=\"position: relative; width: 80px; height: 50px; overflow: hidden\">$inside</div></div>" }
+
+test "a backdrop that a clip between two pixels cuts off gets a warning" {
+    let wide = "<div style=\"position: absolute; left: 50px; top: 0; width: 40px; height: 9px; background-color: #123\"></div>"
+    for (html, wanted) in [
+        (card("0.3px", glass("", "")), 0u64), (card("0.3px", glass("width: 90px", "")), 1), (card("1px", glass("width: 90px", "")), 0), (card("0.3px", glass("left: 0; width: 80px; height: 50px", "")), 0)
+        (card("0.3px", glass("", wide)), 1), (card("1px", glass("", wide)), 0), (card("0.3px", glass("overflow: hidden", wide)), 0), (card("0.3px", glass("width: 90px; opacity: 0", "")), 0), (card("0.3px", wide), 0)
+        // Both end at the same part of a pixel.
+        ("<div style=\"transform: translate(0.3px, 0); position: relative; width: 60.4px; height: 40.4px; overflow: hidden\">${glass("width: 60.4px; height: 40.4px; background-color: rgba(0, 0, 0, 0.5)", "")}</div>", 0)
+        // Without a clip nothing is cut off.
+        ("<div style=\"transform: translate(0.3px, 0)\">${glass("width: 90px", wide)}</div>", 0)
+    ] {
+        let found = painted_reports([], html)?
+        assert "$html: ${std.text.join(found, ", ")}" == "$html: ${if wanted == 1 { "BV5013 backdrop-filter" } else { "" }}"
+    }
+}
+
+priv fn cutting(style: str, inside: str) -> str { "<div style=\"position: relative; width: 80px; height: 50px; overflow: hidden; $style\">$inside</div>" }
+
+priv fn moved_by(by: str, inside: str) -> str { "<div style=\"transform: translate($by, 0); width: 80px\">$inside</div>" }
+
+test "a backdrop in several boxes that cut parts of pixels gets a warning" {
+    let (nine, three) = ("border-radius: 9px", "border-radius: 3px")
+    let inner = glass("left: 10px", "")
+    for (html, wanted) in [
+        (moved_by("0.3px", cutting(nine, cutting(three, inner))), true), (moved_by("0.3px", cutting(nine, cutting("", inner))), true), (moved_by("0.3px", cutting("", cutting(nine, inner))), true), (cutting(nine, moved_by("0.3px", cutting("", inner))), true)
+        // On whole pixels, with one box, or with a square one on whole pixels around it.
+        (moved_by("1px", cutting(nine, cutting(three, inner))), false), (cutting(nine, cutting(three, inner)), false), (moved_by("0.3px", cutting(nine, inner)), false), (cutting("", moved_by("0.3px", cutting(nine, inner))), false)
+        // Without a round corner, and if nothing of it can be seen.
+        (moved_by("0.3px", cutting("", cutting("", inner))), false), (moved_by("0.3px", cutting(nine, cutting(three, glass("left: 10px; opacity: 0", "")))), false)
+    ] {
+        let found = painted_reports([], html)?
+        assert "$html: ${std.text.join(found, ", ")}" == "$html: ${if wanted { "BV5013 backdrop-filter" } else { "" }}"
+    }
+}
+
+test "a scaled backdrop with an edge between two pixels gets a warning" {
+    let box = "left: 0; width: 40px; height: 30px; background-color:"
+    for (around, style, wanted) in [
+        ("scale(1.11)", "#123", 1u64), ("scale(0.93)", "rgba(9, 9, 9, 0.5)", 1), ("none", "#123; transform: scale(1.03)", 1), ("translate(0.3px, 0) scale(1.5)", "#123", 1)
+        // All edges on whole pixels, no scale, or nothing to see.
+        ("scale(1.5)", "#123", 0), ("scale(1.1)", "#123", 0), ("translate(0.3px, 0.7px)", "#123", 0), ("translate(0.3px, 0) scale(1.1) scale(0.90909090909090909)", "#123", 0), ("scale(1.11)", "#123; opacity: 0", 0)
+        // It is refused, and that is enough.
+        ("scale(1.1, 1.2)", "#123", 2), ("rotate(4deg)", "#123", 2)
+    ] {
+        let found = painted_reports([], "<div style=\"transform-origin: 0 0; transform: $around\">${glass("$box $style", "")}</div>")?
+        assert "$around $style: ${std.text.join(found, ", ")}" == "$around $style: ${if wanted == 1 { "BV5013 backdrop-filter" } else if wanted == 2 { "BV5010 backdrop-filter" } else { "" }}"
+    }
+}
+
+test "a backdrop is as large as the size of the element, rounded by itself" {
+    let sides: fn(bvideo.contract.Rect) -> str = { r => "${r.x} ${r.y} ${r.width} ${r.height}" }
+    for (style, pane, box) in [
+        ("left: 40.25px; top: 40px; width: 100.25px; height: 80px", "40.0 40.0 100.0 80.0", "40.0 40.0 101.0 80.0")
+        ("left: 40px; top: 40.5px; width: 80px; height: 100.5px", "40.0 41.0 80.0 101.0", "40.0 41.0 80.0 100.0")
+        ("left: 40.25px; top: 40.75px; width: 100.5px; height: 80.5px", "40.0 41.0 101.0 81.0", "40.0 41.0 101.0 80.0")
+        ("left: 40px; top: 40px; width: 100.4px; height: 80.6px", "40.0 40.0 100.0 81.0", "40.0 40.0 100.0 81.0")
+    ] {
+        let t = Tree.new()
+        t.apply(operations("<div style=\"position: absolute; $style; background-color: #123; backdrop-filter: blur(2px)\"></div>"))?
+        let commands = paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).list.commands
+        let found = [if command is .PushBackdrop { shape, box, .. } { "${sides(shape.rect)}, ${sides(box)}" } else { "none" } for command in commands]
+        assert "$style: ${found[0]}" == "$style: $pane, $box"
+    }
+}
+
+/// The columns of `box` in the first backdrop, for an element at 40.6 px that is 100.5 px wide.
+priv fn columns_of_pane(style: str) -> str fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"position: absolute; left: 40.6px; top: 40px; width: 100.5px; height: 80px; box-sizing: border-box; backdrop-filter: grayscale(1); $style\"></div>"))?
+    for command in paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).list.commands {
+        if command is .PushBackdrop { box, .. } { return "${box.x} ${box.x + box.width}, ${box.y} ${box.y + box.height}" }
+    }
+    "none"
+}
+
+test "a backdrop is seen in every pixel that the element touches if it has more than a background colour" {
+    let whole = "41.0 141.0, 40.0 120.0"
+    let exact = "40.0 142.0, 40.0 120.0"
+    for (style, wanted) in [
+        ("", "$whole"), ("background-color: #123", "$whole"), ("background-color: #123; border-radius: 9px", "$whole"), ("border-right: 2px solid #050", "$whole"), ("border-top: 2px solid #050", "$whole"), ("border: 0 solid #050", "$whole"), ("overflow: hidden", "$whole")
+        ("border: 1px solid #050", "$exact"), ("border: 1px solid transparent", "$exact"), ("border-top: 1px solid #050; border-bottom: 1px solid #050", "$exact"), ("border: 1px solid #050; border-radius: 9px; background-color: #123", "$exact")
+        ("border-right: 2px solid rgba(0, 80, 0, 0.5)", "$exact"), ("border-right: 2px solid #050; background-color: #123", "$exact"), ("border-right: 2px solid #050; border-radius: 9px", "$exact")
+        ("background-image: linear-gradient(#123, #456)", "$exact"), ("box-shadow: 0 2px 4px #000", "$exact")
+        // It ends on a whole pixel.
+        ("left: 40.5px; border: 1px solid #050", "40.0 141.0, 40.0 120.0")
+        // Moved by whole pixels, which start from 41, and in other ways, where the drawing does not use it.
+        ("transform: translate(3px, 2px); border: 1px solid #050", "-1.0 101.0, 0.0 80.0"), ("transform: translate(0.3px, 0px); border: 1px solid #050", "0.0 100.0, 0.0 80.0"), ("transform: scale(1.5); border: 1px solid #050", "0.0 101.0, 0.0 80.0")
+    ] {
+        assert "$style: ${columns_of_pane(style)?}" == "$style: $wanted"
+    }
+}
+
+test "a backdrop warns where what is in it decides over its last column" {
+    let warning = "BV5013 backdrop-filter"
+    let child = "position: absolute; left: 90px; top: 10px; width: 30px; height: 30px"
+    let full = "width: 100%; height: 100%"
+    for (style, inner, wanted) in [
+        ("", "", ""), ("", "$child", "$warning"), ("", "$child; opacity: 0; background-color: #000", "$warning"), ("", "position: absolute; left: 10px; top: 10px; width: 30px; height: 30px", "")
+        ("", "$full", ""), ("", "$full; background-color: #123", ""), ("", "$full; border: 1px solid #000", "$warning"), ("", "$full; background-image: linear-gradient(#123, #456)", "$warning"), ("", "$full; transform: translate(1px, 0)", "$warning")
+        ("", "$full; mask-image: linear-gradient(#000, transparent)", "$warning"), ("", "width: 100.4px; height: 100%; mask-image: linear-gradient(#000, transparent)", "")
+        ("", "$child; background-color: #000", ""), ("box-shadow: 0 0 0 9px rgba(0, 0, 0, 0)", "", "")
+        // Nothing hangs on it: it cuts them off, has the whole pane itself, or the pane is not the larger one.
+        ("overflow: hidden", "$child", ""), ("border: 1px solid #000", "$child", ""), ("left: 40px", "$child", ""), ("left: 40.2px; width: 100.9px", "$child", "")
+        // Smaller than half a pixel.
+        ("width: 0.4px", "", "$warning"), ("height: 0.1px", "", "$warning"), ("width: 0.5px", "", ""), ("width: 0", "", ""), ("width: 0.4px; opacity: 0", "", ""), ("width: 0.4px; left: 900px", "", "")
+    ] {
+        let html = "<div style=\"position: absolute; left: 40.6px; top: 40px; width: 100.5px; height: 80px; box-sizing: border-box; backdrop-filter: grayscale(1); $style\">${if inner == "" { "" } else { "<div style=\"$inner\"></div>" }}</div>"
+        assert "$style, $inner: ${std.text.join(painted_reports([], html)?, ", ")}" == "$style, $inner: $wanted"
+    }
+}
+
+test "a text that leaves an element with a backdrop between two pixels is warned of" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for (style, inner, wanted) in [
+            ("left: 40.6px; width: 100.5px", "left: 60px", "BV5013 backdrop-filter"), ("left: 40.6px; width: 100.5px", "left: 10px", ""), ("left: 40.6px; width: 100.5px", "right: 0", "BV5013 backdrop-filter"), ("left: 40.6px; width: 100.5px", "right: 0.05px", "BV5013 backdrop-filter"), ("left: 40.6px; width: 100.5px", "right: 0.2px", ""), ("left: 40px; width: 100px", "left: 60px", "")
+        ] {
+            let html = "<div style=\"position: absolute; top: 40px; height: 80px; backdrop-filter: grayscale(1); $style\"><div style=\"position: absolute; top: 20px; font-family: 'Poppins'; font-size: 16px; white-space: nowrap; $inner\">Wide text</div></div>"
+            assert "$style, $inner: ${std.text.join(painted_reports(fonts, html)?, ", ")}" == "$style, $inner: $wanted"
+        }
+    }
+}
+
+test "a backdrop takes the place of the group for the opacity" {
+    let box = "width: 40px; height: 30px; background-color: #000; backdrop-filter: blur(2px)"
+    for (style, wanted) in [("", "behind fill end"), ("opacity: 0.5; transform: scale(2); overflow: hidden", "move behind fill end back"), ("height: 0", "behind end")] {
+        assert "$style: ${painted_words([], "<div style=\"$box; $style\"></div>")?}" == "$style: $wanted"
+    }
+    for (style, wanted) in [("", ""), ("transform: rotate(4deg)", "BV5010 backdrop-filter"), ("transform: scaleX(-1)", "BV5010 backdrop-filter"), ("transform: scale(1.2, 1)", "BV5010 backdrop-filter"), ("transform: scale(1.2)", ""), ("transform: scale(0)", ""), ("transform: rotate(4deg); opacity: 0", ""), ("filter: grayscale(1)", "BV5010 backdrop-filter"), ("mask-image: linear-gradient(#000, #fff)", "BV5010 backdrop-filter"), ("backdrop-filter: brightness(11)", "BV5013 backdrop-filter")] {
+        assert "$style: ${std.text.join(painted_reports([], "<div style=\"$box; $style\"></div>")?, ", ")}" == "$style: $wanted"
+    }
+    assert painted_reports([], "<div style=\"filter: blur(2px)\"><div style=\"$box\"></div></div>")? == ["BV5010 backdrop-filter"]
 }
 
 test "the sides of a border are drawn by themselves where Chromium does" {

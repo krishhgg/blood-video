@@ -20,8 +20,8 @@ priv struct Side { solid: bool, width: f64, color: Option<bvideo.contract.Color>
 priv struct Cascade { style: Style, sides: Four<Side>, size: f64, has_size: bool, color: bvideo.contract.Color, weight: u32 }
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 23] = [
-    ("animation", "none"), ("backdrop-filter", "none"), ("clip-path", "none"), ("direction", "ltr"), ("float", "none"),
+priv const WITHOUT_EFFECT: [(str, str); 22] = [
+    ("animation", "none"), ("clip-path", "none"), ("direction", "ltr"), ("float", "none"),
     ("hyphens", "manual"), ("isolation", "auto"), ("mix-blend-mode", "normal"),
     ("outline", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("rotate", "none"),
     ("scale", "none"), ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-shadow", "none"), ("text-transform", "none"), ("transition", "none"),
@@ -170,6 +170,13 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
         },
         "box-shadow" => c.style.shadows = read_shadows(mut v, em, current)?,
         "filter" => c.style.filters = read_filters(mut v, em, current)?,
+        "backdrop-filter" => {
+            let functions = read_filters(mut v, em, current)?
+            if functions.any({ f => f is .DropShadow { .. } }) { fail BadValue {} }
+            c.style.backdrop = functions
+        },
+        // Chromium does not know it with the prefix. Projects write both.
+        "-webkit-backdrop-filter" => { v.at = v.tokens.len() },
         "mask" | "mask-image" | "-webkit-mask" | "-webkit-mask-image" => c.style.mask = if v.take_word("none") { .None } else { .Some(read_gradient(mut v, em, current)?) },
         "transform" => c.style.transform = read_transforms(mut v, em)?,
         "transform-origin" => {

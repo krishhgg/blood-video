@@ -217,6 +217,14 @@ test "filters are read in their order" {
     }
 }
 
+test "a backdrop has the functions of a filter, without a shadow" {
+    assert styled("backdrop-filter: blur(4px) saturate(180%)").backdrop == [.Blur { deviation: 4.0 }, .Saturate { amount: 1.8 }]
+    assert styled("backdrop-filter: blur(4px); backdrop-filter: none").backdrop.is_empty()
+    for value in ["drop-shadow(0 1px 2px #000)", "blur(4px) drop-shadow(0 1px)", "invert(1)", "url(#a)", "blur(-1px)", ""] { assert refusals("backdrop-filter: $value") == ["BV2002"] }
+    // Chromium does not know this one, so its value does not matter.
+    assert refusals("-webkit-backdrop-filter: blur(4px); -webkit-backdrop-filter: anything") == [] && styled("-webkit-backdrop-filter: blur(4px)").backdrop.is_empty()
+}
+
 test "an origin can have a depth of 0" {
     provide { std.sys.Host } {
         let (taken, depths) = (0u64, 0u64)
@@ -328,7 +336,7 @@ test "any text is read or refused" (seed: u64) {
     ]
     let names = [
         "color", "background", "background-image", "border", "border-width", "border-radius", "box-shadow", "transform", "transform-origin", "object-position", "flex", "margin",
-        "font-family", "font-size", "line-height", "z-index", "opacity", "gap", "filter", "--x", "nonsense",
+        "font-family", "font-size", "line-height", "z-index", "opacity", "gap", "filter", "backdrop-filter", "--x", "nonsense",
     ]
     let read = 0u64
     for _ in 0..4000 {
