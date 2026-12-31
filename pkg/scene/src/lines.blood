@@ -30,7 +30,59 @@ pub struct Piece {
 pub struct Fragment { pub node: u64, pub look: u64, pub x: i64, pub y: i64, pub width: i64, pub height: i64 }
 
 /// The lines of one box.
-pub struct Lines { pub pieces: Vec<Piece> = [], pub fragments: Vec<Fragment> = [], priv images: Vec<InlineImage> = [] }
+pub struct Lines {
+    pub pieces: Vec<Piece> = []
+    pub fragments: Vec<Fragment> = []
+    priv images: Vec<InlineImage> = []
+    /// Places in `pieces`, sorted by node, and in `fragments`, sorted by look. So what belongs to one of them is found
+    /// without going through all.
+    priv by_node: Vec<u64> = []
+    priv by_look: Vec<u64> = []
+}
+
+/// Sorts the places. To call when nothing is added any more.
+fn Lines.sort_places(mut l: Lines) {
+    let nodes = [p.node for p in l.pieces]
+    let looks = [f.look for f in l.fragments]
+    l.by_node = sorted_places(nodes)
+    l.by_look = sorted_places(looks)
+}
+
+priv fn sorted_places(keys: Vec<u64>) -> Vec<u64> {
+    let out = [at for at in 0..keys.len()]
+    out.sort_by { a, b => keys[a].cmp(keys[b]).then(a.cmp(b)) }
+    out
+}
+
+/// Where the pieces of a text node are in `pieces`, in rising order. Empty if it has none.
+pub fn Lines.pieces_of(l: Lines, node: u64) -> Vec<u64> {
+    let (first, end) = (0u64, l.by_node.len())
+    while first < end {
+        let middle = (first + end) / 2
+        if l.pieces[l.by_node[middle]].node < node { first = middle + 1 } else { end = middle }
+    }
+    let out: Vec<u64> = []
+    while first < l.by_node.len() && l.pieces[l.by_node[first]].node == node {
+        out.push(l.by_node[first])
+        first += 1
+    }
+    out
+}
+
+/// Where the parts of an inline element are in `fragments`, in rising order. Empty if it has none.
+pub fn Lines.fragments_of(l: Lines, look: u64) -> Vec<u64> {
+    let (first, end) = (0u64, l.by_look.len())
+    while first < end {
+        let middle = (first + end) / 2
+        if l.fragments[l.by_look[middle]].look < look { first = middle + 1 } else { end = middle }
+    }
+    let out: Vec<u64> = []
+    while first < l.by_look.len() && l.fragments[l.by_look[first]].look == look {
+        out.push(l.by_look[first])
+        first += 1
+    }
+    out
+}
 
 /// An image in a line: its place in the list of boxes, where its border box goes, and where the baseline of
 /// the line is.
@@ -166,6 +218,7 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
         }
         line.nth += 1
         spend(mut l, drop_empty(p, first, mut line, mut out))?
+        out.sort_places()
         l.lines[at] = move out
     }
     Filled { height: y, baseline, is_through: p.text.is_empty() }
@@ -690,7 +743,7 @@ priv fn box_in_way(p: Paragraph, first: u64, end: End) -> Option<u64> {
     for i in first..end.stop {
         match p.parts[i] {
             .Text { from, .. } | .Image { from, .. } => if from >= end.seen { return .None },
-            .Box { at, source } => if at == end.seen { return .Some(source) },
+            .Box { at, source, .. } => if at == end.seen { return .Some(source) },
             _ => {},
         }
     }
