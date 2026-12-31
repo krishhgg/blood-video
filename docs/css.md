@@ -162,6 +162,7 @@ Clips, corners and scales still differ from Chromium in single pixels at edges. 
 | Round boxes with a colour under a translucent border or a gradient, at 14 px and a radius of 4 px | 47 |
 | Round corners of images and of boxes with `overflow: hidden`, and all round corners under a scale. Where a border of the browser's own tiles goes through the corner it was 84. With the box moved by 30 px, off that border, the browser's pixel changed by 84 and was 1 off from ours. | 45 |
 | A blurred shadow that is scaled, if one of its edges lies exactly between two pixels. The last digit then decides where Chromium ends it, so the same box can have another shadow at another place of the page, and its other edges can change too. **There is no warning for this.** We saw it in 1 of 71 shadows with a stretch of up to 4 to 1, in 42 pixels. | 153 |
+| Letters under a scale, compared with a browser that showed the same element at `scale(1)` in an earlier frame of the same page, if its box starts between two pixels. The browser's picture then depends on how the frames are split between pages. Ours is the picture of a page that is opened at that frame, see "Elements that are only scaled" in [drawing.md](drawing.md#elements-that-are-only-scaled). **There is no warning for this.** | 185, between the browser's own two pictures |
 
 What is laid out but cannot be painted exactly is refused with BV5010:
 
