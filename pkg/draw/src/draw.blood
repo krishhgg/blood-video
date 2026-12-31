@@ -353,7 +353,7 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                 use_clips(mut fences, if is_clear(list.commands[i]) { around } else { fences.len() }, around)
             }
         }
-        if groups.len() > 0 && steps.len() > before { note(mut groups[groups.len() - 1], steps, i, bounds, matrix, w, h) }
+        if groups.len() > 0 && steps.len() > before { note(mut groups[groups.len() - 1], steps, i, list, bounds, matrix, w, h) }
     }
     Plan { steps, ink, shadows, edges: edges.list, thin: edges.thin, tiles, pictures: [] }
 }
@@ -392,8 +392,10 @@ priv fn sides_around(fences: Vec<Fence>, count: u64, groups: Vec<Group>) -> Side
 }
 
 /// Counts the last step for the group that it is in, if any of it can be seen.
-priv fn note(mut g: Group, steps: Vec<Step>, command: u64, bounds: Option<Bounds>, m: Matrix, width: u32, height: u32) {
+priv fn note(mut g: Group, steps: Vec<Step>, command: u64, list: bvideo.contract.DisplayList, bounds: Option<Bounds>, m: Matrix, width: u32, height: u32) {
     let at = steps.len() - 1
+    let hard = reach_of_hard_shadow(list.commands[command])
+    let reach = if hard.is_some() { hard } else { bounds }
     let (area, alone) = match steps[at] {
         .Fill { shape, paint } => (if paint is .Solid { color } && color.a == 0 { NO_AREA } else { area_of(shape, width) }, true),
         .Ring { outer, color, .. } => (if color.a == 0 { NO_AREA } else { area_of(outer, width) }, true),
@@ -402,8 +404,8 @@ priv fn note(mut g: Group, steps: Vec<Step>, command: u64, bounds: Option<Bounds
         .Image { shape, .. } | .Tiles { shape, .. } => (area_of(shape, width), true),
         // Clear shadows and letters count, unlike everything else that is clear.
         // Chromium makes the layer only as large as the blur would be without the transform. If that stretches, the
-        // shadow can reach further, and is cut there.
-        .Shadow { area, .. } => (if bounds is .Some(b) { common(area, area_around(b, m, width, height)) } else { area }, false),
+        // shadow can reach further, and is cut there. So is a hard one whose box grew when it was rounded.
+        .Shadow { area, .. } => (if reach is .Some(b) { common(area, area_around(b, m, width, height)) } else { area }, false),
         .Glyphs { text } => (area_of_text(text), false),
         _ => return
     }

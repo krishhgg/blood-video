@@ -279,6 +279,17 @@ priv fn bounds_of_drawing(command: bvideo.contract.Command, step: Step, m: Matri
     if has_area(bounds) { .Some(bounds) } else { .None }
 }
 
+/// How far a shadow without a blur counts for the layer that it is in: its box before that was rounded, joined with the
+/// same box after the offset and the spread. None for other commands, and if there is no area.
+priv fn reach_of_hard_shadow(command: bvideo.contract.Command) -> Option<Bounds> {
+    let .BoxShadow { offset, blur, spread, unrounded, .. } = command else { return .None }
+    if blur != 0.0 { return .None }
+    let (b, x, y, more) = (bounds_of(unrounded), offset.x.to_f64(), offset.y.to_f64(), spread.to_f64())
+    let from = Spot { x: std.f64.min(b.from.x, b.from.x + x - more), y: std.f64.min(b.from.y, b.from.y + y - more) }
+    let to = Spot { x: std.f64.max(b.to.x, b.to.x + x + more), y: std.f64.max(b.to.y, b.to.y + y + more) }
+    if has_area(Bounds { from, to }) { .Some(Bounds { from, to }) } else { .None }
+}
+
 /// Notes that something is drawn in the first `count` clips. It needs the last of them and those around that one.
 /// Clips that became one with a clip inside them are only needed around a group, which are the first `around`.
 priv fn use_clips(mut fences: Vec<Fence>, count: u64, around: u64) {

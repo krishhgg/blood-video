@@ -225,7 +225,7 @@ test "every band height gives the same bytes" {
     let list = mixed()
     // One of each kind of shadow: large and square, round, and under an opaque box.
     for (x, radius, opaque_box) in [(20.0f32, 0.0f32, false), (80.0, 14.0, false), (130.0, 6.0, true)] {
-        list.commands.push(.BoxShadow { shape: rounded(box(x, 45.3, 50.0, 60.0), radius, radius, radius, radius), offset: at(3.0, 5.0), blur: 9.0, spread: 2.0, color: hex(0x12282e, 0.6), opaque_box })
+        list.commands.push(.BoxShadow { shape: rounded(box(x, 45.3, 50.0, 60.0), radius, radius, radius, radius), offset: at(3.0, 5.0), blur: 9.0, spread: 2.0, color: hex(0x12282e, 0.6), opaque_box, unrounded: box(x, 45.3, 50.0, 60.0) })
     }
     provide { std.tasks.PoolTasks } { assert is_same_in_bands(list)? }
 }

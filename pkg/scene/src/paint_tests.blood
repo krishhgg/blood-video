@@ -468,6 +468,43 @@ test "a shadow knows whether its box is filled with an opaque colour" {
     }
 }
 
+test "a shadow has its box from before it is rounded to pixels" {
+    let r: fn(f32, f32, f32, f32) -> bvideo.contract.Rect = { x, y, width, height => bvideo.contract.Rect { x, y, width, height } }
+    for (style, rounded, unrounded) in [
+        ("left: 10px; top: 20px; width: 90px; height: 60px", r(10.0, 20.0, 90.0, 60.0), r(10.0, 20.0, 90.0, 60.0))
+        ("left: 10.25px; top: 20.5px; width: 90.5px; height: 60.25px", r(10.0, 21.0, 91.0, 60.0), r(10.25, 20.5, 90.5, 60.25))
+        ("left: -10.25px; top: 0; width: 90px; height: 60px", r(-10.0, 0.0, 90.0, 60.0), r(-10.25, 0.0, 90.0, 60.0))
+        // The border belongs to the box, and the spread does not.
+        ("left: 0; top: 0; width: 90.5px; height: 60px; border: 2px solid #000", r(0.0, 0.0, 95.0, 64.0), r(0.0, 0.0, 94.5, 64.0))
+        // A box that is only moved keeps its fraction of a pixel, and a scaled one does not.
+        ("left: 10.25px; top: 0; width: 90.5px; height: 60px; transform: translateX(5px)", r(0.0, 0.0, 91.0, 60.0), r(0.25, 0.0, 90.5, 60.0))
+        ("left: 10.25px; top: 0; width: 90.5px; height: 60px; transform: scale(1.3)", r(0.0, 0.0, 91.0, 60.0), r(0.0, 0.0, 90.5, 60.0))
+    ] {
+        let t = Tree.new()
+        t.apply(operations("<div style=\"position: absolute; box-shadow: 3px 4px 0 5px #000; $style\"></div>"))?
+        let found: Vec<(bvideo.contract.Rect, bvideo.contract.Rect)> = []
+        for command in paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).list.commands { if command is .BoxShadow { shape, unrounded, .. } { found.push((shape.rect, unrounded)) } }
+        assert "$style: $found" == "$style: [($rounded, $unrounded)]"
+    }
+}
+
+test "a hard shadow between two pixels has a warning if it is turned in a group, or stretched" {
+    for (around, width, style, wanted) in [
+        ("opacity: 0.5; transform: rotate(9deg)", "90.5px", "box-shadow: 3px 4px #000", true), ("transform: scale(1.2, 1)", "90.5px", "box-shadow: 3px 4px #000", true), ("transform: rotate(9deg)", "90.5px", "opacity: 0.5; box-shadow: 3px 4px #000", true)
+        // A scale is a group too, whatever is in it, and also inside of a turned element.
+        ("transform: scale(1.2)", "90.5px", "transform: rotate(9deg); box-shadow: 3px 4px #000", true), ("transform: scale(1.2)", "90.5px", "opacity: 0.5; transform: rotate(9deg); box-shadow: 3px 4px #000", true), ("transform: rotate(9deg)", "90.5px", "transform: scale(1.2); box-shadow: 3px 4px #000", true)
+        ("transform: scale(1.2)", "90px", "transform: rotate(9deg); box-shadow: 3px 4px #000", false), ("transform: scale(1)", "90.5px", "transform: rotate(9deg); box-shadow: 3px 4px #000", false), ("transform: translateX(3px) scale(1.2)", "90.5px", "transform: rotate(9deg); box-shadow: 3px 4px #000", false)
+        // On whole pixels, with a blur, clear, upright, and turned without a group.
+        ("opacity: 0.5; transform: rotate(9deg)", "90px", "box-shadow: 3px 4px #000", false), ("transform: scale(1.2, 1)", "90.5px", "box-shadow: 3px 4px 5px #000", false), ("transform: scale(1.2, 1)", "90.5px", "box-shadow: 3px 4px transparent", false)
+        ("opacity: 0.5; transform: scale(1.2)", "90.5px", "box-shadow: 3px 4px #000", false), ("opacity: 0.5", "90.5px", "box-shadow: 3px 4px #000", false), ("transform: rotate(9deg)", "90.5px", "box-shadow: 3px 4px #000", false)
+    ] {
+        let found = painted_reports([], "<div style=\"width: 300px; height: 200px; $around\"><div style=\"position: absolute; left: 40px; top: 40px; width: $width; height: 60px; $style\"></div></div>")?
+        assert "$around $width $style ${std.text.join(found, ", ")}" == "$around $width $style ${if wanted { "BV5013 box-shadow" } else { "" }}"
+    }
+    // The group ends with its element.
+    assert painted_reports([], "<div style=\"transform: scale(1.2); width: 9px; height: 9px\"></div><div style=\"position: absolute; left: 40px; top: 40px; width: 90.5px; height: 60px; transform: rotate(9deg); box-shadow: 3px 4px #000\"></div>")? == []
+}
+
 test "what nobody can see is not reported" {
     provide { std.sys.Host } {
         let fonts = faces()?

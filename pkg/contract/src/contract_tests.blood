@@ -65,7 +65,7 @@ priv fn golden_display() -> DisplayList {
             .FillRect { rect: Rect { x: 0.0, y: 0.0, width: 1280.0, height: 720.0 }, color: navy },
             .PushLayer { opacity: 0.5 },
             .PushTransform { matrix: Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 12.0 }, pure_scale: false },
-            .BoxShadow { shape: card, offset: Point { x: 0.0, y: 20.0 }, blur: 60.0, spread: -4.0, color: Color.from_srgb8(0, 0, 0, 0.5), opaque_box: true },
+            .BoxShadow { shape: card, offset: Point { x: 0.0, y: 20.0 }, blur: 60.0, spread: -4.0, color: Color.from_srgb8(0, 0, 0, 0.5), opaque_box: true, unrounded: Rect { width: 640.25, height: 359.75, ..card.rect } },
             .FillLinearGradient {
                 shape: card
                 start: Point { x: 320.0, y: 180.0 }
@@ -181,7 +181,7 @@ test "DisplayList matches its golden bytes and hash both ways" {
         let want = std.sys.Fs.read("pkg/contract/golden/display.bin")?
         assert golden_display().encode()? == want
         assert DisplayList.decode(want)? == golden_display()
-        assert std.enc.hex_str(display_hash(want)) == "cb0e86046ee2eadfb4694365c45beafc4a42230a3f0affe11910118fd9710b17"
+        assert std.enc.hex_str(display_hash(want)) == "e1a64b4f29000db3d08ee39c78a5f5526115c6b8187fdd82f984c4b5f42622c2"
     }
 }
 
@@ -325,7 +325,7 @@ priv fn draw_paint(mut t: std.Tape) -> Command {
             for i in 0..t.uint_span(2, 5) { stops.push(Stop { offset: i.to_f32() / 4.0, color: draw_color(mut t) }) }
             Command.FillLinearGradient { shape: draw_shape(mut t), start: draw_point(mut t), end: draw_point(mut t), stops }
         },
-        3 => Command.BoxShadow { shape: draw_shape(mut t), offset: draw_point(mut t), blur: draw_size(mut t), spread: draw_number(mut t), color: draw_color(mut t), opaque_box: t.bool() },
+        3 => Command.BoxShadow { shape: draw_shape(mut t), offset: draw_point(mut t), blur: draw_size(mut t), spread: draw_number(mut t), color: draw_color(mut t), opaque_box: t.bool(), unrounded: draw_rect(mut t) },
         4 => {
             // The same shape, moved to one corner and made smaller, so that it always lies inside.
             let outer = draw_shape(mut t)
