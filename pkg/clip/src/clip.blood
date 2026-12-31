@@ -57,6 +57,33 @@ pub struct Shown { pub start: i64, pub sample: u32 }
 @derive(Copy, Eq, Show)
 pub struct Length { pub ticks: u64, pub timescale: u32 }
 
+/// The coded sound of the first sound track. A clip whose sound cannot be read still has its pictures, because a muted
+/// clip needs nothing else. So the reason is an answer here and no error of the file.
+@derive(Eq, Show)
+pub enum SoundPackets {
+    /// The file has no sound track.
+    None,
+    Opus(OpusTrack),
+    Refused(Error),
+}
+
+/// A packet of sound. `start` is in ticks from the start of the file, as its block says it.
+@derive(Copy, Eq, Show)
+pub struct SoundPacket { pub start: i64, pub offset: u64, pub size: u32 }
+
+/// Nothing here is applied yet: a packet is heard `delay` before its `start`, and the numbers can contradict each other.
+@derive(Eq, Show)
+pub struct OpusTrack {
+    /// `CodecPrivate`, which is the identification header of RFC 7845, section 5.1. It is not checked.
+    pub head: Vec<u8>
+    /// `CodecDelay` in nanoseconds.
+    pub delay: u64
+    pub timescale: u32
+    pub packets: Vec<SoundPacket>
+    /// How much of the end of the last packet is not to be heard, in nanoseconds: `DiscardPadding`.
+    pub discard: u64
+}
+
 @derive(Eq, Show)
 pub struct Info {
     pub codec: Codec
@@ -77,6 +104,7 @@ pub struct Info {
     pub length: Length
     /// Of the first sound track, if there is one.
     pub sound: Option<Length>
+    pub packets: SoundPackets
     /// AVCDecoderConfigurationRecord of ISO/IEC 14496-15. VP9 needs nothing.
     pub config: Vec<u8>
 }
