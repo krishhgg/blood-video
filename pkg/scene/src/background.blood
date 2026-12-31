@@ -50,6 +50,10 @@ pub struct Back {
     pub places_x: Vec<Length> = []
     pub places_y: Vec<Length> = []
     pub repeats: Vec<(Repeat, Repeat)> = []
+    /// Whether `background-clip` is `padding-box, border-box`, and whether `background-origin` is that. These are the only lists
+    /// that we read, for the usual way to give a border a gradient.
+    pub has_ring_clips: bool = false
+    pub has_ring_origins: bool = false
 }
 
 /// One image behind a box.
@@ -153,14 +157,22 @@ priv const BOXES: [(str, BackgroundBox); 4] = [("padding-box", BackgroundBox.Pad
 /// initial value, section 3.10.
 priv fn read_background(mut v: Values, em: f64, current: Wide, mut s: Style) -> () fails { BadValue } {
     let back = Back {}
-    let last = LastPart { color: .None, wide: .None, is_current: false, is_text: false }
+    let last = LastPart { color: .None, wide: .None, is_current: false, is_text: false, both: .None }
+    let boxes: Vec<Option<BackgroundBox>> = []
     while true {
         last = read_background_layer(mut v, em, current, mut back)?
+        boxes.push(last.both)
         if !v.take(.Comma) { break }
         // A list in `background-clip`, or a colour that is not in the last one.
         if last.is_text || last.color.is_some() { fail BadValue {} }
     }
     if last.is_text && back.images.len() > 1 { fail BadValue {} }
+    if boxes.any({ b => b.is_some() }) {
+        // Section 3.10: one box stands for `background-origin` and `background-clip`.
+        if boxes.len() != 2 || boxes[0] != .Some(BackgroundBox.Padding) || boxes[1] != .Some(BackgroundBox.Border) { fail BadValue {} }
+        back.has_ring_clips = true
+        back.has_ring_origins = true
+    }
     back.shorten()
     s.background = last.color ?? CLEAR
     s.background_wide = if last.color.is_none() { .Some(CLEAR_TEXT) } else { last.wide.clone() }
@@ -179,7 +191,7 @@ fn read_kept_color(mut v: Values, current: Wide, mut kept: Option<Wide>) -> bvid
 }
 
 /// What only one of the parts can say.
-priv struct LastPart { color: Option<bvideo.contract.Color>, wide: Option<Wide>, is_current: bool, is_text: bool }
+priv struct LastPart { color: Option<bvideo.contract.Color>, wide: Option<Wide>, is_current: bool, is_text: bool, both: Option<BackgroundBox> }
 
 /// Up to the next comma, or the end.
 priv fn read_background_layer(mut v: Values, em: f64, current: Wide, mut b: Back) -> LastPart fails { BadValue } {
@@ -217,16 +229,24 @@ priv fn read_background_layer(mut v: Values, em: f64, current: Wide, mut b: Back
             color = .Some(if is_current { current.painted()? } else { read_kept_color(mut v, current, mut wide)? })
         } else { fail BadValue {} }
     }
-    // The first box is `background-origin`, and the second one `background-clip`. Only their initial values and `text` are
-    // supported. Recorded: `text` counts for the second one, wherever it stands.
+    // The first box is `background-origin`, and the second one `background-clip`. Only their initial values, `text` and one box
+    // for both are supported. Recorded: `text` counts for the second one, wherever it stands.
     let is_text = boxes.contains(BackgroundBox.Text)
-    if boxes.contains(BackgroundBox.Other) || !(boxes.is_empty() || boxes == [BackgroundBox.Padding, .Border] || (is_text && !boxes.contains(BackgroundBox.Border) && boxes != [BackgroundBox.Text, .Text])) { fail BadValue {} }
+    let both: Option<BackgroundBox> = if boxes == [BackgroundBox.Padding] || boxes == [BackgroundBox.Border] { .Some(boxes[0]) } else { .None }
+    if boxes.contains(BackgroundBox.Other) || !(both.is_some() || boxes.is_empty() || boxes == [BackgroundBox.Padding, .Border] || (is_text && !boxes.contains(BackgroundBox.Border) && boxes != [BackgroundBox.Text, .Text])) { fail BadValue {} }
     b.images.push(move image)
     b.sizes.push(lie.size)
     b.places_x.push(lie.x)
     b.places_y.push(lie.y)
     b.repeats.push((lie.repeat_x, lie.repeat_y))
-    LastPart { color, wide, is_current, is_text }
+    LastPart { color, wide, is_current, is_text, both }
+}
+
+/// `background-clip` and `background-origin` without `text`: the initial value, or a box for each of two layers.
+priv fn read_ring_boxes(mut v: Values, initial: str) -> bool fails { BadValue } {
+    if v.tokens.len() == 1 && v.take_word(initial) { return false }
+    let is_ring = v.take_word("padding-box") && v.take(.Comma) && v.take_word("border-box")
+    if is_ring { true } else { fail BadValue {} }
 }
 
 priv fn starts_gradient(v: Values) -> bool { !v.is_empty() && v.tokens[v.at] is .Open(name) && gradient_named(name).is_some() }

@@ -518,6 +518,7 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     if s.clips_to_text && (has_background || has_layer) && p.is_box_on_page(at) {
         p.refuse(at, "background-clip", "a background that only the letters show is not supported", "Remove `background-clip: text`, and give the text a `color`.")
     }
+    if (s.back.has_ring_clips || s.back.has_ring_origins) && (has_background || has_layer) { return p.ring(at, shape) }
     let is_round = shape.radii != SQUARE_RADII
     // Chromium paints these with square corners into a clip with the shape of the box. The edges of a box
     // between two pixels are lighter then, because they count twice.
@@ -565,6 +566,52 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     for l in layers { if l.image is .Picture(url) { p.picture(images, at, url, l.lie) } }
     if has_border { p.border(at, shape, is_cut && is_round) }
     if is_cut { p.commands.push(.PopClip) }
+}
+
+/// Two gradients of which the upper one ends inside of a clear border and the lower one outside of it, so that the border seems to
+/// have a gradient: `background: linear-gradient(#fff, #fff) padding-box, linear-gradient(…) border-box`. CSS Backgrounds 3,
+/// sections 3.7 and 3.8. The upper one has to have one opaque colour. Everything else with these boxes is reported.
+fn Painter.ring(mut p: Painter, at: u64, shape: bvideo.contract.RoundedRect) {
+    let s = p.boxes[at].style
+    let b = s.border
+    let layers = s.back_layers()
+    let is_plain = s.back.has_ring_clips && s.back.has_ring_origins && s.back.images.len() == 2 && layers.len() == 2 && layers.all({ l => l.lie.is_whole_box(false) }) && s.background.a == 0.0
+    let is_clear = b.a.width > 0 && [b.b, b.c, b.d].all({ side => side.width == b.a.width }) && [b.a, b.b, b.c, b.d].all({ side => side.color.a == 0.0 })
+    let color: Option<bvideo.contract.Color> = if is_plain && layers[1].image is .Gradient(g) { only_color(g) } else { .None }
+    let (x, y, w, h) = p.edges(at)
+    let lower: Option<bvideo.contract.Command> = if is_plain && layers[0].image is .Gradient(g) { gradient_command(g, shape, x, y, w, h) } else { .None }
+    if !is_clear || p.boxes[at].content is .Image || s.clips_to_text || color.is_none() || lower.is_none() {
+        if p.is_box_on_page(at) { p.refuse(at, "background-clip", "`padding-box` and `border-box` are only supported for two gradients without a size or a place, over a transparent border with one width, where the upper one has one opaque colour", "Use `background: linear-gradient(#fff, #fff) padding-box, linear-gradient(…) border-box` with `border: 1px solid transparent`, or put one element inside of another.") }
+        return
+    }
+    let inside = p.inside(at)
+    let is_thin_and_round = b.a.width == 1 && inside.radii != SQUARE_RADII
+    // Recorded for docs/css.md, "Painting": with these the thin line has other colours along a side or a corner.
+    let m = p.map()
+    if (m[0], m[1], m[2], m[3]) != (1.0, 0.0, 0.0, 1.0) || m[4] != m[4].round() || m[5] != m[5].round() {
+        if p.is_box_on_page(at) { p.refuse(at, "background-clip", "a border made of two backgrounds is not supported in an element that is scaled, turned, or moved by a part of a pixel with a transform", "Remove the transform, move the element with `left` and `top`, or put one element inside of another.") }
+        return
+    }
+    if is_thin_and_round && !p.lies_on_pixels(at) {
+        if p.is_box_on_page(at) { p.refuse(at, "background-clip", "a border of 1 px made of two backgrounds is not supported in an element with round corners that starts or ends between two pixels", "Give the element a place and a size in whole pixels, or a border of 2 px.") }
+        return
+    }
+    if is_thin_and_round && p.is_box_on_page(at) {
+        p.found.warning("BV5013", "background-clip", "the border of 1 px is made of two backgrounds, so the picture may differ. Look at the round corners: some pixels of the thin line can be lighter or darker", p.boxes[at].source.clone(), "Use a border of 2 px, or no round corners.")
+    }
+    if lower is .Some(c) { p.commands.push(c) }
+    let sides = b.a.width.to_f64() * 2.0
+    if color is .Some(color) && w > sides && h > sides && !p.has_no_room(at) { p.commands.push(if inside.radii != SQUARE_RADII { .FillRoundedRect { shape: inside, color } } else { .FillRect { rect: inside.rect, color } }) }
+}
+
+/// Whether the border box starts and ends on whole pixels before anything is rounded.
+fn Painter.lies_on_pixels(p: Painter, at: u64) -> bool { [p.sites[at].x, p.sites[at].y, p.placed[at].width, p.placed[at].height].all({ v => v % PX == 0 }) }
+
+/// The colour of a gradient that has only one, if it is opaque. Colours that are mixed with themselves stay as they are.
+priv fn only_color(g: Gradient) -> Option<bvideo.contract.Color> {
+    let first = g.stops[0].color
+    if !is_opaque_gradient(g) || !g.stops.all({ s => s.color == first }) { return .None }
+    .Some(first.painted() catch { BadValue { .. } => return .None })
 }
 
 /// What a background fills. Under an opaque and round border it ends in the middle of the border, so that it

@@ -31,7 +31,10 @@ test "a background has a size, a place and repeats" {
         assert "$value ${refusals(value)}" == "$value []"
     }
     // Of these only the initial value is known.
-    for value in ["background-attachment: fixed", "background-origin: border-box", "background-origin: content-box"] { assert "$value ${refusals(value) == ["BV2001"]}" == "$value true" }
+    assert refusals("background-attachment: fixed") == ["BV2001"]
+    for value in ["background-origin: border-box", "background-origin: content-box", "background-origin: border-box, padding-box", "background-clip: padding-box, border-box, border-box", "background: linear-gradient(red, red) border-box, linear-gradient(red, blue) padding-box", "background: linear-gradient(red, red) padding-box, linear-gradient(red, blue)"] {
+        assert "$value ${refusals(value)}" == "$value [BV2002]"
+    }
     assert refusals("background-attachment: scroll; background-clip: border-box; background-origin: padding-box; background: red scroll padding-box border-box") == []
 }
 
@@ -75,6 +78,56 @@ test "several images that cannot be drawn together are reported" {
             assert "$style $reports" == "$style $expected"
         }
     }
+}
+
+test "two backgrounds that make a border are drawn, and other boxes for backgrounds are reported" {
+    provide { std.sys.Host } {
+        let border = "border: 2px solid transparent"
+        let ring = "background: linear-gradient(#fff, #fff) padding-box, linear-gradient(45deg, red, blue) border-box"
+        let white = "linear-gradient(#fff, #fff)"
+        let lower = "linear-gradient(45deg, red, blue)"
+        for (style, wanted) in [
+            // Both ways to write a gradient of one colour, and the longhands.
+            ("$border; background: $white padding-box, $lower border-box", ""), ("$border; background: linear-gradient(#fff 0 0) padding-box, $lower border-box", "")
+            ("$border; background: $white padding-box, $lower border-box; border-radius: 9px", ""), ("$border; background-image: $white, $lower; background-origin: padding-box, border-box; background-clip: padding-box, border-box", "")
+            ("$border; background: $white padding-box, radial-gradient(red, transparent) border-box", "")
+            // A line of 1 px with round corners, a place between two pixels, and transforms.
+            ("border: 1px solid transparent; $ring", ""), ("border: 1px solid transparent; border-radius: 9px; $ring", "BV5013 background-clip"), ("border: 1px solid transparent; border-radius: 9px; left: 0.5px; $ring", "BV5010 background-clip")
+            ("border: 1px solid transparent; left: 0.5px; $ring", ""), ("$border; border-radius: 9px; left: 0.5px; $ring", ""), ("$border; transform: translate(3px, 4px); $ring", "")
+            ("$border; transform: translateX(0.5px); $ring", "BV5010 background-clip"), ("$border; transform: scale(2); $ring", "BV5010 background-clip"), ("$border; transform: rotate(90deg); $ring", "BV5010 background-clip")
+            // The two have to be there together.
+            ("$border; background-image: $white, $lower; background-clip: padding-box, border-box", "BV5010 background-clip"), ("$border; background-image: $white, $lower; background-origin: padding-box, border-box", "BV5010 background-clip")
+            // The upper one has one opaque colour.
+            ("$border; background: linear-gradient(#fff, #eee) padding-box, $lower border-box", "BV5010 background-clip"), ("$border; background: linear-gradient(#fff8, #fff8) padding-box, $lower border-box", "BV5010 background-clip")
+            // A border that is not clear, has two widths, or is not there.
+            ("border: 2px solid #0001; background: $white padding-box, $lower border-box", "BV5010 background-clip"), ("$border; border-left-width: 3px; background: $white padding-box, $lower border-box", "BV5010 background-clip")
+            ("background: $white padding-box, $lower border-box", "BV5010 background-clip")
+            // A size, a colour, and another number of images.
+            ("$border; background: $white 0 0 / 5px 5px padding-box, $lower border-box", "BV5010 background-clip"), ("$border; background: $white padding-box, $lower border-box red", "BV5010 background-clip")
+            ("$border; background: $white padding-box, $lower border-box; background-image: $white", "BV5010 background-clip")
+            // Without an image nothing depends on the boxes, and later values win.
+            ("$border; background: $white padding-box, $lower border-box; background-image: none", ""), ("$border; background: $white padding-box, $lower border-box; background: red", "")
+        ] {
+            let t = Tree.new()
+            t.apply(operations("<div style=\"position: absolute; width: 90px; height: 60px; $style\"></div>"))?
+            let laid = lay_out(t, [], [], 640, 360)
+            assert laid.found.list.is_empty()
+            let Painted { found, .. } = paint(move laid, [], [], 640, 360)
+            assert "$style ${std.text.join(["${d.code} ${d.feature}" for d in found.list], ", ")}" == "$style $wanted"
+        }
+    }
+}
+
+test "the two boxes of a border made of backgrounds can be inherited or reset" {
+    let ring = "background: linear-gradient(red, red) padding-box, linear-gradient(red, blue) border-box"
+    let found = Findings { list: [] }
+    let whole = child_of(ring, "background: inherit", mut found)
+    assert whole.back.has_ring_clips && whole.back.has_ring_origins
+    let one = child_of(ring, "background-clip: inherit", mut found)
+    assert one.back.has_ring_clips && !one.back.has_ring_origins
+    let other = child_of(ring, "$ring; background-clip: initial", mut found)
+    assert !other.back.has_ring_clips && other.back.has_ring_origins
+    assert found.list == []
 }
 
 test "three layers with a translucent gradient warn, and two do not" {
@@ -496,5 +549,63 @@ test "gradients of every form look as in Chromium in every kind of background" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let (cells, refused, missed) = judged("gradient_forms", 3, 5)?
         assert "$cells $refused ${std.text.join(missed, ", ")}" == "108 4 "
+    }
+}
+
+/// Of each kind the refused ones, the pixels that are 4 steps or more off, and the largest difference. `missed` are cells with an
+/// area of such pixels, an SSIM below 0.985, or in `square` a pixel more than 3 off. See `capture_gradient_rings.mjs`.
+priv fn judged_rings(path: str) -> (Vec<str>, Vec<str>) needs { std.sys.Fs, std.tasks.Tasks } fails { image.Error, std.sys.IoError, std.Malformed, std.NotFound, bvideo.draw.Error, BadScene } {
+    let want = image.decode(std.sys.Fs.read("$path.png")?, image.Caps.default())?
+    let (names, refused, off, most): (Vec<str>, Vec<u64>, Vec<u64>, Vec<u8>) = ([], [], [], [])
+    let missed: Vec<str> = []
+    let cell = 0u64
+    for line in std.sys.Fs.read_text("$path.tsv")?.lines() {
+        let field = line.split("\t")
+        let (left, top) = (cell % 10 * 160, cell / 10 * 120)
+        cell += 1
+        if names.is_empty() || names[names.len() - 1] != field[0] {
+            names.push(field[0].clone())
+            refused.push(0)
+            off.push(0)
+            most.push(0)
+        }
+        let k = names.len() - 1
+        let t = Tree.new()
+        t.apply(operations(field[1]))?
+        let laid = lay_out_in_block(t, [], [], 160, 120)
+        let has_error = !laid.found.list.is_empty()
+        let Painted { list, found, .. } = paint(move laid, [], [], 160, 120)
+        if has_error || found.list.any({ d => d.severity == .Error }) { refused[k] += 1; continue }
+        list.commands.insert(0, .FillRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: 160.0, height: 120.0 }, color: color(255, 255, 255) })?
+        let drawer = bvideo.draw.Drawer.new(1_000_000, 100_000_000)
+        let ours = drawer.draw(list, [])?.bytes
+        let theirs: Vec<u8> = []
+        for y in top..top + 120 { for x in left..left + 160 { for c in 0..4 { theirs.push(want.pixels[(y * 1600 + x) * 4 + c]) } } }
+        let far: Vec<bool> = []
+        let worst = 0u8
+        for i in 0..160u64 * 120 {
+            let d = 0u8
+            for c in 0..3 { d = std.num.max(d, std.num.max(ours[i * 4 + c], theirs[i * 4 + c]) - std.num.min(ours[i * 4 + c], theirs[i * 4 + c])) }
+            far.push(d >= 4)
+            if d >= 4 { off[k] += 1 }
+            worst = std.num.max(worst, d)
+        }
+        most[k] = std.num.max(most[k], worst)
+        // An area is 2 by 2 such pixels, and with the warning 3 by 3.
+        let size = if found.list.is_empty() { 2u64 } else { 3 }
+        let has_area = false
+        for y in 0..121 - size { for x in 0..161 - size { if [i for i in 0..size * size].all({ i => far[(y + i / size) * 160 + x + i % size] }) { has_area = true } } }
+        if has_area { missed.push("$cell area") }
+        if field[0] == "square" && worst > 3 { missed.push("$cell $worst") }
+        if ssim(ours, theirs, 160, (0, 0, 160, 120)) < 0.985 { missed.push("$cell ssim") }
+    }
+    (["${names[k]} ${refused[k]} ${off[k]} ${most[k]}" for k in 0..names.len()], missed)
+}
+
+test "a border made of two backgrounds looks as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (kinds, missed) = judged_rings("pkg/scene/testdata/gradient_rings")?
+        assert std.text.join(missed, ", ") == ""
+        assert std.text.join(kinds, ", ") == "square 0 0 2, opaque 0 242 39, faint 0 107 27, between 5 41 13"
     }
 }
