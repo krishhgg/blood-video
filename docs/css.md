@@ -171,7 +171,7 @@ A grid with `inline-size` counts for its own width as one without items: its nam
 
 `container-name` alone changes nothing. `@container` is BV2012. `scroll-state` is BV2002, a container on an image or around the video BV5001 or BV2013, and so is `size` on a button or together with `aspect-ratio`.
 
-Nothing is recorded for an `aspect-ratio` on a grid or on one of its items, and for an `aspect-ratio` or a `container-type` on an `inline-block` or `inline-flex` in a line of text, or together with `fit-content`, `min-content` or `max-content` as a size. These are BV5001. An image in a line of text can have an `aspect-ratio`.
+Nothing is recorded for an `aspect-ratio` on a grid or on one of its items, for a `container-type` on an `inline-block` or `inline-flex` in a line of text, and for either of them together with `fit-content`, `min-content` or `max-content` as a size. These are BV5001. An image, an `inline-block` and an `inline-flex` in a line of text can have an `aspect-ratio`. On a plain inline element it does nothing.
 
 `cqw` and `cqi` count from the width of the nearest container around the element, `cqh` and `cqb` from the height of the nearest one with `size`, and from the view if there is none. `cqmin` and `cqmax` are the smaller and the larger of the two. The size is that of the content box, on whole 1/64 px. They are BV5001 where Chromium gives the container its width late and does not always lay out its contents again: in an item of a column with `flex-wrap`, or in one that has an `aspect-ratio`, no `width`, and is not stretched. So they are in a container with `size` that has a `min-height` but no `height`, if it is an item of a column or a row or a grid stretches it, and in a grid also with a height in % beside the `min-height`: in 11 of 15 such grids Chromium counted from 0. An element is not a container for itself, but for its `::before` and `::after`. More than eight containers inside each other, each with a size that counts from the next one, are BV5001.
 
@@ -484,6 +484,8 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 `record_hints.mjs` records the computed width of an `<img>` for 249 values of `width`, most of them random characters, and with styles against them. All agree. The tests use the same answers for `height`.
 
 `ratios.txt` has 417 layouts like those of `flex.txt`, where almost half of the elements have an `aspect-ratio`. 58 of them are refused, 353 are exact, and 6 are 1/64 or 1/32 px off. In longer runs of the same script with other seeds, about 15,000 layouts, 1,791 were refused. One was wrong by 3/64 px: a width was 1/64 px off, and the ratio made more of it.
+
+`record_line_ratios.mjs` records `line-ratios.txt`: 301 layouts with an `aspect-ratio` on an `inline-block`, `inline-flex` or plain inline element. 283 are exact, 1 is 1/64 px off, and 17 are refused, because the contents are higher than the ratio allows or because of an empty element that has a padding or border. In a run with 6,000 others none was wrong. Both were recorded on Linux x86-64.
 
 `containers.txt` has 450 more, where almost half of the elements have a `container-type`, and first a box of each type in 50 places. 85 are refused, 361 are exact, and 4 are 1/64 or 1/32 px off. In longer runs with other seeds, 7,600 layouts, 1,623 were refused and no other one was more than 1/32 px off.
 
