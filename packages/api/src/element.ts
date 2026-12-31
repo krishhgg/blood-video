@@ -3,10 +3,11 @@
 import { contextMaker, isCanvas, isSide, sizeIn, sizeText } from "./canvas.ts";
 import { kindOf } from "./element-kinds.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
-import { classListOf } from "./lists.ts";
+import { classListOf, listOfNodes } from "./lists.ts";
 import { findElementsWith } from "./mutation-observer.ts";
 import { refuse } from "./problem.ts";
 import { boxesInBody, takeFromBody } from "./body.ts";
+import { search } from "./search.ts";
 import { inPage, layoutPart } from "./sizes.ts";
 import { NAMES_IN_TABLE, whenTaken } from "./short-forms.ts";
 import { type Content, cssName } from "./style.ts";
@@ -285,6 +286,7 @@ function build(node: HostElement): object {
   };
   const methods = {
     ...listeners,
+    ...searchesOf(node, report),
     setAttribute: (name: unknown, value: unknown): void => {
       // The same as writing cssText: https://drafts.csswg.org/cssom/#dom-elementcssinlinestyle-style
       if (/^style$/i.test(String(name))) return writeAll(String(value), 'setAttribute("style")');
@@ -382,6 +384,23 @@ export function elementById(given: unknown): object | null {
   };
   const found = id === "" ? null : (search(inPage()) ?? search(boxesInBody()));
   return found === null ? null : elementOfNode(found);
+}
+
+/** The two searches, of an element or, with null, of the document. The names are put together as in MAKE. */
+export function searchesOf(inside: HostElement | null, report: (part: string, why: string, fix: string) => never): Record<string, (...given: unknown[]) => unknown> {
+  const [one, all] = [["query", "Selector"].join(""), ["query", "SelectorAll"].join("")];
+  const find = (name: string, given: unknown[]) => {
+    if (given.length === 0) throw new TypeError(`${name}() needs a selector`);
+    const text = String(given[0]);
+    return search(text, inside, (why) => report(`${name}(${JSON.stringify(text)})`, why, "Use a ref, or give the element a class or an id and search for that."));
+  };
+  return {
+    [one]: (...given) => {
+      const [first] = find(one, given);
+      return first === undefined ? null : elementOfNode(first);
+    },
+    [all]: (...given) => listOfNodes(find(all, given).map(elementOfNode)),
+  };
 }
 
 // ---- Elements that the project makes itself. They are in no page, and only an empty one can be put there, so nobody sees them. See body.ts.
