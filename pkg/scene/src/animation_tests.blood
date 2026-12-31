@@ -376,6 +376,12 @@ test "a warning says where a moving box can have other edges in Chromium" {
         ("box-shadow: 6px 6px 0 #000", "", false, false)
         ("box-shadow: 0 0 0 3px #000", "", false, false)
         ("box-shadow: 0 6px 0 transparent", "", false, false)
+        // One that shines through the box, one between two pixels, and blurred ones: in every direction.
+        ("background: none; box-shadow: 0 0 0 3px #000", "", true, true)
+        ("box-shadow: 0 0 0 2.5px #000", "", true, true)
+        ("box-shadow: 0 4px 6px #000", "", true, true)
+        ("box-shadow: 0 4px 6px transparent", "", false, false)
+        ("padding-top: 5px", child("width: 50px; margin-left: 5px; box-shadow: 0 0 6px #000"), true, true)
         ("", "", false, false)
     ] {
         let text = inner.replace(">x<", "><")
@@ -398,6 +404,7 @@ test "a warning says where a turning element can have other edges in Chromium" {
     }
     provide { std.sys.Host } {
         let fonts = faces()?
+        let part = "<div style=\"margin: 5px; width: 20px; height: 9px; background: red\"></div>"
         let ring = "border: 4px solid red; border-radius: 50%; background: none"
         // Each one stands still at the angle that it names. The box is 60 by 40 px at whole pixels, and its middle too.
         for (style, inner, at_45, at_90) in [
@@ -411,6 +418,11 @@ test "a warning says where a turning element can have other edges in Chromium" {
             ("", "", false, false)
             ("border: 4px solid red", "", true, false)
             ("border: 4px solid red; background: none", "", false, false)
+            ("box-shadow: 0 0 6px #000", "", true, false)
+            ("background: none; box-shadow: 0 0 0 3px #000", "", true, false)
+            // Only what is cut off, and not a child that has room.
+            ("overflow: hidden", "<div style=\"margin: 5px; width: 90px; height: 9px; background: red\"></div>", true, false)
+            ("overflow: hidden", part.clone(), false, false)
         ] {
             for (angle, warns) in [(45u64, at_45), (12, at_45), (90, at_90), (180, false), (270, at_90), (360, false)] {
                 for turn in ["transform: rotate(${angle}deg)", "rotate: ${angle}deg"] {
@@ -420,7 +432,12 @@ test "a warning says where a turning element can have other edges in Chromium" {
                 }
             }
         }
-        // Scaled as well, a ring differs at a quarter turn too.
+        // Scaled as well, a box with something else painted in it differs, and a plain one does not.
+        for (inner, report) in [(part.clone(), "BV5013 transform"), ("", "")] {
+            for turn in ["transform: rotate(45deg) scale(0.9)", "rotate: 45deg; scale: 0.9"] { assert look("@keyframes a { from, to { $turn } }", "margin: 40px; animation: a 1s infinite", inner, fonts) == report }
+        }
+        assert look("@keyframes a { from, to { transform: scale(0.9) } }", "margin: 40px; animation: a 1s infinite", part, fonts) == ""
+        // A ring that is scaled differs at a quarter turn too.
         let scaled = "margin: 40px; box-sizing: border-box; $ring; animation: a 1s infinite"
         assert look("@keyframes a { from, to { transform: rotate(90deg) scale(0.9) } }", scaled, "", fonts) == "BV5013 transform"
         assert look("@keyframes a { from, to { rotate: 90deg; scale: 0.9 } }", scaled, "", fonts) == "BV5013 transform"

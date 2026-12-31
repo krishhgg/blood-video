@@ -1305,6 +1305,19 @@ priv struct HeldIn {
     shares_y: bool = false
     /// Whether something painted has corners that reach half its size.
     has_round: bool = false
+    /// Whether a shadow in it was off when it moved, see [[is_soft_shadow]].
+    has_shadow: bool = false
+    /// Whether a box in it cuts off something.
+    has_cut: bool = false
+    /// How many painted boxes there are. A border counts as one more.
+    painted: u64 = 0
+}
+
+/// Whether a shadow moves in Chromium in another way than here: a blurred one, one under a box that lets it shine through,
+/// and one whose edges are not on whole pixels. `docs/css.md` has what was measured. The others count only as edges.
+priv fn is_soft_shadow(s: Style, c: Shadow) -> bool {
+    if c.color.a == 0.0 || (c.blur == 0.0 && c.x == 0.0 && c.y == 0.0 && c.spread == 0.0) { return false }
+    c.blur > 0.0 || !is_opaque(s.background) || is_part(c.x) || is_part(c.y) || is_part(c.spread)
 }
 
 /// Whether a corner of a box of this size is round up to the middle of its shorter side, as in a circle.
@@ -1354,6 +1367,8 @@ priv fn look_inside(p: Painter, moved: Vec<bool>) -> Vec<HeldIn> {
             let (x, y, w, h) = p.edges(at)
             let area = Extent { left: x, top: y, right: x + w, bottom: y + h }
             out[at].has_round = is_round_to_half(s, w, h)
+            out[at].has_shadow = s.shadows.any({ c => is_soft_shadow(s, c) })
+            out[at].painted = 1
             add_edges(group[at], area, mut edges)
             // A shadow without blur has edges too. One that lies exactly under the box shows nothing.
             for c in s.shadows {
@@ -1365,6 +1380,7 @@ priv fn look_inside(p: Painter, moved: Vec<bool>) -> Vec<HeldIn> {
                 let (left, top, wide, high) = p.padding_box(at)
                 let inner = Extent { left: left.to_f64(), top: top.to_f64(), right: (left + wide).to_f64(), bottom: (top + high).to_f64() }
                 add_edges(group[at], inner, mut edges)
+                out[at].painted += 1
                 // The background goes up to the outer edge too.
                 if s.background.a > 0.0 || s.gradient.is_some() { add_edges(group[at], area, mut edges) }
             }
@@ -1374,6 +1390,8 @@ priv fn look_inside(p: Painter, moved: Vec<bool>) -> Vec<HeldIn> {
             if !is_decorated(look) { continue }
             let place = p.place_of(at, one)
             out[at].has_round = out[at].has_round || is_round_to_half(look, place.right - place.left, place.bottom - place.top)
+            out[at].has_shadow = out[at].has_shadow || look.shadows.any({ c => is_soft_shadow(look, c) })
+            out[at].painted += 1
             add_edges(group[at], place, mut edges)
         }
         // For the group around it, a box with a transform is one that lies where the transform puts it.
@@ -1416,6 +1434,14 @@ priv fn look_inside(p: Painter, moved: Vec<bool>) -> Vec<HeldIn> {
             out[at].shares_x = out[at].shares_x || is_x
             out[at].shares_y = out[at].shares_y || is_y
             out[at].has_round = out[at].has_round || out[child].has_round
+            out[at].has_shadow = out[at].has_shadow || out[child].has_shadow
+            out[at].has_cut = out[at].has_cut || out[child].has_cut
+            out[at].painted += out[child].painted
+        }
+        if p.boxes[at].style.clips && out[at].reach.left <= out[at].reach.right {
+            let (left, top, w, h) = p.edges(at)
+            let inside = out[at].reach
+            if inside.left < left || inside.top < top || inside.right > left + w || inside.bottom > top + h { out[at].has_cut = true }
         }
     }
     out
@@ -1436,15 +1462,17 @@ priv fn note_part_of_a_pixel(mut p: Painter, at: u64) {
     let (across, across_from, down, down_from) = if is_quarter { (m[1], m[5], m[2], m[4]) } else { (m[0], m[4], m[3], m[5]) }
     let is_off_x = is_tilted || is_part(x * across + across_from) || is_part((x + w) * across + across_from)
     let is_off_y = is_tilted || is_part(y * down + down_from) || is_part((y + h) * down + down_from)
-    let is_scaled = (across.abs() - 1.0).abs() > 0.000001 || (down.abs() - 1.0).abs() > 0.000001
+    let is_scaled = (m[0] * m[0] + m[1] * m[1] - 1.0).abs() > 0.000001 || (m[2] * m[2] + m[3] * m[3] - 1.0).abs() > 0.000001
     let is_round = inside.has_round && (is_tilted || (is_quarter && is_scaled))
+    let is_cut = is_tilted && inside.has_cut
+    let has_parts = is_tilted && is_scaled && inside.painted > 1
     if !is_off_x && !is_off_y && !is_round { return }
     let area = mapped(m, inside.reach)
     let reaches_out = !p.boxes[at].style.clips && inside.reach.left <= inside.reach.right && (area.left < p.page.left || area.right > p.page.right) && (is_off_x || is_off_y)
     let shares = (is_off_x && inside.shares_x) || (is_off_y && inside.shares_y)
-    if !reaches_out && !shares && !is_round { return }
-    let how = if is_tilted { "turns this element" } else if is_round && !reaches_out && !shares { "turns and scales this element" } else { "moves this element by a part of a pixel" }
-    let why = if reaches_out { "something in it reaches out of the picture on the left or right" } else if shares { "two painted edges in it lie on the same line, such as a border around a background" } else { "there is a circle or a round border in it" }
+    if !reaches_out && !shares && !is_round && !inside.has_shadow && !is_cut && !has_parts { return }
+    let how = if is_tilted { "turns this element" } else if is_round && !reaches_out && !shares && !is_off_x && !is_off_y { "turns and scales this element" } else { "moves this element by a part of a pixel" }
+    let why = if reaches_out { "something in it reaches out of the picture on the left or right" } else if shares { "two painted edges in it lie on the same line, such as a border around a background" } else if inside.has_shadow { "there is a shadow in it" } else if is_round { "there is a circle or a round border in it" } else if is_cut { "a box in it cuts off something" } else { "it changes its size too and has several painted parts" }
     let fix = if reaches_out { "Give the element `overflow: hidden`, or keep what is in it inside of the picture." } else if is_tilted || is_round { "Compare this frame with a browser." } else { "Compare this frame with a browser. If you see a difference, move the element by whole pixels." }
     p.found.warning("BV5013", "transform", "an animation $how, and $why, so the picture may differ. Look at the edges in it: they can be sharper or have another colour in Chromium", p.boxes[at].source.clone(), fix)
 }
