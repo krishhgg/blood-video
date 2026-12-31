@@ -45,6 +45,9 @@ priv fn coarse(v: u8) -> u32 {
     (top << 5) | (top << 2) | (top >> 1)
 }
 
+/// Changes the coverage of something that is drawn like a glyph, as `Font.mask` does for one.
+pub fn Tone.apply(t: Tone, mut coverage: Vec<u8>) { apply_tone(mut coverage, t) }
+
 priv fn apply_tone(mut coverage: Vec<u8>, tone: Tone) {
     let curve = tone.curve.to_u64() * 256
     for c in mut coverage { c = CURVES[curve + c.to_u64()] }

@@ -15,7 +15,7 @@ Keep one `Drawer` for a video, so that repeated glyphs are drawn once and pictur
 
 ## What it draws
 
-Every command of the display list: solid fills, linear gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images, opacity layers, filled paths and lines along paths. These parts are refused with `Unsupported`: a StrokePath with dashes, one that is at most 1 px wide on the surface, and paths with `smooth: false`.
+Every command of the display list: solid fills, linear gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, lines around glyphs, images, opacity layers, filled paths and lines along paths. These parts are refused with `Unsupported`: a StrokePath with dashes, one that is at most 1 px wide on the surface, paths with `smooth: false`, and a StrokeGlyphs with letters of more than 256 px on the surface.
 
 A transform whose determinant is 0 flattens everything to a line. Nothing is drawn under it, and a clip under it hides everything. This also holds for the transforms inside it, and for transforms that flatten only together, because their numbers become too small for an `f64`. A transform that is almost flat can still colour a few pixels, because heights are rounded to 1/4 px.
 
@@ -24,7 +24,7 @@ A transform whose determinant is 0 flattens everything to a line. Nothing is dra
 - **Clips.** All clips that are open at the same point may take 16 MiB for each worker (`MAX_CLIP_BYTES`). A clip takes 32 bytes for each column of the picture, so 136 can be open one inside the other at 3840 columns, and 273 at 1920. More fail with `TooManyClips`. Clips that are closed again do not count.
 - **Layers.** Layers that are open at the same point may take 16 MiB for each worker (`MAX_LAYER_BYTES`). A layer takes 128 bytes for each column of the picture, so 34 can be open one inside the other at 3840 columns, and 68 at 1920. More fail with `TooManyLayers`, before anything is drawn. A layer holds only the 32 rows that a worker is drawing, never the whole picture, and rows that its contents do not touch need none. Groups that need no layer do not count, except inside a group with an opacity of 0. An element that is only scaled is a group too.
 - **Shadows.** The shadows of one list may take 128 MiB (`MAX_SHADOW_BYTES`), with the memory that is needed while they are made. A shadow needs one byte for each pixel of three pictures: the shape as far as the blur reads it, the result of the first pass, and what can be seen. A large box without round corners needs only one byte for each of its rows and columns. The title card's shadow, on 1920 by 1080, needs about 2.2 MB. Equal shadows count once, and one that cannot be seen needs none. More fail with `TooManyShadows`, before anything is drawn.
-- **Glyphs.** The visible parts of all glyphs of a picture may take 128 MiB (`MAX_INK_BYTES`), one byte for each pixel. Equal glyphs share theirs. A page of text at 3840 by 2160 takes at most 8 MB, however many letters it has, unless their boxes overlap. More fails with `TooMuchText`.
+- **Glyphs.** The visible parts of all glyphs of a picture may take 128 MiB (`MAX_INK_BYTES`), one byte for each pixel. Equal glyphs share theirs. Lines around glyphs count too. Equal ones share theirs within one command, and there all of the different ones may take 128 MiB as well, with the parts outside of the picture. Their outlines also count for the limits of paths. A page of text at 3840 by 2160 takes at most 8 MB, however many letters it has, unless their boxes overlap. More fails with `TooMuchText`.
 - **Smaller copies.** The smaller copies of images that one list needs may take 256 MiB (`MAX_COPY_BYTES`). The same copy counts once, and an image that cannot be seen needs none. More fails with `TooManyCopies`. A copy is at most as large as one with half the sides of its image, so four images of 8192 by 8192 px fit. Odd sides are rounded up and a side of 1 px stays, so the copy of another image can be larger, up to twice as large.
 - **Paths.** All points of a path, also control points, have to be within 1,048,576 px of the corner of the picture in x and in y (`MAX_REACH`), after the transform. Else the list fails with `TooFar`. The paths of a list may become 1,000,000 straight pieces (`MAX_PIECES`). Every piece counts, also a level one. More fail with `TooManyEdges`. The time for a path depends on the rows that its edges cross. So each edge also counts 16 for each row and 1 for each column that it touches in the picture, and the sum may be 134,217,728 (`MAX_WORK`). More fails with `TooManyRows`. [Speed of paths](#speed-of-paths) has the time for that much. An edge takes 40 bytes. All three limits are checked before anything is drawn. A line along a path counts with its outline: the tips of its miters have to be near enough too, if they are drawn, and the pieces of the outline count while it is made.
 - **Images.** The part `from` has to lie in the image, else the list fails with `OutsidePicture`.
@@ -172,6 +172,28 @@ A line that is wider than 1 px on the surface becomes its outline, which is fill
 The known miss has an SSIM of 0.9417, see [below](#known-differences). For all others the lowest is 0.9770. Flat areas are equal within 2 steps. The 255 is a curve that turns back exactly at its own end. The rules were written before these cells were recorded.
 
 **Where these rules come from.** The shape of a line, its caps, its joins and the miter limit are those of [SVG 2](https://www.w3.org/TR/SVG2/painting.html#StrokeProperties). Read from recordings: the round dot where a curve turns back, and which steps of the width are rounded to `f32`. General knowledge, source unknown, and confirmed by our recordings: that a line of at most 1 px is drawn in another way, how its width is measured there, and how a round join and cap become arcs. Our own values: the 1/4 px for the side of a curve, and the cosine of 0.9999.
+
+### Lines around letters
+
+A StrokeGlyphs draws the outline of each letter as a [wide line](#lines-along-paths), with mitred corners. It differs from a path in this:
+
+- **The place** of a letter is that of DrawGlyphs: a quarter of a pixel along the baseline, and a whole row across it. Without this, text that is scaled by 0.8 was up to a row off.
+- **The coverage** gets the contrast of letters, [step 2](fonts.md#step-2-contrast), with the colour of the line. Without it more pixels differ in 78 of 80 cells.
+- **A letter that the picture cuts** has the pixels of a whole one. Its curves are not cut at the edge, as those of paths are.
+- **A thin line** is a wide one here too. There is no other way of drawing for lines of at most 1 px, as there is for paths.
+
+`capture_text_lines.mjs` records cells of 320 by 160 px on Linux x86-64, with Poppins and PT Serif in two weights. 42 of them are stored and compared by `text_stroke_tests.blood`. The other three sets were recorded after the rules were written. All passed when they were first compared. After that only the rule for cut letters came, for a reason that is not in these cells, and the numbers are those with it.
+
+| Cells | | Lowest SSIM | Flat | Pixels that differ | by more than 40 | by more than 100 | Largest |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Stored ones | 42 | 0.9995 | 0 | 68,128 | 346 | 9 | 196 |
+| `7201`: 16 to 200 px, lines from 0.64 px to 0.16 em, scales of 0.8 to 1.2, turns and skews | 240 | 0.9985 | 0 | 339,592 | 822 | 3 | 210 |
+| `7202 0.25,0.5,0.75`: thin lines | 240 | 0.9961 | 0 | 257,675 | 889 | 0 | 79 |
+| `7203 0.5,1,1.5,2,4,8 stretch`: 0.4 to 2.2 in x and in y, each by itself | 240 | 0.9957 | 0 | 217,617 | 881 | 1 | 120 |
+
+**The miter limit is 4.** With 10 instead, the lowest SSIM of the stored cells falls from 0.9995 to 0.9861, and single pixels in corners are off by 235 steps. In one cell 10 is better: a line of 3 px around the "g" of "Light" differs by 196 steps in one corner with 4. Chromium does not cut this corner off, and we do. We do not know why.
+
+**Where these rules come from.** That the line lies on the middle of the outline is from the [Compatibility Standard](https://compat.spec.whatwg.org/#the-webkit-text-stroke). The mitred corners and the limit of 4 were found by comparing pictures. That the place and the contrast are those of the letters was a guess, and the recordings confirm it.
 
 ### Shadows
 
