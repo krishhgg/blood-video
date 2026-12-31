@@ -126,7 +126,7 @@ priv fn push_trak(mut b: Vec<u8>, index: u64, t: TrackState, positions: Vec<u64>
     b.push_u32_be(0)
     push_time(mut b, version, shown)
     push_zeros(mut b, 12)
-    let (width, height) = match t.track.format { .H264 { width, height, .. } => (width, height), .Aac { .. } => (0u32, 0u32) }
+    let (width, height) = match t.track.format { .H264 { width, height, .. } => (width, height), _ => (0u32, 0u32) }
     b.push_u16_be(if width == 0 { 0x100 } else { 0 })
     b.push_u16_be(0)
     push_matrix(mut b)
@@ -229,6 +229,8 @@ priv fn push_stbl(mut b: Vec<u8>, t: TrackState, positions: Vec<u64>, long: bool
     match t.track.format {
         .H264 { width, height, config, .. } => push_avc1(mut b, width, height, config),
         .Aac { sample_rate, channels, config } => push_mp4a(mut b, sample_rate, channels, config, t),
+        // `add_track` refuses these.
+        .Vp9 { .. } | .Opus { .. } => {},
     }
     end_box(mut b, stsd)
 

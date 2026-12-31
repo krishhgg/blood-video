@@ -9,7 +9,9 @@
     "blood-video-dev-bundle": "./src/cli.ts"
   },
   "dependencies": {
-    "esbuild": "0.28.2"
+    "@blood-video/api": "0.0.0",
+    "esbuild": "0.28.2",
+    "tailwindcss": "4.3.5"
   },
   "devDependencies": {
     "@jitl/quickjs-wasmfile-release-sync": "0.32.0",

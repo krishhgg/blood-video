@@ -21,7 +21,7 @@ ${PLACEHOLDER}
 `;
 
 /** Sends those calls through our JSX runtime. Each replacement has the length of the original, so the map stays right. */
-export function addKeyedPositions(script: string, mapText: string): string {
+export function addKeyedPositions(script: string, mapText: string, nameOf: (path: string) => string): string {
   const payload = JSON.parse(mapText) as SourceMapPayload;
   const map = new SourceMap(payload);
   const sources = new Map(payload.sources.map((name, index) => [name, payload.sourcesContent[index]?.split("\n")]));
@@ -34,7 +34,7 @@ export function addKeyedPositions(script: string, mapText: string): string {
       const { originalSource, originalLine, originalColumn } = entry;
       // A call that the user wrote maps to its own name.
       if (sources.get(originalSource)?.[originalLine]?.[originalColumn] !== "<") return call;
-      positions.push([sourcePath(originalSource) ?? originalSource, originalLine + 1, originalColumn + 1]);
+      positions.push([nameOf(sourcePath(originalSource) ?? originalSource), originalLine + 1, originalColumn + 1]);
       return `bloodVideoKeyedJsx(${positions.length - 1}, `.padEnd(call.length);
     }),
   );
