@@ -40,8 +40,8 @@ pub enum RuleKind {
     Layer { name: Vec<str> }
     /// `@layer a, b.c;`, which only gives an order.
     LayerOrder { names: Vec<Vec<str>> }
-    /// What is in it is not read.
-    Keyframes { name: str }
+    /// Its keyframes are style rules, with their places as the selectors.
+    Keyframes { name: str, is_prefixed: bool }
     /// Chromium knows it and this package does not read it. `text` is the whole rule.
     Unread { name: str, text: str }
     /// Nobody has asked Chromium about this name.
@@ -71,6 +71,8 @@ priv enum Place {
     Nested
     /// Inside a rule that only has descriptors, such as `@font-face`.
     Descriptors
+    /// In `@keyframes`, where only keyframes count.
+    Keyframes
 }
 
 /// Reads tokens from `at`. Nothing is read twice, except up to the first `{` or `;`.
@@ -284,7 +286,7 @@ priv fn Reader.style_rule(mut r: Reader, end: u64, place: Place) -> Option<Rule>
     let line = r.count_rule(first)?
     let prelude = r.source(first, open)
     r.at = open + 1
-    let body = r.items(close, .Nested)?
+    let body = r.items(close, if place == .Keyframes { .Descriptors } else { .Nested })?
     r.at = close + 1
     .Some(Rule { kind: .Style, prelude, line, body })
 }
@@ -297,7 +299,7 @@ priv fn Reader.at_rule(mut r: Reader, end: u64, place: Place) -> Option<Rule> fa
     let close = if has_block { r.list[stop].pair } else { stop }
     let after = if stop < end { close + 1 } else { end }
     r.at = after
-    if place == .Descriptors { return .None }
+    if place == .Descriptors || place == .Keyframes { return .None }
     let at = r.list[first]
     let name = ascii_lower(name_of(std.bytes.of_str(r.text[at.start + 1..at.end])))
     if !knows(AT_RULES, name) {
@@ -315,7 +317,7 @@ priv fn Reader.at_rule(mut r: Reader, end: u64, place: Place) -> Option<Rule> fa
         "supports" if has_block => (RuleKind.Supports, inside),
         "layer" if has_block => (RuleKind.Layer { name: r.layer_block(first + 1, stop) ?? return .None }, inside),
         "layer" if place != .Nested => (RuleKind.LayerOrder { names: r.layers(first + 1, stop) ?? return .None }, inside),
-        "keyframes" | "-webkit-keyframes" if has_block && place != .Nested => (RuleKind.Keyframes { name: r.keyframes_name(first + 1, stop) ?? return .None }, Place.Descriptors),
+        "keyframes" | "-webkit-keyframes" if has_block && place != .Nested => (RuleKind.Keyframes { name: r.keyframes_name(first + 1, stop) ?? return .None, is_prefixed: name != "keyframes" }, Place.Keyframes),
         "font-face" if has_block && place != .Nested && r.after_space(first + 1, stop) == stop => (RuleKind.FontFace, Place.Descriptors),
         "property" if has_block && place != .Nested => (RuleKind.Property, Place.Descriptors),
         "import" if !has_block && place == .Top => (RuleKind.Import, Place.Descriptors),
@@ -331,7 +333,7 @@ priv fn Reader.at_rule(mut r: Reader, end: u64, place: Place) -> Option<Rule> fa
     let prelude = if kind == .Media { r.queries(first + 1, stop) } else { r.source(first + 1, stop) }
     let rule = Rule { kind, prelude, line, body: [] }
     match rule.kind {
-        .Media | .Supports | .Layer { .. } | .FontFace | .Property => {
+        .Media | .Supports | .Layer { .. } | .FontFace | .Property | .Keyframes { .. } => {
             r.at = stop + 1
             rule.body = r.items(close, body)?
             r.at = after

@@ -27,8 +27,8 @@ pub struct Styles {
     /// The classes that any selector names, also where a condition around it is false.
     priv classes: Set<str>
     pub notes: Vec<Note>
-    /// The names of all `@keyframes` that may count.
-    pub keyframes: Vec<str>
+    /// In the order of the style sheets.
+    priv keyframes: Vec<Keyframes>
     /// Whether there may be an `@starting-style`.
     pub has_starting_style: bool
 }
@@ -107,7 +107,8 @@ pub fn is_shared(a: str, b: str) -> bool {
     longhands(a).any({ one => theirs.contains(one) })
 }
 
-priv fn longhands(name: str) -> Vec<str> {
+/// The properties that a shorthand stands for, or the property itself.
+pub fn longhands(name: str) -> Vec<str> {
     for (shorthand, list) in PARTS { if shorthand == name { return [one.clone() for one in list.split(" ")] } }
     [name.clone()]
 }
@@ -282,7 +283,7 @@ priv fn Styles.rule(mut s: Styles, rule: Rule, around: Around, condition: Option
             s.registrations.push((number_of(mut s.custom, name), around.layer, one))
         },
         .FontFace => for item in rule.body { if item is .Declaration(d) && d.name == "font-family" { s.note(.FontFace, d.value, rule, around.sheet) } },
-        .Keyframes { name } => if !s.keyframes.contains(name) { s.keyframes.push(name.clone()) },
+        .Keyframes { name, is_prefixed } => s.add_keyframes(name, is_prefixed, rule, around, condition),
         .Import => s.note(.Import, "@import ${rule.prelude}", rule, around.sheet),
         .Unread { name, text } => {
             if name == "starting-style" { s.has_starting_style = true }
@@ -441,12 +442,12 @@ pub struct Winners {
 
 /// A declaration of a style sheet, for the caller to read.
 @derive(Eq, Show)
-pub struct SheetText { pub name: str, pub value: str, pub selector: str, pub condition: Option<str>, pub sheet: str, pub line: u64 }
+pub struct SheetText { pub name: str, pub value: str, pub important: bool, pub selector: str, pub condition: Option<str>, pub sheet: str, pub line: u64 }
 
 pub fn Styles.text(s: Styles, declaration: u64) -> SheetText {
     let d = s.declarations[declaration]
     let rule = s.rules[d.rule]
-    SheetText { name: d.name.clone(), value: d.value.clone(), selector: rule.selector.clone(), condition: rule.condition.clone(), sheet: s.sheets[rule.sheet].clone(), line: rule.line }
+    SheetText { name: d.name.clone(), value: d.value.clone(), important: d.important, selector: rule.selector.clone(), condition: rule.condition.clone(), sheet: s.sheets[rule.sheet].clone(), line: rule.line }
 }
 
 /// The name of a property that is a number in [[Win]].

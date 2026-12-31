@@ -42,7 +42,7 @@ test "keeps values as written and takes names apart" {
     assert first("a{--x:\"b") == "--x=\"b\";"
     let sheet = read("@layer a.\\62 , c;@keyframes \"d e\"{to{top:0}}")?
     assert sheet.rules[0].kind == .LayerOrder { names: [["a", "b"], ["c"]] }
-    assert sheet.rules[1].kind == .Keyframes { name: "d e" }
+    assert sheet.rules[1].kind == .Keyframes { name: "d e", is_prefixed: false }
 }
 
 test "says what was dropped and what is not read" {
