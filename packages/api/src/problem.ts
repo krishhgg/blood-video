@@ -40,6 +40,7 @@ export const CODES = {
   randomRepeats: "BV3034",
   tooLate: "BV3035",
   elementSize: "BV3036",
+  mayDiffer: "BV5013",
   fontSource: "BV4001",
   fontFailed: "BV4002",
   fontForgotten: "BV4003",

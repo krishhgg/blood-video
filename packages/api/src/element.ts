@@ -1,5 +1,6 @@
 // The element behind a ref, if the time follows the video. Then every frame is made after the one before, so what a project writes to an
 // element can stay there, as in a browser. If frames can come in any order, reconciler.ts refuses every use of a ref.
+import { isBelow0 } from "./animation-values.ts";
 import { animateElement, kindOf } from "./element-kinds.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { refuse } from "./problem.ts";
@@ -176,6 +177,8 @@ function styleOf(node: HostElement, reportElement: Report): object {
       if (text.includes("!") && /!\s*important$/i.test(text)) report(part, "a value with !important is not supported here", "Remove !important.");
       // A browser needs a unit here, and keeps what was there. Any other text that it cannot read stops the frame later, in the renderer.
       if (LENGTHS.has(name) && IS_NUMBER.test(text) && Number(text) !== 0) return;
+      // So does a size below 0, which a spring of `motion` gives when it goes past its end.
+      if (isBelow0(name, text)) return;
     }
     node.write(withStyle(node.writable, name, text));
   };
