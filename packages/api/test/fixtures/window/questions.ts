@@ -158,6 +158,9 @@ export const NAVIGATOR: [code: string, answer: unknown][] = [
   ["[navigator.userAgent.startsWith(`${navigator.appCodeName}/`), navigator.userAgent.endsWith(navigator.appVersion)]", [true, true]],
   ["[navigator.userActivation.isActive, navigator.userActivation.hasBeenActive, navigator.javaEnabled(), navigator.plugins.length, navigator.mimeTypes.length]", [false, false, false, 0, 0]],
   ["[typeof navigator.permissions, typeof navigator.connection, typeof navigator.sendBeacon, typeof navigator.vibrate]", ["object", "object", "function", "function"]],
+  // The speed of the network, which packages for loading data ask for: https://wicg.github.io/netinfo/#networkinformation-interface. The other
+  // values there are not asked, because `downlink` differs from one start of Chrome to the next.
+  ["[navigator.connection.effectiveType, navigator.connection.saveData]", ["4g", false]],
   // Everything is on the prototype, and only read. A new name can be written.
   ["[Object.keys(navigator).length, 'userAgent' in navigator, Object.hasOwn(navigator, 'userAgent'), Object.hasOwn(Object.getPrototypeOf(navigator), 'userAgent')]", [0, true, false, true]],
   ["['userAgent', 'plugins'].map((name) => { try { navigator[name] = 'own'; } catch (error) { return error.name; } })", ["TypeError", "TypeError"]],
