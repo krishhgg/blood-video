@@ -23,7 +23,8 @@ test "the same transitions start as in Chromium" {
         }
         if bad.len() > 12 { bad.truncate(12) }
         assert bad == []
-        assert "$right $refused" == "1338 208"
+        // Of the refused ones, 4 are an `object-position` of four words and 4 a `max-height: fit-content`, both errors by name.
+        assert "$right $refused" == "1452 216"
     }
 }
 
