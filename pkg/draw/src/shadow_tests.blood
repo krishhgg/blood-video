@@ -37,7 +37,7 @@ priv fn is_by_side(r: bvideo.contract.Rect, p: Spot, by: f64) -> bool {
     std.f64.max(dx, dy).abs() <= by
 }
 
-priv fn part_of(all: Vec<Placed>, x: u64, y: u64) -> Place {
+priv fn part_of(all: [Placed], x: u64, y: u64) -> Place {
     let out = Place.Away
     for s in all {
         let p = place(s.back, Spot { x: x.to_f64() + 0.5, y: y.to_f64() + 0.5 })
@@ -152,13 +152,13 @@ test "shadows look as in Chromium" {
             all.push_bytes(got)
             cases += 1
         }
-        assert cases == 346 && equal == 124
-        assert sums[0] == [[784023u64, 2937, 0, 1], [49315, 1500, 836, 228], [330660, 16409, 4780, 63]]
-        assert sums[1] == [[246709u64, 2564, 7, 2], [17314, 976, 163, 102], [51222, 4668, 527, 46]]
-        assert sums[2] == [[116709u64, 916, 0, 1], [22654, 1212, 379, 7], [89871, 5789, 1608, 35]]
+        assert cases == 346 && equal == 128
+        assert sums[0] == [[784023u64, 2917, 0, 1], [49315, 1500, 836, 228], [330660, 16409, 4780, 63]]
+        assert sums[1] == [[246706u64, 2433, 7, 2], [17314, 969, 163, 102], [51222, 4668, 527, 46]]
+        assert sums[2] == [[116709u64, 880, 0, 1], [22654, 1158, 379, 7], [89871, 5789, 1608, 35]]
         assert wide == [165733u64, 75, 2]
         // The same on all machines, with any number of threads.
-        assert std.enc.hex_str(std.crypto.sha256(all)) == "8955216f80f7b0cea1c86730f98c64a58f7ee6246d48ac81885643198cc18f1a"
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "baeac3b2bc94ea50ab237b67f91ccc6d0b69186394781aa557e38e3d4dabdaa8"
     }
 }
 
@@ -228,8 +228,8 @@ test "the limits between the ways to blur a shadow" {
     assert is_small(size(29, 32)) && !is_small(size(29, 33)) && is_small(size(4, 256)) && !is_small(size(3, 257))
     // The deviation is 1.2, so `N` is 8 and `H` is 4.
     for (n, large) in [(10.0f32, false), (11.0, true)] {
-        let wide = sketch(rounded(box(20.0, 20.0, n, 60.0), 0.0, 0.0, 0.0, 0.0), 2.4, IDENTITY, 200, 200)?
-        let high = sketch(rounded(box(20.0, 20.0, 60.0, n), 0.0, 0.0, 0.0, 0.0), 2.4, IDENTITY, 200, 200)?
+        let wide = sketch(rounded(box(20.0, 20.0, n, 60.0), 0.0, 0.0, 0.0, 0.0), at(0.0, 0.0), 2.4, 0.0, IDENTITY, 200, 200)?
+        let high = sketch(rounded(box(20.0, 20.0, 60.0, n), 0.0, 0.0, 0.0, 0.0), at(0.0, 0.0), 2.4, 0.0, IDENTITY, 200, 200)?
         if wide is .Some(w) && high is .Some(h) { assert (w.box is .Some(_)) == large && (h.box is .Some(_)) == large } else { assert false }
     }
     assert !is_large(Extent { from: 0, to: 9, inward: 2 }, 2) && is_large(Extent { from: 0, to: 9, inward: 1 }, 2)
@@ -306,4 +306,320 @@ test "a shadow with a radius that f32 cannot hold on the surface is an error" {
     let r = 10000000000000000000000000000.0f32
     let shadow = bvideo.contract.Command.BoxShadow { shape: rounded(box(0.0, 0.0, side, side), r, r, r, r), offset: at(0.0, 0.0), blur: 4.0, spread: 0.0, color: hex(0, 1.0), opaque_box: false }
     provide { std.tasks.PoolTasks } { assert problem(small(60, 50, [transform(far), shadow, .PopTransform])) == .Some(Error.TooLarge { command: 1 }) }
+}
+
+/// Boxes whose shadow has a side half way between two pixels, at 42,403 places on Linux x86-64.
+test "sides of a shadow half way between two pixels" {
+    provide { std.sys.Host } {
+        // Right and silent, right with a warning, wrong and silent, wrong with a warning.
+        let counts: [u64; 4] = [0; 4]
+        let (open, silent) = (0u64, 0u64)
+        for row in std.sys.Fs.read_text("pkg/draw/testdata/shadow-ties.tsv")?.split("\n") {
+            if row == "" { continue }
+            let c = row.split("\t")
+            let number: fn(str) -> f64 = { s => std.num.parse_f64(s) ?? 0.0 }
+            let (down, last, scale, offset, length, moved, tie) = (c[0] == "y", c[1] == "last", number(c[2]), number(c[3]), number(c[4]), number(c[5]), number(c[6]))
+            for i in 0..c[7].len() {
+                let drawn = c[7].byte(i)
+                let p = (i * 3).to_f64()
+                let at_place = (p + moved).to_f32().to_f64()
+                let size = length.to_f32()
+                let (shape, shift, m): (bvideo.contract.RoundedRect, bvideo.contract.Point, [f64; 6]) = if down {
+                    (rounded(box(0.0, 0.0, 30.0, size), 0.0, 0.0, 0.0, 0.0), at(0.0, offset.to_f32()), [0.44999998807907104, 0.0, 0.0, scale, 8.25, at_place])
+                } else {
+                    (rounded(box(0.0, 0.0, size, 30.0), 0.0, 0.0, 0.0, 0.0), at(offset.to_f32(), 0.0), [scale, 0.0, 0.0, 0.44999998807907104, at_place, 8.25])
+                }
+                // 6 deviations, in whole pixels.
+                let count = (12.0 * (scale.abs() * 0.44999998807907104).sqrt()).ceil().to_i64()
+                let side = extents(shape.rect, shift, count / 2, Matrix { a: m[0], b: 0.0, c: 0.0, d: m[3], e: m[4], f: m[5] })[if down { 1u64 } else { 0 }]
+                let got = if last { side.to } else { side.from }
+                let high = (p + tie + 0.5).to_i64()
+                assert got == high || got == high - 1
+                let wrong = (got == high) != (drawn == '1')
+                let warned = unsure_shadow_steps(shape, shift, 4.0, 0.0, 1.0, true, m, if down { 720 } else { 1080 }, if down { 1080 } else { 720 }) > 2
+                // The picture was that of neither side.
+                if drawn == '?' {
+                    if warned { open += 1 } else { silent += 1 }
+                    continue
+                }
+                counts[if wrong { 2u64 } else { 0 } + if warned { 1u64 } else { 0 }] += 1
+            }
+        }
+        assert counts == [5660, 26914, 0, 9829]
+        assert open == 984 && silent == 2287
+    }
+}
+
+/// The same with other places, spreads, offsets, blurs, origins and transforms inside of each other, from Linux x86-64.
+/// capture_shadow_sums.mjs has the pages.
+test "sides of a shadow half way between two pixels, wherever the box is" {
+    provide { std.sys.Host } {
+        // As above, for each kind of page. A side that is wrong without a warning would be in the third number.
+        let counts: Map<str, [u64; 4]> = Map.new()
+        let other = 0u64
+        for row in std.sys.Fs.read_text("pkg/draw/testdata/shadow-sums.tsv")?.lines() {
+            let c = row.split("\t")
+            if c[10] == "?" { continue }
+            let number: fn(str) -> f64 = { s => (std.num.parse_f64(s) ?? 0.0).to_f32().to_f64() }
+            let (kind, down) = (c[0].clone(), c[1] == "y")
+            let (s, t) = (1.0f64, 0.0f64)
+            for one in c[2].split(" ") {
+                let pair = one.split(",")
+                t = s * number(pair[1]) + t
+                s *= number(pair[0])
+            }
+            let (start, size, by, spread, blur, tie) = (number(c[3]).to_f32(), number(c[4]).to_f32(), number(c[5]).to_f32(), number(c[6]).to_f32(), number(c[7]).to_f32(), number(c[9]).to_i64())
+            let (shape, offset, m): (bvideo.contract.RoundedRect, bvideo.contract.Point, [f64; 6]) = if down {
+                (rounded(box(0.0, start, 260.0, size), 0.0, 0.0, 0.0, 0.0), at(0.0, by), [0.5, 0.0, 0.0, s, 15.0, t])
+            } else {
+                (rounded(box(start, 0.0, size, 260.0), 0.0, 0.0, 0.0, 0.0), at(by, 0.0), [s, 0.0, 0.0, 0.5, t, 15.0])
+            }
+            let (w, h) = if down { (1920u32, 1080u32) } else { (1080u32, 1920u32) }
+            let .Some(shadow) = sketch(shape, offset, blur, spread, Matrix { a: m[0], b: 0.0, c: 0.0, d: m[3], e: m[4], f: m[5] }, w, h)? else { assert false; continue }
+            // Too narrow for its blur, which is then done in another way.
+            let .Some(sides) = shadow.box else { other += 1; continue }
+            let side = sides[if down { 1u64 } else { 0 }]
+            let got = if (c[8] == "last") == (s > 0.0) { side.to } else { side.from }
+            assert got == tie || got == tie + 1
+            let wrong = (got > tie) != (c[10] == "1")
+            let warned = unsure_shadow_steps(shape, offset, blur, spread, 1.0, true, m, w, h) > 2
+            let count = counts.get(kind) ?? [0u64; 4]
+            count[if wrong { 2u64 } else { 0 } + if warned { 1u64 } else { 0 }] += 1
+            counts.insert(kind, count)
+        }
+        for (kind, want) in [("all", [0u64, 520, 0, 0]), ("power", [0, 490, 0, 15]), ("high", [0, 384, 0, 133]), ("nested", [0, 434, 0, 65]), ("three", [0, 425, 0, 75]), ("origin", [334, 180, 0, 22]), ("origins", [13, 427, 0, 57])] {
+            assert counts.get(kind)? == want
+        }
+        assert other == 8
+    }
+}
+
+test "the offset is added to the move, and the reach of the blur to the side" {
+    // The lower side is at 40.5, 29.5 and 37.5 px as far as decimals say it, and Chromium takes 40, 30 and 37.
+    for (start, height, by, spread, scale, moved, want) in [(79.0f32, 35.0f32, 0.0f32, 0.0f32, 0.35f32, 0.6f32, 40i64), (0.0, 73.0, 0.0, 7.0, 0.35, 1.5, 30), (0.0, 21.0, 53.0, 7.0, 0.45, 1.05, 37)] {
+        let shape = rounded(box(0.0, start, 30.0, height), 0.0, 0.0, 0.0, 0.0)
+        let .Some(s) = sketch(shape, at(0.0, by), 4.0, spread, matrix_of(bvideo.contract.Transform { a: 0.45, b: 0.0, c: 0.0, d: scale, e: 0.0, f: moved }), 200, 200)? else { assert false; continue }
+        if s.box is .Some(sides) { assert sides[1].to == want } else { assert false }
+    }
+    // The side is one step of an `f32` below 115.5. With a blur of 12 px or more its end lies beyond 128, where steps are larger.
+    for (blur, want) in [(4.0f32, 115i64), (8.0, 115), (12.0, 116), (16.0, 116), (20.0, 116), (28.0, 116)] {
+        let shape = rounded(box(0.0, 0.0, 300.0, 164.0), 0.0, 0.0, 0.0, 0.0)
+        let .Some(s) = sketch(shape, at(0.0, 0.0), blur, 0.0, matrix_of(bvideo.contract.Transform { a: 0.7, b: 0.0, c: 0.0, d: 0.7, e: 40.0, f: 0.7 }), 300, 300)? else { assert false; continue }
+        if s.box is .Some(sides) { assert sides[1].to == want } else { assert false }
+    }
+}
+
+/// A box of 35 px from `start`, down or across, whose shadow is moved by `by`.
+priv fn moved_shadow(start: f32, by: f32, down: bool) -> Option<Sketch> fails { bvideo.contract.TooFar } {
+    let m = Matrix { a: 0.3499999940395355, b: 0.0, c: 0.0, d: 0.3499999940395355, e: 3.049999952316284, f: 3.049999952316284 }
+    let r = if down { box(0.0, start, 90.0, 35.0) } else { box(start, 0.0, 35.0, 90.0) }
+    sketch(rounded(r, 0.0, 0.0, 0.0, 0.0), if down { at(0.0, by) } else { at(by, 0.0) }, 4.0, 0.0, m, 200, 200)?
+}
+
+test "two shadows at one place are not the same if their sides go to other pixels" {
+    // One is at 12 by its box, and the other one by its offset. A shadow is kept for the next frame, so its key has to differ.
+    for down in [true, false] {
+        if moved_shadow(12.0, 0.0, down)? is .Some(a) && moved_shadow(0.0, 12.0, down)? is .Some(b) { assert a.shape == b.shape && a.box != b.box && a.key != b.key } else { assert false }
+    }
+}
+
+test "a huge move does not go through 32 bits" {
+    let way = ShadowWay { scale: 0.699999988079071, shift: 33554432.0, offset: 0.0, place: -47934860.0, size: 0.0 }
+    assert near(way, 4)[0] == 31
+}
+
+test "which shadows can differ by a pixel" {
+    // The lower side is at 292.5. We draw it to 293, and the sum from the tile gives 292.
+    let (scale, moved) = (0.44999998807907104f64, 256.04998779296875f64)
+    let unsure: fn(f32, f64, f32, u32) -> bool = { blur, moved, radius, height =>
+        unsure_shadow_steps(rounded(box(0.0, 0.0, 30.0, 21.0), radius, radius, radius, radius), at(0.0, 60.0), blur, 0.0, 1.0, true, [0.44999998807907104, 0.0, 0.0, 0.44999998807907104, 8.25, moved], 200, height) > 2
+    }
+    assert extents(box(0.0, 0.0, 30.0, 21.0), at(0.0, 60.0), 4, Matrix { a: 0.45, b: 0.0, c: 0.0, d: scale, e: 8.25, f: moved })[1].to == 293
+    assert unsure(4.0, moved, 0.0, 1080)
+    // Not if no side is near a tie, without a blur, with round corners, or below the picture.
+    assert !unsure(4.0, moved + 0.25, 0.0, 1080) && !unsure(0.0, moved, 0.0, 1080) && !unsure(4.0, moved, 5.0, 1080) && !unsure(4.0, moved, 0.0, 200)
+    // The side is at 293 or 292. Row 290 changes by 12 steps, and row 289 by less than one.
+    assert unsure(4.0, moved, 0.0, 291) && !unsure(4.0, moved, 0.0, 290)
+    // The same side of a taller box. In a picture of 280 rows only its upper end can be seen.
+    let tall: fn(u32) -> bool = { height => unsure_shadow_steps(rounded(box(0.0, 0.0, 30.0, 81.0), 0.0, 0.0, 0.0, 0.0), at(0.0, 0.0), 4.0, 0.0, 1.0, false, [0.44999998807907104, 0.0, 0.0, 0.44999998807907104, 8.25, 256.04998779296875], 200, height) > 2 }
+    assert tall(1080) && !tall(280)
+    // Upright by a quarter turn, the same side is one of columns.
+    assert unsure_shadow_steps(rounded(box(0.0, 0.0, 30.0, 21.0), 0.0, 0.0, 0.0, 0.0), at(0.0, 60.0), 4.0, 0.0, 1.0, true, [0.0, scale, scale, 0.0, moved, 8.25], 1080, 200) > 2
+    // The product of two transforms is not a number of 32 bits. Then a side can be 5 steps of 1/16384 px from the middle, else 2.
+    let nested: fn(f64) -> bool = { moved => unsure_shadow_steps(rounded(box(0.0, 0.0, 30.0, 40.0), 0.0, 0.0, 0.0, 0.0), at(0.0, 0.0), 4.0, 0.0, 1.0, true, [0.5, 0.0, 0.0, 1.2999999523162842 * 0.44999998807907104, 8.25, moved], 200, 200) > 2 }
+    assert nested(27.1000012) && nested(27.1002) && !nested(27.1004) && !nested(27.0996)
+    let one: fn(f64) -> f64 = { v => v.to_f32().to_f64() }
+    assert unsure(4.0, one(moved + 0.0001), 0.0, 1080) && !unsure(4.0, one(moved + 0.0002), 0.0, 1080)
+    // From 4,096 px on a step is 1/2048 px.
+    assert unsure(4.0, one(moved + 4096.0009), 0.0, 5000) && !unsure(4.0, one(moved + 4096.002), 0.0, 5000)
+    // Not if the side lies under the box, with its blur, or if the first pixel of it is the first one below the picture.
+    let under: fn(f32) -> bool = { spread => unsure_shadow_steps(rounded(box(0.0, 0.0, 200.0, 140.0), 0.0, 0.0, 0.0, 0.0), at(0.0, 0.0), 4.0, spread, 1.0, true, [0.44999998807907104, 0.0, 0.0, 0.44999998807907104, 8.25, 251.39999389648438], 200, 1080) > 2 }
+    assert !under(-18.0)
+    // Nothing is told about a list that cannot be drawn.
+    assert unsure_shadow_steps(rounded(box(0.0, 0.0, 3.0e38, 30.0), 0.0, 0.0, 0.0, 0.0), at(3.0e38, 0.0), 4.0, 3.0e38, 1.0, true, [1.0, 0.0, 0.0, 1.0, 0.0, 0.0], 200, 200) <= 2
+}
+
+test "a warning for a shadow means that a pixel can change by more than 2 steps" {
+    provide { std.tasks.PoolTasks } {
+        for blur in [4.0f32, 12.0, 40.0, 80.0, 120.0, 200.0] {
+            for alpha in [1.0f32, 0.7, 0.5, 0.35, 0.1] {
+                // The lower side of the shadow is at 572.5 px, 0.01 px above that and 0.01 px below. The box ends at 540.1 px.
+                let shape = rounded(box(-1000.3, 99.0, 2100.0, 501.0), 0.0, 0.0, 0.0, 0.0)
+                let near_tie: fn(f32) -> bvideo.contract.Transform = { by => bvideo.contract.Transform { a: 0.9, b: 0.0, c: 0.0, d: 0.9, e: 0.0, f: 0.1 + by } }
+                let seen: Vec<Vec<u8>> = []
+                for by in [-0.01f32, 0.01] {
+                    let commands: Vec<bvideo.contract.Command> = [
+                        .FillRect { rect: box(0.0, 0.0, 4.0, 900.0), color: hex(0xffffff, 1.0) },
+                        transform(near_tie(by)),
+                        .BoxShadow { shape, offset: at(0.0, 36.0), blur, spread: 0.0, color: hex(0x000000, alpha), opaque_box: true },
+                        .PopTransform,
+                    ]
+                    let frame = draw_once(small(4, 900, move commands), [])?
+                    seen.push(frame.bytes.clone())
+                }
+                let most = 0u64
+                for i in 0..seen[0].len() { most = std.num.max(most, (seen[0][i].to_i64() - seen[1][i].to_i64()).abs().to_u64()) }
+                let m = matrix_of(near_tie(0.0))
+                let warned = unsure_shadow_steps(shape, at(0.0, 36.0), blur, 0.0, alpha, true, [m.a, m.b, m.c, m.d, m.e, m.f], 4, 900) > 2
+                assert warned == (most > 2)
+            }
+        }
+    }
+}
+
+/// Of the cells of one kind: all, those with at most 2 steps of difference, those with a warning, and those with both a warning and
+/// more than 2 steps.
+@derive(Copy, Eq, Show)
+priv struct Tally { cells: u64, right: u64, warned: u64, found: u64 }
+
+/// 1,536 shadows from Linux x86-64, most with a side on a whole pixel or half way between two. capture_shadow_sides.mjs
+/// has the pages. Pixels next to round corners are left out, because those differ in all shadows.
+test "a shadow with a side at a limit is right, or there is a warning" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let want = image.decode(std.sys.Fs.read("pkg/draw/testdata/shadow-sides.png")?, image.Caps.default())?
+        let rows = std.sys.Fs.read_text("pkg/draw/testdata/shadow-sides.tsv")?.lines()
+        let counts: Map<str, Tally> = Map.new()
+        // More than 2 steps without a warning.
+        let silent: Vec<str> = []
+        for p in 0..rows.len() / 192 {
+            let commands: Vec<bvideo.contract.Command> = [fill(box(0.0, 0.0, 1280.0, 960.0), 0xffffff)]
+            let steps: Vec<u32> = []
+            let deviations: Vec<f64> = []
+            for row in rows[p * 192..p * 192 + 192] {
+                let c = row.split("\t")
+                let n: fn(str) -> f32 = { s => (std.num.parse_f64(s) ?? 0.0).to_f32() }
+                let (m, depth) = (IDENTITY, 0u64)
+                for one in c[1].split(" ") {
+                    let t = one.split(",")
+                    let matrix = bvideo.contract.Transform { a: n(t[0]), b: 0.0, c: 0.0, d: n(t[0]), e: n(t[1]), f: n(t[2]) }
+                    m = combine(m, matrix) ?? m
+                    commands.push(transform(matrix))
+                    depth += 1
+                }
+                let (r, opaque) = (n(c[10]), c[11] == "1")
+                let shape = rounded(box(n(c[2]), n(c[3]), n(c[4]), n(c[5])), r, r, r, r)
+                let (offset, blur, spread) = (at(n(c[6]), n(c[7])), n(c[8]), n(c[9]))
+                commands.push(.BoxShadow { shape, offset, blur, spread, color: hex(0x000000, 1.0), opaque_box: opaque })
+                if opaque { commands.push(if r > 0.0 { fill_rounded(shape, 0xffffff) } else { fill(shape.rect, 0xffffff) }) }
+                for _ in 0..depth { commands.push(.PopTransform) }
+                steps.push(unsure_shadow_steps(shape, offset, blur, spread, 1.0, opaque, [m.a, m.b, m.c, m.d, m.e, m.f], 1280, 960))
+                deviations.push(blur.to_f64() / 2.0 * m.a)
+            }
+            let list = small(1280, 960, move commands)
+            let shadows = placed(list)
+            let got = draw_once(list, [])?.bytes
+            for i in 0..192u64 {
+                let (x, y, most) = (i % 16 * 80, i / 16 * 80, 0u64)
+                for j in 0..6400u64 {
+                    let k = ((y + j / 80) * 1280 + x + j % 80) * 4
+                    let gap = (got[k].to_i64() - want.pixels[p * 4915200 + k].to_i64()).abs().to_u64()
+                    if gap > most && part_of(shadows[i..i + 1], x + j % 80, y + j / 80) != .Corner { most = gap }
+                }
+                // Without a blur there are other differences.
+                let kind = if deviations[i] * 3.0 < 1.0 { "sharp" } else { rows[p * 192 + i].split("\t")[0].clone() }
+                let t = counts.get(kind) ?? Tally { cells: 0, right: 0, warned: 0, found: 0 }
+                let warned = steps[i] > 2
+                counts.insert(kind.clone(), Tally { cells: t.cells + 1, right: t.right + (if most <= 2 { 1u64 } else { 0 }), warned: t.warned + (if warned { 1u64 } else { 0 }), found: t.found + (if warned && most > 2 { 1u64 } else { 0 }) })
+                if most > 2 && !warned { silent.push("${kind} ${i} ${most}") }
+                // The number is not too small.
+                assert !warned || most <= steps[i].to_u64()
+            }
+        }
+        for (kind, cells, right, warned, found) in [
+            ("whole", 183u64, 146u64, 98u64, 37u64),
+            ("half", 182, 147, 122, 35),
+            ("nested", 171, 138, 100, 33),
+            ("exact", 187, 187, 2, 0),
+            ("count", 192, 192, 9, 0),
+            ("round", 181, 146, 67, 34),
+            ("chance", 184, 184, 3, 0),
+            ("round chance", 182, 179, 0, 0),
+            ("sharp", 74, 62, 57, 12),
+        ] {
+            assert counts.get(kind)? == Tally { cells, right, warned, found }
+        }
+        // In all four the round edge of the opaque box covers the row partly.
+        assert silent == ["round 101 7", "round chance 33 6", "round chance 66 3", "round chance 99 8"]
+    }
+}
+
+test "how much a shadow with a side on a whole pixel can change" {
+    let steps: fn(bvideo.contract.Rect, bvideo.contract.Point, f32, f32, [f64; 6]) -> u32 = { r, by, blur, spread, m =>
+        unsure_shadow_steps(rounded(r, 0.0, 0.0, 0.0, 0.0), by, blur, spread, 1.0, true, m, 640, 360)
+    }
+    let (small, large) = (0.8999999761581421f64, 1.100000023841858f64)
+    // Three cells of a page. There Chromium's picture was 138, 11 and 4 steps away.
+    assert steps(box(0.0, 0.0, 19.0, 14.0), at(1.0, 4.0), 1.0, 0.0, [small, 0.0, 0.0, small, 335.55, 313.4]) == 159
+    assert steps(box(0.0, 0.0, 19.0, 14.0), at(3.0, 2.0), 4.0, 2.0, [small, 0.0, 0.0, small, 206.95, 132.8]) == 19
+    assert steps(box(0.0, 0.0, 18.0, 14.0), at(1.0, 1.5), 3.0, 2.0, [large, 0.0, 0.0, large, 525.1, 251.68]) == 4
+    // Without a scale all sums are exact, on whole pixels and between two.
+    assert steps(box(0.0, 0.0, 18.0, 14.0), at(1.0, 2.0), 3.0, 2.0, [1.0, 0.0, 0.0, 1.0, 525.0, 251.0]) == 0
+    assert steps(box(0.0, 0.0, 100.0, 100.0), at(1.0, 2.0), 20.0, 2.0, [0.5, 0.0, 0.0, 0.5, 325.0, 151.0]) == 0
+    // Less than 2 px wide or high, with a blur. The first is just not.
+    assert steps(box(0.0, 0.0, 2.0, 30.0), at(0.0, 0.0), 4.0, 0.0, [1.0, 0.0, 0.0, 1.0, 20.0, 20.0]) == 0
+    for (w, h) in [(1.875f32, 30.0f32), (30.0, 1.875)] { assert steps(box(0.0, 0.0, w, h), at(0.0, 0.0), 4.0, 0.0, [1.0, 0.0, 0.0, 1.0, 20.0, 20.0]) == 15 }
+    // A weaker color changes less.
+    assert unsure_shadow_steps(rounded(box(0.0, 0.0, 19.0, 14.0), 0.0, 0.0, 0.0, 0.0), at(1.0, 4.0), 1.0, 0.0, 0.5, true, [small, 0.0, 0.0, small, 335.55, 313.4], 640, 360) == 80
+}
+
+test "a round shape on the limit between two ways to blur counts with both" {
+    // 110.000002 px wide, so it may count as 110 or 111 px. It needs its radii, the reach of the blur twice, and 2 px.
+    let (scale, reach) = (1.100000023841858f64, reach_of(4.0))
+    let m = Matrix { a: scale, b: 0.0, c: 0.0, d: scale, e: 0.0, f: 0.0 }
+    let limits = 0u64
+    for left in 20..45i64 {
+        for right in [left, left + 1] {
+            let p: fn(i64) -> bvideo.contract.Point = { r => bvideo.contract.Point { x: ((r.to_f64() - 0.5) / 1.1).to_f32(), y: 1.0 } }
+            let shape = bvideo.contract.RoundedRect { rect: box(0.0, 0.0, 100.0, 200.0), radii: bvideo.contract.Radii { top_left: p(left), bottom_left: p(left), top_right: p(right), bottom_right: p(right) } }
+            let is_limit = left + right + reach * 2 + 2 == 111
+            if is_limit { limits += 1 }
+            assert round_methods(shape, m, ways(shape.rect, at(0.0, 0.0), m), 4.0, 2.0).len() == (if is_limit { 2 } else { 1 })
+        }
+    }
+    assert limits == 1
+}
+
+test "a side of the cut on a tie counts with the stronger pixel beside it" {
+    // From 5.5 to 14.49999976, for a shadow that begins at 5 and is strong only in its second column.
+    let w = ways(box(0.0, 0.0, 10.0, 10.0), at(0.0, 0.0), Matrix { a: 0.8999999761581421, b: 0.0, c: 0.0, d: 1.0, e: 5.5, f: 0.0 })[0]
+    let ours = [Shade { value: if i == 1 { 200 } else { 0 }, is_middle: false } for i in 0..12u64]
+    assert change_at_the_cut(w, false, ours, 5, 2.0) == 200.0
+}
+
+test "a deviation next to a whole number of sixths does not make the blur wider" {
+    // 6 deviations are 9.0000004 in `f64`, because 0.6 is a little more as an `f32`.
+    let m = matrix_of(bvideo.contract.Transform { a: 0.6, b: 0.0, c: 0.0, d: 0.6, e: 0.0, f: 0.0 })
+    let .Some(s) = sketch(rounded(box(0.0, 0.0, 200.0, 200.0), 0.0, 0.0, 0.0, 0.0), at(0.0, 0.0), 5.0, 0.0, m, 300, 300)? else { assert false; return }
+    assert s.deviation == 1.5
+}
+
+test "a small shadow leaves out what is covered by less than 8 of 255" {
+    provide { std.tasks.PoolTasks } {
+        // The corner at the upper left covers 0.03 of its pixel, and the one at the lower right 0.97 of its.
+        let .Some(s) = sketch(rounded(box(0.0, 0.0, 10.1, 10.1), 0.0, 0.0, 0.0, 0.0), at(0.0, 0.0), 4.0, 0.0, Matrix { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 4.875, f: 4.75 }, 30, 30)? else { assert false; return }
+        assert s.box is .None && s.fine
+        let mask = mask_of(s)
+        let at_pixel: fn([u8], Region, i64, i64) -> u8 = { mask, r, x, y => mask[((y - r.top) * (r.right - r.left) + x - r.left).to_u64()] }
+        assert at_pixel(mask, s.read, 4, 4) == 0 && at_pixel(mask, s.read, 4, 5) == 31 && at_pixel(mask, s.read, 5, 4) == 63 && at_pixel(mask, s.read, 14, 9) == 255
+    }
 }

@@ -275,8 +275,7 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
             .BoxShadow { shape, offset, blur, spread, color, opaque_box } => {
                 // It would be under the box.
                 if blur == 0.0 && spread == 0.0 && offset.x == 0.0 && offset.y == 0.0 { continue }
-                let .Ok(cast) = (try shape.outside(spread, offset)) else { fail Error.TooLarge { command: i } }
-                let .Ok(found) = (try sketch(cast, blur, matrix, w, h)) else { fail Error.TooLarge { command: i } }
+                let .Ok(found) = (try sketch(shape, offset, blur, spread, matrix, w, h)) else { fail Error.TooLarge { command: i } }
                 let .Some(next) = found else { continue }
                 let number = shadows.find_index { s => s.key == next.key }
                 let (seen, count) = (next.seen, shadows.len())
