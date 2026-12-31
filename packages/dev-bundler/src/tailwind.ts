@@ -41,6 +41,8 @@ export interface UsedTailwind extends Pick<Installed, "version" | "from"> {
   project: string | null;
 }
 
+/** What --project-tailwind may run. */
+const FINISHED = /^4\.\d+\.\d+$/;
 /** All rules that these versions write have the same values as those of 4.3.5. README.md says how that was measured. */
 const SAME_RULES = /^4\.3\.[345]$/;
 
@@ -78,7 +80,7 @@ function installedIn(resolver: NodeJS.Require): Omit<Installed, "from"> | null {
 
 /** Ours. The code of a project runs only if the caller asks for that, and if it is a finished version 4. */
 function installedFor(own: Omit<Installed, "from"> | null, mayRunProject: boolean): Installed {
-  if (mayRunProject && own !== null && /^4\.\d+\.\d+$/.test(own.version) && ["dist/lib.mjs", "index.css"].every((name) => existsSync(join(own.folder, name)))) return { ...own, from: "project" };
+  if (mayRunProject && own !== null && FINISHED.test(own.version) && ["dist/lib.mjs", "index.css"].every((name) => existsSync(join(own.folder, name)))) return { ...own, from: "project" };
   return { ...installedIn(createRequire(import.meta.url))!, from: "Blood Video" };
 }
 
@@ -278,12 +280,12 @@ export class Tailwind {
       const contents = await this.#compile(build, file, installed);
       this.#compiled.add(realPath(file));
       this.#used.set(`${installed.from} ${project}`, { version: installed.version, from: installed.from, project });
-      if (installed.from !== "project" && project !== null && !/^[0-3]\./.test(project) && !SAME_RULES.test(project)) {
+      if (installed.from !== "project" && project !== null && !SAME_RULES.test(project)) {
         const warning = problem(
           "otherTailwind",
           `tailwindcss ${project}`,
           `the project has this version, and the styles are made with ${installed.version} of Blood Video. Some rules differ between versions, so the picture may too`,
-          `Install tailwindcss ${installed.version}, so that your own tools show the same. Or use --project-tailwind: then the code of the installed package runs, with all rights of this process.`,
+          `Install tailwindcss ${installed.version}, so that your own tools show the same.${FINISHED.test(project) ? " Or use --project-tailwind: then the code of the installed package runs, with all rights of this process." : ""}`,
           this.#askedAt(file),
         );
         this.#warnings.push([project, { ...warning, severity: "warning" }]);

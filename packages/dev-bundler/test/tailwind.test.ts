@@ -83,8 +83,8 @@ function install(root: string, version: string, change: (folder: string) => void
 }
 const PARTS = '/* @import "tailwindcss" */\n@import "tailwindcss/theme.css";\n@import "tailwindcss/utilities";\n';
 
-test("nothing of the installed copy is used, and another version of 4 is a warning", async (t) => {
-  for (const [version, isWarning] of [["4.0.17", true], ["4.3.2", true], ["4.3.3", false], ["4.3.5", false], ["4.4.0", true], ["4.0.0-beta.1", true], ["5.0.0", true], ["3.4.19", false]] as const) {
+test("nothing of the installed copy is used, and another version is a warning", async (t) => {
+  for (const [version, isWarning] of [["4.0.17", true], ["4.3.2", true], ["4.3.3", false], ["4.3.5", false], ["4.4.0", true], ["4.0.0-beta.1", true], ["5.0.0", true], ["3.4.19", true]] as const) {
     const root = film(t, PARTS, { "src/index.ts": `import "./a.css";\n${START}`, "src/a.css": PARTS });
     const installed = install(root, version);
     const result = await run(root);
@@ -94,6 +94,8 @@ test("nothing of the installed copy is used, and another version of 4 is a warni
     // Once for a version, not for each stylesheet.
     const found = result.diagnostics.map(({ code, severity, feature, source }) => [code, severity, feature, source?.file, source?.line]);
     assert.deepEqual(found, isWarning ? [["BV1025", "warning", `tailwindcss ${version}`, "src/a.css", 2]] : [], version);
+    // Only a finished version 4 could run instead.
+    assert.deepEqual(result.diagnostics.map(({ fix }) => fix.includes("--project-tailwind")), isWarning ? [/^4\.\d+\.\d+$/.test(version)] : [], version);
   }
   // Text of a package gets into no message unless it looks like a version.
   const odd = film(t, PARTS);

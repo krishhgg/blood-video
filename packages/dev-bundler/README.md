@@ -114,18 +114,20 @@ If every file is strict, the whole bundle is in one strict function. Otherwise t
 A stylesheet for Tailwind 4 is compiled, so a project needs no step before. It is one if it, or a sheet that it imports, has `@import "tailwindcss"` or a directive such as `@theme` or `@apply`. All sheets that it imports become one, as with Tailwind's own command.
 
 - **Which version:** always ours, 4.3.5. No code of the project runs, so `@plugin` and `@config` are an error, BV1013. The command prints our version and the one that the project has.
-- **If the project has another version,** some rules can differ. For 4.3.3 and 4.3.4 none do. For any other version there is a warning, BV1025. This is what differs between the released versions and 4.3.5:
+- **If the project has another version,** some rules can differ. For 4.3.3 and 4.3.4 none do. For any other version there is a warning, BV1025, also for version 3 if the sheet imports version 4. This is what differs between the released versions and 4.3.5:
 
   | The project has | Differs from 4.3.5 |
   | --- | --- |
   | up to 4.3.2 | The default list of fonts, for text that has no font of its own: it starts with `ui-sans-serif, system-ui` instead of `-apple-system`. The grays of `neutral` and `zinc-50` have a hue of 0 instead of none, which shows only where colours are mixed in `oklch` |
-  | up to 4.2 | No rule for `zoom-*` and `scrollbar-*` |
+  | up to 4.2.4 | Also no rule for `zoom-*`, `scrollbar-*` and `tab-*` |
   | up to 4.1.18 | Also no rule for `inset-s-*`, `pbs-*`, `block-*`, `inline-*` and others of their kind, and for the colours mauve, olive, mist and taupe |
-  | up to 4.1.12 | `transition` leaves `display` and three more properties out |
+  | up to 4.1.12 | `sr-only` hides with `clip: rect(0, 0, 0, 0)` instead of `clip-path: inset(50%)` |
+  | 4.1.5 to 4.1.12 | `transition` covers `visibility` too |
+  | up to 4.1.4 | `transition` leaves out `display`, `content-visibility`, `overlay` and `pointer-events`. No rule for `h-lh`, `min-h-lh` and `max-h-lh` |
   | up to 4.1.3 | `transform` alone makes an element the frame for `absolute` children |
   | 4.0 | Also no rule for `mask-*`, `text-shadow-*`, `wrap-break-word` and `bg-size-[…]` |
 
-  Compared were the computed values in Chrome: for the classes of 80 components, one by one and as they stand together, and for all classes without a variant or a value in brackets that 4.0.0 or 4.3.5 lists, most colours left out. The colours were compared as text.
+  Compared were the computed values in Chrome: for the classes of 80 components, one by one and as they stand together, and for all classes without a variant or a value in brackets that 4.0.0 or 4.3.5 lists, most colours left out. The colours were compared as text. In which release a rule appears or changes comes from compiling all those classes with each of the 48 releases.
 
 - **`--project-tailwind`** uses the copy that the project has installed, if it is a finished version 4. Then its code runs in the bundler, **with all rights of the process**, so use it only for a project that you trust.
 - **Only that one package is used.** Tailwind finds classes with a native program, and this bundler with its own code. It may find words that are no classes, and then a rule is in `styles.css` that nothing uses. It has found every word that Tailwind 4.3.5 finds, in 609 source files and 160,000 random texts.
