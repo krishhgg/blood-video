@@ -81,10 +81,10 @@ priv fn page_style() -> Style {
     Style { display: .Flex, position: .Absolute, direction: Direction { column: true }, inset: Four.all(Size.Set(.Px(0.0))), width: .Set(.Percent(100.0)), height: .Set(.Percent(100.0)) }
 }
 
-/// Whether heights in % of the children refer to the box around this one.
 /// Whether the children are items, each in a box of its own: in a flex box and in a grid.
 priv fn has_items(c: Content) -> bool { c == .Flex || c == .Grid }
 
+/// Whether heights in % of the children refer to the box around this one.
 priv fn passes_height(b: LayoutBox) -> bool { b.is_anonymous || b.holds_blocks }
 
 /// The box at 0 has the style `host`, and is as large as the frame.
@@ -162,7 +162,8 @@ priv fn fill(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut b:
         let is_out = style.position == .Absolute
         if is_out && !is_flex && has_line { refuse_in_text(style, t.node(place).source, mut b.found) }
         // In a flex box, text before and after an absolute box is two items.
-        if if is_out { !is_flex && !run.is_empty() } else { style.display.is_in_line() } {
+        // One at the start of a line needs the line for its place.
+        if if is_out { !is_flex && (!run.is_empty() || stays_in_flow(style)) } else { style.display.is_in_line() } {
             run.push((place, move style))
             continue
         }
@@ -194,6 +195,21 @@ priv fn close_run(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, t
             if style.position == .Absolute { add(t, images, faces, at, place, move style, mut b) }
         }
         return
+    }
+    // Of the absolute boxes between a block and the line after it, only the last one belongs to that line, also with
+    // white space between them that collapses. In an inline element with blocks in it, all do: `testdata/places.txt`.
+    if !has_items(b.boxes[at].content) && !b.boxes[at].holds_blocks && b.boxes[at].children.any({ c => b.boxes[c].style.position != .Absolute }) {
+        let last: Option<u64> = .None
+        for i in 0..taken.len() {
+            if taken[i].1.position == .Absolute {
+                if last is .Some(before) { add(t, images, faces, at, taken[before].0, taken[before].1.clone(), mut b) }
+                last = .Some(i)
+            } else {
+                let n = t.node(taken[i].0)
+                if n.kind != .Text || !is_blank(n.text) || b.boxes[at].style.text.spaces != .Collapse { break }
+            }
+        }
+        if last is .Some(from) { inline = inline[from..].to_vec() }
     }
     let style = Style { text: b.boxes[at].style.text.clone(), display: .Block }
     let isolated = has_items(b.boxes[at].content)
