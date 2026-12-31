@@ -309,7 +309,7 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 - **Sizes are there only if the host has a layout at hand**, in `bloodVideo.sizes`. No host in this repository has one yet, and then they are BV3006 too. With it, these work: `getBoundingClientRect()`, `offsetLeft`, `offsetTop`, `offsetWidth`, `offsetHeight`, `clientLeft`, `clientTop`, `clientWidth` and `clientHeight`. On an element of SVG only the first does.
   - The layout sees everything that React and the project have changed up to the question. An element that is not in the page gives 0, as in a browser.
   - **A size that the layout is not certain of is an error (BV3036), and never a guess.** The frame fails also if the project catches the error.
-  - Reading many sizes in a row costs one layout. Changing something before each one costs a layout every time, and more than 100 in one frame are an error. The number is our own choice.
+  - Reading many sizes in a row costs one layout. Changing something before each one costs a layout every time, and more than 100 in one frame are an error. The number is our own choice. What an observer looks at by itself does not count.
   - It is an error to ask while React changes the elements: in the clean-up function of `useLayoutEffect()`, or in a function given as `ref`, when it is called with `null`.
 - **[A listener for `resize`](#resize) is called twice for each frame**, also in those that nobody asked for and before the last timers of the frame, to find one that does something else each time. After each call, all components that read the frame or the size of the video are rendered once more. If the second picture differs, for example because the listener counts in a variable of a module, that is BV3008. Not found: a component in `memo()` that reads such a variable, but neither the frame nor the size.
 
@@ -323,7 +323,7 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | `x instanceof` such a class | `false` if we did not make `x`, otherwise BV3007. For the element of a ref, only the classes of elements are an error, such as `HTMLDivElement` |
 | `scrollX`, `scrollY`, `pageXOffset`, `pageYOffset`, and `scrollTop` and `scrollLeft` of `document.scrollingElement` | 0, because nobody scrolls the page. How far it could be scrolled depends on the layout, so `scrollHeight` is an error, and so is scrolling |
 | `AbortController`, `AbortSignal` | As in a browser, also as the option `signal` of `addEventListener()`. `AbortSignal.timeout()` and `AbortSignal.any()` are errors |
-| `ResizeObserver` | See below. Only if the host has a layout at hand, otherwise BV3036 when something is watched |
+| `ResizeObserver`, `IntersectionObserver` | See below. Only if the host has a layout at hand, otherwise BV3036 when something is watched |
 | `document.createElement()`, `createElementNS()` | An element that is not in the page, with the same parts as that of a ref. Packages look at the `style` of one while they load. Whatever would show it is an error, such as `appendChild()` |
 | `document.defaultView` | The `window` |
 | `document.body` | An object to compare with. Every use of it is BV3007 |
@@ -340,6 +340,10 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
   - While `delayRender()` holds the frame, it looks too, so its function may call `continueRender()`.
   - `contentRect`, `contentBoxSize` and `borderBoxSize` are there. These are BV3007: `devicePixelContentBoxSize`, watching the page itself, and watching an element inside of an `<svg>`.
   - Each frame in which something is watched costs a layout, also if nobody asked for it.
+- **An `IntersectionObserver` looks once in each frame too**, when the sizes are at rest. The same limits hold: an element that comes into view and leaves again between two frames of the video is not told, and more than 10 rounds of calls in one frame are BV3013.
+  - The page is as large as the composition, and only the page can be the `root`. Another one is BV3007, and so are `scrollMargin` and `trackVisibility`. `threshold` and `rootMargin` work. As in Chrome, and other than in the specification, `isIntersecting` is `false` if less of the element is in view than the smallest threshold.
+  - Several observers are told in the order in which they were made, as in the specification. In Chrome the order changes from run to run.
+  - **What the elements around it cut off is not in view.** The host has to say which part is left, in `bloodVideo.visiblePart`. No host in this repository does that yet. If it cannot say it for an element, that is BV3036.
 - The names were recorded in Chrome for Testing 161.0.8219.4 on Linux arm64, and are in `src/window-names.ts`. `test/fixtures/window/` has the recording and what we expected before it.
 - **`DOMContentLoaded`, `load` and `pageshow` come once**, before the first component, for listeners from the top of a module: `DOMContentLoaded` on `window` and `document`, the others on `window`.
 - `globalThis === window` is `false` here, and an element with an id is no variable of the page. In a browser both differ.

@@ -3,7 +3,7 @@
 // https://drafts.csswg.org/resize-observer/. What Chrome says is in test/fixtures/observers/.
 import { elementOf } from "./element.ts";
 import { refuse } from "./problem.ts";
-import { lastLayout, Rect, type Size, sizeOf } from "./sizes.ts";
+import { FixedRect, lastLayout, type Size, sizeOf } from "./sizes.ts";
 import type { HostElement } from "./tree.ts";
 
 type BoxName = "content-box" | "border-box";
@@ -38,17 +38,10 @@ let orderOf: (observer: ResizeObserver) => number;
 let gather: (observer: ResizeObserver, deeperThan: number) => number | null;
 let tell: (observer: ResizeObserver) => boolean;
 
-/** A DOMRectReadOnly: without the setters. https://drafts.fxtf.org/geometry/#domrectreadonly */
-class FixedRect extends Rect {
-  override get x() { return super.x; }
-  override get y() { return super.y; }
-  override get width() { return super.width; }
-  override get height() { return super.height; }
-}
 /** As in a browser, its parts cannot be written. */
 class Entry {
   readonly #target: object;
-  readonly #rect: Rect;
+  readonly #rect: FixedRect;
   readonly #boxes: Record<BoxName, readonly object[]>;
   constructor({ target }: Observation, size: Size) {
     this.#target = target;
@@ -85,7 +78,7 @@ export class ResizeObserver {
       for (const observation of observer.#observations) {
         const depth = depthOf(observation.node);
         if (depth <= deeperThan) continue;
-        const size = sizeOf(observation.node, NAME);
+        const size = sizeOf(observation.node, NAME, false);
         const [width, height] = boxOf(size, observation.box);
         if (observation.last === null || width !== observation.last[0] || height !== observation.last[1]) found.push({ observation, depth, size });
       }
@@ -100,7 +93,7 @@ export class ResizeObserver {
       // An earlier call may have changed the page. A browser sees that here only if the project has asked for a size since then.
       const isOld = lastLayout() !== telling!.layout;
       const entries = active.map(({ observation: one, size: before }) => {
-        const size = isOld ? sizeOf(one.node, NAME) : before;
+        const size = isOld ? sizeOf(one.node, NAME, false) : before;
         one.last = boxOf(size, one.box);
         return new Entry(one, size);
       });
