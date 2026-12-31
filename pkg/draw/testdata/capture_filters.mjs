@@ -1,0 +1,115 @@
+// Records how Chromium draws elements with the colour functions of the CSS property `filter`.
+//
+//   OUT=folder node pkg/draw/testdata/capture_filters.mjs
+//
+// Run it from the repository root after `npm --prefix tools/reference ci`. It writes filters.png with one case in each cell
+// of 56 by 44 px, and filters.tsv with a name and what is drawn. Below everything lies noise-even.png at 4, 4, so that each
+// pixel has another colour. The parts of a drawing are written as in capture_layers.mjs, with one more:
+//
+//   filter saturate 0.6 brightness 1.1    end
+//
+// `node capture_filters.mjs SEED` records 400 random cases in place of the list. With CONTROL=1 each
+// function is `brightness 1`, which changes nothing: what differs then does not come from the filter. The stored files are from Linux x86-64.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+
+const require = createRequire(resolve("tools/reference/package.json"));
+const { chromium } = require("playwright");
+const { PNG } = require("pngjs");
+const FLAGS = ["--font-render-hinting=none", "--force-device-scale-factor=1", "--force-color-profile=srgb", "--disable-lcd-text"];
+const FOLDER = "pkg/draw/testdata";
+const OUT = process.env.OUT ?? FOLDER;
+const [WIDE, HIGH, COLUMNS] = [56, 44, 10];
+
+const VALUES = ["brightness 0", "brightness 0.8", "brightness 1", "brightness 1.08", "brightness 2.5", "grayscale 0", "grayscale 0.4", "grayscale 1", "saturate 0", "saturate 0.6", "saturate 2",
+  "saturate 0.6 brightness 1.1", "brightness 1.1 saturate 0.6", "saturate 3 grayscale 1", "brightness 3 brightness 0.3"];
+const A = "fill 6 6 20 30 200,40,90,0.7 0";
+const B = "fill 30 6 20 30 30,220,120,1 0";
+const OVER = "fill 14 10 26 20 250,240,60,0.45 0";
+const NOISE = "image 8 8 37 24 alpha";
+const EVEN = "image 4 4 48 36 even";
+const TURNED = "0.96 0.28 -0.28 0.96 6 -2";
+const some = ["saturate 0.6 brightness 1.1", "grayscale 1"];
+const both = (name, make) => some.map((f) => [`${name}, ${f}`, make(`filter ${f}`)]);
+
+const list = () => [
+  ...VALUES.flatMap((f) => [[`opaque image, ${f}`, `filter ${f};${EVEN};end`], [`image, ${f}`, `filter ${f};${NOISE};end`], [`two fills, ${f}`, `filter ${f};${A};${OVER};end`]]),
+  // One thing in the group.
+  ...Object.entries({ "fill": A, "opaque fill": B, "round fill": "fill 6 6 40 30 200,40,90,0.7 9", "ring": "ring 6 6 40 30 200,40,90,0.7 9 5", "run": "run 6 6 40 30 255,128,0,0.3 0,128,255,0.9", "opaque run": "run 6 6 40 30 255,128,0,1 0,128,255,1",
+    "large image": "image 6 6 44 32 alpha", "small image": "image 8 8 30 20 alpha", "large opaque image": "image -4 -3 64 48 even", "stretched image": "image 5 5 42 31 even",
+    "text": "text 6 28 20 200,40,90,1 Hago", "translucent text": "text 6 28 20 200,40,90,0.6 Hago", "text on a box": `${B};text 6 28 20 200,40,90,1 Hago`, "nothing": "clip 4 4 9 9 0;end" }).flatMap(([name, d]) => both(name, (f) => `${f};${d};end`)),
+  // An opacity, another filter, a clip or a transform around it or in it.
+  ...Object.entries({
+    "opacity around, image": (f) => `group 0.6;${f};${NOISE};end;end`, "opacity around, two": (f) => `group 0.6;${f};${A};${OVER};end;end`, "opacity inside": (f) => `${f};group 0.6;${A};${OVER};end;end`,
+    "opacity inside, image": (f) => `${f};group 0.6;${NOISE};end;end`, "opacity around, two filters": (f) => `group 0.6;${f};${A};end;${f};${OVER};end;end`,
+    "filter in a filter": (f) => `${f};${A};filter brightness 0.5;${OVER};end;end`, "one filter in a filter": (f) => `${f};filter brightness 0.5;${NOISE};end;end`,
+    "clip around": (f) => `clip 10 9 30 22 0;${f};${A};${OVER};end;end`, "clip inside": (f) => `${f};clip 10 9 30 22 0;${A};${OVER};end;end`,
+    "round clip around": (f) => `clip 10 9 30 24 9;${f};${NOISE};${OVER};end;end`, "round clip inside": (f) => `${f};clip 10 9 30 24 9;${NOISE};${OVER};end;end`, "round clip around, one": (f) => `clip 10 9 30 24 9;${f};${NOISE};end;end`,
+    "turned around, image": (f) => `move ${TURNED};${f};${NOISE};end;end`, "turned inside, image": (f) => `${f};move ${TURNED};${NOISE};end;end`, "turned around, two": (f) => `move ${TURNED};${f};${A};${OVER};end;end`,
+    "scaled around, image": (f) => `move 1.3 0 0 1.3 -4 -3;${f};${NOISE};end;end`, "scaled around, two": (f) => `move 1.3 0 0 1.3 -4 -3;${f};${A};${OVER};end;end`, "scaled around, text": (f) => `move 1.3 0 0 1.3 -4 -3;${f};text 6 28 20 200,40,90,1 Hago;end;end`, "stretched around, two": (f) => `move 0.7 0 0 1.2 3 -3;${f};${A};${OVER};end;end`,
+    "moved around, image": (f) => `move 1 0 0 1 0.3 0.4;${f};${NOISE};end;end`, "moved around, two": (f) => `move 1 0 0 1 0.3 0.4;${f};${A};${OVER};end;end`, "moved around, opaque image": (f) => `move 1 0 0 1 0.5 0;${f};${EVEN};end;end`, "moved around, text": (f) => `move 1 0 0 1 0.3 0.4;${f};text 6 28 20 200,40,90,1 Hago;end;end`,
+  }).flatMap(([name, make]) => both(name, make)),
+];
+
+// Random drawings, to check a rule that is finished.
+const random = (seed) => {
+  let s = seed >>> 0;
+  const below = (n) => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return Math.floor((s / 4294967296) * n); };
+  const pick = (a) => a[below(a.length)];
+  const color = () => `${below(256)},${below(256)},${below(256)},${pick([1, 1, 0.75, 0.4, 0.1])}`;
+  const value = () => { const kind = pick(["brightness", "grayscale", "saturate"]); return `${kind} ${(below(101) / (kind === "grayscale" ? 100 : 40)).toFixed(3).replace(/\.?0+$/, "")}`; };
+  const thing = () => { const [x, y, w, h] = [below(30), below(24), 6 + below(30), 6 + below(24)]; return pick([`fill ${x} ${y} ${w} ${h} ${color()} 0`, `run ${x} ${y} ${w} ${h} ${color()} ${color()}`, `image ${x} ${y} 37 24 alpha`, `image ${x - 9} ${y - 9} ${w + 12} ${h + 12} even`, `fill ${x} ${y} ${w} ${h} ${color()} ${below(6)}`, `text ${x} ${y + 14} 20 ${color()} Hago`]); };
+  const around = () => pick([null, null, () => `clip ${below(12)} ${below(9)} ${30 + below(20)} ${24 + below(16)} 0`, () => `group 0.${1 + below(9)}`, () => `move 1 0 0 1 ${below(12)} ${below(8)}`, () => `move 1.${below(6)} 0 0 1.${below(6)} -4 -3`]);
+  return Array.from({ length: 400 }, (_, i) => {
+    const [outer, inner] = [around(), around()], plain = process.env.CONTROL;
+    const things = Array.from({ length: 1 + below(3) }, thing);
+    const parts = [outer?.(), `filter ${Array.from({ length: 1 + below(3) }, value).map((v) => (plain ? "brightness 1" : v)).join(" ")}`, inner?.(), ...things, inner && "end", "end", outer && "end"];
+    return [`random ${seed} ${i}`, parts.filter(Boolean).join(";")];
+  });
+};
+const cases = process.argv[2] ? random(Number(process.argv[2])) : list();
+
+const data = (type, file) => `url(data:${type};base64,${readFileSync(file).toString("base64")})`;
+const picture = (name) => data("image/png", `${FOLDER}/noise-${name}.png`).slice(4, -1);
+const box = (x, y, w, h, css, inside = "") => `<div style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${css}">${inside}`;
+const html = (drawing) => drawing.split(";").map((part) => {
+  const [kind, ...v] = part.split(" ");
+  switch (kind) {
+    case "fill": return box(...v.slice(0, 4), `background:rgba(${v[4]});border-radius:${v[5]}px`, "</div>");
+    case "ring": return box(...v.slice(0, 4), `box-sizing:border-box;border:${v[6]}px solid rgba(${v[4]});border-radius:${v[5]}px`, "</div>");
+    case "run": return box(...v.slice(0, 4), `background:linear-gradient(90deg,rgba(${v[4]}),rgba(${v[5]}))`, "</div>");
+    case "image": return `<img src="${picture(v[4])}" style="left:${v[0]}px;top:${v[1]}px;width:${v[2]}px;height:${v[3]}px">`;
+    // The line is as high as Poppins needs, so that the baseline is where the file says.
+    case "text": return box(v[0], v[1] - v[2] * 1.05, 0, 0, `font:${v[2]}px/1.4 Poppins;color:rgba(${v[3]})`, `${v[4]}</div>`);
+    case "group": return box(0, 0, 0, 0, `opacity:${v[0]}`);
+    case "filter": return box(0, 0, 0, 0, `filter:${v.map((w, i) => (i % 2 ? "" : `${w}(${v[i + 1]})`)).join(" ")}`);
+    case "move": return box(0, 0, 0, 0, `transform-origin:0 0;transform:matrix(${v})`);
+    // Inside, everything still counts from the corner of the page. A clip is two boxes, so its end closes two.
+    case "clip": return box(...v.slice(0, 4), `overflow:hidden;border-radius:${v[4]}px`, box(-v[0], -v[1], 0, 0, ""));
+    default: return "</div>";
+  }
+}).join("");
+const close = (drawing) => {
+  const open = [];
+  return drawing.split(";").flatMap((part) => {
+    const kind = part.split(" ")[0];
+    if (["group", "filter", "move", "clip"].includes(kind)) open.push(kind);
+    return kind === "end" && open.pop() === "clip" ? ["end", "end"] : [part];
+  }).join(";");
+};
+
+const sheet = new PNG({ width: WIDE * COLUMNS, height: HIGH * Math.ceil(cases.length / COLUMNS) });
+const browser = await chromium.launch({ headless: true, args: FLAGS });
+for (const [i, [, drawing]] of cases.entries()) {
+  const page = await browser.newPage({ viewport: { width: WIDE, height: HIGH }, deviceScaleFactor: 1 });
+  await page.setContent(`<style>@font-face{font-family:Poppins;src:${data("font/ttf", "fixtures/fonts/poppins/Poppins-Regular.ttf")}}body{margin:0;background:#0b1f24}div,img{position:absolute;white-space:pre}</style><img src="${picture("even")}" style="left:4px;top:4px">${html(close(drawing))}`);
+  await page.evaluate(async () => { await document.fonts.load("20px Poppins"); await document.fonts.ready; await Promise.all([...document.images].map((image) => image.decode())); });
+  PNG.bitblt(PNG.sync.read(await page.screenshot()), sheet, 0, 0, WIDE, HIGH, (i % COLUMNS) * WIDE, Math.floor(i / COLUMNS) * HIGH);
+  await page.close();
+}
+await browser.close();
+mkdirSync(OUT, { recursive: true });
+const name = process.argv[2] ? `filters-${process.argv[2]}` : "filters";
+writeFileSync(`${OUT}/${name}.png`, PNG.sync.write(sheet, { colorType: 2 }));
+writeFileSync(`${OUT}/${name}.tsv`, cases.map((c) => `${c.join("\t")}\n`).join(""));

@@ -62,6 +62,17 @@ pub struct Glyph {
     pub y: f32
 }
 
+/// One function of the CSS property `filter`. The formulas are those of https://www.w3.org/TR/filter-effects-1/#ShorthandEquivalents.
+@derive(Copy, Eq, Show)
+pub enum Filter {
+    /// Every colour times `amount`, which is at least 0.
+    Brightness { amount: f32 },
+    /// From 0 for no change to 1 for grey.
+    Grayscale { amount: f32 },
+    /// From 0 for grey over 1 for no change to more. At least 0.
+    Saturate { amount: f32 },
+}
+
 /// Drawn in order, later over earlier. Pushes and pops form one stack and must nest.
 @derive(Eq, Show)
 pub enum Command {
@@ -102,6 +113,10 @@ pub enum Command {
     /// Fills `to` with copies of the whole image. `tile` is the place and size of one of them.
     TileImage { image: u32, tile: Rect, to: Rect, repeat_x: bool, repeat_y: bool },
     DrawGlyphs { font: u32, size: f32, color: Color, glyphs: Vec<Glyph> },
+    /// Draws the contents to a clear surface, changes its colours with one function after the other, and
+    /// composites it once. There is at least one function.
+    PushFilter { functions: Vec<Filter> },
+    PopFilter,
 }
 
 /// Deepest nesting of pushes.
@@ -183,7 +198,7 @@ pub fn DisplayList.decode(bytes: [u8]) -> DisplayList fails { Error } {
 }
 
 @derive(Copy, Eq)
-priv enum Scope { Transform, Clip, Layer }
+priv enum Scope { Transform, Clip, Layer, Filter }
 
 /// Rules that both directions check, so nothing can be written that cannot be read.
 priv struct Rules { open: Vec<Scope>, used: u64 }
@@ -206,6 +221,12 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
         .PopTransform => s.pop(.Transform, at)?,
         .PopClip => s.pop(.Clip, at)?,
         .PopLayer => s.pop(.Layer, at)?,
+        .PushFilter { functions } => {
+            if functions.is_empty() { fail invalid(at, "a filter has no function") }
+            for f in functions { check_filter(f, at)? }
+            s.push(.Filter, at)?
+        },
+        .PopFilter => s.pop(.Filter, at)?,
         .FillRect { rect, color } => {
             if !rect_is_valid(rect) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             check_color(color, at)?
@@ -500,6 +521,14 @@ priv fn check_color(c: Color, at: u64) -> () fails { Error } {
     if !(within && c.a <= 1.0) { fail invalid(at, "colour is not premultiplied, or is outside 0 to 1") }
 }
 
+priv fn check_filter(f: Filter, at: u64) -> () fails { Error } {
+    let valid = match f {
+        .Brightness { amount } | .Saturate { amount } => amount >= 0.0,
+        .Grayscale { amount } => amount >= 0.0 && amount <= 1.0,
+    }
+    if !valid { fail invalid(at, "the amount of a filter is out of range") }
+}
+
 priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Error } {
     match command {
         .PushTransform { matrix, pure_scale } => {
@@ -614,6 +643,32 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
                 put_f32(mut out, g.y)?
             }
         },
+        .PushFilter { functions } => {
+            out.push_u16_le(128)
+            put_count(mut out, functions.len())?
+            for f in functions { put_filter(mut out, f)? }
+        },
+        .PopFilter => out.push_u16_le(129),
+    }
+}
+
+priv fn put_filter(mut out: std.bytes.Bytes, f: Filter) -> () fails { Error } {
+    let (kind, amount) = match f {
+        .Brightness { amount } => (1u8, amount),
+        .Grayscale { amount } => (2u8, amount),
+        .Saturate { amount } => (3u8, amount),
+    }
+    out.push_byte(kind)
+    put_f32(mut out, amount)?
+}
+
+priv fn get_filter(mut r: std.bytes.Reader) -> Filter fails { Error } {
+    let at = r.pos()
+    match get_u8(mut r)? {
+        1 => Filter.Brightness { amount: get_f32(mut r)? },
+        2 => Filter.Grayscale { amount: get_f32(mut r)? },
+        3 => Filter.Saturate { amount: get_f32(mut r)? },
+        _ => fail invalid(at, "unknown filter function"),
     }
 }
 
@@ -732,6 +787,12 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
             }
             Command.DrawGlyphs { font, size, color, glyphs }
         },
+        128 => {
+            let functions: Vec<Filter> = []
+            for _ in 0..get_count(mut r, 5)? { functions.push(get_filter(mut r)?) }
+            Command.PushFilter { functions }
+        },
+        129 => Command.PopFilter,
         _ => fail invalid(at, "unknown command number"),
     }
 }

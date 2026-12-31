@@ -1,0 +1,119 @@
+opaque image, brightness 0	filter brightness 0;image 4 4 48 36 even;end
+image, brightness 0	filter brightness 0;image 8 8 37 24 alpha;end
+two fills, brightness 0	filter brightness 0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, brightness 0.8	filter brightness 0.8;image 4 4 48 36 even;end
+image, brightness 0.8	filter brightness 0.8;image 8 8 37 24 alpha;end
+two fills, brightness 0.8	filter brightness 0.8;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, brightness 1	filter brightness 1;image 4 4 48 36 even;end
+image, brightness 1	filter brightness 1;image 8 8 37 24 alpha;end
+two fills, brightness 1	filter brightness 1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, brightness 1.08	filter brightness 1.08;image 4 4 48 36 even;end
+image, brightness 1.08	filter brightness 1.08;image 8 8 37 24 alpha;end
+two fills, brightness 1.08	filter brightness 1.08;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, brightness 2.5	filter brightness 2.5;image 4 4 48 36 even;end
+image, brightness 2.5	filter brightness 2.5;image 8 8 37 24 alpha;end
+two fills, brightness 2.5	filter brightness 2.5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, grayscale 0	filter grayscale 0;image 4 4 48 36 even;end
+image, grayscale 0	filter grayscale 0;image 8 8 37 24 alpha;end
+two fills, grayscale 0	filter grayscale 0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, grayscale 0.4	filter grayscale 0.4;image 4 4 48 36 even;end
+image, grayscale 0.4	filter grayscale 0.4;image 8 8 37 24 alpha;end
+two fills, grayscale 0.4	filter grayscale 0.4;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, grayscale 1	filter grayscale 1;image 4 4 48 36 even;end
+image, grayscale 1	filter grayscale 1;image 8 8 37 24 alpha;end
+two fills, grayscale 1	filter grayscale 1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, saturate 0	filter saturate 0;image 4 4 48 36 even;end
+image, saturate 0	filter saturate 0;image 8 8 37 24 alpha;end
+two fills, saturate 0	filter saturate 0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, saturate 0.6	filter saturate 0.6;image 4 4 48 36 even;end
+image, saturate 0.6	filter saturate 0.6;image 8 8 37 24 alpha;end
+two fills, saturate 0.6	filter saturate 0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, saturate 2	filter saturate 2;image 4 4 48 36 even;end
+image, saturate 2	filter saturate 2;image 8 8 37 24 alpha;end
+two fills, saturate 2	filter saturate 2;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;image 4 4 48 36 even;end
+image, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;image 8 8 37 24 alpha;end
+two fills, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, brightness 1.1 saturate 0.6	filter brightness 1.1 saturate 0.6;image 4 4 48 36 even;end
+image, brightness 1.1 saturate 0.6	filter brightness 1.1 saturate 0.6;image 8 8 37 24 alpha;end
+two fills, brightness 1.1 saturate 0.6	filter brightness 1.1 saturate 0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, saturate 3 grayscale 1	filter saturate 3 grayscale 1;image 4 4 48 36 even;end
+image, saturate 3 grayscale 1	filter saturate 3 grayscale 1;image 8 8 37 24 alpha;end
+two fills, saturate 3 grayscale 1	filter saturate 3 grayscale 1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, brightness 3 brightness 0.3	filter brightness 3 brightness 0.3;image 4 4 48 36 even;end
+image, brightness 3 brightness 0.3	filter brightness 3 brightness 0.3;image 8 8 37 24 alpha;end
+two fills, brightness 3 brightness 0.3	filter brightness 3 brightness 0.3;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+fill, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;fill 6 6 20 30 200,40,90,0.7 0;end
+fill, grayscale 1	filter grayscale 1;fill 6 6 20 30 200,40,90,0.7 0;end
+opaque fill, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;fill 30 6 20 30 30,220,120,1 0;end
+opaque fill, grayscale 1	filter grayscale 1;fill 30 6 20 30 30,220,120,1 0;end
+round fill, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;fill 6 6 40 30 200,40,90,0.7 9;end
+round fill, grayscale 1	filter grayscale 1;fill 6 6 40 30 200,40,90,0.7 9;end
+ring, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;ring 6 6 40 30 200,40,90,0.7 9 5;end
+ring, grayscale 1	filter grayscale 1;ring 6 6 40 30 200,40,90,0.7 9 5;end
+run, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;run 6 6 40 30 255,128,0,0.3 0,128,255,0.9;end
+run, grayscale 1	filter grayscale 1;run 6 6 40 30 255,128,0,0.3 0,128,255,0.9;end
+opaque run, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;run 6 6 40 30 255,128,0,1 0,128,255,1;end
+opaque run, grayscale 1	filter grayscale 1;run 6 6 40 30 255,128,0,1 0,128,255,1;end
+large image, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;image 6 6 44 32 alpha;end
+large image, grayscale 1	filter grayscale 1;image 6 6 44 32 alpha;end
+small image, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;image 8 8 30 20 alpha;end
+small image, grayscale 1	filter grayscale 1;image 8 8 30 20 alpha;end
+large opaque image, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;image -4 -3 64 48 even;end
+large opaque image, grayscale 1	filter grayscale 1;image -4 -3 64 48 even;end
+stretched image, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;image 5 5 42 31 even;end
+stretched image, grayscale 1	filter grayscale 1;image 5 5 42 31 even;end
+text, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;text 6 28 20 200,40,90,1 Hago;end
+text, grayscale 1	filter grayscale 1;text 6 28 20 200,40,90,1 Hago;end
+translucent text, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;text 6 28 20 200,40,90,0.6 Hago;end
+translucent text, grayscale 1	filter grayscale 1;text 6 28 20 200,40,90,0.6 Hago;end
+text on a box, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;fill 30 6 20 30 30,220,120,1 0;text 6 28 20 200,40,90,1 Hago;end
+text on a box, grayscale 1	filter grayscale 1;fill 30 6 20 30 30,220,120,1 0;text 6 28 20 200,40,90,1 Hago;end
+nothing, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;clip 4 4 9 9 0;end;end
+nothing, grayscale 1	filter grayscale 1;clip 4 4 9 9 0;end;end
+opacity around, image, saturate 0.6 brightness 1.1	group 0.6;filter saturate 0.6 brightness 1.1;image 8 8 37 24 alpha;end;end
+opacity around, image, grayscale 1	group 0.6;filter grayscale 1;image 8 8 37 24 alpha;end;end
+opacity around, two, saturate 0.6 brightness 1.1	group 0.6;filter saturate 0.6 brightness 1.1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+opacity around, two, grayscale 1	group 0.6;filter grayscale 1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+opacity inside, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;group 0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+opacity inside, grayscale 1	filter grayscale 1;group 0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+opacity inside, image, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;group 0.6;image 8 8 37 24 alpha;end;end
+opacity inside, image, grayscale 1	filter grayscale 1;group 0.6;image 8 8 37 24 alpha;end;end
+opacity around, two filters, saturate 0.6 brightness 1.1	group 0.6;filter saturate 0.6 brightness 1.1;fill 6 6 20 30 200,40,90,0.7 0;end;filter saturate 0.6 brightness 1.1;fill 14 10 26 20 250,240,60,0.45 0;end;end
+opacity around, two filters, grayscale 1	group 0.6;filter grayscale 1;fill 6 6 20 30 200,40,90,0.7 0;end;filter grayscale 1;fill 14 10 26 20 250,240,60,0.45 0;end;end
+filter in a filter, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;fill 6 6 20 30 200,40,90,0.7 0;filter brightness 0.5;fill 14 10 26 20 250,240,60,0.45 0;end;end
+filter in a filter, grayscale 1	filter grayscale 1;fill 6 6 20 30 200,40,90,0.7 0;filter brightness 0.5;fill 14 10 26 20 250,240,60,0.45 0;end;end
+one filter in a filter, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;filter brightness 0.5;image 8 8 37 24 alpha;end;end
+one filter in a filter, grayscale 1	filter grayscale 1;filter brightness 0.5;image 8 8 37 24 alpha;end;end
+clip around, saturate 0.6 brightness 1.1	clip 10 9 30 22 0;filter saturate 0.6 brightness 1.1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+clip around, grayscale 1	clip 10 9 30 22 0;filter grayscale 1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+clip inside, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;clip 10 9 30 22 0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+clip inside, grayscale 1	filter grayscale 1;clip 10 9 30 22 0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+round clip around, saturate 0.6 brightness 1.1	clip 10 9 30 24 9;filter saturate 0.6 brightness 1.1;image 8 8 37 24 alpha;fill 14 10 26 20 250,240,60,0.45 0;end;end
+round clip around, grayscale 1	clip 10 9 30 24 9;filter grayscale 1;image 8 8 37 24 alpha;fill 14 10 26 20 250,240,60,0.45 0;end;end
+round clip inside, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;clip 10 9 30 24 9;image 8 8 37 24 alpha;fill 14 10 26 20 250,240,60,0.45 0;end;end
+round clip inside, grayscale 1	filter grayscale 1;clip 10 9 30 24 9;image 8 8 37 24 alpha;fill 14 10 26 20 250,240,60,0.45 0;end;end
+round clip around, one, saturate 0.6 brightness 1.1	clip 10 9 30 24 9;filter saturate 0.6 brightness 1.1;image 8 8 37 24 alpha;end;end
+round clip around, one, grayscale 1	clip 10 9 30 24 9;filter grayscale 1;image 8 8 37 24 alpha;end;end
+turned around, image, saturate 0.6 brightness 1.1	move 0.96 0.28 -0.28 0.96 6 -2;filter saturate 0.6 brightness 1.1;image 8 8 37 24 alpha;end;end
+turned around, image, grayscale 1	move 0.96 0.28 -0.28 0.96 6 -2;filter grayscale 1;image 8 8 37 24 alpha;end;end
+turned inside, image, saturate 0.6 brightness 1.1	filter saturate 0.6 brightness 1.1;move 0.96 0.28 -0.28 0.96 6 -2;image 8 8 37 24 alpha;end;end
+turned inside, image, grayscale 1	filter grayscale 1;move 0.96 0.28 -0.28 0.96 6 -2;image 8 8 37 24 alpha;end;end
+turned around, two, saturate 0.6 brightness 1.1	move 0.96 0.28 -0.28 0.96 6 -2;filter saturate 0.6 brightness 1.1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+turned around, two, grayscale 1	move 0.96 0.28 -0.28 0.96 6 -2;filter grayscale 1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+scaled around, image, saturate 0.6 brightness 1.1	move 1.3 0 0 1.3 -4 -3;filter saturate 0.6 brightness 1.1;image 8 8 37 24 alpha;end;end
+scaled around, image, grayscale 1	move 1.3 0 0 1.3 -4 -3;filter grayscale 1;image 8 8 37 24 alpha;end;end
+scaled around, two, saturate 0.6 brightness 1.1	move 1.3 0 0 1.3 -4 -3;filter saturate 0.6 brightness 1.1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+scaled around, two, grayscale 1	move 1.3 0 0 1.3 -4 -3;filter grayscale 1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+scaled around, text, saturate 0.6 brightness 1.1	move 1.3 0 0 1.3 -4 -3;filter saturate 0.6 brightness 1.1;text 6 28 20 200,40,90,1 Hago;end;end
+scaled around, text, grayscale 1	move 1.3 0 0 1.3 -4 -3;filter grayscale 1;text 6 28 20 200,40,90,1 Hago;end;end
+stretched around, two, saturate 0.6 brightness 1.1	move 0.7 0 0 1.2 3 -3;filter saturate 0.6 brightness 1.1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+stretched around, two, grayscale 1	move 0.7 0 0 1.2 3 -3;filter grayscale 1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+moved around, image, saturate 0.6 brightness 1.1	move 1 0 0 1 0.3 0.4;filter saturate 0.6 brightness 1.1;image 8 8 37 24 alpha;end;end
+moved around, image, grayscale 1	move 1 0 0 1 0.3 0.4;filter grayscale 1;image 8 8 37 24 alpha;end;end
+moved around, two, saturate 0.6 brightness 1.1	move 1 0 0 1 0.3 0.4;filter saturate 0.6 brightness 1.1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+moved around, two, grayscale 1	move 1 0 0 1 0.3 0.4;filter grayscale 1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+moved around, opaque image, saturate 0.6 brightness 1.1	move 1 0 0 1 0.5 0;filter saturate 0.6 brightness 1.1;image 4 4 48 36 even;end;end
+moved around, opaque image, grayscale 1	move 1 0 0 1 0.5 0;filter grayscale 1;image 4 4 48 36 even;end;end
+moved around, text, saturate 0.6 brightness 1.1	move 1 0 0 1 0.3 0.4;filter saturate 0.6 brightness 1.1;text 6 28 20 200,40,90,1 Hago;end;end
+moved around, text, grayscale 1	move 1 0 0 1 0.3 0.4;filter grayscale 1;text 6 28 20 200,40,90,1 Hago;end;end

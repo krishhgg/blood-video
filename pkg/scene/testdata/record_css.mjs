@@ -122,6 +122,12 @@ for (const word of special) {
   for (const value of [word, word.toUpperCase(), `${word} Foo`, `Foo ${word}`, `${word}, Arial`, `Arial, ${word}`, `Arial, ${word} Foo`, `"${word}"`, `"${word}" Foo`]) cases.set(`font-family\t${value}`, ["font-family", value]);
 }
 for (const [name, value] of [["line-height", "-1"], ["box-shadow", "0 0 -1px red"]]) cases.set(`${name}\t${value}`, [name, value]);
+// Added last, so that the random values above stay the same.
+for (let i = 0; i < 40; i++) {
+  const amounts = () => some(0, 2, () => pick([number(), number(), percent(), length()]), pick([" ", ", "]));
+  const value = some(1, 3, () => `${pick(["brightness", "grayscale", "saturate", "GrayScale"])}(${amounts()})`, pick([" ", " ", "", ", "]));
+  cases.set(`filter\t${value}`, ["filter", value]);
+}
 const source = readFileSync(new URL("../src/color.blood", import.meta.url), "utf8");
 for (const name of source.match(/NAMED: str = "(.*)"/)[1].split(" ").filter((_, i) => i % 2 === 0)) cases.set(`color\t${name}`, ["color", name]);
 // How a picture lies in its box. The values stand after all others, so that those stay as they are.

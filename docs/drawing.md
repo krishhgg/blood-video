@@ -15,7 +15,7 @@ Keep one `Drawer` for a video, so that repeated glyphs are drawn once and pictur
 
 ## What it draws
 
-Every command of the display list: solid fills, linear and radial gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images, opacity layers, filled paths, and lines along paths with or without dashes. Boxes and paths can both have gradients. These parts are refused with `Unsupported`: a StrokePath that is at most 1 px wide on the surface under a transform that stretches (see [Thin lines](#thin-lines)), paths with `smooth: false`, a radial gradient whose focus is almost on its circle (see [Gradients of paths](#gradients-of-paths)), and a gradient in Oklab with some colours outside of sRGB (see [Gradients of boxes](#gradients-of-boxes-and-in-oklab)).
+Every command of the display list: solid fills, linear and radial gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images, opacity layers, groups with the colour functions of `filter`, filled paths, and lines along paths with or without dashes. Boxes and paths can both have gradients. These parts are refused with `Unsupported`: a StrokePath that is at most 1 px wide on the surface under a transform that stretches (see [Thin lines](#thin-lines)), paths with `smooth: false`, a radial gradient whose focus is almost on its circle (see [Gradients of paths](#gradients-of-paths)), and a gradient in Oklab with some colours outside of sRGB (see [Gradients of boxes](#gradients-of-boxes-and-in-oklab)).
 
 A transform whose determinant is 0 flattens everything to a line. Nothing is drawn under it, and a clip under it hides everything. This also holds for the transforms inside it, and for transforms that flatten only together, because their numbers become too small for an `f64`. A transform that is almost flat can still colour a few pixels, because heights are rounded to 1/4 px.
 
@@ -91,6 +91,20 @@ What counts as a drawing or a group inside:
 **An element in a [pure scale](contracts/display-list.md#pure-scales)** is a group with an opacity of 1. The clips around it cover its layer, and only the clips inside of it count for what is in it. Nothing else about the rounding is different under a scale. If one drawing is alone in it, there is no layer. An image whose transforms scale it back to its own size counts as one that is only moved, if `a` and `d` are 1 as `f32`.
 
 `capture_layers.mjs` records 433 drawings over noise, most of them in groups. 376 of them have the bytes of Chromium in every pixel. 26 others have texts, round corners, turned edges or gradients, which differ a little also without a group, and the opacity makes that smaller. The last 31 have images, and differ by 1 step in up to 18 pixels, except for the places between two weights below.
+
+### Filters
+
+[The contract](contracts/display-list.md#filters) has the formulas and the rounding. A filter is always a layer, also around one drawing, and it counts in the limit for [layers](#limits). The layer holds 32 rows at a time, like any other, because each pixel depends only on itself.
+
+`capture_filters.mjs` records 119 drawings over noise on Linux x86-64: each function alone and with others, around one thing or several, and with an opacity, a clip, a transform or another filter around it or in it. 90 of them are within 2 steps of 255 in every pixel. The other 29 have a text, a round corner, a turned edge, a gradient or a stretched image. These differ a little also without a filter, and a function that makes colours stronger makes that difference larger. The largest is 19 steps, and the lowest SSIM is 0.9993.
+
+400 random drawings (`node pkg/draw/testdata/capture_filters.mjs 4714`) were recorded twice, the second time with `brightness(1)` for each function (`CONTROL=1`). That changes nothing, so what differs there does not come from the filter. The rules and the bounds were written down before the recording:
+
+- **Drawings that are within 2 steps of 255 without the filter** (250) stay within 2 steps, times the amounts above 1. 246 do. The other four are 3 steps off, where 2 were allowed, or 2.5 for one with `brightness(1.25)`. Three of them have a gradient, and one a round corner.
+- **The SSIM is at least 0.99,** or that without the filter is lower too. This holds for all 400. The lowest is 0.9986.
+- The largest difference is 64 steps with the filters, in a stretched image that they make much stronger, and 51 without, at letters.
+
+**Where these rules come from.** The formulas are those of [Filter Effects 1](https://www.w3.org/TR/filter-effects-1/#ShorthandEquivalents). Read from recordings, each against other forms: that alpha is divided out of colours that are rounded already, that each function is limited to 0 to 1 and not rounded, that a filter always makes a layer, and that this layer is blended to the nearest step and not down.
 
 ### Clips
 

@@ -1,0 +1,45 @@
+namespace bvideo.draw
+
+/// Draws every case of a file that testdata/capture_filters.mjs wrote, and compares it with its picture. Returns the
+/// name and the difference of each.
+priv fn filter_cases(folder: str, name: str, mut all: Vec<u8>) -> Vec<(str, Difference)> needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError, std.Malformed, image.Error, bvideo.picture.Error, font.Malformed, font.Unsupported, font.OutOfRange, Error } {
+    let want = image.decode(std.sys.Fs.read("${folder}/${name}.png")?, image.Caps.default())?
+    let out: Vec<(str, Difference)> = []
+    for line in std.sys.Fs.read_text("${folder}/${name}.tsv")?.lines() {
+        let field = line.split("\t")
+        let s = sheet()
+        s.list = small(56, 44, [fill(box(0.0, 0.0, 56.0, 44.0), 0x0b1f24)])
+        for (i, picture) in [(0u8, "even"), (1, "alpha")] {
+            s.list.resources.push(bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(i) })
+            s.drawer.add_picture(hash(i), noise(picture)?)
+        }
+        let open: Vec<bvideo.contract.Command> = []
+        add_part(mut s, "image 4 4 48 36 even", mut open)?
+        for part in field[1].split(";") { add_part(mut s, part, mut open)? }
+        let frame = s.drawer.draw(s.list, [])?
+        let n = out.len()
+        out.push((field[0].clone(), compare(frame.bytes, crop(want.pixels, want.w.to_u64(), [n % 10 * 56, n / 10 * 44, 56, 44]), 56, 44)))
+        all.push_bytes(frame.bytes)
+    }
+    out
+}
+
+// What differs a little from Chromium also without a filter: texts, round corners, turned edges, gradients and stretched images.
+priv const NOT_EXACT: [str; 6] = ["text", "round", "ring", "run", "turned", "stretched"]
+
+test "colour functions are within 2 steps of Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let all: Vec<u8> = []
+        let (cases, near, pixels, wrong) = (0u64, 0u64, 0u64, "")
+        for (name, d) in filter_cases("pkg/draw/testdata", "filters", mut all)? {
+            cases += 1
+            pixels += d.pixels
+            if d.largest <= 2 { near += 1 } else if !NOT_EXACT.any({ n => name.contains(n) }) || d.largest > 40 || d.ssim < 0.999 { wrong.push("$name: ${d.pixels} px, ${d.largest}, ${d.ssim}\n") }
+        }
+        assert wrong == ""
+        // Most of the pixels that differ at all do by one step. With the rounding of other groups they are 53,170.
+        assert (cases, near, pixels) == (119u64, 90u64, 41034u64)
+        // The same on all machines, with any number of threads.
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "54ca89a28ade338c3d9808907469f559f6d86a6b51e407e3d296d64e4519f40e"
+    }
+}
