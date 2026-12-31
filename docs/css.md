@@ -54,7 +54,9 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 | `box-shadow` | any number of outer shadows |
 | `opacity` | number, `%` |
 | `filter` | `none`, `blur()`, `brightness()`, `drop-shadow()`, `grayscale()`, `saturate()`, any number of them |
-| `mask`, `mask-image`, and both with `-webkit-` | `none`, or one `linear-gradient()` as for `background-image`. Not on an element with a `border-radius`: put the mask on an element of the same size around it |
+| `mask`, `mask-image`, and both with `-webkit-` | `none`, one `linear-gradient()` as for `background-image`, or two of them that cut out a [ring](#rings). One gradient not on an element with a `border-radius`: put the mask on an element of the same size around it. `mask` also takes boxes and an operator for each layer. |
+| `mask-clip`, `mask-origin`, and both with `-webkit-` | `border-box`, `padding-box`, `content-box` |
+| `mask-composite` | `add`, `exclude`, `subtract`, `intersect`. With `-webkit-` instead `source-over`, `xor`, `destination-out`. Not `source-in` and the other old words. |
 | `transform` | `none`, `translate`, `scale`, `rotate`, `skew` with their X, Y and `rotateZ` forms, `matrix` |
 | `transform-origin` | one or two values, and a third one that is 0, such as `50% 50% 0`. Another depth is reported. |
 | `object-fit` | `fill`, `contain`, `cover`, `none`, `scale-down` |
@@ -186,12 +188,24 @@ Drawn with the warning BV5013:
 |---|---|
 | A blurred shadow whose element is stretched by more than 4 to 1, with all transforms around it | In 121 shadows with stretches of 4.2 to 50 to 1, single pixels were up to 78 of 255 off, on Linux arm64. That was at 50 to 1, where the shadow ended in another place. |
 | A border with a side that a scale makes thinner than one pixel, with all transforms around it | In 100 boxes with a scale between 0.1 and 0.8, 68 had pixels more than 2 steps of 255 off, and single ones were up to 198 off. That is 40 boxes on Linux arm64 and 60 on Linux x86-64. None of them was turned as well. In the 60 boxes of `one-way-borders.html`, whose sides have one width and all stay at least one pixel wide, the difference is at most 2. The warning also covers borders whose sides have different widths: 17 boxes on the two `border-widths` pages have it although their pixels stay within the limits. A side that is less than a millionth of a pixel too thin has no warning, because that can come from rounding. |
+| The round corners of a [ring](#rings) that two masks cut out | In 32 rings that are 1 to 3 px wide, on Linux x86-64: up to 37 of 255. In 96 others on Linux arm64 it was up to 40. Straight edges were at most 3 off. |
 | A `filter` whose functions, together with the filters around the element, make a difference between two colours more than 10 times stronger. `brightness(b)` counts `b` times, and `saturate(s)` `1.856 s - 0.856` times. Small differences between our picture and that of Chromium grow as well. The 10 is our own limit. | One of 400 random drawings has an SSIM of 0.9848, below our line of 0.985. Its filters count 24 times, and it is 7 of 255 off at most. |
 | An upright clip whose edge rounding may move: `overflow: hidden`, or a background, border or image that is cut off. Each transform around it adds to what rounding can change, so it is mostly for several transforms inside each other, also if they change nothing. One possible reason is an edge half way between two quarters of a pixel. | A straight edge can be up to a quarter of a pixel elsewhere. That changes what it covers of a pixel by up to 64 of 255. Drawings over each other, or two edges in one pixel, can make the difference larger. The curve of a round corner is not looked at. With very many transforms, or with sizes that an `f32` cannot hold, we cannot tell how far. This is a bound, so many clips with the warning are right. Of 3,601 edges in made-up cases that lay exactly half way between two quarters, 265 were wrong. See [the last digit of a clip](drawing.md#known-differences). |
 | A character that is a picture in colour (from the tables `CBDT` and `CBLC` of a font), if it is turned, or if only its height is changed | In 52 rows of text on Linux x86-64 the SSIM was at least 0.987. Single pixels at the edge were up to 251 off. Of 12 rows turned by 90, 180 or 270 degrees, two missed their line: one picture has one column of pixels too many at one edge, up to 171 off. Turned and scaled at once was not recorded. |
 | `blur(0)` on an element that is turned or skewed, or in one, also by 90 degrees, if something is drawn in it. The blur changes nothing, but Chromium draws the element upright and turns the finished picture, and we draw it turned. Mirrored or turned by 180 degrees both are the same, except for a few pixels at round corners. | Two pages with a line of 60 px text on Linux x86-64: the worst block of 32 by 32 px has an SSIM of 0.958 under `rotate(-5deg)` and 0.948 under `skewX(5deg)`. On Linux arm64 single pixels were up to 45 of 255 off at the edges of boxes, 130 in an image and 146 in a text. |
 
 The tests draw every page of `fixtures/layout` and compare it with the picture of Chromium: SSIM of at least 0.985 for the page and 0.95 for each line of text, and at most 2 of 255 in flat areas.
+
+### Rings
+
+Two masks over each other can cut out a ring, as in `mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)`: only what lies between the border box and the content box is left. This is how a border with a moving gradient is often made.
+
+- **Each of the two needs one colour,** fully opaque or fully clear. `mask-composite` has to be `exclude`, `subtract` or `intersect`, or one of the old words in the table. Everything else is BV5010, for example `add` or a translucent colour.
+- **The operator works only in the box of the upper mask** (`mask-clip`). Outside of it the lower mask stays as it is. For `subtract` and `intersect` that is not how we read [CSS Masking 1](https://www.w3.org/TR/css-masking-1/#the-mask-composite), section 7.8. We recorded it for every pair of boxes, opaque and clear, with all three operators: `ring-masks.html`.
+- **No transform but whole pixels.** On an element that is turned, scaled or moved by a part of a pixel, a ring is BV5010. So it is on round corners whose sides have different widths, or a width that is not in whole pixels.
+- **Round corners** have the warning BV5013, because single pixels there differ from Chromium. The numbers are in the table under [Painting](#painting).
+- **If the two masks leave nothing,** Chromium still keeps a thin line along round corners, and along straight edges that a transform puts between two pixels. We draw nothing there and give the warning BV5013.
+- An element with nothing to paint gets no report.
 
 ## Tags
 

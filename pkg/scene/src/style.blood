@@ -164,6 +164,7 @@ pub struct Style {
     pub filters: Vec<bvideo.contract.Filter> = []
     /// The picture that an element is masked with.
     pub mask: Option<Gradient> = .None
+    pub mask_layers: MaskLayers = MaskLayers {}
     /// Empty for `none`.
     pub transform: Vec<Transform> = []
     pub origin_x: Length = HALF

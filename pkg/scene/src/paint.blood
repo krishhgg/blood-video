@@ -73,6 +73,8 @@ priv struct Painter {
     base: u64
     /// Opacities, filters and masks that are open.
     layers: u64 = 0
+    /// The masks of two layers that are open.
+    rings: Vec<OpenRing> = []
     /// For each open filter that reads pixels around its own: how many clips lie outside of it, and what `page` was. Those clips
     /// cut only the result, so something outside of them can still show.
     around: Vec<(u64, Extent)> = []
@@ -261,18 +263,7 @@ fn Painter.enter(mut p: Painter, at: u64) -> u64 {
         p.commands.push(.PushLayer { opacity: f(s.opacity) })
         p.layers += 1
     }
-    if s.mask is .Some(g) {
-        // It fills the border box. Chromium also cuts each drawing there, so an edge between two pixels counts twice.
-        let (x, y, w, h) = p.edges(at)
-        // No form that we tried is as in Chromium at round corners and also between two pixels.
-        if w > 0.0 && h > 0.0 && p.shape(at).radii != SQUARE_RADII && p.is_box_on_page(at) { p.refuse(at, "mask-image", "it is not supported together with `border-radius` on the same element", "Put the mask on an element of the same size around this one, without a `border-radius`.") }
-        p.commands.push(.PushMask)
-        if w > 0.0 && h > 0.0 { p.commands.push(gradient_command(g, square(p.shape(at)), x, y, w, h)) }
-        p.commands.push(.UseMask)
-        p.push_clip(at, "mask-image", square(p.shape(at)))
-        // With its clip.
-        p.layers += 2
-    }
+    p.open_mask(at)
     if !s.filters.is_empty() {
         p.open_filter(at, s.filters)
         p.layers += 1
@@ -329,11 +320,7 @@ fn Painter.leave(mut p: Painter, at: u64, before: u64) {
         p.strengths.truncate(p.strengths.len() - 1)
         if reach_of(s.filters) > 0.0 && (try p.around.pop()) is .Ok((_, page)) { p.page = page }
     }
-    if s.mask.is_some() {
-        p.commands.push(.PopClip)
-        p.commands.push(.PopMask)
-        p.layers -= 2
-    }
+    if s.mask.is_some() { p.close_mask(at) }
     if s.opacity < 1.0 {
         p.commands.push(.PopLayer)
         p.layers -= 1
@@ -1039,4 +1026,122 @@ fn Painter.items(p: Painter, at: u64) -> Vec<LineItem> {
     }
     out.sort_by { a, b => a.baseline.cmp(b.baseline).then(a.part.cmp(b.part)) }
     out
+}
+
+/// An open mask of two layers: where its commands start, how many clips there were, and why it cannot be drawn. `is_round` is about what
+/// they leave. `leaves_edges` says that they leave nothing but a thin line in Chromium.
+priv struct OpenRing { start: u64, clips: u64, problem: Option<(str, str)>, is_round: bool, leaves_edges: bool }
+
+/// Opens the mask of a box, and a clip at its border box. Chromium also cuts each drawing there, so an edge between two
+/// pixels counts twice.
+fn Painter.open_mask(mut p: Painter, at: u64) {
+    let s = p.boxes[at].style.clone()
+    let .Some(first) = s.mask.clone() else { return }
+    let start = p.commands.len()
+    let clips = p.cut_by.len()
+    let (x, y, w, h) = p.edges(at)
+    p.commands.push(.PushMask)
+    if s.mask_layers.second is .Some(second) {
+        let problem: Option<(str, str)> = .None
+        let is_round = p.shape(at).radii != SQUARE_RADII
+        let leaves_edges = false
+        if even_alpha(first) is .Some(above) && even_alpha(second) is .Some(below) && layer_of(s.mask_layers.operators, 0, .Add) != .Add {
+            if w > 0.0 && h > 0.0 { problem = p.draw_ring(at, left_by_masks(above, below, s.mask_layers)) }
+            // An edge that covers a part of a pixel does so in both masks, and one part less the other is not nothing: recorded for all
+            // operators. Without a lower mask there is nothing to take from.
+            leaves_edges = below && w > 0.0 && h > 0.0 && p.commands.len() == start + 1 && (is_round || p.is_between_pixels(at))
+        } else {
+            problem = .Some(("two masks are supported only if each has one colour, fully opaque or fully clear, and `mask-composite` is `exclude`, `subtract` or `intersect`", "Use one gradient, or two such masks."))
+        }
+        p.rings.push(OpenRing { start, clips, problem, is_round: is_round && p.commands.len() > start + 1, leaves_edges })
+    } else {
+        if layer_of(s.mask_layers.clips, 0, .Border) != .Border || layer_of(s.mask_layers.origins, 0, .Border) != .Border { p.refuse(at, "mask-clip", "a mask in another box than the border box is supported only with two masks", "Remove it.") }
+        // No form that we tried is as in Chromium at round corners and also between two pixels.
+        if w > 0.0 && h > 0.0 && p.shape(at).radii != SQUARE_RADII && p.is_box_on_page(at) { p.refuse(at, "mask-image", "it is not supported together with `border-radius` on the same element", "Put the mask on an element of the same size around this one, without a `border-radius`.") }
+        if w > 0.0 && h > 0.0 { p.commands.push(gradient_command(first, square(p.shape(at)), x, y, w, h)) }
+    }
+    p.commands.push(.UseMask)
+    p.push_clip(at, "mask-image", square(p.shape(at)))
+    // With its clip.
+    p.layers += 2
+}
+
+/// Draws the parts of a box that are left, which always lie side by side. Returns what cannot be drawn, and what to do.
+fn Painter.draw_ring(mut p: Painter, at: u64, left: [bool; 3]) -> Option<(str, str)> {
+    let from = if left[0] { 0u64 } else if left[1] { 1 } else if left[2] { 2 } else { return .None }
+    let end = if left[2] { 3u64 } else if left[1] { 2 } else { 1 }
+    let outer = p.mask_shape(at, from)
+    let problem: Option<(str, str)> = .None
+    if p.is_between_pixels(at) {
+        problem = .Some(("two masks are not supported on an element that is turned, scaled or moved by a part of a pixel", "Remove the transform, also from the elements around it, or move it by whole pixels."))
+    }
+    if end == 3 {
+        if outer.rect.width > 0.0 && outer.rect.height > 0.0 { p.commands.push(.FillRoundedRect { shape: outer, color: BLACK }) }
+        return problem
+    }
+    if p.placed[at].width <= 0 || p.placed[at].height <= 0 { return problem }
+    let inner = p.mask_shape(at, end)
+    // Without a border and a padding nothing is left, and an empty mask is right everywhere.
+    if inner.rect == outer.rect { return .None }
+    if outer.radii != SQUARE_RADII && !p.has_even_ring(at, from, end) {
+        return .Some(("two masks are supported on round corners only if all sides have the same width in whole pixels, and the curves fit into the box", "Give the `padding` or the `border` the same number of whole pixels on all sides, and use a radius that fits into the box."))
+    }
+    p.commands.push(.FillRing { outer, inner, color: BLACK })
+    problem
+}
+
+/// Whether a transform can put the edges of a box between two pixels.
+fn Painter.is_between_pixels(p: Painter, at: u64) -> bool {
+    let map = p.map()
+    p.sites[at].is_turned || map[4] != map[4].round() || map[5] != map[5].round()
+}
+
+/// The border box, the padding box or the content box with its round corners: CSS Backgrounds 3, section 4.2. Its edges are
+/// on whole pixels, like those of what is painted there.
+fn Painter.mask_shape(p: Painter, at: u64, part: u64) -> bvideo.contract.RoundedRect {
+    if part == 0 { return p.shape(at) }
+    if part == 1 { return p.inside(at) }
+    let (x, y, w, h) = p.content_box(at)
+    let (left, top, width, height) = p.edges(at)
+    less(p.shape(at), std.f64.max(y.to_f64() - top, 0.0), std.f64.max(left + width - (x + w).to_f64(), 0.0), std.f64.max(top + height - (y + h).to_f64(), 0.0), std.f64.max(x.to_f64() - left, 0.0))
+}
+
+/// Whether the ring from one part to another has the same width on all sides, and curves that fit into the box.
+fn Painter.has_even_ring(p: Painter, at: u64, from: u64, part: u64) -> bool {
+    let (b, i) = (p.placed[at].border, if part == 1 { Edges {} } else { p.placed[at].padding })
+    // The outer edge of a ring that begins inside of the border has corners of its own.
+    if from == 1 && [b.right, b.bottom, b.left].any({ side => side != b.top }) { return false }
+    let sides = [b.top + i.top, b.right + i.right, b.bottom + i.bottom, b.left + i.left]
+    // Recorded: with a padding of 1.5 px the corners are up to 183 of 255 off, and with 1 to 3 px up to 40.
+    if sides[0] % PX != 0 || !sides.all({ side => side == sides[0] }) { return false }
+    let width = f(sides[0].to_f64() / 64.0)
+    bvideo.contract.RoundedRect.has_ring(p.shape(at), width, width, width, width) catch { bvideo.contract.BadBorder { .. } => false }
+}
+
+fn Painter.close_mask(mut p: Painter, at: u64) {
+    p.commands.push(.PopClip)
+    p.commands.push(.PopMask)
+    p.layers -= 2
+    if p.boxes[at].style.mask_layers.second.is_none() { return }
+    let .Some(OpenRing { start, clips, problem, is_round, leaves_edges }) = p.rings.try_pop() else { return }
+    let use = start
+    while p.commands[use] != .UseMask { use += 1 }
+    if p.commands[use..].any({ c => is_drawing(c) }) {
+        if problem is .Some((why, fix)) { p.refuse(at, "mask", why, fix) } else if is_round {
+            p.found.warning("BV5013", "mask", "two masks cut a shape with round corners out of this element, so the picture may differ. Look at the corners: single pixels there can be lighter or darker", p.boxes[at].source.clone(), "Compare the corners, or use a `border` in one colour.")
+        } else if leaves_edges {
+            p.found.warning("BV5013", "mask", "two masks leave nothing of this element, but a browser keeps a thin line along its edges where they are round or between two pixels, so the picture may differ", p.boxes[at].source.clone(), "Remove the element, or give it a `padding` or a `border` that the masks leave.")
+        }
+    } else {
+        // With nothing in it, a mask changes nothing, and nobody has to know about it.
+        p.commands.truncate(start)
+        p.cut_by.truncate(clips)
+    }
+}
+
+priv fn is_drawing(c: bvideo.contract.Command) -> bool {
+    match c {
+        .PushTransform { .. } | .PopTransform | .PushClip { .. } | .PopClip | .PushLayer { .. } | .PopLayer | .PushFilter { .. } | .PopFilter | .PushMask | .UseMask | .PopMask => false,
+        _ => true,
+    }
 }

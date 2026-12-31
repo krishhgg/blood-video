@@ -1,0 +1,97 @@
+namespace bvideo.scene
+
+priv const SOLID: str = "linear-gradient(#000, #000)"
+
+test "two masks with their boxes and operators" {
+    let parts: fn(str) -> str = { css =>
+        let s = styled(css)
+        "${s.mask.is_some()} ${s.mask_layers.second.is_some()} ${s.mask_layers.clips} ${s.mask_layers.origins} ${s.mask_layers.operators}"
+    }
+    let ring = "true true [MaskBox.Content, MaskBox.Border] [MaskBox.Content, MaskBox.Border]"
+    // As the four projects write it.
+    assert parts("-webkit-mask: $SOLID content-box exclude,$SOLID") == "$ring [MaskOperator.Exclude, MaskOperator.Add]"
+    assert parts("mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite: xor; mask-composite: exclude") == "$ring [MaskOperator.Exclude]"
+    assert parts("-webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite: destination-out") == "$ring [MaskOperator.Take]"
+    assert parts("mask-image: linear-gradient(transparent, transparent), $SOLID; mask-clip: padding-box, border-box; mask-composite: intersect") == "true true [MaskBox.Padding, MaskBox.Border] [] [MaskOperator.Intersect]"
+    // The first box is the origin, and the second one the clip. The short form sets everything back, and `mask-image` nothing.
+    assert parts("mask: exclude content-box $SOLID padding-box, $SOLID") == "true true [MaskBox.Padding, MaskBox.Border] [MaskBox.Content, MaskBox.Border] [MaskOperator.Exclude, MaskOperator.Add]"
+    assert parts("mask-clip: content-box; mask-composite: exclude; mask: $SOLID, $SOLID") == "true true [MaskBox.Border, MaskBox.Border] [MaskBox.Border, MaskBox.Border] [MaskOperator.Add, MaskOperator.Add]"
+    assert parts("mask-clip: content-box; mask-image: $SOLID, $SOLID; mask-image: none") == "false false [MaskBox.Content] [] []"
+    for wrong in ["mask: $SOLID, $SOLID, $SOLID", "mask: $SOLID $SOLID", "mask: content-box, $SOLID", "mask: none, $SOLID", "mask: $SOLID exclude add", "mask: $SOLID content-box content-box content-box", "mask: $SOLID no-repeat, $SOLID", "mask: $SOLID xor, $SOLID", "mask-clip: no-clip", "-webkit-mask-clip: text", "mask-clip: content-box padding-box", "mask-origin: fill-box", "mask-composite: xor", "-webkit-mask-composite: exclude", "-webkit-mask-composite: source-in"] { assert "$wrong ${std.text.join(refusals(wrong), " ")}" == "$wrong BV2002" }
+    for property in ["mask-size: 10px", "mask-repeat: no-repeat", "mask-position: 0", "mask-mode: alpha"] { assert refusals(property) == ["BV2001"] }
+}
+
+test "the operator of the upper mask works only in its own box" {
+    let left: fn(bool, bool, MaskBox, MaskBox, MaskOperator) -> str = { above, below, a, b, operator => std.text.join([if part { "x" } else { "-" } for part in left_by_masks(above, below, MaskLayers { clips: [a, b], operators: [operator, .Add] })], "") }
+    // The border, the padding and the contents of the box.
+    assert left(true, true, .Content, .Border, .Exclude) == "xx-" && left(true, true, .Content, .Border, .Subtract) == "xx-"
+    assert left(true, true, .Content, .Border, .Take) == "xx-" && left(false, true, .Padding, .Border, .Intersect) == "x--"
+    assert left(true, true, .Border, .Content, .Exclude) == "xx-" && left(true, true, .Border, .Content, .Intersect) == "--x"
+    assert left(false, true, .Border, .Border, .Intersect) == "---" && left(true, false, .Padding, .Border, .Subtract) == "-xx"
+    assert left(false, true, .Padding, .Content, .Exclude) == "--x" && left(true, true, .Padding, .Content, .Exclude) == "-x-"
+}
+
+priv const RING_BOX: str = "width: 40px; height: 30px; box-sizing: border-box; padding: 1px"
+priv const RING: str = "$RING_BOX; mask: linear-gradient(#000, #000) content-box, linear-gradient(#000, #000); mask-composite: exclude"
+
+priv fn ring_words(style: str) -> str fails { BadScene } { painted_words([], "<div style=\"$RING; $style\"></div>")? }
+
+priv fn ring_reports(style: str) -> str fails { BadScene } { std.text.join(painted_reports([], "<div style=\"$RING; background-color: #000; $style\"></div>")?, " ") }
+
+test "a ring is drawn as the mask, or reported" {
+    assert ring_words("background-color: #000")? == "mask border on [ fill ] end"
+    assert ring_words("background-color: #000; opacity: 0.5")? == "layer mask border on [ fill ] end end"
+    // Without a border and a padding nothing is left. If the padding fills the box, all of it is.
+    assert ring_words("background-color: #000; padding: 0")? == "mask on [ fill ] end"
+    assert ring_words("background-color: #000; padding: 20px")? == "mask border on [ fill ] end"
+    // With nothing in it there is no mask, and no report.
+    assert ring_words("")? == "" && ring_words("transform: scale(0.8); background-color: transparent")? == "move back"
+    for round in ["border-radius: 9px", "border-radius: 999px", "border-radius: 9px; margin: 0.4px"] { assert "$round: ${ring_reports(round)?}" == "$round: BV5013 mask" }
+    // Two masks that leave nothing still leave a line in Chromium, of up to 76 of 255, where an edge covers a part of a pixel. Recorded with
+    // Chromium 161 on Linux arm64 for these styles and masks. If the lower mask is clear, there is none.
+    let clear = "linear-gradient(transparent, transparent)"
+    for style in ["border-radius: 9px", "border-radius: 50%", "transform: scale(0.83)", "transform: rotate(5deg)", "transform: translate(0.5px, 0.5px)", "border-radius: 9px; transform: scale(0.83)"] {
+        assert "$style: ${ring_reports("padding: 0; $style")?}" == "$style: BV5013 mask"
+        for (masks, wanted) in [
+            ("$SOLID exclude, $SOLID", "BV5013 mask")
+            ("$SOLID subtract, $SOLID", "BV5013 mask")
+            ("$clear intersect, $SOLID", "BV5013 mask")
+            ("$clear subtract, $SOLID", "BV5013 mask")
+            ("$SOLID intersect, $clear", "")
+            ("$clear exclude, $clear", "")
+        ] {
+            // Not after `RING`: a name that is there keeps its place in the list, so the old `mask-composite` would win.
+            let found = std.text.join(painted_reports([], "<div style=\"$RING_BOX; background-color: #000; mask: $masks; $style\"></div>")?, " ")
+            assert "$masks; $style: $found" == "$masks; $style: $wanted"
+        }
+    }
+    for fine in ["", "padding: 0", "padding: 0; transform: translate(3px)", "padding: 1.5px", "transform: translate(3px, -2px)", "margin: 0.4px"] { assert "$fine: ${ring_reports(fine)?}" == "$fine: " }
+    for wrong in ["transform: scale(0.8)", "transform: rotate(5deg)", "transform: translate(0.5px)", "padding: 1px 2px; border-radius: 9px", "padding: 1.5px; border-radius: 9px", "mask-composite: add", "mask: $SOLID content-box exclude, linear-gradient(#000, rgba(0, 0, 0, 0.5))", "mask: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.5)) exclude, $SOLID"] { assert "$wrong: ${ring_reports(wrong)?}" == "$wrong: BV5010 mask" }
+    // Only the padding is left. The sums of border and padding are even, and the padding is not. Such a border has an error of its own.
+    let inner = "border-style: solid; border-color: #000; border-radius: 9px; mask: $SOLID content-box, $SOLID padding-box; mask-composite: exclude"
+    assert ring_reports("$inner; border-width: 1px 3px; padding: 3px 1px")? == "BV5010 border-radius BV5010 mask"
+    assert ring_reports("$inner; border-width: 2px; padding: 1px")? == "BV5013 mask"
+    assert ring_reports("mask: $SOLID content-box")? == "BV5010 mask-clip"
+    // A child, a shadow and a text count too.
+    assert painted_reports([], "<div style=\"$RING; transform: scale(0.8)\"><div style=\"height: 5px; background-color: #000\"></div></div>")? == ["BV5010 mask"]
+    assert painted_reports([], "<div style=\"$RING; transform: scale(0.8); box-shadow: 0 0 5px #000\"></div>")? == ["BV5010 mask"]
+}
+
+/// What is too far off on `ring-masks-round`. Every other box on it is a ring from two masks, and the next one the same ring as a
+/// border. Their corners have limits of their own, and everything else may differ by 3 steps.
+priv fn far_rings(page: Reference, pixels: [u8], wanted: [u8]) -> str {
+    let boxes = [e.box for e in page.elements if e.path.split(".").len() == 2]
+    let most = [0u8, 0, 0]
+    for i in 0..pixels.len() {
+        let off = std.num.max(pixels[i], wanted[i]) - std.num.min(pixels[i], wanted[i])
+        if off <= 3 { continue }
+        let (x, y) = ((i / 4 % 640).to_f64(), (i / 4 / 640).to_f64())
+        let kind = 0u64
+        for k in 0..boxes.len() {
+            let (left, top, right, bottom) = (boxes[k].x - 4.0, boxes[k].y - 4.0, boxes[k].x + boxes[k].width + 4.0, boxes[k].y + boxes[k].height + 4.0)
+            if (x >= left && x < left + 24.0 || x >= right - 24.0 && x < right) && (y >= top && y < top + 24.0 || y >= bottom - 24.0 && y < bottom) { kind = 1 + k % 2 }
+        }
+        most[kind] = std.num.max(most[kind], off)
+    }
+    if most[0] > 3 || most[1] > 48 || most[2] > 100 { "ring-masks-round: ${most[1]} steps off at the corners of rings, ${most[2]} at those of borders, and ${most[0]} in other places\n" } else { "" }
+}

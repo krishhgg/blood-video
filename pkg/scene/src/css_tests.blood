@@ -190,7 +190,7 @@ test "a mask is one gradient" {
     assert fade.is_some()
     for name in ["mask", "mask-image", "-webkit-mask", "-webkit-mask-image"] { assert styled("$name: linear-gradient(90deg, #000, transparent)").mask == fade }
     assert styled("mask-image: linear-gradient(#000, transparent); mask: none").mask.is_none()
-    for value in ["url(#a)", "linear-gradient(#000, transparent), linear-gradient(#000, #000)", "linear-gradient(#000, transparent) no-repeat", "conic-gradient(#000, transparent)"] { assert refusals("mask: $value") == ["BV2002"] }
+    for value in ["url(#a)", "linear-gradient(#000, transparent) no-repeat", "conic-gradient(#000, transparent)"] { assert refusals("mask: $value") == ["BV2002"] }
     // Whoever adds words like `inherit` has to add them for each of these names. Until then none is ignored.
     for name in ["mask", "mask-image", "-webkit-mask", "-webkit-mask-image", "filter"] {
         for word in ["inherit", "initial", "unset", "revert"] {
@@ -198,7 +198,6 @@ test "a mask is one gradient" {
             assert "$name: $word ${codes.len()} ${codes[0]}" == "$name: $word 1 BV2002"
         }
     }
-    for property in ["mask-size: 10px", "mask-composite: intersect", "mask-clip: padding-box"] { assert refusals(property) == ["BV2001"] }
 }
 
 test "filters are read in their order" {
