@@ -31,22 +31,28 @@ const isArc = (curve: Curve): curve is Arc => "center" in curve;
 export const startOf = (curve: Curve): Point => curve.points[0]!;
 export const endOf = (curve: Curve): Point => curve.points[curve.points.length - 1]!;
 
+const notFinite = (type: string, index: number): Error => new Error(`This path has numbers that are too large or too small to calculate with: its command ${index + 1}, ${type}, has no finite length or place`);
+
 /** SVG, implementation notes, B.2.4 and B.2.5: https://www.w3.org/TR/SVG2/implnote.html#ArcImplementationNotes. */
-function arc(from: Point, to: Point, rx: number, ry: number, degrees: number, isLarge: boolean, isSweep: boolean): Curve {
+function arc(from: Point, to: Point, rx: number, ry: number, degrees: number, isLarge: boolean, isSweep: boolean, index: number): Curve {
   if (rx === 0 || ry === 0 || (from[0] === to[0] && from[1] === to[1])) return { points: [from, to] };
   let [a, b] = [Math.abs(rx), Math.abs(ry)];
   const [cos, sin] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
   const [halfX, halfY] = [(from[0] - to[0]) / 2, (from[1] - to[1]) / 2];
   const [x, y] = [cos * halfX + sin * halfY, cos * halfY - sin * halfX];
-  const reach = (x / a) * (x / a) + (y / b) * (y / b);
-  if (reach > 1) [a, b] = [a * Math.sqrt(reach), b * Math.sqrt(reach)];
-  const size = (isLarge === isSweep ? -1 : 1) * (reach < 1 ? Math.sqrt(1 / reach - 1) : 0);
+  // How often the radii fit into the way between the ends. They are divided by the larger one first, so that tiny ones do not give infinity.
+  const larger = Math.max(a, b);
+  const way = Math.hypot(x / (a / larger), y / (b / larger));
+  const reach = way / larger;
+  if (reach > 1) [a, b] = [(a / larger) * way, (b / larger) * way];
+  const size = (isLarge === isSweep ? -1 : 1) * (reach < 1 ? Math.sqrt((1 - reach) * (1 + reach)) / reach : 0);
   const [centerX, centerY] = [(size * a * y) / b, (-size * b * x) / a];
   const start = Math.atan2((y - centerY) / b, (x - centerX) / a);
   let sweep = Math.atan2((-y - centerY) / b, (-x - centerX) / a) - start;
   if (isSweep && sweep < 0) sweep += 2 * Math.PI;
   if (!isSweep && sweep > 0) sweep -= 2 * Math.PI;
   const center: Point = [cos * centerX - sin * centerY + (from[0] + to[0]) / 2, sin * centerX + cos * centerY + (from[1] + to[1]) / 2];
+  if (![...center, a, b, start, sweep].every(Number.isFinite)) throw notFinite("A", index);
   return { center, radii: [a, b], cos, sin, from: start, sweep, points: [from, to] };
 }
 
@@ -98,7 +104,7 @@ export function piecesOf(instructions: readonly Instruction[]): Piece[] {
         curve = { points: [at, next.point, [one.x, one.y]] };
         break;
       case "A":
-        curve = arc(at, [one.x, one.y], one.rx, one.ry, one.xAxisRotation, one.largeArcFlag, one.sweepFlag);
+        curve = arc(at, [one.x, one.y], one.rx, one.ry, one.xAxisRotation, one.largeArcFlag, one.sweepFlag, index);
         break;
     }
     handle = next;
@@ -153,18 +159,38 @@ const RULE = ((count: number): [number, number][] =>
     }
   }))(12);
 
+/** The quadrature of the size of speedOn(). It is written out in plain numbers, because long paths need it hundreds of thousands of times. */
 function lengthBetween(curve: Curve, from: number, to: number): number {
   const half = (to - from) / 2;
   let sum = 0;
-  for (const [x, weight] of RULE) sum += weight * Math.hypot(...speedOn(curve, from + half * (1 + x)));
-  return sum * half;
+  if (isArc(curve)) {
+    // The turn of the ellipse does not change the size.
+    const [a, b] = curve.radii;
+    for (const [x, weight] of RULE) {
+      const angle = curve.from + curve.sweep * (from + half * (1 + x));
+      sum += weight * Math.hypot(a * Math.sin(angle), b * Math.cos(angle));
+    }
+    return sum * half * Math.abs(curve.sweep);
+  }
+  // The derivative of a cubic curve is 3 (c + b t + a t²), and of a quadratic one 2 (c + b t).
+  const [p, q, s, end] = curve.points as [Point, Point, Point, Point?];
+  const [cx, cy, bend] = [q[0] - p[0], q[1] - p[1], end === undefined ? 1 : 2];
+  const [bx, by] = [bend * (s[0] - q[0] - cx), bend * (s[1] - q[1] - cy)];
+  const [ax, ay] = end === undefined ? [0, 0] : [end[0] - p[0] - 3 * (s[0] - q[0]), end[1] - p[1] - 3 * (s[1] - q[1])];
+  for (const [x, weight] of RULE) {
+    const t = from + half * (1 + x);
+    sum += weight * Math.hypot(cx + (bx + ax * t) * t, cy + (by + ay * t) * t);
+  }
+  return sum * half * (end === undefined ? 2 : 3);
 }
 
 /** Halves the curve until both halves together say the same as the whole. A sharp turn needs the most steps, and they end after 40. */
 function addLengths(curve: Curve, from: number, to: number, whole: number, tolerance: number, depth: number, out: { t: number; length: number }[]): void {
   const middle = (from + to) / 2;
   const [left, right] = [lengthBetween(curve, from, middle), lengthBetween(curve, middle, to)];
-  if (depth === 0 || Math.abs(left + right - whole) <= tolerance) {
+  const off = Math.abs(left + right - whole);
+  // measure() refuses what is not finite.
+  if (depth === 0 || off <= tolerance || !Number.isFinite(off)) {
     const before = out[out.length - 1]!.length;
     out.push({ t: middle, length: before + left }, { t: to, length: before + left + right });
     return;
@@ -199,6 +225,7 @@ export function measure(instructions: readonly Instruction[]): Measured {
   const pieces = piecesOf(instructions).map((piece): MeasuredPiece => {
     const lengths = lengthsOf(piece.curve);
     const own = lengths[lengths.length - 1]!.length;
+    if (!Number.isFinite(own)) throw notFinite(piece.type, piece.index);
     const before = length;
     length += own;
     return { ...piece, before, length: own, lengths };

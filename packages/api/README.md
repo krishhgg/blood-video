@@ -50,7 +50,9 @@ A `<TransitionSeries.Transition>` without a `presentation` is a `slide()` too.
 
 These are errors here, and Remotion takes them: an unknown letter, and a path that does not start with `M` or `m`.
 
-The rules came from 282 paths and 84 pairs, made by hand and at random. We wrote down how far off a result may be, and then recorded 300 new random paths and 100 pairs once. Only the 3 calls of `cutPath()` above missed. 56 of 600 calls of `interpolatePath()` were not compared: half an ellipse, or a part that is closed in only one path. The tests hold 84 of all these paths and 29 pairs.
+The rules came from 282 paths and 84 pairs, made by hand and at random. We wrote down how far off a result may be, and then recorded 300 new random paths and 100 pairs once. Only the 3 calls of `cutPath()` above missed. 56 of 600 calls of `interpolatePath()` were not compared: half an ellipse, or a part that is closed in only one path. The tests hold 84 of all these paths and 29 pairs. They compare `cutPath()` for lines and curves, but not for arcs.
+
+**Long paths take time.** In QuickJS on Linux arm64, one call of `evolvePath()` took about 0.03 s for 100 curves, 0.24 s for 1,000 and 2.3 s for 10,000. For 10,000 curves, `reversePath()` took 0.4 s and `interpolatePath()` 0.7 s. The lengths of a path are kept, so only a path that changes costs this in every frame.
 
 ### Limits
 

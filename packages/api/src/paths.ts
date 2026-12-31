@@ -162,10 +162,12 @@ function partsOf(instructions: readonly Instruction[], pieces: readonly Piece[])
   const out: Part[] = [];
   let part: Part | null = null;
   let start: Place = [0, 0];
+  let next = 0;
   for (const [i, one] of absolute(instructions).entries()) {
     if (one.type === "M") [start, part] = [[one.x, one.y], null];
     if (part === null) out.push((part = { start, curves: [], isClosed: false }));
-    const piece = pieces.find(({ index }) => index === i);
+    // The pieces are in the order of their instructions, and some instructions have none.
+    const piece = pieces[next]?.index === i ? pieces[next++] : undefined;
     if (piece?.type === "Z") part.isClosed = true;
     else if (piece !== undefined) part.curves.push(...toCubics(piece.curve));
     if (one.type === "Z") part = null;

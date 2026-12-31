@@ -64,7 +64,8 @@ test("every function of @remotion/paths returns what was recorded", () => {
       // Remotion says NaN where a path has no length, which JSON writes as text.
       if (!JSON.stringify(tangent).includes("NaN")) check(() => getTangentAtLength(path, at), tangent, isCurved ? 0.05 : 1e-6, `getTangentAtLength(${name}, ${at})`);
       check(() => getInstructionIndexAtLength(path, at), index, far + 1e-6, `getInstructionIndexAtLength(${name}, ${at})`);
-      if (!isCurved) check(() => paths.cutPath(path, at), cut, 1e-6, `cutPath(${name}, ${at})`);
+      // An arc is not compared: it is cut by its angle, and Remotion makes other curves of the rest.
+      if (!/a/i.test(path)) check(() => paths.cutPath(path, at), cut, isCurved ? 3 * far : 1e-6, `cutPath(${name}, ${at})`);
     }
   }
   for (const { first, second, at } of observed.pairs) {
@@ -109,6 +110,8 @@ test("places beyond a path, broken paths and options", () => {
   assert.throws(() => getInstructionIndexAtLength(path, 105), /105 was passed .* only 100/);
   assert.throws(() => getPointAtLength(path, -1), /cannot be less than 0, but got -1/);
   assert.deepEqual(getPointAtLength(path, NaN), { x: 0, y: 0 });
+  // Recorded.
+  assert.deepEqual(evolvePath(1, path), { strokeDasharray: "100 100", strokeDashoffset: 0 });
   // The direction on an arc points backwards, as in Remotion.
   assert.ok(getTangentAtLength("M 0 0 A 50 50 0 0 1 100 0", 0)!.y > 0.999);
   for (const [broken, why] of [["L 10 10", /has to start with M or m, at place 0/], ["M 10 10 X 5 5", /"X" is no command, at place 8/], ["M 10", /M needs 2 numbers, at place 4/], ["", /the path is empty/]] as const) assert.throws(() => getLength(broken), why);
@@ -123,6 +126,23 @@ test("places beyond a path, broken paths and options", () => {
   assert.throws(() => paths.extendViewBox("0 0 -5 10", 2), /not less than 0/);
   assert.deepEqual(paths.reduceInstructions([{ type: "m", dx: 10, dy: 10 }, { type: "h", dx: 100 }]), [{ type: "M", x: 10, y: 10 }, { type: "L", x: 110, y: 10 }]);
   assert.equal(paths.centerPath("M 10 10 L 20 20"), "M -5 -5 L 5 5");
+});
+
+test("numbers that cannot be calculated with are an error that says where, and never run without end", () => {
+  for (const [path, where] of [
+    ["M 0 0 C 1e400 0 5 5 9 9", "2, C"],
+    ["M 0 0 C 1e308 0 -1e308 5 9 9", "2, C"],
+    ["M 0 0 L 5 5 Q 1e308 1e308 -1e308 5", "3, Q"],
+    ["M 0 0 A 1e400 5 0 0 1 9 9", "2, A"],
+    ["M 0 0 L 1e308 0 L -1e308 0", "3, L"],
+  ] as const) {
+    const why = new RegExp(`too large or too small to calculate with: its command ${where}, has`);
+    for (const call of [() => getLength(path), () => evolvePath(0.5, path), () => paths.cutPath(path, 5), () => getPointAtLength(path, 5)]) assert.throws(call, why, path);
+  }
+  assert.throws(() => paths.reversePath("M 0 0 A 1e400 5 0 0 1 9 9"), /its command 2, A/);
+  // SVG, implementation notes, B.2.5: radii that are too small grow until they fit, here to half a circle.
+  for (const radius of ["1e-20", "1e-160", "1e-320"]) assert.ok(Math.abs(getLength(`M 0 0 A ${radius} ${radius} 0 0 1 100 0`) - 50 * Math.PI) < 1e-9, radius);
+  assert.ok(Math.abs(getLength("M 0 0 A 10 5 0 0 1 100 0") - getLength("M 0 0 A 50 25 0 0 1 100 0")) < 1e-9, "both radii grow by the same factor");
 });
 
 test("a bundled project gets the same path in V8 and in QuickJS, and the bundler names what is missing", async (t) => {
