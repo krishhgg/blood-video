@@ -9,7 +9,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
 | `fixtures/harbour-notes/` | Wrapped text, an image, a shadow, opacity, movement and a late `Sequence`, in three sizes and rates. `Wide`, `Tall` and `Small` leave out what is listed as a [known difference](drawing.md#known-differences) of more than 2 of 255. `WideRich`, `TallRich` and `SmallRich` have round corners, a gradient, scales and turns too. 60 frames each |
-| `fixtures/layout/*.html` | 71 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/*.html` | 72 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
@@ -17,7 +17,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/motion/reference/linux-x64/` | Hashes of frames 0, 1, 30 and 59 on Linux, and the observed values |
 | `fixtures/api-values/` | A test project that calls the public functions and reports what they return |
 | `fixtures/modes/` | Small projects that show in which mode, strict or loose, a bundler runs each file. See its [README](../fixtures/modes/README.md) |
-| `fixtures/refusals/audio-and-blur/` | `Audio` and `filter: blur(4px)`, both present at frame 0 |
+| `fixtures/refusals/audio-and-blur/` | `Audio` and a blur from another file, `filter: url(blur.svg#blur)`, both present at frame 0 |
 | `fixtures/refusals/late-audio/` | `Audio` that mounts at frame 30 and not before |
 
 Each refusal project has an `expected.json` with the feature, its first frame, and the file and line that a pre-render check should report.

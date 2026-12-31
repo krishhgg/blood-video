@@ -214,7 +214,7 @@ test "the layout pages are as in Chromium" {
             }
         }
         assert refused == []
-        assert letters == 2847
+        assert letters == 2869
     }
 }
 
@@ -398,9 +398,9 @@ test "nothing is painted in the box of a missing image" {
     }
 }
 
-priv const PAGES: [str; 71] = [
+priv const PAGES: [str; 72] = [
     "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins",
-    "block-min-max", "border-widths", "border-widths-2", "box-sizing", "covered", "decorations", "filters", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
+    "block-min-max", "border-widths", "border-widths-2", "box-sizing", "covered", "decorations", "filters", "blurs", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
     "flex-column", "flex-column-full", "flex-gap", "flex-grow", "flex-justify", "flex-min-max", "flex-nested",
     "flex-reverse", "flex-row", "flex-shrink", "flex-wrap", "flex-wrap-reverse", "fractions", "gradients",
     "image-fit", "image-fixed", "image-opacity", "image-scaled", "image-translucent", "near-one-scales", "one-way-borders", "one-way-scales", "one-way-scales-2", "opacity", "order-clips", "order-flex",

@@ -144,7 +144,7 @@ test "a pixel of a gradient does not depend on where its row or band begins" {
                 let count = std.num.min(rows, top)
                 top -= count
                 let band = Vec.filled<u8>(200 * count * 4, 99)
-                draw_band(plan, drawer.album, drawer.shadows, 200, top, mut band)
+                draw_band(plan, plan.steps, drawer.album, drawer.shadows, [], 200, top, mut band)
                 assert band == whole[200 * top * 4..200 * (top + count) * 4].to_vec()
             }
         }

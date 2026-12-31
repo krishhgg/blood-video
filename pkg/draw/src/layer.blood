@@ -276,7 +276,11 @@ priv fn bounds_of_drawing(command: bvideo.contract.Command, step: Step, m: Matri
             let (x, y) = (offset.x.to_f64(), offset.y.to_f64())
             Bounds { from: Spot { x: b.from.x + x - more, y: b.from.y + y - more }, to: Spot { x: b.to.x + x + more, y: b.to.y + y + more } }
         },
-        _ => if step is .Glyphs { text } { moved(bounds_of_area(area_of_text(text)), inverse(m)) } else { return .None },
+        _ => match step {
+            .Glyphs { text } => moved(bounds_of_area(area_of_text(text)), inverse(m)),
+            .Part { area, .. } => moved(bounds_of_area(area), inverse(m)),
+            _ => return .None,
+        },
     }
     if has_area(bounds) { .Some(bounds) } else { .None }
 }

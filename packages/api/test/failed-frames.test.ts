@@ -35,7 +35,7 @@ const Film = () => {
       {frame === 10 && <Waits />}
       {/* Made, but wrong in JavaScript and in CSS. */}
       {frame === 13 && <Audio src="a.mp3" />}
-      {frame === 13 && <div style={{ ...box, filter: "blur(2px)" }} />}
+      {frame === 13 && <div style={{ ...box, filter: "invert(1)" }} />}
     </div>
   );
 };

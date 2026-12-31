@@ -39,7 +39,7 @@ pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: 
 priv fn fits_a_message(commands: Vec<bvideo.contract.Command>, resources: u64) -> bool {
     let bytes = 100 + resources * 40
     for command in commands {
-        let many = match command { .DrawGlyphs { glyphs, .. } => glyphs.len(), .FillLinearGradient { stops, .. } => stops.len(), .PushFilter { functions } => functions.len(), _ => 0 }
+        let many = match command { .DrawGlyphs { glyphs, .. } => glyphs.len(), .FillLinearGradient { stops, .. } => stops.len(), .PushFilter { functions } => functions.len() * 2, _ => 0 }
         if many > bvideo.contract.MAX_RECORDS { return false }
         // A ring takes 114, a glyph 12 and a stop 20.
         bytes += 120 + many * 20
@@ -73,6 +73,11 @@ priv struct Painter {
     base: u64
     /// Opacities and filters that are open.
     layers: u64 = 0
+    /// For each open filter that reads pixels around its own: how many clips lie outside of it, and what `page` was. Those clips
+    /// cut only the result, so something outside of them can still show.
+    around: Vec<(u64, Extent)> = []
+    /// For each open filter: how many times stronger it and those around it make a difference between two colours.
+    strengths: Vec<f64> = []
     /// How often something was painted that can be seen.
     seen: u64 = 0
 }
@@ -257,11 +262,45 @@ fn Painter.enter(mut p: Painter, at: u64) -> u64 {
         p.layers += 1
     }
     if !s.filters.is_empty() {
-        p.commands.push(.PushFilter { functions: s.filters.clone() })
+        p.open_filter(at, s.filters)
         p.layers += 1
     }
     p.check_depth(at, if !s.filters.is_empty() { "filter" } else if s.opacity < 1.0 { "opacity" } else { "transform" })
     before
+}
+
+fn Painter.open_filter(mut p: Painter, at: u64, functions: Vec<bvideo.contract.Filter>) {
+    let outside = if p.strengths.is_empty() { 1.0 } else { p.strengths[p.strengths.len() - 1] }
+    let all = outside * strength_of(functions)
+    p.strengths.push(all)
+    // Once for filters inside of each other.
+    if all > MOST_STRENGTH && outside <= MOST_STRENGTH {
+        p.found.warning("BV5013", "filter", "together with the filters around it, this one makes differences between colours more than ten times stronger, also the small ones between our picture and that of Chromium", p.boxes[at].source.clone(), "Use smaller amounts for `brightness()` and `saturate()`.")
+    }
+    let reach = reach_of(functions)
+    let m = p.map()
+    if reach == 0.0 || m[0] * m[3] == m[1] * m[2] {
+        p.commands.push(.PushFilter { functions: functions.clone() })
+    } else if m[1] != 0.0 || m[2] != 0.0 || m[0] < 0.0 || m[3] < 0.0 {
+        p.refuse(at, "filter", "`blur()` and `drop-shadow()` are not supported in an element that is turned, skewed or mirrored", "Put the turn on an element inside of the one with the filter.")
+        p.commands.push(.PushFilter { functions: [.Blur { deviation: 0.0 }] })
+    } else if bvideo.draw.moves_by_parts(functions, m[0], m[3]) {
+        p.refuse(at, "filter", "a `drop-shadow()` without a blur is not supported in an element that is scaled so that the shadow moves by a part of a pixel", "Give the shadow a blur, or a scale at which it moves by whole pixels.")
+        p.commands.push(.PushFilter { functions: [.Blur { deviation: 0.0 }] })
+    } else { p.commands.push(.PushFilter { functions: functions.clone() }) }
+    if reach == 0.0 { return }
+    p.around.push((p.open.len(), p.page))
+    let (x, y) = (reach * m[0].abs() + 1.0, reach * m[3].abs() + 1.0)
+    p.page = Extent { left: p.page.left - x, top: p.page.top - y, right: p.page.right + x, bottom: p.page.bottom + y }
+}
+
+/// `blur(0)` changes no pixel, but Chromium still draws what is in it upright and turns the finished picture. We draw it turned. Mirrored, or
+/// turned by 180 degrees, both are the same but for a few pixels at round corners. To be called when all of the element is in the list.
+fn Painter.look_at_empty_blur(mut p: Painter, at: u64) {
+    let (functions, m) = (p.boxes[at].style.filters.clone(), p.map())
+    if reach_of(functions) > 0.0 || !functions.any({ f => f is .Blur { .. } }) || m[0] * m[3] == m[1] * m[2] || m[1] == 0.0 && m[2] == 0.0 { return }
+    if p.commands[p.commands.len() - 1] is .PushFilter { .. } { return }
+    p.found.warning("BV5013", "filter", "`blur(0)` is on or in an element that is turned or skewed. A browser then turns the finished picture of this element, and we draw it turned, so the picture may differ. Look at its edges, texts and images: they can be a little softer in a browser", p.boxes[at].source.clone(), "Use `filter: none` while the blur is 0, or put the turn on an element inside of the one with the filter.")
 }
 
 fn Painter.leave(mut p: Painter, at: u64, before: u64) {
@@ -272,8 +311,11 @@ fn Painter.leave(mut p: Painter, at: u64, before: u64) {
     }
     while p.open.len() > p.base { p.close_clip() }
     if !s.filters.is_empty() {
+        p.look_at_empty_blur(at)
         p.commands.push(.PopFilter)
         p.layers -= 1
+        p.strengths.truncate(p.strengths.len() - 1)
+        if reach_of(s.filters) > 0.0 && (try p.around.pop()) is .Ok((_, page)) { p.page = page }
     }
     if s.opacity < 1.0 {
         p.commands.push(.PopLayer)
@@ -680,8 +722,8 @@ fn Painter.raw(p: Painter, at: u64, border: Edges, padding: Edges) -> Extent {
 
 fn Painter.map(p: Painter) -> [f64; 6] { p.maps[p.maps.len() - 1] }
 
-/// What the open clips leave.
-fn Painter.cut(p: Painter) -> Cut { if p.cuts.is_empty() { Cut { area: EVERYWHERE, is_thin: false } } else { p.cuts[p.cuts.len() - 1] } }
+/// What the open clips leave, without those around a filter that reads other pixels.
+fn Painter.cut(p: Painter) -> Cut { if p.cuts.len() == (if p.around.is_empty() { 0 } else { p.around[p.around.len() - 1].0 }) { Cut { area: EVERYWHERE, is_thin: false } } else { p.cuts[p.cuts.len() - 1] } }
 
 /// Whether the padding box is thinner than half a pixel.
 fn Painter.is_cut_thin(p: Painter, at: u64) -> bool {

@@ -73,7 +73,7 @@ priv fn golden_display() -> DisplayList {
                 stops: [Stop { offset: 0.0, color: Color.from_srgb8(30, 41, 59, 1.0) }, Stop { offset: 1.0, color: navy }]
             },
             .PushClip { shape: card },
-            .PushFilter { functions: [.Saturate { amount: 0.5 }, .Brightness { amount: 1.25 }, .Grayscale { amount: 0.75 }] },
+            .PushFilter { functions: [.Saturate { amount: 0.5 }, .Brightness { amount: 1.25 }, .Grayscale { amount: 0.75 }, .Blur { deviation: 2.5 }, .DropShadow { offset: Point { x: -1.5, y: 4.0 }, deviation: 3.0, color: Color.from_srgb8(0, 0, 0, 0.5) }] },
             .DrawImage { image: 0, from: Rect { x: 0.0, y: 0.0, width: 256.0, height: 256.0 }, to: Rect { x: 352.0, y: 212.0, width: 64.0, height: 64.0 } },
             .PopFilter,
             .TileImage { image: 0, tile: Rect { x: 340.0, y: 460.0, width: 24.0, height: 24.0 }, to: Rect { x: 352.0, y: 460.0, width: 576.0, height: 24.0 }, repeat_x: true, repeat_y: false },
@@ -183,7 +183,7 @@ test "DisplayList matches its golden bytes and hash both ways" {
         let want = std.sys.Fs.read("pkg/contract/golden/display.bin")?
         assert golden_display().encode()? == want
         assert DisplayList.decode(want)? == golden_display()
-        assert std.enc.hex_str(display_hash(want)) == "624d6c2d22091cad4999aa025273ba9bd6983234a15be5281de2baec469eb92b"
+        assert std.enc.hex_str(display_hash(want)) == "57430d157479763bf2716d542359c7c4f7a1f236aa9b49526a07cbf0a2cb0820"
     }
 }
 
@@ -388,7 +388,7 @@ priv fn draw_display(mut t: std.Tape) -> DisplayList {
         if scope == 1 { list.commands.push(.PushClip { shape: draw_shape(mut t) }) }
         if scope == 2 { list.commands.push(.PushLayer { opacity: draw_unit(mut t) }) }
         if scope == 3 { list.commands.push(.PushGroup) }
-        if scope == 4 { list.commands.push(.PushFilter { functions: [Filter.Brightness { amount: draw_size(mut t) }, .Grayscale { amount: draw_unit(mut t) }, .Saturate { amount: draw_size(mut t) }][t.pick(3)..].to_vec() }) }
+        if scope == 4 { list.commands.push(.PushFilter { functions: [Filter.Brightness { amount: draw_size(mut t) }, .Grayscale { amount: draw_unit(mut t) }, .Saturate { amount: draw_size(mut t) }, .Blur { deviation: draw_size(mut t) }, .DropShadow { offset: draw_point(mut t), deviation: draw_size(mut t), color: draw_color(mut t) }][t.pick(5)..].to_vec() }) }
         list.commands.push(draw_paint(mut t))
         if scope == 0 { list.commands.push(.PopTransform) }
         if scope == 1 { list.commands.push(.PopClip) }

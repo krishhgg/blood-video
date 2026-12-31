@@ -5,7 +5,7 @@ namespace bvideo.draw
 
 /// Changes the colours of a row. Red, green and blue are divided by alpha, go through all functions without being rounded, and
 /// are multiplied by alpha again.
-priv fn change_colors(mut colors: Vec<u8>, functions: Vec<bvideo.contract.Filter>, span: Span) {
+priv fn change_colors(mut colors: [u8], functions: Vec<bvideo.contract.Filter>, span: Span) {
     // Neighbours often have the same colour.
     let (before, after): ([u8; 3], [u8; 3]) = ([0; 3], [0; 3])
     let alpha = 0u8
@@ -32,6 +32,8 @@ priv fn changed(f: bvideo.contract.Filter, c: [f32; 3]) -> [f32; 3] {
     let (r, g, b) = (c[0], c[1], c[2])
     let v = match f {
         .Brightness { amount } => [r * amount, g * amount, b * amount],
+        // They read other pixels too: blur.blood. A blur of 0 changes nothing.
+        .Blur { .. } | .DropShadow { .. } => return c,
         .Grayscale { amount } => {
             let k = 1.0 - amount
             [

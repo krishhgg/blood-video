@@ -237,14 +237,14 @@ priv fn is_same_in_bands(list: bvideo.contract.DisplayList) -> bool needs { std.
     plan.pictures = [make_tile(t) for t in plan.tiles]
     make_all(mut drawer.shadows, plan.shadows)
     let whole = Vec.filled<u8>(200 * 150 * 4, 0)
-    draw_band(plan, drawer.album, drawer.shadows, 200, 0, mut whole)
+    draw_band(plan, plan.steps, drawer.album, drawer.shadows, [], 200, 0, mut whole)
     for rows in [1u64, 7, 32, 149] {
         let bytes: Vec<u8> = []
         let top = 0u64
         while top < 150 {
             let count = std.num.min(rows, 150 - top)
             let band = Vec.filled<u8>(200 * count * 4, 99)
-            draw_band(plan, drawer.album, drawer.shadows, 200, top, mut band)
+            draw_band(plan, plan.steps, drawer.album, drawer.shadows, [], 200, top, mut band)
             bytes.push_bytes(band)
             top += count
         }

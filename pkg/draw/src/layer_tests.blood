@@ -55,6 +55,11 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
             for i in 0..v.len() / 2 {
                 functions.push(match word[1 + i * 2] {
                     "brightness" => bvideo.contract.Filter.Brightness { amount: v[i * 2 + 1] },
+                    "blur" => .Blur { deviation: v[i * 2 + 1] },
+                    "drop-shadow" => {
+                        let n = numbers(word[2 + i * 2])
+                        .DropShadow { offset: bvideo.contract.Point { x: n[0].to_f32(), y: n[1].to_f32() }, deviation: n[2].to_f32(), color: bvideo.contract.Color.from_srgb8(n[3].to_u8(), n[4].to_u8(), n[5].to_u8(), n[6].to_f32()) }
+                    },
                     "grayscale" => .Grayscale { amount: v[i * 2 + 1] },
                     _ => .Saturate { amount: v[i * 2 + 1] },
                 })
