@@ -24,7 +24,7 @@ test "a background has a size, a place and repeats" {
     // What would change where they are cut or stand, and what is wrong.
     for value in [
         "background: url(a.png) linear-gradient(red, blue)", "background-image: url()  url(a.png)", "background-image: image-set(\"a.png\" 1x)"
-        "background: red fixed", "background-clip: padding-box", "background-clip: text, text", "background: red text text", "background: red border-box text", "background: red text border-box", "background: red padding-box", "background-size: -1px"
+        "background: red fixed", "background-clip: content-box", "background-clip: padding-box content-box", "background-clip: padding-box,", "background-clip: text, text", "background: red text text", "background: red border-box text", "background: red text border-box", "background: red padding-box", "background-size: -1px"
         "background: red / cover", "background: ", "background: red red", "background-position-x: top", "background-position: right 10px bottom 20px"
     ] { assert "$value ${refusals(value) == ["BV2002"]}" == "$value true" }
     for value in ["background: linear-gradient(red, blue), red", "background: url(a.png), url(b.png)", "background-image: linear-gradient(red, blue), none", "background-size: 1px, 2px", "background-position: 0 0, 1px 1px", "background-repeat: repeat, repeat"] {
@@ -32,9 +32,11 @@ test "a background has a size, a place and repeats" {
     }
     // Of these only the initial value is known.
     assert refusals("background-attachment: fixed") == ["BV2001"]
-    for value in ["background-origin: border-box", "background-origin: content-box", "background-origin: border-box, padding-box", "background-clip: padding-box, border-box, border-box", "background: linear-gradient(red, red) border-box, linear-gradient(red, blue) padding-box", "background: linear-gradient(red, red) padding-box, linear-gradient(red, blue)"] {
+    for value in ["background-origin: content-box", "background-origin: padding-box border-box", "background: linear-gradient(red, red) border-box, linear-gradient(red, blue) padding-box", "background: linear-gradient(red, red) padding-box, linear-gradient(red, blue)"] {
         assert "$value ${refusals(value)}" == "$value [BV2002]"
     }
+    // Every list of the two is read, and `Painter.ring` says which of them are drawn.
+    for value in ["background-origin: border-box", "background-origin: border-box, padding-box", "background-clip: padding-box", "background-clip: padding-box, border-box, border-box"] { assert "$value ${refusals(value)}" == "$value []" }
     assert refusals("background-attachment: scroll; background-clip: border-box; background-origin: padding-box; background: red scroll padding-box border-box") == []
 }
 
@@ -86,6 +88,8 @@ test "two backgrounds that make a border are drawn, and other boxes for backgrou
         let ring = "background: linear-gradient(#fff, #fff) padding-box, linear-gradient(45deg, red, blue) border-box"
         let white = "linear-gradient(#fff, #fff)"
         let lower = "linear-gradient(45deg, red, blue)"
+        let three = "background-image: $white, linear-gradient(#fff 50%, #fff0), $lower; background-clip: padding-box, border-box, border-box; background-origin: border-box"
+        let button = "background-image: $white, linear-gradient(#fff 50%, #fff9 80%, #fff0), linear-gradient(90deg, red, lime, blue); background-clip: padding-box, border-box, border-box; background-origin: border-box"
         for (style, wanted) in [
             // Both ways to write a gradient of one colour, and the longhands.
             ("$border; background: $white padding-box, $lower border-box", ""), ("$border; background: linear-gradient(#fff 0 0) padding-box, $lower border-box", "")
@@ -105,6 +109,18 @@ test "two backgrounds that make a border are drawn, and other boxes for backgrou
             // A size, a colour, and another number of images.
             ("$border; background: $white 0 0 / 5px 5px padding-box, $lower border-box", "BV5010 background-clip"), ("$border; background: $white padding-box, $lower border-box red", "BV5010 background-clip")
             ("$border; background: $white padding-box, $lower border-box; background-image: $white", "BV5010 background-clip")
+            // Three, as buttons with a rainbow have them, with a size, a place and one box for all as the origin.
+            ("$border; $three; background-size: 200%; background-position: 37.5%", ""), ("$border; border-radius: 6px; $button; background-size: 200%; background-position: 137.5%", ""), ("$border; border-radius: 6px; $button; background-size: 200% auto", ""), ("$border; $three", "")
+            ("border: 1px solid transparent; border-radius: 6px; $three; background-size: 200%", "BV5013 background-clip")
+            // With round corners only the form of such a button: these were compared, and others missed the limits.
+            ("$border; border-radius: 6px; $three; background-size: 200%", "BV5010 background-clip"), ("$border; border-radius: 6px; $button; background-size: 150%", "BV5010 background-clip"), ("border: 3px solid transparent; border-radius: 6px; $button; background-size: 200%", "BV5010 background-clip")
+            ("$border; border-radius: 6px; $button; background-size: 200%; background-image: $white, linear-gradient(#fff 50%, #fff0), linear-gradient(90deg, red, #00f8)", "BV5010 background-clip")
+            // Only linear ones, and two without a size.
+            ("$border; $three; background-image: $white, radial-gradient(red, #fff0), $lower", "BV5010 background-clip"), ("$border; $three; background-image: $white, repeating-linear-gradient(red, #fff0 9px), $lower", "BV5010 background-clip")
+            ("$border; $three; background-image: $white, $lower; background-size: 200%", "BV5010 background-clip")
+            ("$border; left: 0.5px; $three", "BV5010 background-clip"), ("$border; $three; background-origin: padding-box", "BV5010 background-clip"), ("$border; $three; background-clip: padding-box", "BV5010 background-clip")
+            ("$border; $three; background-clip: padding-box, border-box", "BV5010 background-clip"), ("$border; $three; background-clip: border-box, padding-box, border-box", "BV5010 background-clip"), ("$border; $three; background-repeat: no-repeat", "BV5010 background-clip")
+            ("$border; $three; background-size: 50%", "BV5010 background-clip"), ("$border; $three; background-image: $white, $lower, $lower, $lower", "BV5010 background-clip")
             // Without an image nothing depends on the boxes, and later values win.
             ("$border; background: $white padding-box, $lower border-box; background-image: none", ""), ("$border; background: $white padding-box, $lower border-box; background: red", "")
         ] {
@@ -122,11 +138,11 @@ test "the two boxes of a border made of backgrounds can be inherited or reset" {
     let ring = "background: linear-gradient(red, red) padding-box, linear-gradient(red, blue) border-box"
     let found = Findings { list: [] }
     let whole = child_of(ring, "background: inherit", mut found)
-    assert whole.back.has_ring_clips && whole.back.has_ring_origins
+    assert whole.back.clips == [.Padding, .Border] && whole.back.origins == [.Padding, .Border]
     let one = child_of(ring, "background-clip: inherit", mut found)
-    assert one.back.has_ring_clips && !one.back.has_ring_origins
+    assert one.back.clips == [.Padding, .Border] && one.back.origins.is_empty()
     let other = child_of(ring, "$ring; background-clip: initial", mut found)
-    assert !other.back.has_ring_clips && other.back.has_ring_origins
+    assert other.back.clips.is_empty() && other.back.origins == [.Padding, .Border]
     assert found.list == []
 }
 
@@ -600,6 +616,15 @@ priv fn judged_rings(path: str) -> (Vec<str>, Vec<str>) needs { std.sys.Fs, std.
         if ssim(ours, theirs, 160, (0, 0, 160, 120)) < 0.985 { missed.push("$cell ssim") }
     }
     (["${names[k]} ${refused[k]} ${off[k]} ${most[k]}" for k in 0..names.len()], missed)
+}
+
+/// The first 10 of each kind. `free` missed its limits, and is refused.
+test "a border made of three backgrounds looks as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (kinds, missed) = judged_rings("pkg/scene/testdata/button_borders")?
+        assert std.text.join(missed, ", ") == ""
+        assert std.text.join(kinds, ", ") == "button 0 172 45, square 0 0 3, free 10 0 0, thin 0 204 27"
+    }
 }
 
 test "a border made of two backgrounds looks as in Chromium" {

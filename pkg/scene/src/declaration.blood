@@ -289,9 +289,13 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         // CSS Backgrounds 4, section 2.4. The other boxes change where the picture ends.
         "background-clip" => {
             c.style.clips_to_text = v.take_word("text")
-            c.style.back.has_ring_clips = !c.style.clips_to_text && read_ring_boxes(mut v, "border-box")?
+            c.style.back.clips = if c.style.clips_to_text { [] } else { read_boxes(mut v)? }
+            c.style.back.shorten()
         },
-        "background-origin" => c.style.back.has_ring_origins = read_ring_boxes(mut v, "padding-box")?,
+        "background-origin" => {
+            c.style.back.origins = read_boxes(mut v)?
+            c.style.back.shorten()
+        },
         "background-image" => read_background_image(mut v, em, current, mut c.style.back)?,
         "background" => read_background(mut v, em, current, mut c.style)?,
         "background-size" | "background-position" | "background-position-x" | "background-position-y" | "background-repeat" => read_background_part(name, mut v, em, mut c.style.back)?,
