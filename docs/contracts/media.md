@@ -178,6 +178,12 @@ In the order in which they are shown, the packets of a track may have a gap or a
 |---|---|---|
 | H.264 | AVCDecoderConfigurationRecord | NAL units, each after its 4-byte big-endian length |
 | AAC | AudioSpecificConfig | one raw AAC frame, without an ADTS header |
+| VP9 | the "VP9 Codec Feature Metadata" of the [WebM container guidelines](https://www.webmproject.org/docs/container/): profile, level, bit depth and chroma | what libvpx gives for one shown picture. It may hold hidden pictures before that one |
+| Opus | the identification header of [RFC 7845](https://www.rfc-editor.org/rfc/rfc7845#section-5.1), section 5.1 | one Opus packet |
+
+- **VP9:** a picture is shown when it is decoded, so `dts` is the same as `pts`. The first show time does not have to be 0.
+- **Opus:** the timescale is always 48,000, whatever rate the sound had before. The decoder drops the first samples, whose number is the "pre-skip" in the header. They come before time zero, like the start-up samples of AAC.
+- A muxer refuses a track that its format cannot hold with `Unsupported`. The MP4 muxer takes H.264 and AAC. VP9 and Opus are for WebM, whose writer does not exist yet.
 
 ## Not decided
 
