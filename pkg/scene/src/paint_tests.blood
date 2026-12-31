@@ -360,6 +360,31 @@ priv fn deep(images: Vec<ImageFacts>, opens: Vec<str>, inner: str) -> Laid fails
     laid
 }
 
+/// Chromium's own rows are in `testdata/blur-clip.tsv`, with the page. The first box cuts what is in it and is blurred
+/// itself, so its blur reaches out of it. In the second one the element inside is blurred, and the box cuts that.
+test "overflow cuts a blur of what is in the box, and not that of the box itself" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let pages = 0u64
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/blur-clip.tsv")?.lines() {
+            let field = line.split("\t")
+            let html = "<div id=\"root\" style=\"position: relative; width: 80px; height: 80px; background-color: #000\">${field[0]}</div>"
+            let drawn = draw_page([], [], [], html, 80, 80, "")?
+            assert drawn is .Ok(_)
+            let .Ok(pixels) = drawn else { return }
+            for (y, row) in [(20u64, field[1].clone()), (40, field[2].clone())] {
+                let wanted = [std.num.parse_u64(value)?.to_u8() for value in row.split(" ")]
+                assert wanted.len() == 80
+                for x in 0..80u64 {
+                    let ours = pixels[(y * 80 + x) * 4]
+                    assert std.num.max(ours, wanted[x]) - std.num.min(ours, wanted[x]) <= 1
+                }
+            }
+            pages += 1
+        }
+        assert pages == 2
+    }
+}
+
 test "what is too large, too far away or too deep is reported" {
     let scales = std.text.repeat("scale(1000000) ", 7)
     for (transform, wanted) in [

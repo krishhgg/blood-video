@@ -2,6 +2,6 @@
   "composition": "AudioAndBlur",
   "unsupported": [
     { "feature": "Audio", "firstFrame": 0, "file": "src/Root.tsx", "line": 5, "text": "<Audio " },
-    { "feature": "filter: blur(4px)", "firstFrame": 0, "file": "src/Root.tsx", "line": 6, "text": "filter: \"blur(4px)\"" }
+    { "feature": "filter: url(blur.svg#blur)", "firstFrame": 0, "file": "src/Root.tsx", "line": 6, "text": "filter: \"url(blur.svg#blur)\"" }
   ]
 }
