@@ -297,12 +297,14 @@ test "an animation that was over from the start lifts its element only by its va
     let over = ["0s forwards", "0s both", "0s infinite forwards", "1s -5s forwards", "1s -1s forwards", "1s -5s 2 reverse both", "1s 0 forwards", "1s -5s forwards paused"]
     let later = ["1s -0.999s forwards", "0s forwards 0.2s", "0.001s forwards"]
     for places in ["from, to", "to", "from", "50%"] {
-        for value in ["transform: none", "translate: none", "rotate: none", "scale: none", "opacity: 1", "translate: 0px", "rotate: 0deg", "scale: 1", "transform: translateX(0)"] {
+        for value in ["transform: none", "translate: none", "rotate: none", "scale: none", "opacity: 1", "translate: 0px", "rotate: 0deg", "scale: 1", "transform: translateX(0)", "filter: none", "backdrop-filter: none", "clip-path: none"] {
             let css = "@keyframes a { $places { $value } }"
-            let is_open = places != "from, to" && !value.starts_with("transform") && value != "opacity: 1"
-            let shows = is_open || !(value.ends_with("none") || value == "opacity: 1")
+            // These hold no absolute boxes.
+            let only_lifts = value == "opacity: 1" || value.starts_with("filter") || value.starts_with("backdrop") || value.starts_with("clip")
+            let is_open = places != "from, to" && !value.starts_with("transform") && !only_lifts
+            let shows = is_open || !(value.ends_with("none") || only_lifts)
             for one in over { assert "$places $value $one ${look(css, "animation: a $one")}" == "$places $value $one ${if shows { "LH" } else { "--" }}" }
-            for one in later { assert "$places $value $one ${look(css, "animation: a $one")}" == "$places $value $one ${if value == "opacity: 1" { "L-" } else { "LH" }}" }
+            for one in later { assert "$places $value $one ${look(css, "animation: a $one")}" == "$places $value $one ${if only_lifts { "L-" } else { "LH" }}" }
             assert look(css, "animation: a 0s") == "--" && look(css, "animation: a 1s -5s") == "--"
         }
     }

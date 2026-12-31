@@ -152,8 +152,8 @@ priv fn animate(n: Node, place: u64, m: Matches, parent: Style, time: f64, mut s
 /// `was_over` says that it ended before it began, as with `0s forwards` and `1s -5s forwards`.
 priv struct Mover { base: Style, k: bvideo.css.Keyframes, fixed: Vec<str>, easing: Easing, was_over: bool }
 
-/// A keyframe as a style, and the properties that it names.
-priv struct Stop { at: f64, style: Style, names: Vec<str>, easing: Option<Easing> }
+/// A keyframe as a style, and the properties that it names. `lifts` if it has one of those that lift an element with `none` too.
+priv struct Stop { at: f64, style: Style, names: Vec<str>, easing: Option<Easing>, lifts: bool }
 
 priv fn Mover.move_to(o: Mover, now: Progress, values: Vec<Vec<Option<str>>>, m: Matches, parent: Style, source: Option<bvideo.contract.SourcePos>, mut s: Style, mut found: Findings) {
     let stops: Vec<Stop> = []
@@ -164,6 +164,7 @@ priv fn Mover.move_to(o: Mover, now: Progress, values: Vec<Vec<Option<str>>>, m:
         stops.push(move stop)
     }
     if now.is_there {
+        if !o.was_over && stops.any({ stop => stop.lifts }) { s.is_lifted = true }
         for name in names {
             // Also where the value at this moment does nothing.
             let is_single = name == "translate" || name == "rotate" || name == "scale"
@@ -234,6 +235,7 @@ priv fn Mover.stop(o: Mover, i: u64, values: Vec<Vec<Option<str>>>, m: Matches, 
     c.weight = parent.text.weight
     let names: Vec<str> = []
     let easing: Option<Easing> = .None
+    let lifts = false
     // As in `read_style`, the colour comes first.
     for first in [true, false] {
         for j in 0..frame.declarations.len() {
@@ -266,6 +268,8 @@ priv fn Mover.stop(o: Mover, i: u64, values: Vec<Vec<Option<str>>>, m: Matches, 
             if first { continue }
             for one in bvideo.css.longhands(name) {
                 let known = whole_name(physical(one))
+                // Only their `none` gets here. Recorded: of all that `WITHOUT_EFFECT` has, these three lift the element.
+                if (known == "filter" || known == "backdrop-filter" || known == "clip-path") && !o.fixed.contains(known) { lifts = true }
                 if known == "vertical-align" || known == "text-transform" {
                     found.error("BV2006", feature, "this property is not supported in a keyframe", source, "Set it outside of the keyframes.")
                 }
@@ -274,7 +278,7 @@ priv fn Mover.stop(o: Mover, i: u64, values: Vec<Vec<Option<str>>>, m: Matches, 
         }
     }
     let Cascade { style, .. } = move c
-    Stop { at: frame.at, style, names, easing }
+    Stop { at: frame.at, style, names, easing, lifts }
 }
 
 priv fn read_whole_easing(value: str) -> Easing fails { BadValue } {
