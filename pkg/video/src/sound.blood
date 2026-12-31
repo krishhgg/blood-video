@@ -1,0 +1,89 @@
+/// Where a sound is, in samples. These functions and `samples_before` are the only places where a time is rounded to a
+/// sample. The rules are in `docs/contracts/audio-timeline.md`.
+namespace bvideo
+
+/// Samples a second of the finished sound.
+pub const SAMPLE_RATE: u64 = 48000
+
+/// The sample of the film at which a sound begins that has been there for `local_frame` frames in frame `frame`.
+/// It is negative if the sound began before the film. The same for every frame of one sound. `rate` is that of a
+/// composition, so at least one frame in 1,000 seconds, and the answer always fits.
+pub fn sound_start(frame: u32, local_frame: u32, rate: timeline.Timebase) -> i64 fails { std.DivByZero, std.Overflow } {
+    if local_frame <= frame { return samples_before((frame - local_frame).to_u64(), rate, SAMPLE_RATE)?.to_i64() }
+    0 - samples_before((local_frame - frame).to_u64(), rate, SAMPLE_RATE)?.to_i64()
+}
+
+/// The sample of a file nearest to `frames`, which is at most 4,294,967,295 and need not be whole. Not rounded down: a
+/// project computes a trim, and `4.1 * 30` gives a little less than 123.
+pub fn file_sample(frames: f64, rate: timeline.Timebase, file_rate: u32) -> u64 { file_place(frames, rate, file_rate).round().to_u64() }
+
+/// The same place without rounding, for the length of a round.
+pub fn file_place(frames: f64, rate: timeline.Timebase, file_rate: u32) -> f64 { frames * (file_rate.to_u64() * rate.den()).to_f64() / rate.num().to_f64() }
+
+/// Where round `k` of a loop begins, in samples of the file since the start of the sound. `length` need not be whole.
+/// It is computed from the first round each time, so a loop never drifts.
+pub fn round_start(k: u64, length: f64) -> u64 { (k.to_f64() * length).round().to_u64() }
+
+/// The round that is heard `way` samples of the file after the start of the sound. `length` is at least 1.
+pub fn round_at(way: f64, length: f64) -> u64 {
+    // The division is off by at most one round, because it rounds in another way than `round_start`.
+    let k = (way / length).floor().to_u64()
+    if round_start(k + 1, length).to_f64() <= way { k + 1 } else if k > 0 && round_start(k, length).to_f64() > way { k - 1 } else { k }
+}
+
+test "a sound has one start, whichever of its frames is asked" {
+    for (num, den) in [(30u64, 1u64), (30000, 1001), (24, 1), (25, 2), (1000, 1)] {
+        let rate = timeline.Timebase.new(num, den)?
+        for began in 0u32..200 {
+            let start = samples_before(began.to_u64(), rate, 48000)?.to_i64()
+            for later in 0u32..5 { assert sound_start(began + later, later, rate)? == start }
+        }
+    }
+}
+
+test "at 29.97 fps a start is rounded down, and to the other side before the film" {
+    // Recorded with Remotion 4.0.550, `Audio` of `@remotion/media`: frames 1, 2, 3, 4, 6, 13, 27, 41 and 123.
+    let ntsc = timeline.Timebase.NTSC_29_97
+    for (frame, sample) in [(1u32, 1601i64), (2, 3203), (3, 4804), (4, 6406), (6, 9609), (13, 20820), (27, 43243), (41, 65665), (123, 196996)] {
+        assert sound_start(frame, 0, ntsc)? == sample
+        assert sound_start(0, frame, ntsc)? == 0 - sample
+    }
+}
+
+test "a trim is the nearest sample of the file" {
+    let film = timeline.Timebase.new(30, 1)?
+    // Recorded with Remotion 4.0.550, both components.
+    assert file_sample(10.5, film, 48000) == 16800
+    assert file_sample(0.0, film, 48000) == 0
+    // 4.1 * 30 is a little less than 123.
+    let computed: f64 = 4.1 * 30.0
+    assert computed < 123.0
+    assert file_sample(computed, film, 48000) == 196800
+    let ntsc = timeline.Timebase.NTSC_29_97
+    // Recorded with `Html5Audio`: the first sample that is heard after a trim, and the first that is not heard any more.
+    for (frames, sample) in [(1.0f64, 1602u64), (2.0, 3203), (3.0, 4805), (4.0, 6406), (7.0, 11211)] { assert file_sample(frames, ntsc, 48000) == sample }
+    assert file_sample(1.0, ntsc, 44100) == 1471
+}
+
+test "a loop whose length is no whole sample does not drift and has no gap" {
+    let ntsc = timeline.Timebase.NTSC_29_97
+    let length = file_place(3.0, ntsc, 48000) - file_place(1.0, ntsc, 48000)
+    // Recorded with `Html5Audio`, trimmed from frame 1 to 3.
+    let recorded: [u64] = [0, 3203, 6406, 9610, 12813, 16016]
+    for k in 0..recorded.len() { assert round_start(k, length) == recorded[k] }
+    // A million rounds later it is still the nearest sample to 3,203.2 for each.
+    assert round_start(1000000, length) == 3203200000
+    for odd in [length, 1.0, 1.5, 7.25, 1837.5, 50000.0] {
+        for k in 0u64..200 {
+            let (start, next) = (round_start(k, odd), round_start(k + 1, odd))
+            assert round_at(start.to_f64(), odd) == k
+            assert round_at((next - 1).to_f64(), odd) == k
+            assert round_at(next.to_f64() - 0.25, odd) == k
+        }
+    }
+}
+
+test "the largest trim fits, at the slowest rate and the highest sample rate" {
+    let slow = timeline.Timebase.new(1, 1000)?
+    assert file_sample(4294967295.0, slow, 192000) == 4294967295u64 * 192000 * 1000
+}
