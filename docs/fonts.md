@@ -126,10 +126,10 @@ Behind an emoji or a sign, U+FE0F asks for a picture in colour and U+FE0E for a 
 - **Which characters:** we recorded every code point in seven ranges (`selectors.tsv`). A selector either changes a character or does nothing, the same for both. Behind the characters that Chromium does not change, and behind digits, © and ®, a selector is an error here.
 - **Setting the text:** the selector has no width. The character with it is set like an emoji, and there is no kerning between characters with U+FE0F, with U+FE0E and without either.
 - **Line breaks** are those of the same text without the selector: 2,500 texts, no exception.
-- **The kind of glyph goes before the order of `font-family`.** The first font of the list with the right kind sets it, then a font of the computer with it, then the first font of the list that has the character at all. We recorded 3,840 cases with ❤ and 👋, on arm64.
+- **The kind of glyph goes before the order of `font-family`.** The first font of the list with the right kind sets it, then a font of the computer with it, then the first font of the list that has the character at all. We recorded 3,840 cases with ❤ and 👋, on arm64. Which font of the computer that is, and what happens if it has the other kind, is in [pkg/sysfont](../pkg/sysfont/README.md#the-rules).
 - **`font.wanted_with`** says which kind is wanted. `shape` does not choose fonts, so it sets the glyph that the font has.
 - **Reported, not drawn:**
-  - A character that no font of the project has in the wanted kind. Then a browser asks the computer, and we do not know yet which font it takes there.
+  - U+FE0E in bold or slanted text, if the first name of `font-family` is a font of the computer with pictures.
   - A font of the computer with the other kind that stands in the list before a file with the right one. In 39 of 73 cases Chromium took the first.
   - A font with pictures that has only an outline for this character.
   - A font with the other kind that lists the pair in its `cmap` of format 14. Chromium takes it before the next font of the list (`selector-fonts.tsv`).

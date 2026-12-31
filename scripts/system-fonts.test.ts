@@ -36,3 +36,9 @@ test("another choice by the browser is reported", () => {
     rmSync(folder, { recursive: true });
   }
 });
+
+test("the rules for U+FE0F and U+FE0E agree with their recording", () => {
+  const { status, stdout, stderr } = spawnSync(process.execPath, [join(testdata, "check_selectors.mjs"), join(testdata, "selectors.json")], { encoding: "utf8" });
+  assert.equal(status, 0, stdout + stderr);
+  assert.match(stdout, / \| 8496 right, 144 no claim, 0 wrong\n$/);
+});

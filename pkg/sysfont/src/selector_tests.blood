@@ -1,0 +1,71 @@
+/// U+FE0F and U+FE0E: compares the rules with what Chromium chose, `testdata/selectors.json`, see README.md.
+namespace bvideo.sysfont
+
+@derive(std.Json)
+priv struct KindFont { families: Vec<str>, name: str, file: str, index: u32, weight: f64, slant: i32, color: bool, format: str, characters: str }
+
+@derive(std.Json)
+priv struct KindRow {
+    family: str
+    weight: f64
+    style: str
+    /// "picture" for U+FE0F and "outline" for U+FE0E.
+    kind: Option<str>
+    /// For each character of `text` the number of a name.
+    chosen: Vec<u64>
+}
+
+@derive(std.Json)
+priv struct KindSet { name: str, fonts: Vec<str>, answers: Map<str, Option<str>>, sorted: Vec<str>, emoji: Vec<str>, rows: Vec<KindRow> }
+
+@derive(std.Json)
+priv struct KindRecording { text: str, names: Vec<str>, fonts: Vec<KindFont>, sets: Vec<KindSet> }
+
+test "the rules choose the fonts that Chromium chose for characters with U+FE0F and U+FE0E" {
+    provide { std.sys.Host } {
+        let rec = std.json.decode<KindRecording>(std.sys.Fs.read_text("pkg/sysfont/testdata/selectors.json")?)?
+        let (right, unsure, wrong) = (0u64, 0u64, Vec.new<str>())
+        let known = Map.new<str, u64>()
+        for i in 0..rec.fonts.len() { known.insert(rec.fonts[i].file.clone(), i) }
+        let poppins = chars_of(rec.fonts[known.get("Poppins-Regular.ttf")?].characters)
+        for set in rec.sets {
+            // Only what is installed in this set.
+            let (fonts, numbers, characters) = (Vec.new<Font>(), Map.new<str, u32>(), Vec.new<Option<Set<u32>>>())
+            for file in set.fonts {
+                let f = rec.fonts[known.get(file)?].clone()
+                numbers.insert(file.clone(), fonts.len().to_u32())
+                characters.push(.Some(chars_of(f.characters)))
+                fonts.push(Font {
+                    families: f.families.clone(), name: f.name.clone(), format: f.format.clone(), path: f.file.clone(), index: f.index,
+                    weight: f.weight, slant: f.slant, is_coloured: f.color, is_variable: false, problem: .None,
+                })
+            }
+            let answers = Map.new<str, Option<u32>>()
+            for pattern in set.answers.keys_view() {
+                answers.insert(pattern.clone(), match set.answers.get(pattern)? { .Some(file) => .Some(numbers.get(file)?), .None => .None })
+            }
+            let sorted: Vec<u32> = []
+            for file in set.sorted { sorted.push(numbers.get(file)?) }
+            let emoji: Vec<u32> = []
+            for file in set.emoji { emoji.push(numbers.get(file)?) }
+            let replay = Replay { fonts, numbers, answers, characters }
+            provide { Source.Recorded(replay) } {
+                for row in set.rows {
+                    let at = 0u64
+                    let kind: Kind = match row.kind { .None => .Any, .Some(name) => if name == "picture" { .Picture } else { .Outline } }
+                    for char in rec.text.chars() {
+                        let c: u32 = char
+                        let q = Question { families: listed(row.family, poppins, c, []), weight: row.weight, is_slanted: row.style == "italic", character: c, made_of: [], kind }
+                        let place: Option<Place> = match choose(q, replay.fonts, sorted, emoji)? { .Has { place } => .Some(place), .Box { place } => .Some(place), _ => .None }
+                        let name = match place { .None => "", .Some(.Project { .. }) => "Poppins-Regular", .Some(.Computer { font }) => replay.fonts[font.to_u64()].name.clone() }
+                        let seen = rec.names[row.chosen[at]].clone()
+                        if name == "" { unsure += 1 } else if name == seen { right += 1 } else { wrong.push("${set.name}: ${row.family} ${row.weight} ${row.style} U+${c} $kind: $name, Chromium $seen") }
+                        at += 1
+                    }
+                }
+            }
+        }
+        assert std.text.join(wrong, "\n") == ""
+        assert (right, unsure) == (8496u64, 144u64)
+    }
+}

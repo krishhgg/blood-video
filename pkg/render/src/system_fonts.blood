@@ -121,21 +121,20 @@ priv fn installed_font(nth: u64, doubt: Option<str>, font: bvideo.sysfont.Font) 
 
 /// Asks the computer for characters that no font of the list has.
 priv fn Worker.ask_beyond(w: Worker, settings: str, wish: bvideo.scene.FontWish, wanted: font.Wanted, characters: Vec<u32>) -> Vec<OtherFont> needs { bvideo.sysfont.Library, std.sys.Fs } {
-    if wanted != .Any {
-        let kind = if wanted == .Picture { "a picture in colour" } else { "an outline" }
-        return [OtherFont { character: c, wanted, font: .Err(.Unknown { why: "no font of the project has it as $kind, which the selector after it asks for. We do not know which font of the computer a browser takes then" }) } for c in characters]
-    }
-    // The layout has seen that no font of the project has the character, nor all its parts.
+    // The layout has seen that no font of the project has the character, nor all its parts. With a selector, one can have it in the
+    // other kind. Then the layout decides between it and the font that is found here.
+    let kind: bvideo.sysfont.Kind = match wanted { .Any => .Any, .Picture => .Picture, .Outline => .Outline }
     let families = [if w.faces.any({ f => f.answer is .None && f.family.lower() == name.lower() }) { bvideo.sysfont.Listed.Project { has: false, has_parts: false } } else { listed(name) } for name in wish.families]
-    let found = bvideo.sysfont.look_beyond(settings, families, wish.weight.to_f64(), wish.italic, characters) catch { e => return [OtherFont { character: c, font: .Err(.Unknown { why: "the fonts of this computer cannot be used: ${reason(e)}" }) } for c in characters] }
+    let found = bvideo.sysfont.look_beyond(settings, families, wish.weight.to_f64(), wish.italic, kind, characters) catch { e => return [OtherFont { character: c, wanted, font: .Err(.Unknown { why: "the fonts of this computer cannot be used: ${reason(e)}" }) } for c in characters] }
     let out: Vec<OtherFont> = []
     for i in 0..characters.len() {
         let font: Result<InstalledFont, bvideo.scene.Lack> = match found[i] {
             .Has { font, doubt } => match installed_font(wish.families.len() + 1, doubt, font) { .Ok(f) => .Ok(f), .Err(why) => .Err(.Unknown { why }) },
             .Box => .Err(.Nowhere),
-            .NoFont => .Err(.Unknown { why: "no font of the project or of the computer has it, and the computer has no font for this list" }),
+            // The list may have it in the other kind. If not, it is asked for again without the selector.
+            .NoFont => if wanted != .Any { .Err(.Nowhere) } else { .Err(.Unknown { why: "no font of the project or of the computer has it, and the computer has no font for this list" }) },
         }
-        out.push(OtherFont { character: characters[i], font })
+        out.push(OtherFont { character: characters[i], wanted, font })
     }
     out
 }

@@ -294,8 +294,11 @@ priv fn file_for(faces: Vec<Face>, k: Look, c: u32, wanted: font.Wanted, mut cho
     choices.searches += 1
     if wanted != .Any {
         if wanted_file(faces, k, c, wanted) is .Some(answer) { return answer }
-        // Without a glyph of this kind, the character is set as if it had no selector.
-        if lack_of(faces, k.style.text, c, wanted) != .Some(.Nowhere) {
+        // Without a glyph of this kind, the character is set as if it had no selector. The computer names one font, also of the other
+        // kind, and that one sets the character only if the list has it in no kind: `pkg/sysfont/README.md`.
+        let asked = k.files.find_index({ i => asked_for(faces[i]) == wanted && sets(faces[i], c) })
+        if asked is .Some(at) && !is_listed(faces, k, c) { return .Ok(k.files[at]) }
+        if asked is .None && lack_of(faces, k.style.text, c, wanted) != .Some(.Nowhere) {
             let kind = if wanted == .Picture { "a picture in colour" } else { "an outline" }
             return .Err(NoFile { why: "${first_family(k.style.text)} has no file with it as $kind, which the selector after it asks for, and ${k.stop}", is_last: true, wanted })
         }
@@ -327,6 +330,7 @@ priv fn wanted_file(faces: Vec<Face>, k: Look, c: u32, wanted: font.Wanted) -> O
         if !is_picture && faces[i].font.has_pictures() {
             return .Some(.Err(NoFile { why: "\"${faces[i].family}\" has pictures, but only an outline for this one, and then we do not know which font a browser takes" }))
         }
+        if kind == wanted && !is_listed(faces, k, c) { continue }
         let selector = if wanted == .Picture { font.AS_PICTURE } else { font.AS_TEXT }
         if (try faces[i].font.lists_pair(c, selector)).ok() != .Some(false) {
             return .Some(.Err(NoFile { why: "\"${faces[i].family}\" lists it with the selector, but has another kind of glyph for it, which is not supported" }))
@@ -335,6 +339,9 @@ priv fn wanted_file(faces: Vec<Face>, k: Look, c: u32, wanted: font.Wanted) -> O
     }
     .None
 }
+
+/// Whether a file of the list has the character, in any kind.
+priv fn is_listed(faces: Vec<Face>, k: Look, c: u32) -> bool { k.files.any { i => asked_for(faces[i]) == .Any && sets(faces[i], c) } }
 
 /// What a font of the computer was asked for. See [[Answer]].
 priv fn asked_for(face: Face) -> font.Wanted { if face.answer is .Some(a) { a.wanted } else { .Any } }

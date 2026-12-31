@@ -116,22 +116,30 @@ export function choose(q, project, { match, sorted, emoji, fonts: all }, has) {
   const standard = named("Times New Roman") ?? (list.some((f) => f.generic && f.name !== "emoji") ? null : system.match("sans" + look(q)));
   if (standard !== null) fonts.push(standard);
   if (fonts.some((font) => font.file !== undefined && isMixed(font))) return UNSURE;
-  const listed = fonts.find((font) => has(font, character));
+  // A selector asks for a kind of glyph: `q.kind` is "picture" (U+FE0F), "outline" (U+FE0E) or undefined.
+  const isRight = (font) => q.kind === undefined || (font.color === true) === (q.kind === "picture");
+  const any = fonts.find((font) => has(font, character)), listed = fonts.find((font) => has(font, character) && isRight(font));
+  // In some cases Chromium takes a font of the computer with the other kind before a font of the project with the right one.
+  if (listed !== undefined && any !== listed && Object.values(project).includes(listed) && fonts.slice(0, fonts.indexOf(listed)).some((f) => has(f, character) && !Object.values(project).includes(f))) return UNSURE;
   if (fonts.slice(0, listed === undefined ? fonts.length : fonts.indexOf(listed)).some((font) => canMake(font, character, has))) return UNSURE;
   if (listed !== undefined) return listed;
   const bold = q.weight >= 600, slanted = q.style === "italic";
   // For bold or slanted text, the first name of the list again, as it is without both. A generic name counts like one in quotes here.
-  if ((bold || slanted) && !isEmoji(character) && list.length > 0 && project[list[0].name.toLowerCase()] === undefined) {
+  const fromEmoji = q.kind === undefined ? isEmoji(character) : q.kind === "picture";
+  if ((bold || slanted) && !fromEmoji && list.length > 0 && project[list[0].name.toLowerCase()] === undefined) {
     const regular = named(list[0].name, REGULAR);
-    if (regular !== null && has(regular, character)) return regular;
+    if (regular !== null && has(regular, character)) return isRight(regular) ? regular : UNSURE;
   }
-  const other = (isEmoji(character) ? system.first(emoji) : undefined) ?? system.first(sorted);
+  const other = (fromEmoji ? system.first(emoji) : undefined) ?? system.first(sorted);
+  // The computer is asked for one font, and only then its kind counts.
+  if (any !== undefined && (other === undefined || !isRight(other))) return any;
   // The box for a missing character.
   if (other === undefined) return fonts[0] ?? null;
   // A font of the same family, if it is as bold and as slanted as the text. Other weights than bold count for nothing here.
   if (!bold && !slanted) return other;
   const styled = system.match(escaped(other.families[0]) + look(q));
   const fits = styled !== null && styled.families.some((f) => other.families.includes(f)) && (!bold || isBold(styled)) && (!slanted || isSlanted(styled)) && has(styled, character);
+  if (fits && q.kind !== undefined && styled.color !== other.color) return UNSURE;
   if (fits && slanted && styled.unmarked) return UNSURE;
   return fits ? styled : other;
 }
