@@ -236,7 +236,7 @@ priv fn is_known_on_svg(a: Named) -> bool {
     match a.name {
         "width" | "height" => (attribute_length(a.value) ?? (attribute_part(a.value) ?? -1.0)) >= 0.0,
         "viewBox" => view_box(a.value).is_some(),
-        "preserveAspectRatio" => fit_of(a.value) is .Some(.Keep { .. }),
+        "preserveAspectRatio" => fit_of(a.value).is_some(),
         name => holds(PRESENTATION, name) || is_silent_in_svg(name),
     }
 }
