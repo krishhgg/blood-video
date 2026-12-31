@@ -194,11 +194,12 @@ export function take(parent: Container, child: HostNode): void {
 
 /**
  * What is shown, as a flat list. Two lists are the same if the pictures are, also from two trees: nodes have no ids here, and those of useId()
- * are numbered as in a message.
+ * are numbered as in a message. A sound counts too: a frame that sounds different is not the same.
  */
 export function pictureOf(nodes: readonly HostNode[], out: unknown[] = [], idNames = new Map<string, string>()): unknown[] {
   for (const node of nodes) {
     if (node instanceof HostText) out.push(TEXT_NODE, node.hidden ? "" : stableText(node.text, idNames));
+    else if (node.tag === SOUND) out.push(SOUND, JSON.stringify((node.props["heard"] as Heard).record));
     else if (node.tag !== PROBLEM) {
       const { className, style, attributes } = stableContent(node.content, idNames);
       out.push(node.tag, className, style.names.length, ...style.names, ...style.values, attributes.size, ...[...attributes].flat());

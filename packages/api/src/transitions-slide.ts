@@ -3,7 +3,7 @@ import { type Diagnostic, problem } from "./problem.ts";
 import type { TransitionPresentation, TransitionPresentationComponentProps } from "./transitions.ts";
 import { around, type ContainerStyles } from "./transitions-none.ts";
 import { useVideoConfig } from "./timeline.ts";
-import { type HostNode, HostText, PROBLEM } from "./tree.ts";
+import { type HostNode, HostText, PROBLEM, SOUND } from "./tree.ts";
 
 export type SlideDirection = "from-left" | "from-right" | "from-top" | "from-bottom";
 export type SlideProps = ContainerStyles & { direction?: SlideDirection };
@@ -37,7 +37,7 @@ function sidesOf(name: string, value: string): [side: string, value: string][] {
 /** "placed": its own style says where it is in both directions. "full": as large as the scene. Both are at the same place in a centered element. */
 function placeOf(node: HostNode): "nothing" | "placed" | "full" | "moves" {
   if (node instanceof HostText) return node.text.trim() === "" ? "nothing" : "moves";
-  if (node.tag === PROBLEM) return "nothing";
+  if (node.tag === PROBLEM || node.tag === SOUND) return "nothing";
   const { className, style } = node.content;
   const has = new Map<string, string>();
   for (const name of className.split(/\s+/)) {

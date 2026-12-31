@@ -6,7 +6,9 @@ import { Activity, type ComponentType, createElement as h, Fragment, type ReactN
 import type { ReplayedSound } from "./engine-host.ts";
 
 const { frame, Replayer } = await import("./engine-host.ts");
-const { Audio, Composition, Html5Audio, interpolate, registerRoot, Sequence, useCurrentFrame } = await import("../src/index.ts");
+const { AbsoluteFill, Audio, Composition, Html5Audio, interpolate, registerRoot, Sequence, useCurrentFrame } = await import("../src/index.ts");
+const { linearTiming, TransitionSeries } = await import("../src/transitions.ts");
+const { slide } = await import("../src/transitions-slide.ts");
 const { Audio: MediaAudio } = await import("../src/remotion-media.ts");
 const { engine } = await import("../src/engine.ts");
 
@@ -272,6 +274,19 @@ test("the sounds of a loop, and the name in what a loop reports", async () => {
   const { bytes, diagnostics } = await frame(host, "Film", 1, { round });
   replayer.apply(bytes);
   assert.deepEqual(diagnostics.map(({ code, severity, feature }) => [code, severity, feature]), [["BV3003", "warning", "<Audio> in a loop with a fraction"]]);
+});
+
+test("a sound in a scene that slides takes no place", async () => {
+  const scene = (sound: ReactNode) => h(TransitionSeries.Sequence, { durationInFrames: 10 }, h(AbsoluteFill), sound);
+  for (const [, A] of both) {
+    round++;
+    shown = () => h(TransitionSeries, null, scene(A()), h(TransitionSeries.Transition, { timing: linearTiming({ durationInFrames: 4 }), presentation: slide() }), scene(A({ src: "/public/b.wav" })));
+    const { bytes, diagnostics } = await frame(host, "Film", 7, { round });
+    assert.equal(replayer.apply(bytes).sounds.length, 2);
+    // Only what is said about the scene that leaves.
+    assert.deepEqual(diagnostics.map(({ feature }) => feature), ["slide()"]);
+    assert.doesNotMatch(diagnostics[0]!.message, /in its middle/);
+  }
 });
 
 test("an address that has the file in it is not in the message", async () => {
