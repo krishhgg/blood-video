@@ -141,19 +141,19 @@ fn Painter.words(mut p: Painter, faces: Vec<Face>, w: Words, own: [f64; 6]) {
         return
     }
     if k == 0.0 { return }
-    let q = Paragraph { text: w.text.clone() }
+    let q = Paragraph { text: w.text.clone(), is_in_svg: true }
     for h in w.hands {
         let text = h.text.clone()
         // In 32 bits, and `find_font` cuts it to 1/100 px like every size.
         text.size = (text.size.to_f32() * k.to_f32()).to_f64()
-        text.letter_spacing = text.letter_spacing * k
+        // That of letters of the size 0 is not scaled. Recorded in `testdata/empty-texts.tsv`.
+        if text.size > 0.0 { text.letter_spacing = text.letter_spacing * k }
         text.color = h.color
         q.looks.push(Look { place: h.place, parent: 0, source: h.source.clone(), style: Style { text }, is_decorated: false })
     }
+    if !w.spans.any({ s => q.looks[s.look].style.text.size > 0.0 }) { return }
     for i in 0..w.spans.len() {
         let s = w.spans[i].clone()
-        // Nothing is drawn, and nothing takes room.
-        if q.looks[s.look].style.text.size <= 0.0 { return }
         // A part with a place of its own has no kerning with what is before it. One that is only moved has, unless the drawing is scaled:
         // then no element has any with another one. Recorded, see the texts with a `viewBox` in `testdata/svg-texts.tsv`.
         let is_apart = s.x.is_some() || s.y.is_some() || (k.to_f32() != 1.0 && i > 0 && w.spans[i - 1].look != s.look)
@@ -176,9 +176,23 @@ fn Painter.words(mut p: Painter, faces: Vec<Face>, w: Words, own: [f64; 6]) {
         if first.x is .Some(v) { x = v * k }
         x += first.dx * k
         // Each part is as wide as in a page, rounded up to 1/64 px. A `dx` at the start is not part of the length. Recorded.
-        let length = 0.0
-        for j in i..end { length += shaped[j].width.to_f64() / 64.0 + (if j > i { w.spans[j].dx * k } else { 0.0 }) }
-        let back = length * q.looks[first.look].style.text.shape.anchor
+        // The anchor counts from the leftmost to the rightmost edge of the parts, as in the text layout algorithm of SVG 2: with a `dx` below 0
+        // a part can begin before the first one. Recorded.
+        let (pen, left, right) = (0.0f64, 0.0f64, shaped[i].width.to_f64() / 64.0)
+        let anchor = q.looks[first.look].style.text.shape.anchor
+        for j in i..end {
+            // How such a part counts for the length was recorded, but we found no rule for it.
+            let look = q.looks[w.spans[j].look].clone()
+            if anchor > 0.0 && look.size == 0 && look.spacing < 0 {
+                p.found.error("BV5010", "letter-spacing with font-size: 0", "below 0 it is not supported on letters without a size, in a <text> with this `text-anchor`", look.source, "Set `letter-spacing` to 0 on them, or `text-anchor` to `start`.")
+            }
+            let width = shaped[j].width.to_f64() / 64.0
+            if j > i { pen += w.spans[j].dx * k }
+            left = std.f64.min(left, pen)
+            right = std.f64.max(right, pen + width)
+            pen += width
+        }
+        let back = left + (right - left) * anchor
         for j in i..end {
             let span = w.spans[j].clone()
             if j > i { x += span.dx * k }
@@ -189,7 +203,8 @@ fn Painter.words(mut p: Painter, faces: Vec<Face>, w: Words, own: [f64; 6]) {
             let (row, lines) = (Row { up: 0, down: 0 }, Lines {})
             write_pieces(q, faces, shaped[j], look, span.look, mut row, mut lines)
             for piece in lines.pieces {
-                if piece.color.a == 0.0 { continue }
+                // Letters of the size 0 are not drawn. Their `letter-spacing` takes room, and there is no kerning across them.
+                if piece.color.a == 0.0 || piece.size == 0 { continue }
                 let number = p.resource(.Font, faces[piece.face].sha256)
                 let glyphs = [bvideo.contract.Glyph { id: g.id, x: f(x - back + g.x.to_f64() / 65536.0), y: f(baseline + g.y.to_f64() / 65536.0) } for g in piece.glyphs]
                 p.commands.push(.DrawGlyphs { font: number, size: f(piece.size.to_f64() / 65536.0), color: piece.color, glyphs })

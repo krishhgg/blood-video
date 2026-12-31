@@ -64,6 +64,40 @@ test "random <text> stands where Chromium puts it" {
     }
 }
 
+test "a part of the size 0 takes nothing but itself away" {
+    provide { std.sys.Host } {
+        let faces = faces()?
+        let (count, refused, ties) = (0u64, 0u64, 0u64)
+        let wrong: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/empty-texts.tsv")?.lines() {
+            let part = line.split("\t")
+            let k = 300.0 / std.num.parse_f64(part[0].split(" ")[2])?
+            let ours = letters_of(faces, part[1], "viewBox=\"${part[0]}\"", k)?
+            count += 1
+            if !ours.reports.is_empty() {
+                assert ours.reports[0] == "BV5010 letter-spacing with font-size: 0" && !part[1].contains("text-anchor=\"start\"")
+                refused += 1
+                continue
+            }
+            let theirs: Vec<(f64, f64)> = []
+            for spot in part[2].split(" ") {
+                if spot.is_empty() { continue }
+                let at = spot.split(",")
+                theirs.push((std.num.parse_f64(at[0])?, std.num.parse_f64(at[1])?))
+            }
+            let off = farthest(ours.places, theirs) * k
+            if off > 0.13 { wrong.push("$off $line") } else if off > 0.015625 + 0.001 { ties += 1 }
+        }
+        assert "${wrong.len()} of $count wrong, $ties ties, $refused refused: ${std.text.join(wrong, " | ")}" == "0 of 300 wrong, 1 ties, 10 refused: "
+        // A word that grows from nothing, and sizes that are cut to 0.
+        assert letters_of(faces, "<text y=\"40\" font-size=\"0\" letter-spacing=\"-1\" text-anchor=\"middle\">a</text>")?.reports == []
+        for size in ["0", "0.004"] {
+            let got = letters_of(faces, "<text y=\"40\" font-size=\"30\">a<tspan font-size=\"$size\">b</tspan>c</text>")?
+            assert "$size: ${got.sizes} ${got.reports}" == "$size: [30.0, 30.0] []"
+        }
+    }
+}
+
 test "the parts of a <text> follow each other as SVG says" {
     provide { std.sys.Host } {
         let faces = faces()?

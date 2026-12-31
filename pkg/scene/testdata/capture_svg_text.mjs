@@ -10,7 +10,12 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const rules = [];
 const { chromium } = createRequire(process.env.REQ ?? process.cwd() + '/')('playwright-core');
-let s = Number(process.env.SEED ?? 3); const R = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+// The first generator goes beyond the whole numbers of a double and repeats itself after 10,466 numbers, so a second seed gives no fresh texts.
+// `svg-texts.tsv` was recorded with it: GENERATOR=short SEED=4711 gives those again.
+let s = Number(process.env.SEED ?? 3) >>> 0;
+const short = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+const long = () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const R = process.env.GENERATOR === 'short' ? short : long;
 const q = (a, b, n = 2) => +(a + R() * (b - a)).toFixed(n); const pick = (l) => l[Math.floor(R() * l.length)];
 const face = (n, w, f) => `@font-face{font-family:"${n}";font-weight:${w};src:url(data:font/ttf;base64,${readFileSync(`fixtures/fonts/${f}.ttf`).toString('base64')})}`;
 const b = await chromium.launch({ executablePath: process.env.CHROME, args: ['--font-render-hinting=none', '--force-device-scale-factor=1', '--force-color-profile=srgb', '--disable-lcd-text'] }); const p = await b.newPage({ viewport: { width: 400, height: 200 } });

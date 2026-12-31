@@ -86,6 +86,8 @@ priv struct Paragraph {
     /// Whether an absolute box is between the text or in an inline element, and where the last is.
     is_split: bool = false
     box_source: Option<bvideo.contract.SourcePos> = .None
+    /// Whether it is a `<text>` in an `<svg>`, which has no lines to break.
+    is_in_svg: bool = false
 }
 
 /// Whether an element has a background, a border or a shadow, also if it is invisible. Only a
@@ -545,7 +547,8 @@ priv fn shape_run(p: Paragraph, faces: Vec<Face>, look: u64, from: u64, to: u64,
                 let around = if from + g.at < line.reset { look } else { line.reset_look }
                 let space = if p.is_joined[from + g.at] { 0 } else { p.looks[around].spacing }
                 // Chromium limits a letter to 32,768 px, and breaks text with letters below 0 elsewhere.
-                if space != 0 && (g.advance + space < 0 || g.advance + space >= 32768 * font.ONE) {
+                let is_free = p.is_in_svg && k.size == 0
+                if space != 0 && ((g.advance + space < 0 && !is_free) || g.advance + space >= 32768 * font.ONE) {
                     found.error("BV5001", "letter-spacing: ${(space.to_f64() / 655.36).round() / 100.0}px", "with it a letter ends before it starts, or is wider than 32,768 px", p.looks[around].source, "Use a value nearer to 0.")
                     return false
                 }
