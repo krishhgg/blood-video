@@ -84,8 +84,10 @@ test "emoji of several code points stay errors in a font that has emoji, and so 
     }
 }
 
+priv fn file_words(list: str, nth: u64) -> Vec<str> { [word.clone() for word in list.split(", ")[nth].split(" ")] }
+
 /// Which files set the characters of a text, or that it is an error and what is asked then. Each file has a family and "flat" for outlines, "bits"
-/// for pictures or "listed", see `with_pair`. `installed` are the numbers of files that are fonts of the
+/// for pictures or "listed", see `with_pair`. With a third word, "picture" or "outline", it is what the computer gave for 👋 and that kind, and with "space" it is a file of the project that is only for the space. `installed` are the numbers of files that are fonts of the
 /// computer, and `lack` is the answer for 👋 in both kinds.
 priv fn files_for(list: str, installed: [u64], lack: Option<Lack>, text: str) -> str needs { std.sys.Fs } fails { BadScene, std.sys.IoError, font.Malformed, font.Unsupported } {
     let families = [file.split(" ")[0].clone() for file in list.split(", ")]
@@ -95,8 +97,10 @@ priv fn files_for(list: str, installed: [u64], lack: Option<Lack>, text: str) ->
         let bytes = std.sys.Fs.read("pkg/font/testdata/emoji_${kinds[i].replace("listed", "flat")}.ttf")?
         let data = if kinds[i] == "listed" { with_pair(bytes) } else { bytes.clone() }
         let lacks: Vec<(u32, font.Wanted, Lack)> = if lack is .Some(why) { [(0x1F44Bu32, font.Wanted.Picture, why.clone()), (0x1F44B, .Outline, why.clone())] } else { [] }
-        let answer: Option<Answer> = if installed.any({ n => n == i }) { .Some(Answer { wish: FontWish { families: families.clone(), weight: 400, italic: false }, nth: i, lacks }) } else { .None }
-        faces.push(Face { family: families[i].clone(), weight: 400, italic: false, sha256: [i.to_u8(); 32], font: font.parse(data)?, answer })
+        let words = file_words(list, i)
+        let is_asked = words.len() > 2 && words[2] != "space"
+        let answer: Option<Answer> = if is_asked { .Some(Answer { wish: FontWish { families: families.clone(), weight: 400, italic: false }, nth: families.len() + 1, wanted: if words[2] == "picture" { .Picture } else { .Outline } }) } else if installed.any({ n => n == i }) { .Some(Answer { wish: FontWish { families: families.clone(), weight: 400, italic: false }, nth: i, lacks }) } else { .None }
+        faces.push(Face { family: families[i].clone(), weight: 400, italic: false, sha256: [i.to_u8(); 32], font: font.parse(data)?, ranges: if is_asked { [(0x1F44B, 0x1F44B)] } else if words.len() > 2 { [(0x20, 0x20)] } else { [] }, answer })
     }
     let (_, laid) = lay_out_page(faces, "<div style=\"position: absolute; font: 100px ${std.text.join(families, ", ")}\">$text</div>", 2000, 800)?
     if laid.found.list.any({ d => d.severity == .Error }) {
@@ -159,6 +163,14 @@ test "U+FE0F and U+FE0E choose the file by the kind of its glyph, and doubt is a
         assert files_for("Bits bits, Flat flat", [0], .None, "👋\u{FE0E}")? == "error"
         assert files_for("Bits bits, Flat flat", [1], .None, "👋\u{FE0F}")? == "0"
         assert files_for("Flat flat, Bits bits", [0, 1], .None, "👋\u{FE0F}")? == "1"
+        // The computer gave a font of the wanted kind, or one of the other kind. That one counts only if the list has none at all.
+        for (files, text, file) in [
+            ("Own flat, Other bits picture", "👋\u{FE0F}", "1"), ("Own bits, Other flat outline", "👋\u{FE0E}", "1")
+            ("Own flat, Other flat picture", "👋\u{FE0F}", "0"), ("Own bits, Other bits outline", "👋\u{FE0E}", "0")
+            ("Own flat space, Other flat picture", "👋\u{FE0F}", "1"), ("Own flat space, Other bits outline", "👋\u{FE0E}", "1")
+            // It is not for the other selector, nor for none.
+            ("Own flat, Other bits picture", "👋", "0"), ("Own flat, Other bits outline", "👋\u{FE0F}", "error picture")
+        ] { assert "$files $text ${files_for(files, [], .None, text)?}" == "$files $text $file" }
         // The outline font lists the pair, only with U+FE0F.
         assert files_for("Listed listed, Bits bits", [], .None, "👋\u{FE0F}")? == "error"
         assert files_for("Listed listed, Bits bits", [], .None, "👋\u{FE0E}")? == "0"

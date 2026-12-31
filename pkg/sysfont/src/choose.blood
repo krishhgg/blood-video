@@ -6,12 +6,20 @@ namespace bvideo.sysfont
 @derive(Eq, Show)
 pub enum Listed {
     /// A family that the project has loaded: whether its font has the character, and whether it has all parts of one of
-    /// `Question.made_of`.
-    Project { has: bool, has_parts: bool }
+    /// `Question.made_of`. `is_coloured`: its glyphs are pictures in colour.
+    Project { has: bool, has_parts: bool, is_coloured: bool = false }
     /// A name, in quotes or not.
     Name { name: str }
     /// A generic name, without quotes.
     Generic { name: str }
+}
+
+/// Which kind of glyph is asked for: U+FE0F behind a character asks for a picture in colour, U+FE0E for an outline.
+@derive(Copy, Eq, Show)
+pub enum Kind {
+    Any
+    Picture
+    Outline
 }
 
 pub struct Question {
@@ -24,6 +32,7 @@ pub struct Question {
     /// What Unicode makes the character of: each entry has all the characters that can stand for it together. Empty for most.
     /// U+2011 can be made of U+2010.
     pub made_of: Vec<Vec<u32>>
+    pub kind: Kind = .Any
 }
 
 @derive(Copy, Eq, Show)
@@ -131,13 +140,14 @@ pub enum Other {
 }
 
 /// The fonts for characters that neither a font of the list nor the browser's own has, nor all their parts: [[Fonts.choose]] in one
-/// call for all of them. Families of the project are `.Project`.
-pub fn look_beyond(settings: str, families: Vec<Listed>, weight: f64, is_slanted: bool, characters: Vec<u32>) -> Vec<Other> needs { Library, std.sys.Fs } fails { Error } {
+/// call for all of them. Families of the project are `.Project`. With a kind, the list may have a character in the other kind. Then
+/// the caller has to look at the kind of the font: if it is the other one too, the first font of the list sets the character.
+pub fn look_beyond(settings: str, families: Vec<Listed>, weight: f64, is_slanted: bool, kind: Kind, characters: Vec<u32>) -> Vec<Other> needs { Library, std.sys.Fs } fails { Error } {
     let f = if settings.is_empty() { Fonts.open()? } else { Fonts.open_with(settings)? }
     defer Fonts.close(move f)
     let out: Vec<Other> = []
     for character in characters {
-        out.push(match f.choose(Question { families: families.clone(), weight, is_slanted, character, made_of: [] })? {
+        out.push(match f.choose(Question { families: families.clone(), weight, is_slanted, character, made_of: [], kind })? {
             .Has { place: .Computer { font } } => .Has { font: f.fonts[font.to_u64()].clone(), doubt: .None },
             .Unsure { font: .Computer { font }, why } => .Has { font: f.fonts[font.to_u64()].clone(), doubt: .Some(why) },
             .Box { .. } => .Box,
@@ -285,6 +295,12 @@ priv fn places_of(families: Vec<Listed>, weight: i32, slant: i32, all: [Font]) -
     places
 }
 
+priv fn is_right(kind: Kind, is_coloured: bool) -> bool {
+    match kind { .Any => true, .Picture => is_coloured, .Outline => !is_coloured }
+}
+
+priv const OTHER_KIND: str = "it is asked for first, but has the other kind of glyph than the selector after the character wants"
+
 fn choose(q: Question, all: [Font], sorted: [u32], emoji: [u32]) -> Choice needs { Source } fails { Error } {
     let c = q.character
     let (weight, slant) = (weight_of(q.weight), if q.is_slanted { 100i32 } else { 0i32 })
@@ -293,31 +309,48 @@ fn choose(q: Question, all: [Font], sorted: [u32], emoji: [u32]) -> Choice needs
     for place in places {
         if place is .Computer { font } && doubt(all[font.to_u64()], all) is .Some(why) { return .Unsure { font: place, why } }
     }
+    // The first of the list that has the character, but in the other kind.
+    let other_kind: Option<Place> = .None
     for place in places {
         if place is .Computer { font } && has(font, all) is .Unsure { font, why } { return .Unsure { font, why } }
-        let (has, makes) = match place {
+        let (has, makes, is_coloured) = match place {
             .Project { listed } => match q.families[listed] {
-                .Project { has, has_parts } => (has, has_parts),
-                _ => (false, false),
+                .Project { has, has_parts, is_coloured } => (has, has_parts, is_coloured),
+                _ => (false, false, false),
             },
-            .Computer { font } => (Source.has(font, c), has_parts(q, font)),
+            .Computer { font } => (Source.has(font, c), has_parts(q, font), all[font.to_u64()].is_coloured),
         }
-        if has { return .Has { place } }
+        if has && is_right(q.kind, is_coloured) {
+            if place is .Project { .. } && other_kind is .Some(.Computer { font }) {
+                return .Unsure { font: .Computer { font }, why: "it comes before a font of the project that has the kind of glyph which the selector wants" }
+            }
+            return .Has { place }
+        }
+        if has {
+            if other_kind is .None { other_kind = .Some(place) }
+            continue
+        }
         if makes { return .Unsure { font: place, why: "it lacks the character, and a browser may make it from others that it has" } }
     }
 
     let is_bold = q.weight >= 600.0
-    if (is_bold || q.is_slanted) && !is_emoji(c) && q.families.len() > 0 {
+    let from_emoji = match q.kind { .Any => is_emoji(c), .Picture => true, .Outline => false }
+    if (is_bold || q.is_slanted) && !from_emoji && q.families.len() > 0 {
         // The first name again, upright and regular. A generic one counts like a name in quotes here.
         let again = match q.families[0] {
             .Project { .. } => Option.None<u32>,
             .Name { name } => named(all, name, 80, 0)?,
             .Generic { name } => named(all, name, 80, 0)?,
         }
-        if again is .Some(font) && Source.has(font, c) { return has(font, all) }
+        if again is .Some(font) && Source.has(font, c) {
+            if !is_right(q.kind, all[font.to_u64()].is_coloured) { return .Unsure { font: .Computer { font }, why: OTHER_KIND } }
+            return has(font, all)
+        }
     }
-    let other = if is_emoji(c) { first_with(all, emoji, c) } else { Option.None<u32> }
+    let other = if from_emoji { first_with(all, emoji, c) } else { Option.None<u32> }
     if other is .None { other = first_with(all, sorted, c) }
+    // The computer is asked for one font, and only then its kind counts.
+    if other_kind is .Some(place) && (if other is .Some(font) { !is_right(q.kind, all[font.to_u64()].is_coloured) } else { true }) { return .Has { place } }
     let .Some(font) = other else {
         if places.len() == 0 { return .NoFont }
         return .Box { place: places[0] }
@@ -329,6 +362,7 @@ fn choose(q: Question, all: [Font], sorted: [u32], emoji: [u32]) -> Choice needs
     let f = all[styled.to_u64()]
     let fits = share_family(f, all[font.to_u64()]) && (!is_bold || f.weight >= 180.0) && (!q.is_slanted || f.slant > 0) && Source.has(styled, c)
     if !fits { return plain }
+    if q.kind != .Any && f.is_coloured != all[font.to_u64()].is_coloured { return .Unsure { font: .Computer { font: styled }, why: OTHER_KIND } }
     if q.is_slanted && f.problem is .None && !Source.is_marked_slanted(styled)? {
         return .Unsure { font: .Computer { font: styled }, why: "it is installed as a slanted font, but does not say so in its file" }
     }

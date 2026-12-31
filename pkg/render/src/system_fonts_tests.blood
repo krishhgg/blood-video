@@ -202,6 +202,35 @@ test "a character that the fonts of a list lack comes from another font of the c
     }
 }
 
+@target(os: "linux")
+test "a character with U+FE0F or U+FE0E comes from a font of the computer with that kind of glyph, or else from any" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.sysfont.Library, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let _ = private_fonts(dir)?
+        // The settings of a Linux system name a font for the family `emoji` in the same way.
+        let settings = dir.join("fonts.conf")?
+        std.sys.Fs.write(settings, std.bytes.of_str(std.sys.Fs.read_text(settings)?.replace("</fontconfig>", "<alias binding=\"same\"><family>emoji</family><prefer><family>Emoji Bits</family></prefer></alias></fontconfig>")))?
+        let fonts = SystemFonts.Computer { settings }
+        let (flat, bits) = (dir.join("fonts/flat.ttf")?, dir.join("fonts/bits.ttf")?)
+        // `text_film` puts no selector next to another, and each case has the same picture as with the font by name and no selector.
+        for (has_flat, has_bits, selector, wanted) in [(true, true, "\u{FE0F}", "Emoji Bits"), (true, true, "\u{FE0E}", "Emoji Flat"), (true, false, "\u{FE0F}", "Emoji Flat"), (false, true, "\u{FE0E}", "Emoji Bits")] {
+            let name = "$has_flat$has_bits${selector == "\u{FE0F}"}"
+            for (is_there, path, from) in [(has_flat, flat.clone(), "flat"), (has_bits, bits.clone(), "bits")] {
+                if is_there { std.sys.Fs.write(path, std.sys.Fs.read("pkg/font/testdata/emoji_$from.ttf")?)? } else { std.sys.Fs.remove(path) ?? () }
+            }
+            let told = told_with(dir, "a$name", text_film("['Poppins']", "a👋$selector"), fonts, 2)?
+            assert [m.clone() for m in told if m.contains(" Severity.Error ")] == []
+            if !told.any({ m => m.starts_with("BV4011 Severity.Warning") && m.contains("\"$wanted\" for `font-family: Poppins`") }) { assert "$name: ${std.text.join(told, "; ")}" == wanted }
+            let _ = told_with(dir, "b$name", text_film("['Poppins, \"$wanted\"']", "a👋"), fonts, 2)?
+            assert std.sys.Fs.read(png_name(dir.join("a$name-out")?, 0))? == std.sys.Fs.read(png_name(dir.join("b$name-out")?, 0))?
+        }
+        // Without a font that has it there is no box: a box of a character with a selector is not measured.
+        for path in [flat, bits] { std.sys.Fs.remove(path) ?? () }
+        assert told_with(dir, "none", text_film("['Poppins']", "👋\u{FE0F}"), fonts, 2)?.any { m => m.starts_with("BV4006 Severity.Error") }
+    }
+}
+
 // This font is built here, with the tables of the OpenType specification, so that no font file is needed.
 
 priv fn push_words(mut out: Vec<u8>, words: [i64]) {

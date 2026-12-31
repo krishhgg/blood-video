@@ -42,16 +42,19 @@ Measured with `testdata/hinting.mjs`: one page with four lines of PT Serif, 13 t
    4. fontconfig's sorted list without a family
 
    If the text is bold or slanted, a font from the last two is replaced by one of the same family that is as bold and as slanted, if there is one with the character.
+   **With U+FE0F or U+FE0E behind it** a character is wanted as a picture in colour or as an outline (`Question.kind`). Then the first font of step 1 with that kind of glyph is taken. If there is none, the computer is asked for one font, as above, but step 3 is for U+FE0F, whatever the character, and step 2 is not. For U+FE0E it is the other way round. Only then the kind of that font counts: if it is the wrong one, or no font is found, the first font of step 1 that has the character in any kind is taken. If there is none either, it is the font of the computer all the same.
 6. **No font has it.** The box for a missing character of the first font.
 7. **Formats.** Only TrueType and CFF. If fontconfig's best font for a name has another format, such as Type 1, the name counts as missing. In the sorted lists such fonts are passed over.
 
 The language of the page changes nothing (4,260 texts with fonts for Chinese, Japanese and Korean, as `en`, `ja`, `zh-CN`, `zh-TW` and `ko`).
 
-**No claim.** In five cases the rules name no font, and the renderer has to stop with an error there:
+**No claim.** In seven cases the rules name no font, and the renderer has to stop with an error there:
 
 - A font of the list lacks the character but has its parts, such as `U` and an accent for `Ủ`. Chromium may write it with them.
 - A family has some weights or slants only as Type 1. Once Chromium has asked for such a one, the whole family is missing for all later text of the page.
 - The names of two families differ only in spaces, such as `Cabin Sketch` and `CabinSketch`. fontconfig takes one for the other, Chromium does not, and then the same happens.
+- A character with U+FE0F or U+FE0E, and in the list a font of the computer with the other kind of glyph before a font of the project with the right one. In 39 of 73 cases Chromium took the first.
+- U+FE0E in bold or slanted text, if step 2 finds a font of pictures. Chromium did not always take the same one.
 - Rule 5 leads to a slanted font that does not call itself slanted in its file, such as the Caslon of the package `fonts-georgewilliams`. fontconfig takes it for slanted. In the three recorded texts Chromium did not.
 - The font would be one that we cannot use: without a file or family name, or with a name or path that is longer than 4,096 bytes or not UTF-8. Chromium can still take it; it did with a path that is not UTF-8.
 
@@ -90,6 +93,10 @@ arm64 and x86-64 chose the same fonts in all 4,260 rows of the one set that was 
 
 `testdata/reference.json` is the recording of the reference machine: a GitHub runner with Ubuntu 24.04 after `playwright install --with-deps chromium`, fontconfig 2.15.0. Its 90 fonts include Noto Color Emoji. There `sans-serif` is Liberation Sans, `serif` Liberation Serif, `monospace` DejaVu Sans Mono and `system-ui` DejaVu Sans. `scripts/system-fonts.test.ts` and `src/choose_tests.blood` compare it with the rules.
 
+### U+FE0F and U+FE0E
+
+`testdata/selectors.json` has 18 characters without a selector and with each of the two, for eight lists of families, in 400 and 700, upright and slanted, on x86-64 with five sets of up to 54 free fonts. That makes 8,640 questions. The rule for U+FE0F was written down before the recording and all 2,880 of its questions followed it. For U+FE0E the first version was wrong 58 times, all in bold or slanted text whose first name is a font of pictures. That case has no claim now, so this part of the rule was made with the recording that checks it. Of all questions 8,496 are right, 144 have no claim and none is wrong. That was found on arm64, and then a run on x86-64 with the same font files gave the same font in all 8,640.
+
 ## Record again
 
 ```sh
@@ -99,5 +106,9 @@ node pkg/sysfont/testdata/check_choices.mjs OUT/NAME.json
 ```
 
 This needs the programs of fontconfig. `FONTCONFIG_FILE` chooses another set of fonts than the computer's, `SEED` other random questions. A recording has the fonts with version and SHA-256, fontconfig's answers and Chromium's choices, so the check needs neither the fonts nor a browser.
+
+`record_selectors.mjs FONTS OUT` does the same for U+FE0F and U+FE0E, with the fonts of a folder.
+
+`check_selectors.mjs OUT/selectors.json` compares the rules with it.
 
 If a rule changes, check it with fonts and a seed that it was not made with, and fix the rules and the pass line before that.
