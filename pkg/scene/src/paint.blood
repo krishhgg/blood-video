@@ -85,7 +85,10 @@ priv const LARGEST_SCALE: f64 = 10_000_000.0
 priv const FARTHEST: f64 = 300_000_000.0
 /// What the painting of one box opens and closes again. An image with a background and a border of several
 /// colours opens the most: a clip around all of it, and a clip and a transform for a corner of the border.
+/// A round border with sides of different colours opens more, and looks at the limit itself.
 priv const MOST_OPEN_IN_A_BOX: u64 = 3
+/// A clip and a group around all of it, a group for each opacity, and a clip.
+priv const MOST_OPEN_IN_A_RING: u64 = 7
 
 /// A part of the page.
 @derive(Copy, Eq)
@@ -356,7 +359,7 @@ fn begin_of_group(commands: Vec<bvideo.contract.Command>) -> Option<u64> {
         at -= 1
         match commands[at] {
             .PopLayer | .PopFilter | .PopMask | .PopClipPath | .PopBackdrop => inner += 1,
-            .PushLayer { .. } | .PushFilter { .. } | .PushMask | .PushClipPath { .. } | .PushClipOutline { .. } | .PushBackdrop { .. } => { if inner == 0 { return .Some(at + 1) }; inner -= 1 },
+            .PushLayer { .. } | .PushGroup | .PushFilter { .. } | .PushMask | .PushClipPath { .. } | .PushClipOutline { .. } | .PushBackdrop { .. } => { if inner == 0 { return .Some(at + 1) }; inner -= 1 },
             _ => {},
         }
     }
@@ -444,9 +447,9 @@ fn Painter.clip_to(mut p: Painter, wanted: Vec<u64>, at: u64) {
 }
 
 /// A display list has a limit for what is open at the same time.
-fn Painter.check_depth(mut p: Painter, at: u64, feature: str) {
+fn Painter.check_depth(mut p: Painter, at: u64, feature: str, inside: u64 = MOST_OPEN_IN_A_BOX) {
     // The first of the maps is that of the page, without a transform.
-    if p.open.len() + p.maps.len() - 1 + p.layers + MOST_OPEN_IN_A_BOX > bvideo.contract.MAX_DEPTH {
+    if p.open.len() + p.maps.len() - 1 + p.layers + inside > bvideo.contract.MAX_DEPTH {
         p.refuse(at, feature, "too many elements with a transform, an opacity, a filter, a mask or `overflow: hidden` are inside each other", "Remove some of them. About ${bvideo.contract.MAX_DEPTH} are possible.")
     }
 }
@@ -593,12 +596,17 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     let is_image = p.boxes[at].content is .Image && (s.background.a > 0.0 || s.gradient.is_some())
     let is_cut = (is_image && !(is_round && has_border)) || (is_round && has_background && (has_gradient || has_border) && !(has_border && has_solid_border(s)))
     if is_cut { p.push_clip(at, "background", shape) }
+    // With sides of different colours, the background and the border are cut at the edge together, so the background does not
+    // show there under an opaque side. As recorded in `round-sides.html` of fixtures/layout.
+    let is_one = is_cut && is_round && has_border && !has_one_color(s.border) && is_plain_ring(shape, s.border)
+    if is_one { p.commands.push(.PushGroup) }
     let filled = if is_cut { square(shape) } else { p.under_border(at, shape) }
     // Under an opaque gradient the colour shows at round corners only if it is not cut there as well.
     let is_under = is_cut && is_round && has_gradient && (if s.gradient is .Some(g) { is_opaque_gradient(g) } else { false })
     if has_background && !is_under { p.commands.push(if filled.radii != SQUARE_RADII { .FillRoundedRect { shape: filled, color: s.background } } else { .FillRect { rect: filled.rect, color: s.background } }) }
     if has_gradient && s.gradient is .Some(g) { p.gradient(at, filled, g) }
     if has_border { p.border(at, shape, is_cut && is_round) }
+    if is_one { p.commands.push(.PopLayer) }
     if is_cut { p.commands.push(.PopClip) }
 }
 
@@ -652,8 +660,13 @@ fn Painter.border(mut p: Painter, at: u64, shape: bvideo.contract.RoundedRect, i
     let .Some(color) = color else { return }
     if sides.all({ side => side.width == 0 || side.color.a == 0.0 }) { return }
     if !same {
+        if is_plain_ring(shape, b) {
+            p.note_thin_border(at)
+            p.ring_of_sides(at, if is_cut { grown_square(shape) } else { shape })
+            return
+        }
         if !has_solid_border(p.boxes[at].style) || p.sites[at].is_turned || shape.radii != SQUARE_RADII {
-            if p.is_box_on_page(at) { p.refuse(at, "border", "a border whose sides have different colours is not supported on this element", "Use one colour. Sides with different colours need opaque colours, square corners, and no transform but a translation.") }
+            if p.is_box_on_page(at) { p.refuse(at, "border", "a border whose sides have different colours is not supported on this element", "Use one colour. Sides with different colours need opaque colours, square corners, and no transform but a translation, or a circle whose border has one width and leaves a hole.") }
             return
         }
         p.sides(at)
@@ -684,8 +697,97 @@ fn Painter.border(mut p: Painter, at: u64, shape: bvideo.contract.RoundedRect, i
         return
     }
     // If all is cut at the edge of the box, the border reaches over that edge.
-    let outer = if is_cut { bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: shape.rect.x - 1.0, y: shape.rect.y - 1.0, width: shape.rect.width + 2.0, height: shape.rect.height + 2.0 }, radii: SQUARE_RADII } } else { shape }
-    p.commands.push(.FillRing { outer, inner: p.inside(at), color })
+    p.commands.push(.FillRing { outer: if is_cut { grown_square(shape) } else { shape }, inner: p.inside(at), color })
+}
+
+priv fn has_one_color(b: Four<Border>) -> bool { [b.b, b.c, b.d].all({ side => side.color == b.a.color }) }
+
+/// One pixel larger on each side, with square corners.
+priv fn grown_square(shape: bvideo.contract.RoundedRect) -> bvideo.contract.RoundedRect {
+    let r = shape.rect
+    bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: r.x - 1.0, y: r.y - 1.0, width: r.width + 2.0, height: r.height + 2.0 }, radii: SQUARE_RADII }
+}
+
+/// Whether the box is a circle, and its border has one width and leaves a hole. Sides of different colours were recorded only there.
+priv fn is_plain_ring(shape: bvideo.contract.RoundedRect, b: Four<Border>) -> bool {
+    let (size, width, r) = (shape.rect.width, b.a.width, shape.radii)
+    let is_round = [r.top_left, r.top_right, r.bottom_right, r.bottom_left].all({ corner => (corner.x - size / 2.0).abs() < 0.01 && (corner.y - size / 2.0).abs() < 0.01 })
+    is_round && shape.rect.height == size && width > 0 && [b.b, b.c, b.d].all({ side => side.width == width }) && width.to_f32() * 2.0 < size
+}
+
+/// The sides of a round border in different colours. CSS Backgrounds and Borders Level 3, section 4.4, only says in which area one
+/// may end. The rest is recorded from Chromium 161, in `testdata/round-sides.tsv` and `fixtures/layout/round-sides.html`:
+/// - A side ends on the diagonal. Both sides cover a part of a pixel that it cuts.
+/// - Sides of one opacity are drawn opaque and get it together. What is less opaque is drawn first, in the group of the next one.
+/// - In such a group, the top and the bottom come before the left and the right.
+fn Painter.ring_of_sides(mut p: Painter, at: u64, outer: bvideo.contract.RoundedRect) {
+    p.check_depth(at, "border", MOST_OPEN_IN_A_RING)
+    let b = p.boxes[at].style.border
+    let colors = [b.a.color, b.b.color, b.c.color, b.d.color]
+    let opacities: Vec<f32> = []
+    for color in colors { if color.a > 0.0 && !opacities.contains(color.a) { opacities.push(color.a) } }
+    opacities.sort_by { one, other => one.to_bits().cmp(other.to_bits()) }
+    for i in 0..opacities.len() {
+        let k = opacities.len() - 1 - i
+        p.commands.push(.PushLayer { opacity: if i == 0 { opacities[k] } else { opacities[k] / opacities[k + 1] } })
+    }
+    let r = p.shape(at).rect
+    let (x, y) = (r.x + r.width / 2.0, r.y + r.height / 2.0)
+    // The corner before each side, far outside, so that only the diagonals cut the ring.
+    let corners = [(-1.0f32, -1.0f32), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+    for opacity in opacities {
+        for color in order_of(colors, opacity) {
+            let path: Vec<bvideo.contract.Segment> = []
+            for side in 0..4u64 {
+                // Sides of one colour that touch are one piece, without an edge between them.
+                if colors[side] != color || colors[(side + 3) % 4] == color { continue }
+                path.push(.Move { to: bvideo.contract.Point { x, y } })
+                let next = side
+                while next == side || colors[(next + 3) % 4] == color {
+                    let (dx, dy) = corners[next % 4]
+                    path.push(.Line { to: bvideo.contract.Point { x: x + dx * r.width * 2.0, y: y + dy * r.width * 2.0 } })
+                    next += 1
+                }
+                path.push(.Close)
+            }
+            p.commands.push(.PushClipOutline { path, rule: .NonZero })
+            p.commands.push(.FillRing { outer, inner: p.inside(at), color: opaque(color) })
+            p.commands.push(.PopClipPath)
+        }
+        p.commands.push(.PopLayer)
+    }
+}
+
+/// The colour without its opacity.
+priv fn opaque(c: bvideo.contract.Color) -> bvideo.contract.Color {
+    bvideo.contract.Color { r: std.f32.min(c.r / c.a, 1.0), g: std.f32.min(c.g / c.a, 1.0), b: std.f32.min(c.b / c.a, 1.0), a: 1.0 }
+}
+
+/// The colours of one opacity, in the order in which the sides that meet need them. If two sides that touch have one colour and
+/// the other two another one, no order is right at both places. Then one of them has the wrong colour on top in the cut pixels.
+priv fn order_of(colors: [bvideo.contract.Color; 4], opacity: f32) -> Vec<bvideo.contract.Color> {
+    let order = [0u64, 2, 3, 1]
+    let left: Vec<bvideo.contract.Color> = []
+    for side in order { if colors[side].a == opacity && !left.contains(colors[side]) { left.push(colors[side]) } }
+    let out: Vec<bvideo.contract.Color> = []
+    while !left.is_empty() {
+        let next = 0u64
+        for i in 0..left.len() {
+            // Whether a side of this colour lies on one of another colour that is not drawn yet.
+            let waits = false
+            for side in [1u64, 3] {
+                for other in [0u64, 2] { if colors[side] == left[i] && colors[other] != left[i] && left.contains(colors[other]) { waits = true } }
+            }
+            if !waits {
+                next = i
+                break
+            }
+        }
+        let color = left[next]
+        out.push(color)
+        left = [c for c in left if c != color]
+    }
+    out
 }
 
 /// Chromium draws a side that a scale makes thinner than a pixel in another way, which we do not know. Measured on the
