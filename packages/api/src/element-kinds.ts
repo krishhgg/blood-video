@@ -46,6 +46,9 @@ function isNodeOfPage(value: unknown, kind: string): boolean {
   return name === "document" ? kind === "Node" : name === "document.documentElement" && kind !== "SVGElement";
 }
 
+/** On the prototype of an element. `motion` looks whether it is there. It is not yet, so the package calculates each step itself. */
+const OF_ELEMENTS = ["animate"];
+
 function kind(name: string, parent: Kind | null): Kind {
   // In a browser too, nobody can make one: https://html.spec.whatwg.org/multipage/dom.html#html-element-constructors
   const target = {
@@ -61,7 +64,7 @@ function kind(name: string, parent: Kind | null): Kind {
   }
   const made: object = told(name, target, ["prototype", ...Object.getOwnPropertyNames(Function.prototype)], hasInstance);
   const parts = Object.create(parent?.prototype ?? Object.prototype, { ...constants, constructor: { value: made, writable: true, configurable: true } }) as object;
-  Object.defineProperty(target, "prototype", { value: told(`${name}.prototype`, parts, []), writable: false });
+  Object.defineProperty(target, "prototype", { value: told(`${name}.prototype`, parts, parent === null ? [] : OF_ELEMENTS), writable: false });
   return made as Kind;
 }
 const Node = kind("Node", null);

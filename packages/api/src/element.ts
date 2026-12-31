@@ -6,7 +6,7 @@ import { refuse } from "./problem.ts";
 import { layoutPart } from "./sizes.ts";
 import { NAMES_IN_TABLE, whenTaken } from "./short-forms.ts";
 import { type Content, cssName } from "./style.ts";
-import { HostElement, type HostNode, HostText, PROBLEM } from "./tree.ts";
+import { HostElement, type HostNode, HostText, PROBLEM, STAGE } from "./tree.ts";
 import { STYLE_NAMES } from "./style-names.ts";
 import { withAttribute, withoutStyle, withStyle } from "./written.ts";
 
@@ -234,6 +234,19 @@ function ownerOf(node: HostElement): object | null {
   return null;
 }
 
+/** Asked of the element and then of those around it, until one says it. https://html.spec.whatwg.org/multipage/interaction.html#contenteditable */
+function isEditable(node: HostElement): boolean {
+  for (let up: HostElement | null = node; up !== null; up = up.parent) {
+    for (const [name, value] of up.isSvg ? [] : up.writable.attributes) {
+      if (name.toLowerCase() !== "contenteditable") continue;
+      const said = value.toLowerCase();
+      if (said === "false") return false;
+      if (["", "true", "plaintext-only"].includes(said)) return true;
+    }
+  }
+  return false;
+}
+
 /** From the top down to the element itself. */
 function pathOf(node: HostElement): HostElement[] {
   const path = [node];
@@ -255,6 +268,9 @@ function positionOf(other: HostElement, node: HostElement): number | null {
   const [their, mine] = [siblings.indexOf(theirs[at]!), siblings.indexOf(own[at]!)];
   return their === -1 || mine === -1 ? null : their < mine ? 2 : 4;
 }
+
+/** Only HTML elements have these: https://drafts.csswg.org/cssom-view/#extensions-to-the-htmlelement-interface. They can be looked for, and are reported when they are read. */
+const SIZES = ["offsetHeight", "offsetLeft", "offsetParent", "offsetTop", "offsetWidth"];
 
 function build(node: HostElement): object {
   const report: Report = (part, why = NOT_THERE, fix = FIX) => refuse("elementAccess", `${node.tag} ref: ${part}`, why, fix, node.source);
@@ -294,6 +310,10 @@ function build(node: HostElement): object {
     // https://dom.spec.whatwg.org/#element-html-uppercased-qualified-name
     tagName: () => (node.isSvg ? node.tag : node.tag.toUpperCase()),
     textContent: () => textOf(node.shownChildren),
+    // https://dom.spec.whatwg.org/#dom-node-nodetype
+    nodeType: () => 1,
+    // Above the project there is more of the page in a browser.
+    parentElement: () => (node.parent === null || node.parent.tag === STAGE ? report("parentElement", "it is outside of the project, or this element is no longer in the page", "Put another element around it.") : elementOfNode(node.parent)),
   };
   const other = (part: string): unknown => {
     const found = layoutPart(node, part);
@@ -305,7 +325,11 @@ function build(node: HostElement): object {
   };
   // An <svg> that is not in another one has none: https://svgwg.org/svg2-draft/types.html#__svg__SVGElement__ownerSVGElement
   if (node.isSvg) parts["ownerSVGElement"] = () => ownerOf(node);
-  return reporting(report, parts, other, write, node.isSvg ? [] : ["ownerSVGElement"], kindOf(node.isSvg).prototype);
+  // Only HTML elements have it: https://html.spec.whatwg.org/multipage/interaction.html#dom-iscontenteditable
+  else parts["isContentEditable"] = () => isEditable(node);
+  // Packages ask for `length` to tell a list from an element. Only these two have one: https://html.spec.whatwg.org/multipage/forms.html#dom-form-length
+  const absent = [...(node.isSvg ? [...SIZES, "isContentEditable"] : ["ownerSVGElement"]), ...(["form", "select"].includes(node.tag) ? [] : ["length"])];
+  return reporting(report, parts, other, write, absent, kindOf(node.isSvg).prototype, (part) => SIZES.includes(part) || report(`${JSON.stringify(part)} in`));
 }
 
 /** Puts a private field on the object that it is given. So the node can be found again, and a project sees nothing of it. */
