@@ -129,3 +129,19 @@ test "a picture of a glyph can turn all the way round, and grow to its size, wit
         }
     }
 }
+
+test "whatever draws letters in another way can refuse the pictures among them" {
+    let faces = picture_faces()?
+    for (text, wanted) in [("A", ""), ("AA", ""), ("B", "BV5010 text-shadow"), ("ABA", "BV5010 text-shadow"), ("AC", "BV5010 text-shadow")] {
+        let t = Tree.new()
+        t.apply(operations("<div style=\"font-family: Demo\">$text</div>"))?
+        let laid = lay_out(t, [], faces, 640, 360)
+        let found = Findings { list: [] }
+        let is_refused = false
+        for lines in laid.lines { for piece in lines.pieces {
+            if found.refuse_glyph_pictures(faces[piece.face], piece, "text-shadow", .None) { is_refused = true }
+        } }
+        assert "$text ${std.text.join(["${d.code} ${d.feature}" for d in found.list], "; ")}" == "$text $wanted"
+        assert is_refused == (wanted != "")
+    }
+}
