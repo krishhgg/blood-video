@@ -27,8 +27,8 @@ priv fn golden_scene() -> SceneOps {
             .Remove { id: 4 },
         ]
         audio: [
-            AudioClip { clip: "music", asset: "public/music.wav", local_frame: 30, volume: 0.8, playback_rate: 1.0, muted: false, looped: true, trim_start: 15, trim_end: .Some(315) },
-            AudioClip { clip: "click", asset: "public/click.wav", local_frame: 0, volume: 1.0, playback_rate: 1.5, muted: true, looped: false, trim_start: 0, trim_end: .None },
+            AudioClip { source: at(12, 7), asset: "public/music.wav", local_frame: 40, volume: 0.8, mono_volume: 0.7071, playback_rate: 1.0, looped: true, trim_start: 15.5, trim_end: .Some(315.0) },
+            AudioClip { source: .None, asset: "public/click.wav", local_frame: 0, volume: 1.0, mono_volume: 1.0, playback_rate: 1.5, looped: false, trim_start: 0.0, trim_end: .None },
         ]
     }
 }
@@ -78,7 +78,23 @@ priv fn golden_display() -> DisplayList {
             .PopClip,
             .FillRoundedRect { shape: shape(352.0, 500.0, 576.0, 8.0, 4.0), color: Color.from_srgb8(56, 189, 248, 1.0) },
             .FillRing { outer: card, inner: shape(322.0, 182.0, 636.0, 356.0, 22.0), color: Color.from_srgb8(56, 189, 248, 0.5) },
-            .FillPath { path: golden_badge(), rule: .EvenOdd, smooth: true, paint: sky },
+            .FillPath { path: golden_badge(), rule: .EvenOdd, smooth: true, paint: .Linear {
+                start: Point { x: 864.0, y: 212.0 }
+                end: Point { x: 928.0, y: 276.0 }
+                spread: .Reflect
+                mix: .Plain
+                stops: [PlainStop { offset: 0.25, x: 1.0, y: 0.5, z: 0.0, a: 0.5 }, PlainStop { offset: 1.0, x: 0.0, y: 0.25, z: 1.0, a: 1.0 }]
+            } },
+            .FillPath { path: golden_badge(), rule: .NonZero, smooth: true, paint: .Radial {
+                focus: Point { x: 880.0, y: 228.0 }
+                focus_radius: 2.0
+                centre: Point { x: 896.0, y: 244.0 }
+                radius: 32.0
+                matrix: Transform { a: 1.0, b: 0.25, c: -0.5, d: 1.5, e: 6.0, f: -7.0 }
+                spread: .Repeat
+                mix: .Premultiplied
+                stops: [PlainStop { offset: 0.0, x: 1.0, y: 1.0, z: 1.0, a: 0.0 }, PlainStop { offset: 0.75, x: 0.0, y: 0.0, z: 0.0, a: 1.0 }]
+            } },
             .StrokePath {
                 path: [.Move { to: Point { x: 352.0, y: 300.0 } }, .Line { to: Point { x: 400.0, y: 300.0 } }]
                 width: 4.0
@@ -90,6 +106,32 @@ priv fn golden_display() -> DisplayList {
                 smooth: false
                 paint: sky
             },
+            .FillPaint { shape: card, paint: .Linear {
+                start: Point { x: 320.0, y: 180.0 }
+                end: Point { x: 960.0, y: 180.0 }
+                spread: .Pad
+                mix: .Oklab
+                stops: [PlainStop { offset: 0.0, x: 0.5, y: -0.25, z: 0.125, a: 1.0 }, PlainStop { offset: 1.0, x: 1.25, y: 0.0, z: 0.0, a: 0.5 }]
+            } },
+            .FillPaint { shape: shape(352.0, 500.0, 576.0, 8.0, 4.0), paint: .Linear {
+                start: Point { x: 352.0, y: 500.0 }
+                end: Point { x: 352.0, y: 508.0 }
+                spread: .Pad
+                mix: .PlainOklab
+                stops: [PlainStop { offset: 0.0, x: 0.0, y: 0.0, z: 0.0, a: 1.0 }, PlainStop { offset: 0.5, x: 1.0, y: 0.25, z: -0.5, a: 0.0 }]
+            } },
+            .PushGroup,
+            .FillTiles { rect: card.rect, tile: Rect { x: 312.0, y: 176.0, width: 24.0, height: 16.0 }, repeat_x: true, repeat_y: true, paint: .Radial {
+                focus: Point { x: 324.0, y: 184.0 }
+                focus_radius: 0.0
+                centre: Point { x: 324.0, y: 184.0 }
+                radius: 2.0
+                matrix: Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
+                spread: .Pad
+                mix: .Premultiplied
+                stops: [PlainStop { offset: 0.0, x: 1.0, y: 1.0, z: 1.0, a: 1.0 }, PlainStop { offset: 1.0, x: 1.0, y: 1.0, z: 1.0, a: 1.0 }, PlainStop { offset: 1.0, x: 0.0, y: 0.0, z: 0.0, a: 0.0 }]
+            } },
+            .PopLayer,
             .PushTransform { matrix: Transform { a: 1.25, b: 0.0, c: 0.0, d: 1.25, e: 352.0, f: 400.0 }, pure_scale: true },
             .DrawGlyphs {
                 font: 1
@@ -139,7 +181,7 @@ test "DisplayList matches its golden bytes and hash both ways" {
         let want = std.sys.Fs.read("pkg/contract/golden/display.bin")?
         assert golden_display().encode()? == want
         assert DisplayList.decode(want)? == golden_display()
-        assert std.enc.hex_str(display_hash(want)) == "44c5615b54f56db0637d056cc6122f8ff9a98dca3914fc56c53526fbd6de4cdd"
+        assert std.enc.hex_str(display_hash(want)) == "cb0e86046ee2eadfb4694365c45beafc4a42230a3f0affe11910118fd9710b17"
     }
 }
 
@@ -182,17 +224,17 @@ priv fn draw_op(mut t: std.Tape) -> Op {
 }
 
 priv fn draw_clip(mut t: std.Tape) -> AudioClip {
-    let trim_start = t.pick(1000).to_u32()
+    let trim_start = t.pick(100000).to_f64() / 7.0
     AudioClip {
-        clip: draw_name(mut t)
+        source: draw_source(mut t)
         asset: draw_name(mut t)
         local_frame: draw_id(mut t)
         volume: t.pick(3000).to_f64() / 1000.0
+        mono_volume: t.pick(3000).to_f64() / 1000.0
         playback_rate: t.uint_span(1, 4000).to_f64() / 1000.0
-        muted: t.bool()
         looped: t.bool()
         trim_start
-        trim_end: if t.bool() { .Some(trim_start + 1 + t.pick(1000).to_u32()) } else { .None }
+        trim_end: if t.bool() { .Some(trim_start + (1 + t.pick(1000)).to_f64() / 3.0) } else { .None }
     }
 }
 
@@ -252,8 +294,30 @@ priv fn draw_path(mut t: std.Tape) -> Vec<Segment> {
     path
 }
 
+/// A channel of a stop. Only colours that are multiplied by alpha first may lie outside of 0 to 1.
+priv fn draw_part(mut t: std.Tape, mix: Mix) -> f32 { if mix is .Plain { draw_unit(mut t) } else { draw_number(mut t) } }
+
+priv fn draw_stops(mut t: std.Tape, mix: Mix) -> Vec<PlainStop> {
+    [PlainStop { offset: i.to_f32() / 4.0, x: draw_part(mut t, mix), y: draw_part(mut t, mix), z: draw_part(mut t, mix), a: draw_unit(mut t) } for i in 0..t.uint_span(2, 5)]
+}
+
+priv fn draw_colours(mut t: std.Tape) -> Paint {
+    let spread = [Spread.Pad, Spread.Reflect, Spread.Repeat][t.pick(3)]
+    let mix = [Mix.Plain, Mix.Premultiplied, Mix.Oklab, Mix.PlainOklab][t.pick(4)]
+    let start = draw_point(mut t)
+    match t.pick(3) {
+        0 => Paint.Solid { color: draw_color(mut t) },
+        1 => Paint.Linear { start, end: if start.x > 0.0 { Point { x: -1.0, ..start } } else { Point { x: 1.0, ..start } }, spread, mix, stops: draw_stops(mut t, mix) },
+        _ => {
+            let radius = draw_size(mut t)
+            let matrix = Transform { a: 1.0 + draw_unit(mut t), b: draw_unit(mut t) / 2.0, c: draw_unit(mut t), d: 1.0, e: draw_number(mut t), f: draw_number(mut t) }
+            Paint.Radial { focus: start, focus_radius: if radius > 0.0 { 0.0 } else { 1.0 }, centre: draw_point(mut t), radius, matrix, spread, mix, stops: draw_stops(mut t, mix) }
+        },
+    }
+}
+
 priv fn draw_paint(mut t: std.Tape) -> Command {
-    match t.pick(10) {
+    match t.pick(12) {
         0 => Command.FillRect { rect: draw_rect(mut t), color: draw_color(mut t) },
         1 => Command.FillRoundedRect { shape: draw_shape(mut t), color: draw_color(mut t) },
         2 => {
@@ -268,7 +332,7 @@ priv fn draw_paint(mut t: std.Tape) -> Command {
             let inner = Rect { width: outer.rect.width / 2.0, height: outer.rect.height * draw_unit(mut t), ..outer.rect }
             Command.FillRing { outer, inner: RoundedRect.reduced(inner, outer.radii), color: draw_color(mut t) }
         },
-        5 => Command.FillPath { path: draw_path(mut t), rule: if t.bool() { .NonZero } else { .EvenOdd }, smooth: t.bool(), paint: Paint.Solid { color: draw_color(mut t) } },
+        5 => Command.FillPath { path: draw_path(mut t), rule: if t.bool() { .NonZero } else { .EvenOdd }, smooth: t.bool(), paint: draw_colours(mut t) },
         6 => {
             let join = [Join.Miter, Join.Round, Join.Bevel][t.pick(3)]
             let dashes: Vec<f32> = []
@@ -283,15 +347,22 @@ priv fn draw_paint(mut t: std.Tape) -> Command {
                 dash_offset: if dashes.is_empty() { 0.0 } else { draw_unit(mut t) }
                 dashes
                 smooth: t.bool()
-                paint: Paint.Solid { color: draw_color(mut t) }
+                paint: draw_colours(mut t)
             }
         },
-        7 => Command.DrawImage { image: 0, from: draw_rect(mut t), to: draw_rect(mut t) },
-        8 => {
+        7 => Command.FillPaint { shape: draw_shape(mut t), paint: draw_colours(mut t) },
+        8 => Command.DrawImage { image: 0, from: draw_rect(mut t), to: draw_rect(mut t) },
+        9 => {
             // The place of a copy, so that at most two lie beside it.
             let tile = Rect { width: 1.0 + draw_size(mut t), height: 1.0 + draw_size(mut t), ..draw_rect(mut t) }
             let across = t.bool()
             Command.TileImage { image: 0, tile, to: tile, repeat_x: across, repeat_y: !across || t.bool() }
+        },
+        10 => {
+            // As for a repeated image.
+            let tile = Rect { width: 1.0 + draw_size(mut t), height: 1.0 + draw_size(mut t), ..draw_rect(mut t) }
+            let across = t.bool()
+            Command.FillTiles { rect: tile, tile, repeat_x: across, repeat_y: !across || t.bool(), paint: draw_colours(mut t) }
         },
         _ => {
             let glyphs: Vec<Glyph> = []
@@ -310,14 +381,15 @@ priv fn draw_display(mut t: std.Tape) -> DisplayList {
     ]
     list.width = draw_id(mut t)
     for _ in 0..t.pick(5) {
-        let scope = t.pick(4)
+        let scope = t.pick(5)
         if scope == 0 { list.commands.push(.PushTransform { matrix: Transform { a: draw_number(mut t), b: draw_number(mut t), c: draw_number(mut t), d: draw_number(mut t), e: draw_number(mut t), f: draw_number(mut t) }, pure_scale: false }) }
         if scope == 1 { list.commands.push(.PushClip { shape: draw_shape(mut t) }) }
         if scope == 2 { list.commands.push(.PushLayer { opacity: draw_unit(mut t) }) }
+        if scope == 3 { list.commands.push(.PushGroup) }
         list.commands.push(draw_paint(mut t))
         if scope == 0 { list.commands.push(.PopTransform) }
         if scope == 1 { list.commands.push(.PopClip) }
-        if scope == 2 { list.commands.push(.PopLayer) }
+        if scope == 2 || scope == 3 { list.commands.push(.PopLayer) }
     }
     list
 }
