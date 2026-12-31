@@ -90,7 +90,7 @@ function openWindow(): object {
   openBody();
   // https://dom.spec.whatwg.org/#interface-node, https://html.spec.whatwg.org/multipage/nav-history-apis.html#the-window-object
   const isElement = (value: unknown) => elementOf(value) !== null;
-  knowKinds(isElement, (value) => isElement(value) || value === page || AbortSignal.isSignal(value) || MessagePort.isPort(value) || TextTrackCue.isCue(value), (name) => (name === "HTMLCanvasElement" ? prototypeOfCanvas() : prototypeOfList(name)));
+  knowKinds(isElement, (value) => isElement(value) || AbortSignal.isSignal(value) || MessagePort.isPort(value) || TextTrackCue.isCue(value), (value) => value === page, (name) => (name === "HTMLCanvasElement" ? prototypeOfCanvas() : prototypeOfList(name)));
   const names = (list: string) => new Set(list.trim().split(/\s+/));
   const [values, attributes, readOnly] = [names(WINDOW_VALUES), names(WINDOW_ATTRIBUTES), names(WINDOW_READ_ONLY)];
   /** A browser has it, and here it is neither ours nor the project's. */
@@ -130,6 +130,7 @@ function openWindow(): object {
       // The page is in no frame. https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-parent
       if (name === "frames" || name === "parent" || name === "top") return page;
       if (name === Symbol.toStringTag) return "Window";
+      if (name === "constructor" && !Object.hasOwn(target, name)) return Reflect.get(target, "Window") as unknown;
       return isMissing(name) ? report(name) : (Reflect.get(target, name) as unknown);
     },
     // Code that asks takes the way that it takes in a browser. If it then uses the part, that is reported.
@@ -139,12 +140,22 @@ function openWindow(): object {
       if (isMissing(name) && attributes.has(name)) report(`${name} =`, "a browser would do something with this value, and nothing would happen here", "Remove it.");
       return Reflect.set(target, name, value);
     },
-    // For what stands in for a function it would show our getter, which a browser does not have there.
-    getOwnPropertyDescriptor: (target, name) => {
+    // Our methods are behind getters, which a browser does not have there. A getter of the project is not called.
+    getOwnPropertyDescriptor(target, name) {
       // Object.keys() and the like ask for the first name right after the list. What they would give is not known here.
       if (isListed && name === FIRST_NAME) refuse("browserGlobal", "the list of what is in window", "it would differ from that of a browser", PASS_IN);
       isListed = false;
-      return isMissing(name) || isStandIn(Reflect.get(target, name)) ? report(String(name)) : Reflect.getOwnPropertyDescriptor(target, name);
+      if (isMissing(name)) return report(name);
+      const found = Reflect.getOwnPropertyDescriptor(target, name);
+      if (typeof name !== "string") return found;
+      const get = ours.get(name);
+      if (get === undefined || found?.get !== get) return found;
+      if (Object.hasOwn(PARTS, name) && !Object.hasOwn(methods, name)) return found; // The sizes have getters there too.
+      const value = get();
+      if (isStandIn(value)) return report(name);
+      // Some come from EventTarget: https://dom.spec.whatwg.org/#interface-eventtarget
+      // A class is not in Object.keys(): https://webidl.spec.whatwg.org/#define-the-global-property-references
+      return inherited.has(name) ? undefined : { value, writable: true, enumerable: !/^[A-Z]/.test(name), configurable: true };
     },
     // For Object.getOwnPropertyNames(). Their order is not that of a browser.
     ownKeys(target) {

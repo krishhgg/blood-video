@@ -47,10 +47,12 @@ const EVERY_NUMBER = new RegExp(`(^|[(, ])(${NUMBER})(?![xyz\\d(])`, "gi");
 
 /**
  * As Chrome writes a number: six digits that count, and an exponent if it is very small or large. Null if it is exactly between two numbers,
- * which Chrome does not always round the same way. This and what follows was recorded: test/observed-refs.json.
+ * which Chrome does not always round the same way, or if it is too large for a number, as 1e400 is. This and what follows was recorded:
+ * test/observed-refs.json.
  */
 function shortNumber(text: string): string | null {
   const given = Number(text);
+  if (!Number.isFinite(given)) return null;
   const number = Number(given.toPrecision(6));
   if (Number((given * (1 + 1e-12)).toPrecision(6)) !== Number((given * (1 - 1e-12)).toPrecision(6))) return null;
   const size = Math.abs(number);
@@ -69,8 +71,12 @@ function shortNumbers(text: string, cut: boolean): string | null {
   });
   return isCertain ? short : null;
 }
+const cutsWith = (angle: string) =>
+  new RegExp(`^(?:(?:translate[XYZ]\\(${PIXELS}\\)|translate\\(${PIXELS}, *${PIXELS}\\)|translate3d\\(${PIXELS}, *${PIXELS}, *${PIXELS}\\)|rotateZ?\\(${angle}\\)|scale3d\\(${NUMBER}, *${NUMBER}, *${NUMBER}\\)) *)+$`);
 /** A transform of nothing but these loses decimals, and with any other function beside them it does not. */
-const CUTS = new RegExp(`^(?:(?:translate[XYZ]\\(${PIXELS}\\)|translate\\(${PIXELS}, *${PIXELS}\\)|translate3d\\(${PIXELS}, *${PIXELS}, *${PIXELS}\\)|rotateZ?\\(${NUMBER}deg\\)|scale3d\\(${NUMBER}, *${NUMBER}, *${NUMBER}\\)) *)+$`);
+const CUTS = cutsWith(`${NUMBER}deg`);
+/** With rotate(0), without a unit, it depends on what is before it. */
+const MAY_CUT = cutsWith(ANGLE);
 
 /** The text that a browser gives back for this one, or null if it may be another: "#fff" becomes "rgb(255, 255, 255)". */
 export function readBack(name: string, text: string): string | null {
@@ -86,7 +92,7 @@ export function readBack(name: string, text: string): string | null {
   if (NUMBERS.has(name) && IS_NUMBER.test(text)) return shortNumbers(text, false);
   if (name === "transform" && IS_TRANSFORM.test(text)) {
     const short = shortNumbers(text, CUTS.test(text));
-    if (short === null) return null;
+    if (short === null || (!CUTS.test(text) && MAY_CUT.test(text) && short !== shortNumbers(text, true))) return null;
     return short
       .replace(/, */g, ", ")
       .replace(/\) *(?=[a-z])/g, ") ")
@@ -234,9 +240,9 @@ function styleOf(node: HostElement, reportElement: Report): { style: object; wri
 
 const textOf = (nodes: readonly HostNode[]): string => nodes.map((node) => (node instanceof HostText ? node.text : node.tag === PROBLEM ? "" : textOf(node.shownChildren))).join("");
 
-/** The nearest <svg> around an element. */
+/** The nearest <svg> around an element, in the same picture. What is in a <foreignObject> is in none, and an <svg> there begins a new one. */
 function ownerOf(node: HostElement): object | null {
-  for (let up = node.parent; up !== null; up = up.parent) if (up.tag === "svg") return elementOfNode(up);
+  for (let up = node.parent; up !== null && up.isSvg && up.tag !== "foreignObject"; up = up.parent) if (up.tag === "svg") return elementOfNode(up);
   return null;
 }
 
