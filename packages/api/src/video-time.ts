@@ -46,7 +46,10 @@ export class VideoTime {
   #waiting = new Map<number, (time: number) => void>();
   /** Those of the animation frame that is running. One of them can cancel a later one. */
   #running = new Map<number, (time: number) => void>();
-  #last = 0;
+  /** The number of the last timer or animation frame. Not from 1 on, so that what a project counts is not taken for one, see isRestarted(). */
+  #last = 1_000_000;
+  /** What was stopped since watchStops(). */
+  #stopped: Map<unknown, Timer | null> | null = null;
   #depth = 0;
   #calls = 0;
   /** Of the frame that is being reached: its time, the one before, and the animation frames in between. */
@@ -64,6 +67,8 @@ export class VideoTime {
     return this.#last;
   }
   stopTimer(id: unknown): void {
+    const timer = this.#timers.get(id as number);
+    if (timer !== undefined) this.#stopped?.set(id, timer);
     this.#timers.delete(id as number);
   }
   requestFrame(run: unknown): number {
@@ -72,11 +77,28 @@ export class VideoTime {
     return this.#last;
   }
   cancelFrame(id: unknown): void {
+    if (this.#waiting.has(id as number)) this.#stopped?.set(id, null);
     this.#waiting.delete(id as number);
     this.#running.delete(id as number);
   }
   #atLeast(wait: number, depth: number): number {
     return depth > DEEP ? Math.max(wait, LEAST_WAIT) : wait;
+  }
+
+  /** From now on, isRestarted() knows what is stopped. */
+  watchStops(): void {
+    this.#stopped = new Map();
+  }
+  /**
+   * Whether `before` is the number of a timer that was stopped since watchStops(), and `now` that of one that waits in its place for the same
+   * moment. Or the same with an animation frame. So a listener that only puts off its work, again and again, does the same each time.
+   */
+  isRestarted(before: unknown, now: unknown): boolean {
+    const old = this.#stopped?.get(before);
+    if (old === undefined) return false;
+    if (old === null) return this.#waiting.has(now as number);
+    const timer = this.#timers.get(now as number);
+    return timer !== undefined && timer.due === old.due && timer.every === old.every && timer.waits === old.waits;
   }
 
   /** What dropAfter() needs to forget everything that was started from now on. */
