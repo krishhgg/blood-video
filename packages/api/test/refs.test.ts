@@ -11,6 +11,8 @@ import { HostElement } from "../src/tree.ts";
 import { ask, type Host, Replayer, type ReplayedNode } from "./engine-host.ts";
 // @ts-expect-error A plain script, because record.mjs gives it to Chrome too.
 import { CASES, ONE_OF_TWO, READS, REFUSED, SPELLED } from "./fixtures/refs/cases.mjs";
+// @ts-expect-error The same.
+import { OWNERS, QUESTIONS, TREE } from "./fixtures/kinds/questions.mjs";
 
 type Shown = { style?: string; attributes?: Record<string, string>; text?: string };
 type Case = { name: string; tag?: string; steps: [unknown[], Shown | typeof REFUSED][] };
@@ -167,8 +169,8 @@ test("reading a style back gives what Chrome gives, or an error if that is not c
     }
     assert.equal(own, back, `${name}: ${written}`);
   }
-  // Only a length whose decimals may be lost, and a number exactly between two.
-  assert.deepEqual([...refused].filter((read) => !/0\.0\d{7}|0\.0{4}|0\.00\d+|1\.0000050000001|0\.1234565|100000\.5/.test(read) || (read.startsWith("transform") && !/1\.0000050000001|0\.1234565/.test(read))), []);
+  // Only a length whose decimals may be lost, a number exactly between two, and rotate(0) where it depends on its place.
+  assert.deepEqual([...refused].filter((read) => !/0\.0\d{7}|0\.0{4}|0\.00\d+|1\.0000050000001|0\.1234565|100000\.5/.test(read) || (read.startsWith("transform") && !/1\.0000050000001|0\.1234565|rotateZ?\(0\)/.test(read))), []);
   for (const [name, written] of ONE_OF_TWO as [string, string][]) assert.ok(refused.has(`${name}: ${written}`), written);
 });
 
@@ -249,6 +251,15 @@ const MORE = await scriptOf(`
       }, []);
       return h("div", { ref: to("div") }, h("p", null, text), h("svg", { ref: to("svg") }, h("g", { ref: to("g") }, h("path", { ref: to("path") })), h("foreignObject", null, h("p", { ref: to("p") }))));
     },
+    KindQuestions: () => h("p", null, JSON.stringify([${(QUESTIONS as [string, unknown][]).map(([code]) => code).join(", ")}])),
+    /** As packages ask it. */
+    Follows: () => { const [a, b] = [useRef(null), useRef(null)]; const [text, set] = useState(""); useLayoutEffect(() => set([a.current.compareDocumentPosition(b.current) & Node.DOCUMENT_POSITION_FOLLOWING, b.current.compareDocumentPosition(a.current) & Node.DOCUMENT_POSITION_FOLLOWING, a.current instanceof Object].join(" ")), []); return h("main", null, h("i", { ref: a }), h("p", { ref: b }, text)); },
+    Owners: () => {
+      const refs = useRef({}); const [text, set] = useState("");
+      const make = ([tag, id, children = []]) => h(tag, { key: id, ref: (element) => { if (element) refs.current[id] = element; } }, ...children.map(make));
+      useLayoutEffect(() => { const all = refs.current; set(JSON.stringify(Object.keys(all).sort().map((id) => [id, "ownerSVGElement" in all[id] ? Object.keys(all).find((one) => all[one] === all[id].ownerSVGElement) ?? null : "undefined"]))); }, []);
+      return h("main", null, h("p", null, text), make(${JSON.stringify(TREE)}));
+    },
     Editable: () => {
       const refs = useRef([]); const [text, set] = useState("");
       const inner = [undefined, "", "true", "false", "TRUE", "inherit", "plaintext-only", "x"];
@@ -265,6 +276,19 @@ const MORE = await scriptOf(`
       useLayoutEffect(() => { old.current ??= [g.current, path.current]; set(old.current.map((one) => one.ownerSVGElement === svg.current ? "svg" : String(one.ownerSVGElement)).join(" ")); }, [frame]);
       return h("main", null, h("p", null, text), h("svg", { ref: svg }, frame < 1 ? h("g", { ref: g }, h("path", { ref: path })) : null));
     },
+    /** The browser has all of these names, and nothing gives them a value. */
+    Unset: () => {
+      const [text, set] = useState("");
+      const ref = useRef(null);
+      useLayoutEffect(() => {
+        const { style } = ref.current;
+        style.setProperty("accentColor", "red"); // No name in CSS, so nothing happens.
+        style.columnGap = "1px";
+        style.wordWrap = "";
+        set(JSON.stringify([style.accentColor, style.getPropertyValue("accent-color"), style.webkitTextStroke, style.scrollTimeline, style.overflowWrap, style.cssFloat, "accentColor" in style]));
+      }, []);
+      return h("main", null, h("div", { ref }), text);
+    },
     /** Which element comes first: 2 before, 4 after, 8 around, 16 inside. The last two change places in frame 1. */
     Order: () => {
       const frame = useCurrentFrame();
@@ -278,8 +302,10 @@ const MORE = await scriptOf(`
       return h("main", { ref: to("all") }, h("p", { key: "p" }, text), h("div", { key: "a", ref: to("a") }, "text", h("i", { ref: to("inA") })), ...(frame ? ["c", "b"] : ["b", "c"]).map((key) => h("div", { key, ref: to(key) })));
     },
     ...Object.fromEntries(Object.entries({
-      innerHTML: (el) => { el.innerHTML = "x"; }, orderOfNothing: (el) => el.compareDocumentPosition(null), offsetWidth: (el) => el.offsetWidth, classList: (el) => el.classList.add("x"), patches: () => { HTMLElement.prototype.focus = () => {}; }, takes: () => HTMLElement.prototype.click, cssText: (el) => el.style.cssText,
-      style: (el) => { el.style = "color: red"; }, lists: (el) => Object.keys(el.style), unknownStyle: (el) => el.style.accentColor, color: (el) => { el.style.color = "#fff"; return el.style.color; },
+      innerHTML: (el) => { el.innerHTML = "x"; }, orderOfNothing: (el) => el.compareDocumentPosition(null), offsetWidth: (el) => el.offsetWidth, classList: (el) => el.classList.add("x"), patches: () => { HTMLElement.prototype.focus = () => {}; }, takes: () => HTMLElement.prototype.click,
+      looksInClass: () => "closest" in Element.prototype, describes: () => Object.getOwnPropertyDescriptor(HTMLElement.prototype, "style"), listsClass: () => Object.keys(Node.prototype), unknownStatic: () => SVGElement.DOCUMENT_POSITION_BEFORE, looksStatic: () => "observedAttributes" in HTMLElement, writesStatic: () => { Node.TEXT_NODE = 4; }, endless: (el) => { el.style.opacity = "1e400"; return el.style.opacity; }, endlessTurn: (el) => { el.style.transform = "rotate(1e400deg)"; return el.style.transform; }, cssText: (el) => el.style.cssText,
+      style: (el) => { el.style = "color: red"; }, lists: (el) => Object.keys(el.style), unknownStyle: (el) => el.style.getPropertyValue("no-such-style"), otherName: (el) => { el.style.wordWrap = "break-word"; return el.style.overflowWrap; }, partOfNew: (el) => { el.style.setProperty("grid-gap", "1px"); return el.style.getPropertyValue("column-gap"); },
+      takesOther: (el) => { el.style.overflowWrap = "anywhere"; el.style.wordWrap = ""; }, ownForm: (el) => { el.style.accentColor = "#FFF"; return el.style.accentColor; }, color: (el) => { el.style.color = "#fff"; return el.style.color; },
       digits: (el) => { el.style.width = "0.012345678px"; return el.style.width; }, part: (el) => { el.style.margin = "1px"; return el.style.marginTop; },
       undefinedValue: (el) => { el.style.animationName = undefined; }, important: (el) => { el.style.color = "red !important"; }, event: (el) => el.setAttribute("onclick", "x"),
       caught: (el) => { try { el.innerHTML = "x"; } catch {} }, oldValue: (el) => { el.style.color = "#fff"; return String(el.style.removeProperty("color").length); },
@@ -301,10 +327,18 @@ test("reading gives what a browser gives", async () => {
   assert.deepEqual(JSON.parse(textOf(top!.children![1]!)), ["12.5px", "0.5", "translateX(10px) rotate(-45deg) scale(1.5)", "red", "0px", "#FFF", "", "1", null, true, "k", "ab", "red", true]);
 });
 
+test("a style that the browser has and that nothing sets is empty", async () => {
+  const { top, errors } = await (await more())("Unset", 0);
+  assert.deepEqual([errors, JSON.parse(textOf(top!))], [[], ["", "", "", "", "", "", true]]);
+  const { messages } = await (await more())("refuses-ownForm", 0);
+  assert.match(messages[0]!, /may write this value in another way/);
+  assert.match((await (await more())("refuses-otherName", 0)).messages[0]!, /another part of the style/);
+});
+
 test("what is not certain or not supported is an error with its name, also if the project catches it", async () => {
-  for (const name of ["innerHTML", "orderOfNothing", "offsetWidth", "classList", "cssText", "patches", "takes", "style", "lists", "unknownStyle", "color", "digits", "part", "undefinedValue", "important", "event", "caught", "oldValue"]) {
+  for (const name of ["innerHTML", "orderOfNothing", "offsetWidth", "classList", "cssText", "patches", "takes", "looksInClass", "describes", "listsClass", "unknownStatic", "looksStatic", "writesStatic", "endless", "endlessTurn", "style", "lists", "unknownStyle", "otherName", "partOfNew", "takesOther", "ownForm", "color", "digits", "part", "undefinedValue", "important", "event", "caught", "oldValue"]) {
     const { errors } = await (await more())(`refuses-${name}`, 0);
-    assert.match(errors.join(), /^(BV3006 div ref: |BV3007 HTMLElement\.prototype\.)/, name);
+    assert.match(errors.join(), /^(BV3006 div ref: |BV3007 (the list of what is in )?(Node|(HTML|SVG)?Element)\b)[^,]*$/, name);
   }
   assert.deepEqual((await (await more())("Removes", 0)).errors, []);
 });
@@ -354,6 +388,25 @@ test("an element knows what it is, as in a browser", async (t) => {
   // Without the switch the names are missing, as before.
   const without = await viewer(await load(bareRealm(), MORE))("Kinds", 0);
   assert.deepEqual(without.errors, ["BV3007 Node"]);
+});
+
+test("the classes answer what Chrome answered, in both engines", async () => {
+  const wantedOwners = Object.entries({ ...(OWNERS as Record<string, unknown>) }).sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, owner]) => [id, owner === undefined ? "undefined" : owner]);
+  for (const isQuick of [false, true]) {
+    const textIn = async (scene: string, place: (top: ReplayedNode) => ReplayedNode) => {
+      const quickjs = isQuick ? await quickJsRealm() : null;
+      try {
+        const { top, errors } = await viewer(await load(quickjs ?? bareRealm(), FOLLOWS + MORE))(scene, 0);
+        assert.deepEqual(errors, []);
+        return textOf(place(top!));
+      } finally {
+        quickjs?.dispose();
+      }
+    };
+    assert.deepEqual(JSON.parse(await textIn("KindQuestions", (top) => top)), (QUESTIONS as [string, unknown][]).map(([, answer]) => answer));
+    assert.equal(await textIn("Follows", (top) => top), "4 0 true");
+    assert.deepEqual(JSON.parse(await textIn("Owners", (top) => top.children![0]!)), wantedOwners);
+  }
 });
 
 test("whether somebody could write into an element depends on it and on those around it", async () => {

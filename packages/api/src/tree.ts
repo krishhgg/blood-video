@@ -6,7 +6,7 @@ import { type Diagnostic, note, problem, type SourcePosition } from "./problem.t
 import { sourceOf } from "./sources.ts";
 import { type Content, contentOf, hasId, hiddenContent, ID_PREFIX, type Texts } from "./style.ts";
 import { SceneWriter } from "./wire.ts";
-import { shownAgain, withChanges } from "./written.ts";
+import { shownAgain, withChanges, withStyle } from "./written.ts";
 
 export type Props = Record<string, unknown>;
 
@@ -38,6 +38,10 @@ interface Written {
   text: readonly HostText[] | null;
 }
 
+let writes = 0;
+/** Grows each time a project writes to an element through a ref, or an animation gives it another value. */
+export const writeCount = (): number => writes;
+
 const MOVED = ["transform", "opacity", "-webkit-transform", "all"];
 let styleElements = false;
 /** Whether React has made a <style> since the project was loaded. */
@@ -59,7 +63,9 @@ export class HostElement {
   parent: HostElement | null = null;
   /** At the top of what React renders. False once React has taken it away. */
   isAtTop = false;
-  /** Whether it may have had another transform or opacity before, from which a transition would come. */
+  /** What an animation shows in place of the styles. Null if there is none. */
+  animated: ReadonlyMap<string, string> | null = null;
+  /** Whether it may have had another transform or opacity before, from which a transition would come. Not what it was made with. */
   mayComeFromValue = false;
   /** What a ref gets, once one has asked. */
   instance: object | null = null;
@@ -117,21 +123,35 @@ export class HostElement {
   #show() {
     const content = this.written?.shown ?? contentOf(this.tag, this.props, this.source, this.content);
     const before = this.content;
-    this.content = this.hidden ? hiddenContent(content) : content;
-    this.mayComeFromValue ||= before.className !== content.className || MOVED.some((name) => before.style.names.includes(name));
+    let next = content;
+    for (const [name, value] of this.animated ?? []) next = withStyle(next, name, value);
+    this.content = this.hidden ? hiddenContent(next) : next;
+    // The first value of its own counts too: a transition then comes from what the element has without one, such as an opacity of 1. So does
+    // an attribute of SVG. https://drafts.csswg.org/css-transitions-1/#starting
+    const has = ({ style, attributes }: Content) => MOVED.some((name) => style.names.includes(name) || attributes.has(name));
+    this.mayComeFromValue ||= before.className !== content.className || has(before) || has(content);
   }
 
   /** What a write through a ref changes and reads. Without the `display` that React hides the element with. */
   get writable(): Content {
-    return this.written?.shown ?? (this.hidden ? contentOf(this.tag, this.props, this.source) : this.content);
+    return this.written?.shown ?? (this.hidden || this.animated !== null ? contentOf(this.tag, this.props, this.source) : this.content);
   }
   /** Writes what the project gives through a ref. It is in `content` at once. */
   write(shown: Content) {
+    writes++;
     this.#beWritten().shown = shown;
+    this.#show();
+  }
+  /** What an animation gives stays apart from the styles, which are there again after it. */
+  animate(values: ReadonlyMap<string, string> | null) {
+    const before = this.animated;
+    if (before?.size !== values?.size || [...(values ?? [])].some(([name, value]) => before!.get(name) !== value)) writes++;
+    this.animated = values;
     this.#show();
   }
   /** Puts a text in place of the children. */
   writeText(text: string) {
+    writes++;
     const written = this.#beWritten();
     const known = written.text?.[0];
     if (text === "") written.text = this.children.length === 0 ? null : (NO_NODES as readonly HostText[]);

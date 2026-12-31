@@ -155,16 +155,16 @@ Anything else in this table's right column is reported when it is used. Other na
 - **`useId()`** gives React's ids while a component runs. In messages they are numbered from the top of the tree, because React's numbers depend on which frames came before.
 - **Refs** have no DOM element. Reading anything from one is an error, except `addEventListener` and `removeEventListener`.
 - **Events** such as `onLoad` never happen, so a function for one is an error. Events that need a person, such as `onClick`, are ignored.
-- **`addEventListener()` works for events that never come while a video is made**, on `window`, `document`, `document.documentElement` and refs. The function is never called, except for `resize`. Any other event is an error (BV3007, on a ref BV3006). Recorded in Remotion 4.0.550 on Linux x64 and macOS:
+- **`addEventListener()` works for events that never come while a video is made**, on `window`, `document`, `document.documentElement` and refs. The function is never called, except for `resize`. Any other event is an error (BV3007, on a ref BV3006). Recorded in Remotion 4.0.550 on Linux x64 and macOS, with the counts in [`observed-listeners.json`](test/observed-listeners.json):
 
   | In Remotion | Events | Here |
   | --- | --- | --- |
-  | Never | Keys, `pointermove`, `mousemove`, `scroll`, `focus`, `blur`, `visibilitychange`, `online`, `offline`, `storage`, `popstate`, `hashchange`, `message`, `pagehide`, `fullscreenchange`, `selectionchange`. The other events that need a person, such as `click`, follow from that. | Never |
-  | Once for each browser tab, before the first effect | `load`, `pageshow`, `DOMContentLoaded`, `readystatechange` on `window` and `document` | Never in a component, but `load` on `document` with `capture` is an error, because it also hears images. All are an error at the top of a module |
+  | Never | Keys, `pointermove`, `mousemove`, `scroll`, `focus`, `blur`, `visibilitychange`, `online`, `offline`, `storage`, `popstate`, `hashchange`, `message`, `pagehide`, `fullscreenchange`, `selectionchange`. The other events that need a person, such as `click`, follow from that, and so does `scrollend`, because nothing scrolls. | Never |
+  | For each browser tab, before the first effect | `load` and `pageshow` on `window`, `DOMContentLoaded` on both, `readystatechange` on `document` | Never in a component, but `load` on `document` with `capture` is an error, because it also hears images. All are an error at the top of a module |
   | In every frame | `resize` on `window` | In every frame, [see below](#resize) |
   | By real time | `transitionend`, `animationend` and the like | An error |
 
-  **One known difference:** on Linux, Remotion's browser has a mouse at the corner 0,0. An element that covers the corner gets `mouseenter`, `pointerenter` and `mouseover` once for each tab, and is drawn with `:hover`. On macOS it does not. Here these events never come on any system.
+  **One known difference:** on Linux, Remotion's browser has a mouse at the corner 0,0. `window` and `document` get `mouseover`, and an element that covers the corner gets `mouseenter`, `pointerenter` and `mouseover` once for each tab, and is drawn with `:hover`. On macOS it does not. Here these events never come on any system.
 - **`MutationObserver`** works for the attributes of `document.documentElement`, which never change. Any other use is an error.
 - **Parts of the page answer as recorded in Remotion 4.0.550** on Linux x64 and macOS:
 
@@ -294,18 +294,30 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | `style.x = v`, `Object.assign(style, …)`, `style.setProperty()`, `style.removeProperty()` | A number without a unit is ignored where CSS needs one, as in a browser: write `` `${x}px` `` |
 | `setAttribute()`, `removeAttribute()`, `getAttribute()`, `hasAttribute()` | Not for `style` and events |
 | `textContent` | The text goes in place of the children |
-| Reading `style.x` and `style.getPropertyValue()` | Only if it is certain which text a browser gives. It writes `#fff` as `rgb(255, 255, 255)`, so that is an error here |
+| Reading `style.x` and `style.getPropertyValue()` | Only if it is certain which text a browser gives. It writes `#fff` as `rgb(255, 255, 255)`, so that is an error here. A style that nothing has set is `""`, for all 758 names of Chrome 161. If something is set that may give it a value too, such as `wordWrap` for `overflowWrap`, that is an error |
 | `"x" in style` | For the 758 styles that Chrome 161 has a name for, in `src/style-names.ts`. Any other name is not there, also when it is read |
 | `tagName`, `nodeType`, `ownerSVGElement`, `isContentEditable` | |
 | `parentElement`, `compareDocumentPosition()` | Only inside the project: a parent that is an element of the project, and two elements that are in one |
-| `x instanceof Node`, `Element`, `HTMLElement`, `SVGElement` | Not the class of one tag, such as `HTMLDivElement`, and nothing of their `prototype` |
+| `x instanceof Node`, `Element`, `HTMLElement`, `SVGElement` | Also for `document` and `document.documentElement`. Not the class of one tag, such as `HTMLDivElement` |
+| Constants of `Node`, such as `Node.DOCUMENT_POSITION_FOLLOWING` | Also on the other three classes and on their `prototype`. `Element.prototype` has `animate()` too. Anything else there is BV3007, also if code only asks whether it is there |
 
+- **`element.animate()`, `new Animation()` and `new KeyframeEffect()` run by the time of the video.** `motion` hands its springs and tweens to them, as in Chrome.
+  - Supported: `opacity`, `transform`, `filter` and `clipPath`, as an object with a list of values for each, with `offset` and `easing`. The options `duration`, `delay`, `endDelay`, `iterations`, `direction`, `fill` and `easing` (a word, `cubic-bezier()`, or `linear()` with numbers only). Of an animation: `startTime`, `currentTime`, `playState`, `effect`, `cancel()`, `onfinish` and `oncancel`.
+  - Two values are mixed number by number, so they need the same functions and units in the same order. Anything else is an error with its name (BV3007), such as other properties, colours, `none` to `scale(2)`, `steps()`, `pause()` and `finished`.
+  - As in a browser, the value is not in `element.style`, and the style is back after `cancel()`.
+  - 39 scenes with 24 frames were compared with the values of Chrome on Linux arm64, in `test/observed-animations.json`: at most 0.017 px and 0.0003 of opacity apart. Chrome draws some microseconds after the time of the frame.
+  - Not found: a rule with `!important` in a style sheet, which in a browser counts more than an animation. A CSS transition of the same property is an error of the renderer.
 - **React and the project take turns.** React writes only what changed between two of its own renders. So a write stays until the project writes the same name again, or until React gets another value for it. Recorded with react-dom 19.3.1 in Chrome on Linux arm64, without comparing pixels: 53 cases with 186 steps, in `test/observed-refs.json`.
 - **Numbers come back as Chrome writes them:** with six digits that count, so `translateX(33.33333333px)` is read as `translateX(33.3333px)`. Of small values, Chrome drops what is after the seventh decimal in some properties and transforms. That was recorded for transforms. For other lengths it is an error where it makes a difference, and so is a number exactly between two.
 - **Of a short form and one of its parts, such as `margin` and `margin-top`, the later write counts.** To take away one part of a short form that is set is an error, because what is left has no text here.
 - **It is an error if React adds, moves or takes away children of an element whose `textContent` the project has set.** A browser shows a mix or throws.
 - **`""` and `null` clear a style**, as in a browser. `undefined` does not: a browser ignores it, and so do we where it is certain, such as for `opacity`, `transform` and `width`. Elsewhere it is an error, and so are `NaN` and `!important`. Any other value that CSS does not know goes to the renderer, which reports it. A browser would ignore it.
-- Everything else of an element is BV3006 with its name, such as `innerHTML`, `classList` or `offsetWidth`.
+- Everything else of an element is BV3006 with its name, such as `innerHTML` or `classList`.
+- **Sizes are there only if the host has a layout at hand**, in `bloodVideo.sizes`. No host in this repository has one yet, and then they are BV3006 too. With it, these work: `getBoundingClientRect()`, `offsetLeft`, `offsetTop`, `offsetWidth`, `offsetHeight`, `clientLeft`, `clientTop`, `clientWidth` and `clientHeight`. On an element of SVG only the first does.
+  - The layout sees everything that React and the project have changed up to the question. An element that is not in the page gives 0, as in a browser.
+  - **A size that the layout is not certain of is an error (BV3036), and never a guess.** The frame fails also if the project catches the error.
+  - Reading many sizes in a row costs one layout. Changing something before each one costs a layout every time, and more than 100 in one frame are an error. The number is our own choice.
+  - It is an error to ask while React changes the elements: in the clean-up function of `useLayoutEffect()`, or in a function given as `ref`, when it is called with `null`.
 - **[A listener for `resize`](#resize) is called twice for each frame**, also in those that nobody asked for and before the last timers of the frame, to find one that does something else each time. After each call, all components that read the frame or the size of the video are rendered once more. If the second picture differs, for example because the listener counts in a variable of a module, that is BV3008. Not found: a component in `memo()` that reads such a variable, but neither the frame nor the size.
 
 **There is a `window`, for the project and for packages**, because a browser has one for both. So code that asks `typeof window` takes the way that it takes in a browser. It is also there as `self`, and at the top of a module.
@@ -315,7 +327,7 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | `innerWidth`, `innerHeight`, `devicePixelRatio`, `matchMedia()`, `addEventListener()`, `removeEventListener()` | As in the table above, with or without `window.`. An error at the top of a module stays one |
 | A name that a browser does not have, such as `window.global` | `undefined` |
 | A function or class that a browser has and we do not, such as `fetch` or `document.createTextNode` | `typeof` says `"function"`. Every use is BV3007 with its name: a call, `new`, or reading a part of it. Many packages only look, to find out where they are |
-| `x instanceof` such a class | `false` if we did not make `x`, otherwise BV3007. For the element of a ref, only the classes of elements are an error, such as `HTMLDivElement` |
+| `x instanceof` such a class | The window is a `Window` and an `EventTarget`. Otherwise `false` if we did not make `x`, and BV3007 if we did. For the element of a ref, only the classes of elements are an error, such as `HTMLDivElement` |
 | `scrollX`, `scrollY`, `pageXOffset`, `pageYOffset`, and `scrollTop` and `scrollLeft` of `document.scrollingElement` | 0, because nobody scrolls the page. How far it could be scrolled depends on the layout, so `scrollHeight` is an error, and so is scrolling |
 | `AbortController`, `AbortSignal` | As in a browser, also as the option `signal` of `addEventListener()`. `AbortSignal.timeout()` and `AbortSignal.any()` are errors |
 | `document.createElement()`, `createElementNS()` | An element that is not in the page, with the same parts as that of a ref. Packages look at the `style` of one while they load. Whatever would show it is an error, such as `appendChild()` |
@@ -334,8 +346,7 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 **`motion` and `framer-motion` move by this time**, with their hooks, `animate()`, `initial` and `animate`, variants, springs and endless repeats. Compared with Chrome 161 on Linux arm64, whose clock followed the frames: 12 scenes, frames 0 to 45 at 30 fps, and only the values of `transform` and `opacity`. `test/motion-moves.test.ts` repeats it.
 
 - **These packages count in whole milliseconds.** Frame 1 at 30 fps is at 33 ms for them and not at 33.33 ms, in Chrome too. Where they calculate each step in Chrome as well, we are at most 0.0005 px away.
-- In most browsers they hand some animations to the browser itself, which takes the exact time. We always calculate the steps. So such an element is up to 0.151 px, 0.0022 in opacity or 0.13 degrees away from that.
-- In a picture that is seen at the edges only. A box of 40 px that turns once in a second is 0.12 degrees further in frame 20, and 24 of its edge pixels differ by more than 32 of 255. In Chrome, two boxes that stand still at these two angles differ as much.
+- The other animations, such as springs and tweens of an element, they hand to the browser, and so to [ours](#time-that-follows-the-video), which takes the exact time. There the 12 scenes are at most 0.004 px and 0.0001 of opacity away from Chrome.
 - With the frame as its key, as in `<motion.div key={frame} style={{ x: frame }} />`, a component is made anew in each frame, and does not move by itself.
 - `whileInView`, `layout` and `layoutId` are errors (BV3016) in every component that has them. **`exit` is one only in a frame in which something really leaves `<AnimatePresence>`.** If nothing leaves in the video, it changes nothing. `animate` to `height: "auto"` is an error too, because nothing is measured here.
 

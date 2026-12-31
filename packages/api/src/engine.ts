@@ -3,12 +3,14 @@ import { createElement, type ReactElement } from "react";
 import { missingBrowserPart } from "./browser.ts";
 import { checkInputProps, setInputProps } from "./input-props.ts";
 import { type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
+import { animationEvents, showAnimations } from "./animation.ts";
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
 import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepForAllFrames, keepNoted, keepRandom, leaveOut, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, setPageSize, settleFont, undoChanges, videoTime } from "./environment.ts";
 import { addNew, type Diagnostic, errorText, needsPage, problem, refusalOf, stackOf, takeNoted } from "./problem.ts";
 import { callPageListeners, hasPageListeners } from "./page-events.ts";
-import { commitCount, finishReactWork, Mount } from "./reconciler.ts";
-import { countsByItself, couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE } from "./tree.ts";
+import { commitCount, finishReactWork, isChanging, Mount } from "./reconciler.ts";
+import { countsByItself, couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE, writeCount } from "./tree.ts";
+import { measureWith } from "./sizes.ts";
 import { isSameSnapshot } from "./snapshot.ts";
 import { inputProps, tellLoaded, usesTime } from "./host.ts";
 import { listKey } from "./text.ts";
@@ -196,6 +198,8 @@ function unmount() {
   forgetList = null;
 }
 /** Puts everything that the environment owns back to where loading has left it. */
+if (videoTime !== null) videoTime.events = animationEvents;
+
 function forget() {
   resetHolds();
   dropTimers();
@@ -206,6 +210,16 @@ function forget() {
     throw (broken = error as Error);
   }
 }
+
+// Frames that can come in any order have no sizes: what a component keeps from one would be there in the next.
+measureWith(() => {
+  if (order === null || !mounted) return null;
+  const [stage] = find(mounted.mount.container, STAGE);
+  if (!stage) return null;
+  const { frame } = order;
+  showAnimations(); // One that has just been cancelled counts no more.
+  return { frame, version: commitCount() + writeCount(), isChanging: isChanging(), fonts: addedFonts(), children: stage.children, changes: () => scene.message(frame, stage) };
+});
 
 /** Loading is not over before it has ended its own holds and there is something to render. */
 const fireLoad = (): boolean => fireLoadTimer(openHolds().length > 0 || rootComponent() === null);
@@ -456,6 +470,12 @@ function poll(): Result {
     }
   }
 
+  try {
+    if (order !== null) showAnimations();
+  } catch (error) {
+    thrown = { error };
+    return poll();
+  }
   const { bytes, problems } = scene.message(frame, stage);
   if (bytes === null) {
     broken = new Error("A message was too large to send, so later ones would build on a tree that the host does not have. Load the bundle again.");

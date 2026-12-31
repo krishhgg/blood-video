@@ -705,9 +705,12 @@ export const fontSet = {
   },
 };
 
-const parts = new WeakSet<object>();
+const parts = new WeakMap<object, string>();
 /** Made by only(). To list what is in one is reported. */
 export const isPagePart = (value: object): boolean => parts.has(value);
+/** The name that a problem with it has. */
+export const pagePartName = (value: unknown): string | undefined => parts.get(value as object);
+export const addPagePart = (value: object, name: string): void => void parts.set(value, name);
 /** An object whose missing parts are reported instead of being undefined. */
 export function only(name: string, known: object, message: string, fix: string): object {
   const report = (part: string | symbol) => refuse("browserGlobal", `${name}.${String(part)}`, message, fix);
@@ -721,7 +724,7 @@ export function only(name: string, known: object, message: string, fix: string):
     setPrototypeOf: () => refuse("browserGlobal", `Object.setPrototypeOf() on ${name}`, message, fix),
     preventExtensions: () => refuse("browserGlobal", `${FREEZING} on ${name}`, message, fix),
   });
-  parts.add(made);
+  parts.set(made, name);
   return made;
 }
 const pageFonts = only("document.fonts", fontSet, "this part of the font list is not supported", "Use FontFace and document.fonts.add().");
@@ -741,7 +744,7 @@ const LOOKS = {
 /** If there is a window, code goes on to look whether `document.createElement` is there. */
 const missingMethods = (): object =>
   timeFollowsVideo ? Object.fromEntries(DOCUMENT_METHODS.replaceAll(".", "").trim().split(/\s+/).map((name) => [name, missingFunction(`document.${name}`, NO_BROWSER, USE_ELEMENTS)])) : {};
-const listenersOf = (name: string) => quietListeners((part, why) => refuse("browserGlobal", `${name}.${part}`, why, LISTENER_FIX), () => evaluating && name === "document", name === "document", name === "document" && timeFollowsVideo ? "document" : null);
+const listenersOf = (name: string) => quietListeners((part, why) => refuse("browserGlobal", `${name}.${part}`, why, LISTENER_FIX), name === "document" ? isEvaluating : null, name === "document", name === "document" && timeFollowsVideo ? "document" : null);
 // Recorded in Remotion 4.0.550 on Linux x64 and macOS: <html> has only lang="en", and the page is visible.
 const classList = only("document.documentElement.classList", { contains: () => false }, NO_BROWSER, "Set the class on an element of the component instead.");
 // Nobody scrolls the page, so it stays at 0. How far it could be scrolled depends on the layout: content that is larger than the composition

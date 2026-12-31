@@ -24,9 +24,9 @@ failure='abort __assert_fail __assert_rtn __errno_location __error __stack_chk_f
 # The host supplies the clocks, the UTC offset and the random bytes, so these stay unused.
 replaced='clock_gettime gettimeofday mach_absolute_time mach_timebase_info localtime_r
     syscall open read close arc4random_buf'
-# Atomics.wait, and the size of the thread's stack.
+# Atomics.wait, the size of the thread's stack, and the wait at a desk (c/desk.c). What wakes a thread there changes no answer.
 threads='pthread_once pthread_mutex_init pthread_mutex_lock pthread_mutex_unlock pthread_mutex_destroy
-    pthread_cond_init pthread_cond_signal pthread_cond_wait pthread_cond_timedwait pthread_cond_destroy
+    pthread_cond_init pthread_cond_signal pthread_cond_broadcast pthread_cond_wait pthread_cond_timedwait pthread_cond_destroy
     pthread_cond_timedwait_relative_np pthread_condattr_init pthread_condattr_setclock pthread_condattr_destroy
     pthread_self pthread_getattr_np pthread_attr_getstack pthread_attr_destroy
     pthread_get_stackaddr_np pthread_get_stacksize_np'

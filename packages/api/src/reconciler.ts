@@ -15,6 +15,9 @@ import { append, type Container, HostElement, type HostNode, HostText, NO_NODES,
 let commits = 0;
 /** Grows each time React changes the tree. */
 export const commitCount = (): number => commits;
+let changing = false;
+/** While React puts a new tree in place of the last one, there is a mix of both. */
+export const isChanging = (): boolean => changing;
 
 // The parts of React's own tree that we read. React has no function for these questions. react-reconciler is pinned to one version.
 interface Root {
@@ -44,7 +47,7 @@ function publicInstance(node: HostNode): object {
   const source = node instanceof HostElement ? node.source : null; // Not in the report: one that held the node was freed late in a WebAssembly build of QuickJS.
   const report = (part: string | symbol) =>
     refuse("elementAccess", `${tag} ref: ${String(part)}`, "there is no DOM element behind this ref", "Calculate sizes and positions in the component.", source);
-  const listeners = quietListeners((part, why) => refuse("elementAccess", `${tag} ref: ${part}`, why, LISTENER_FIX, source), () => false);
+  const listeners = quietListeners((part, why) => refuse("elementAccess", `${tag} ref: ${part}`, why, LISTENER_FIX, source), null);
   return new Proxy({}, { get: (_, part) => part === "addEventListener" || part === "removeEventListener" ? listeners[part] : (typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : report(part)), set: (_, part) => report(part) });
 }
 const instances = new WeakMap<HostNode, object>();
@@ -110,10 +113,12 @@ const reconciler = createReconciler({
     // Before any effect runs and before the package measures what leaves, because it may stop there, at something inside it.
     const finished = container.root!.current.alternate;
     if (videoTime !== null && finished !== null) for (const found of motionProblems(finished)) note(found);
+    changing = true;
     return null;
   },
   resetAfterCommit(container: MountContainer) {
     commits++;
+    changing = false;
     // The tree that React has just finished. It becomes the current one right after this.
     const finished = container.root!.current.alternate;
     if (finished === null) return;
