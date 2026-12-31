@@ -37,7 +37,7 @@ This is not all of it. Before it writes a frame, the command checks the project 
 
 The arguments are those of [Remotion's `render`](https://www.remotion.dev/docs/cli/render). Each one that this command does not follow is named.
 
-`<entry>` is the entry file of a project, or a folder with a `bundle.json`. A first argument without a dot or a slash is the composition, unless it is such a folder: an [id](https://www.remotion.dev/docs/composition#id) has only letters, digits and `-`. Then the bundler looks for the entry file of the project in the current folder: the one that `setEntryPoint` names, or a usual one such as `src/index.ts`. For an entry file the command starts `node packages/dev-bundler/src/cli.ts`, so it has to run in this repository, and needs Node. For a bundle it needs neither.
+`<entry>` is the entry file of a project, or a folder with a `bundle.json`. A first argument without a dot or a slash is the composition, unless it is such a folder: an [id](https://www.remotion.dev/docs/composition#id) has only letters, digits and `-`. The entry has to be given: this version does not look for the entry file, and stops with BV6023. For an entry file the command starts `node packages/dev-bundler/src/cli.ts`, so it has to run in this repository, and needs Node. For a bundle it needs neither.
 
 `<composition>` can be left out if the project has only one. If it has more, the error lists their ids.
 
@@ -52,7 +52,8 @@ An option is written as `--name value` or `--name=value`.
 | `--props <JSON or file.json>` | Props over the composition's `defaultProps`. Anything but a JSON object is refused before the project is bundled (BV3031). |
 | `--frames <first>-<last>` | Only these frames, both included. `100-` goes on to the end, and `5` is one frame. |
 | `--output <output>` | The same as `<output>` |
-| `--overwrite=false` | Stops if the output exists. [`setOverwriteOutput(false)`](https://www.remotion.dev/docs/config#setoverwriteoutput) in `remotion.config.ts` does the same, unless `--overwrite` is given. |
+| `--overwrite=false` | Stops if the output exists. |
+| `--overwrite` | Replaces an older folder of frames. That is also what happens without this option, except in a project with a `remotion.config.ts` (or `.js`). [`setOverwriteOutput(false)`](https://www.remotion.dev/docs/config#setoverwriteoutput) could be set there, and this version does not read it. So the command stops with BV6020 if the output exists, and asks for `--overwrite`. |
 | `--codec <h264 or vp9>` | Only says again what the output's name says: `.mp4` or `.webm`. Anything else is an error. |
 | `--ignore-bundler-settings` | Accepts that settings of `remotion.config.ts` are not applied (BV1016) |
 | `--concurrency <n or n%>` | As `--workers`, or a part of the threads of the task pool |

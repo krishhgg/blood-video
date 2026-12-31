@@ -4,10 +4,10 @@ namespace bvideo.render
 
 pub const USAGE: str = r#"Renders a video project to PNG files.
 
-  blood-video render [<entry>] [<composition>] [<output>] [options]
+  blood-video render <entry> [<composition>] [<output>] [options]
 
-<entry>        The project's entry file, or a folder with a bundle.json. Without it, the entry file is looked for
-               at the usual places, such as src/index.ts.
+<entry>        The project's entry file, such as src/index.ts, or a folder with a bundle.json.
+               This version does not look for it.
 <composition>  Its id. It can be left out if the project has only one.
 <output>       A folder for PNG frames. It has to end with a slash, such as frames/.
                This version cannot write video files yet.
@@ -18,6 +18,7 @@ pub const USAGE: str = r#"Renders a video project to PNG files.
   --workers <n>                 the same as a number
   --output <output>             the same as <output>
   --overwrite=false             stop if the output exists
+  --overwrite                   replace older frames, also if the project has a remotion.config.ts
   --ignore-bundler-settings     accept that settings of remotion.config.ts are not applied
   --json                        print problems as one JSON report
   --help                        print this text
@@ -44,7 +45,7 @@ pub enum Workers {
 
 @derive(Show)
 pub struct Options {
-    /// Without it, the bundler looks for the entry file.
+    /// `with_entry` stops if there is none.
     pub entry: Option<str> = .None
     pub composition: Option<str> = .None
     /// Without the slashes at its end.
@@ -73,8 +74,10 @@ priv const QUIET: [str; 14] = ["--gl", "--hardware-acceleration", "--log", "--po
 priv const QUIET_SWITCHES: [str; 9] = ["--bundle-cache", "--disable-shared-memory-capture", "--disallow-parallel-encoding", "--ignore-certificate-errors", "--disable-web-security", "--disable-headless", "--enable-multiprocess-on-linux", "--rspack", "--is-production"]
 
 /// Not applied, but the video is the same film.
-priv const DIFFERS: [(str, str); 23] = [
+priv const DIFFERS: [(str, str); 24] = [
     ("--crf", QUALITY), ("--x264-preset", QUALITY), ("--video-bitrate", QUALITY), ("--buffer-size", QUALITY), ("--max-rate", QUALITY), ("--gop", QUALITY), ("--jpeg-quality", QUALITY),
+    // The page has this as the old name of --jpeg-quality.
+    ("--quality", QUALITY),
     ("--prores-profile", QUALITY), ("--prores-bits-per-macroblock", QUALITY),
     ("--audio-codec", SOUND), ("--audio-bitrate", SOUND), ("--sample-rate", SOUND),
     ("--color-space", "a video is stored in BT.709"), ("--pixel-format", "the colours of a video are stored as yuv420p"),
@@ -360,6 +363,12 @@ pub fn parse(args: Vec<str>) -> Options needs { std.sys.Fs } fails { BadUsage } 
     r.o
 }
 
+/// The bundler cannot look for the entry file yet.
+pub fn with_entry(move o: Options) -> Options fails { BadUsage } {
+    if o.entry.is_none() { fail BadUsage { wrong: [bad("entry", "the entry file of the project is missing", "Give it first, such as src/index.ts. This version does not look for it.")] } }
+    o
+}
+
 /// Reads the arguments in a system that has one bundle, in the folder `build`.
 priv fn read(args: Vec<str>) -> Options fails { BadUsage, std.sys.IoError } {
     provide { std.sys.MemFs } {
@@ -396,6 +405,16 @@ test "an entry, a composition and an output can each be left out" {
     assert wrong(["a.ts", "out/x/"])? == ["out/x/"]
     assert wrong(["https://example.invalid/x", "A", "b/"])? == ["entry"]
     for output in ["c.mov", "frames", "c.gif", "c.mp4.txt"] { assert wrong(["a.ts", "A", output.clone()])? == [output.clone()] }
+}
+
+test "a command without an entry file stops before any work" {
+    let cases: Vec<Vec<str>> = [[], ["Title"], ["Title", "frames/"], ["--output=frames/"]]
+    for args in cases {
+        let named: Vec<str> = try { let _ = with_entry(read(args)?)?; [] } catch { BadUsage { wrong } => ["${f.diagnostic.code} ${f.diagnostic.feature}" for f in wrong], e => fail e }
+        assert named == ["BV6023 entry"]
+    }
+    assert with_entry(read(["src/index.ts", "Title", "frames/"])?)?.entry == .Some("src/index.ts")
+    assert with_entry(read(["build"])?)?.entry == .Some("build")
 }
 
 test "a value comes after a space or an equals sign" {
