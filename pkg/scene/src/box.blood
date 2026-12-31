@@ -20,6 +20,7 @@ priv enum Content {
     /// Children below each other.
     Blocks,
     Flex,
+    Grid,
     /// Text and what is among it.
     Lines,
     /// The natural size of the image, and its place in the list of images.
@@ -32,7 +33,7 @@ priv struct LayoutBox {
     is_anonymous: bool
     /// An absolute box that would be inline without that.
     was_inline: bool
-    is_flex_item: bool = false
+    is_item: bool = false
     /// An inline element with blocks in it, see `as_block`.
     holds_blocks: bool = false
     /// Such an element has text or something else for a line in it too, or right beside it.
@@ -81,13 +82,16 @@ priv fn page_style() -> Style {
 }
 
 /// Whether heights in % of the children refer to the box around this one.
+/// Whether the children are items, each in a box of its own: in a flex box and in a grid.
+priv fn has_items(c: Content) -> bool { c == .Flex || c == .Grid }
+
 priv fn passes_height(b: LayoutBox) -> bool { b.is_anonymous || b.holds_blocks }
 
 /// The box at 0 has the style `host`, and is as large as the frame.
 priv fn build(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, move host: Style, move found: Findings) -> Builder {
     let b = Builder { boxes: [], found: move found, choices: Choices { lists: Map.new(), files: Map.new(), searches: 0 } }
     let root = LayoutBox {
-        place: ROOT, is_anonymous: false, was_inline: false, source: .None, content: if host.display == .Flex { Content.Flex } else { Content.Blocks }, style: host, isolated: true, children: [], inline: [], paragraph: Paragraph {}
+        place: ROOT, is_anonymous: false, was_inline: false, source: .None, content: content_of(host.display), style: host, isolated: true, children: [], inline: [], paragraph: Paragraph {}
     }
     b.boxes.push(move root)
     fill(t, images, faces, 0, mut b)
@@ -112,7 +116,7 @@ priv fn has_effect(text: str, spaces: KeptSpaces, is_flex: bool) -> bool {
 
 /// Makes the children of a box that holds blocks or flex items.
 priv fn fill(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut b: Builder) {
-    let is_flex = b.boxes[at].content == .Flex
+    let is_flex = has_items(b.boxes[at].content)
     let made: Vec<(u64, Style)> = []
     let has_block = false
     let has_line = false
@@ -181,7 +185,7 @@ priv fn close_run(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, t
     let inline: Vec<u64> = []
     for (place, style) in run {
         let n = t.node(place)
-        if style.position != .Absolute && (n.kind != .Text || has_effect(n.text, b.boxes[at].style.text.spaces, b.boxes[at].content == .Flex)) { blank = false }
+        if style.position != .Absolute && (n.kind != .Text || has_effect(n.text, b.boxes[at].style.text.spaces, has_items(b.boxes[at].content))) { blank = false }
         inline.push(place)
     }
     let taken = std.mem.take(mut run)
@@ -192,7 +196,7 @@ priv fn close_run(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, t
         return
     }
     let style = Style { text: b.boxes[at].style.text.clone(), display: .Block }
-    let isolated = b.boxes[at].content == .Flex
+    let isolated = has_items(b.boxes[at].content)
     b.boxes[at].children.push(b.boxes.len())
     b.boxes.push(LayoutBox { place: b.boxes[at].place, is_anonymous: true, was_inline: false, is_decorated: b.boxes[at].is_decorated, source: t.node(b.boxes[at].place).source.clone(), style, content: .Lines, isolated, children: [], inline, paragraph: Paragraph {} })
     paragraph(t, images, faces, b.boxes.len() - 1, .Some(texts), mut b)
@@ -206,20 +210,36 @@ priv fn add(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, parent: u64, pla
     if style.is_list_item && (style.text.has_marker || style.text.has_marker_image) {
         b.found.error("BV5001", "<${n.text}> with a list marker", "bullets and numbers of lists are not supported", n.source, "Give the list `list-style: none`, and write the bullet or the number as text.")
     }
-    let content = if n.text == "img" { image_content(n, images, mut b.found) } else if style.display == .Flex { Content.Flex } else { Content.Blocks }
+    let content = if n.text == "img" { image_content(n, images, mut b.found) } else { content_of(style.display) }
     if style.align_content.is_some() && content == .Blocks {
-        b.found.error("BV5001", "align-content", "it is supported only in a flex box", n.source, "Add `display: flex`, or remove it.")
+        b.found.error("BV5001", "align-content", "it is supported only in a flex box or a grid", n.source, "Add `display: flex`, or remove it.")
     }
-    let isolated = style.clips || was_inline || style.position == .Absolute || b.boxes[parent].content == .Flex
+    let p = b.boxes[parent].style
+    if (style.names_start && content == .Flex && is_reversed(style)) || (style.self_names_start && b.boxes[parent].content == .Flex && is_reversed(p)) {
+        b.found.error("BV5001", "start or end in a reversed flex box", "`start` and `end` are supported only without `row-reverse`, `column-reverse` and `wrap-reverse`", n.source, "Use `flex-start` or `flex-end`. In a reversed flex box they are on the other side.")
+    }
+    // Chromium moves some blocks and absolute boxes with it.
+    let in_grid = b.boxes[parent].content == .Grid && style.position != .Absolute
+    if !in_grid && style.justify_self != .Auto && style.justify_self != .Normal {
+        b.found.error("BV5001", "justify-self", "it is supported only for the items of a grid", n.source, "Remove it, or use `margin-left: auto` and `margin-right: auto`.")
+    }
+    if content == .Blocks && style.justify_items != .Normal {
+        b.found.error("BV5001", "justify-items", "it is supported only in a grid", n.source, "Add `display: grid`, or remove it.")
+    }
+    let isolated = style.clips || was_inline || style.position == .Absolute || has_items(b.boxes[parent].content)
     let at = b.boxes.len()
     let holds_blocks = std.mem.take(mut b.holds_blocks)
     let block = if b.boxes[parent].holds_blocks { b.boxes[parent].block } else { parent }
     if style.position != .Absolute { b.last = 0 }
     b.boxes[parent].children.push(at)
-    b.boxes.push(LayoutBox { place, is_anonymous: false, was_inline, holds_blocks, block, is_flex_item: b.boxes[parent].content == .Flex && style.position != .Absolute, is_decorated: is_decorated(style), source: n.source.clone(), style, content, isolated, children: [], inline: [], paragraph: Paragraph {} })
+    b.boxes.push(LayoutBox { place, is_anonymous: false, was_inline, holds_blocks, block, is_item: has_items(b.boxes[parent].content) && style.position != .Absolute, is_decorated: is_decorated(style), source: n.source.clone(), style, content, isolated, children: [], inline: [], paragraph: Paragraph {} })
     if content is .Image { .. } { return }
     fill(t, images, faces, at, mut b)
 }
+
+priv fn content_of(d: Display) -> Content { match d { .Flex => .Flex, .Grid => .Grid, _ => .Blocks } }
+
+priv fn is_reversed(s: Style) -> bool { s.direction.reverse || s.wrap == .Reverse }
 
 priv fn image_content(n: Node, images: Vec<ImageFacts>, mut found: Findings) -> Content {
     for a in n.attributes {
@@ -272,7 +292,7 @@ priv fn mark_beside(at: u64, children: Vec<u64>, mut boxes: Vec<LayoutBox>) {
 priv fn knows_width(s: Style, parent: LayoutBox, has_image: bool) -> bool {
     let p = parent.style
     let is_column = parent.content == .Flex && p.direction.column && s.position != .Absolute
-    if !parent.knows_width || (is_column && p.wrap != .NoWrap) {
+    if !parent.knows_width || parent.content == .Grid || (is_column && p.wrap != .NoWrap) {
         let shares = s.min_width is .Set(.Percent(_)) || s.max_width is .Set(.Percent(_)) || (s.border_box && (s.padding.b is .Percent(_) || s.padding.d is .Percent(_)))
         return s.width is .Set(.Px(_)) && !shares
     }

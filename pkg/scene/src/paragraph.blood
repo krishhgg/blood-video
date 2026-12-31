@@ -392,7 +392,7 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
         b.last = 0
         return
     }
-    if s.display == .InlineBlock || s.display == .InlineFlex || (n.text == "img" && s.display == .Inline) {
+    if s.display == .InlineBlock || s.display == .InlineFlex || s.display == .InlineGrid || (n.text == "img" && s.display == .Inline) {
         let box = b.boxes.len()
         place_image(box, look, mut p)
         add(t, images, faces, at, place, move s, mut b)

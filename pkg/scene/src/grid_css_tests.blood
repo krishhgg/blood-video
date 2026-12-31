@@ -1,0 +1,31 @@
+namespace bvideo.scene
+
+/// What a grid and its items have from the values that this file is about.
+priv fn grid_values(s: Style) -> str {
+    let place = s.place
+    "${s.display} ${s.grid} ${place} ${s.justify_items} ${s.justify_self} ${s.align_items} ${s.align_self} ${s.align_content} ${s.justify} ${s.justify_stretches}"
+}
+
+test "the values of a grid are read as Chromium reads them" {
+    provide { std.sys.Host } {
+        let (same, wrong, missed): (u64, Vec<str>, Vec<str>) = (0, [], [])
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/grid-css.tsv")?.lines() {
+            let p = line.split("\t")
+            let taken = refusals("${p[0]}: ${p[1]}").is_empty()
+            if taken != (p[2] == "1") {
+                // Taking what a browser ignores would change the picture without a word.
+                if taken { wrong.push(line.clone()) } else { missed.push("${p[0]}: ${p[1]}") }
+                continue
+            }
+            if !taken { continue }
+            let computed = ""
+            // Chromium 161 writes `flow-start` for a `flex-start` that it has read.
+            for i in 3..p.len() { computed.push("${p[i].replace("flow-start", "flex-start").replace("flow-end", "flex-end")};") }
+            if grid_values(styled("${p[0]}: ${p[1]}")) == grid_values(styled(computed)) { same += 1 } else { wrong.push(line.clone()) }
+        }
+        assert std.text.join(wrong, "\n") == ""
+        // Named lines, `subgrid`, `fit-content()`, `auto-fill`, columns first, `safe`, `legacy`, `left`, `right`, `self-start`
+        // and baselines from left to right. All of them are reported.
+        assert (same, missed.len()) == (201, 99)
+    }
+}

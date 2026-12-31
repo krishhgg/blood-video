@@ -20,8 +20,8 @@ priv struct Side { solid: bool, width: f64, color: Option<bvideo.contract.Color>
 priv struct Cascade { style: Style, sides: Four<Side>, size: f64, has_size: bool, color: bvideo.contract.Color, weight: u32 }
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 24] = [
-    ("animation", "none"), ("backdrop-filter", "none"), ("clip-path", "none"), ("direction", "ltr"), ("filter", "none"), ("float", "none"),
+priv const WITHOUT_EFFECT: [(str, str); 25] = [
+    ("animation", "none"), ("backdrop-filter", "none"), ("clip-path", "none"), ("direction", "ltr"), ("filter", "none"), ("float", "none"), ("grid-auto-flow", "row"),
     ("hyphens", "manual"), ("mask", "none"), ("mix-blend-mode", "normal"),
     ("object-fit", "fill"), ("outline", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("rotate", "none"),
     ("scale", "none"), ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-shadow", "none"), ("transition", "none"),
@@ -92,7 +92,7 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
 
         "display" => {
             c.style.is_list_item = v.take_word("list-item")
-            c.style.display = if c.style.is_list_item { Display.Block } else { pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex), ("inline-block", .InlineBlock), ("inline-flex", .InlineFlex)])? }
+            c.style.display = if c.style.is_list_item { Display.Block } else { pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex), ("grid", .Grid), ("inline-block", .InlineBlock), ("inline-flex", .InlineFlex), ("inline-grid", .InlineGrid)])? }
         },
         "vertical-align" => c.style.vertical_align = read_alignment(mut v, em)?,
         "position" => c.style.position = pick(mut v, [("static", Position.Static), ("relative", .Relative), ("absolute", .Absolute)])?,
@@ -144,12 +144,50 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
         },
         "row-gap" => c.style.row_gap = read_gap(mut v, em)?,
         "column-gap" => c.style.column_gap = read_gap(mut v, em)?,
-        "justify-content" => c.style.justify = read_spread(mut v, .Start)?,
-        "align-content" => c.style.align_content = if v.take_word("normal") { .None } else { .Some(read_spread(mut v, .Stretch)?) },
-        "align-items" => c.style.align_items = read_align(mut v)?,
-        "align-self" => {
-            c.style.self_is_normal = v.take_word("normal")
-            c.style.align_self = if c.style.self_is_normal { .Some(.Stretch) } else if v.take_word("auto") { .None } else { .Some(read_align(mut v)?) }
+        "justify-content" => read_along(mut v, mut c.style)?,
+        "align-content" => read_across(mut v, mut c.style)?,
+        "place-content" => {
+            // The second value is a copy of the first one.
+            let first = Values { tokens: v.tokens.clone(), at: v.at }
+            read_across(mut v, mut c.style)?
+            if v.is_empty() { read_along(mut first, mut c.style)? } else { read_along(mut v, mut c.style)? }
+        },
+        "align-items" => read_align_items(mut v, mut c.style)?,
+        "align-self" => read_align_self(mut v, mut c.style)?,
+        "justify-items" => c.style.justify_items = read_justify(mut v)?,
+        "justify-self" => c.style.justify_self = read_justify_self(mut v)?,
+        "place-items" => {
+            let first = Values { tokens: v.tokens.clone(), at: v.at }
+            read_align_items(mut v, mut c.style)?
+            c.style.justify_items = if v.is_empty() { read_justify(mut first)? } else { read_justify(mut v)? }
+        },
+        "place-self" => {
+            let first = Values { tokens: v.tokens.clone(), at: v.at }
+            read_align_self(mut v, mut c.style)?
+            c.style.justify_self = if v.is_empty() { read_justify_self(mut first)? } else { read_justify_self(mut v)? }
+        },
+
+        "grid-template-columns" => c.style.grid.columns = read_tracks(mut v, em)?,
+        "grid-template-rows" => c.style.grid.rows = read_tracks(mut v, em)?,
+        "grid-auto-columns" => c.style.grid.more_columns = read_more_tracks(mut v, em)?,
+        "grid-auto-rows" => c.style.grid.more_rows = read_more_tracks(mut v, em)?,
+        "grid-row-start" => c.style.place.a = read_line(mut v)?,
+        "grid-column-start" => c.style.place.b = read_line(mut v)?,
+        "grid-row-end" => c.style.place.c = read_line(mut v)?,
+        "grid-column-end" => c.style.place.d = read_line(mut v)?,
+        "grid-row" => {
+            let lines = read_lines(mut v, 2)?
+            c.style.place.a = lines[0]
+            c.style.place.c = lines[1]
+        },
+        "grid-column" => {
+            let lines = read_lines(mut v, 2)?
+            c.style.place.b = lines[0]
+            c.style.place.d = lines[1]
+        },
+        "grid-area" => {
+            let lines = read_lines(mut v, 4)?
+            c.style.place = Four { a: lines[0], b: lines[1], c: lines[2], d: lines[3] }
         },
 
         "overflow" => c.style.clips = pick(mut v, [("visible", false), ("hidden", true)])?,
@@ -581,13 +619,45 @@ priv fn read_flex(mut v: Values, em: f64, mut s: Style) -> () fails { BadValue }
 
 priv fn read_spread(mut v: Values, normal: Spread) -> Spread fails { BadValue } {
     pick(mut v, [
-        ("normal", normal), ("flex-start", .Start), ("flex-end", .End), ("center", .Center), ("stretch", normal),
+        ("normal", normal), ("flex-start", .Start), ("start", .Start), ("flex-end", .End), ("end", .End), ("center", .Center), ("stretch", normal),
         ("space-between", .Between), ("space-around", .Around), ("space-evenly", .Evenly),
     ])?
 }
 
+/// `justify-content`
+priv fn read_along(mut v: Values, mut s: Style) -> () fails { BadValue } {
+    let stretches = !v.is_empty() && v.tokens[v.at] is .Word { name: "normal" | "stretch", .. }
+    if at_start(v) { s.names_start = true }
+    s.justify = read_spread(mut v, .Start)?
+    s.justify_stretches = stretches
+}
+
+priv fn read_across(mut v: Values, mut s: Style) -> () fails { BadValue } {
+    if at_start(v) { s.names_start = true }
+    s.align_content = if v.take_word("normal") { .None } else { .Some(read_spread(mut v, .Stretch)?) }
+}
+
+/// Whether the next word is `start` or `end`.
+priv fn at_start(v: Values) -> bool { !v.is_empty() && v.tokens[v.at] is .Word { name: "start" | "end", .. } }
+
+priv fn read_align_items(mut v: Values, mut s: Style) -> () fails { BadValue } {
+    let is_normal = !v.is_empty() && v.tokens[v.at] is .Word { name: "normal", .. }
+    if at_start(v) { s.names_start = true }
+    s.align_items = read_align(mut v)?
+    s.items_are_normal = is_normal
+}
+
+priv fn read_align_self(mut v: Values, mut s: Style) -> () fails { BadValue } {
+    if at_start(v) { s.self_names_start = true }
+    let is_normal = v.take_word("normal")
+    s.align_self = if is_normal { .Some(.Stretch) } else if v.take_word("auto") { .None } else { .Some(read_align(mut v)?) }
+    s.self_is_normal = is_normal
+}
+
+priv fn read_justify_self(mut v: Values) -> Justify fails { BadValue } { if v.take_word("auto") { .Auto } else { read_justify(mut v)? } }
+
 priv fn read_align(mut v: Values) -> Align fails { BadValue } {
-    pick(mut v, [("normal", Align.Stretch), ("stretch", .Stretch), ("flex-start", .Start), ("flex-end", .End), ("center", .Center), ("baseline", .Baseline)])?
+    pick(mut v, [("normal", Align.Stretch), ("stretch", .Stretch), ("flex-start", .Start), ("start", .Start), ("flex-end", .End), ("end", .End), ("center", .Center), ("baseline", .Baseline)])?
 }
 
 priv fn read_angle(mut v: Values) -> f64 fails { BadValue } {
