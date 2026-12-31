@@ -415,15 +415,14 @@ fn Painter.warn_of_small_group(mut p: Painter, at: u64, area: Extent) {
     let group = p.small_groups[last]
     let seen = both(area, p.page)
     if group.is_named || seen.left >= seen.right || seen.top >= seen.bottom { return }
-    // The box around all else in the group. Boxes without an area do not count.
-    let others: Option<Extent> = .None
+    // Whether one other box in the group covers the shape. Two that cover it only together do not count, and neither does one without an area.
+    let has_others = false
     let next: Vec<(u64, [f64; 6])> = [(group.at, group.map)]
     while (try next.pop()).ok() is .Some((box, map)) {
         if p.placed[box].width > 0 && p.placed[box].height > 0 {
             let one = mapped(map, p.raw(box, Edges {}, Edges {}))
-            let all = if others is .Some(o) { Extent { left: std.f64.min(o.left, one.left), top: std.f64.min(o.top, one.top), right: std.f64.max(o.right, one.right), bottom: std.f64.max(o.bottom, one.bottom) } } else { one }
-            if all.left <= seen.left && all.top <= seen.top && all.right >= seen.right && all.bottom >= seen.bottom { return }
-            others = .Some(all)
+            if one.left <= seen.left && one.top <= seen.top && one.right >= seen.right && one.bottom >= seen.bottom { return }
+            has_others = true
         }
         for child in p.boxes[box].children {
             if child == at { continue }
@@ -434,7 +433,7 @@ fn Painter.warn_of_small_group(mut p: Painter, at: u64, area: Extent) {
             next.push((child, inner))
         }
     }
-    if others is .None { return }
+    if !has_others { return }
     p.small_groups[last].is_named = true
     p.found.warning("BV5013", "clip-path", "an edge of the shape lies between two pixels here, and the shape reaches out of an element around it that has an opacity, a filter, a scale or an animation, so the picture may differ. Look at the edges of the shape. Other shapes in that element can have this too", p.boxes[at].source.clone(), "Make the element around it as large as the shape, or let the shape end on whole pixels.")
 }

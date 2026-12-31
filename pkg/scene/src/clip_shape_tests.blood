@@ -345,6 +345,8 @@ test "a shape between two pixels that reaches out of a group around it is warned
         ("transform: scale(2); transform-origin: 0 0", "$shape", "", true), ("opacity: 0.7", "$shape", "", true), ("filter: brightness(1.4)", "$shape", "", true)
         // As large as the shape, by itself or by what is in it.
         ("transform: scale(2); transform-origin: 0 0; height: 300px", "$shape", "", false), ("opacity: 0.7; height: 300px", "$shape", "", false), ("opacity: 0.7", "$shape", "<div style=\"height: 300px\"></div>", false)
+        // Another box covers it only together with the outer element, or by itself.
+        ("opacity: 0.7", "$shape", "<div style=\"position: absolute; left: 210px; top: 0; width: 202px; height: 220px\"></div>", true), ("opacity: 0.7", "$shape", "<div style=\"position: absolute; left: 0; top: 0; width: 500px; height: 300px\"></div>", false)
         // Nothing else has an area, or something has.
         ("opacity: 0.7; height: 0", "$shape", "", false), ("opacity: 0.7; height: 0", "$shape", "<div style=\"position: absolute; left: 500px; top: 0; width: 30px; height: 30px\"></div>", true)
         // On whole pixels, and after the scale.
