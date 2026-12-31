@@ -81,7 +81,12 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
         "font-kerning" => c.style.text.kerning = pick(mut v, [("auto", Option.None), ("normal", Option.Some(true)), ("none", Option.Some(false))])?,
         "line-height" => c.style.text.line_height = read_line_height(mut v, em)?,
         "letter-spacing" => c.style.text.letter_spacing = if v.take_word("normal") { 0.0 } else { read_px(mut v, em)? },
-        "text-align" => c.style.text.align = pick(mut v, [("left", TextAlign.Left), ("start", .Left), ("right", .Right), ("end", .Right), ("center", .Center)])?,
+        "text-align" => {
+            c.style.text.has_align = !v.take_word("start")
+            c.style.text.align = if c.style.text.has_align { pick(mut v, [("left", TextAlign.Left), ("right", .Right), ("end", .Right), ("center", .Center)])? } else { .Left }
+        },
+        // The initial value. Every other one moves the first line.
+        "text-indent" => if read_length(mut v, em)? != ZERO { fail BadValue {} },
         "list-style" | "list-style-type" | "list-style-image" => read_list_style(name, mut v, mut c.style.text)?,
         "text-transform" => c.style.text.letter_case = pick(mut v, [("none", LetterCase.AsWritten), ("uppercase", .Upper), ("lowercase", .Lower), ("capitalize", .Capital)])?,
         "white-space" => {
@@ -93,7 +98,15 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
         "display" => {
             c.style.is_list_item = v.take_word("list-item")
             c.style.is_table = v.take_word("table")
-            c.style.display = if c.style.is_list_item || c.style.is_table { Display.Block } else { pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex), ("grid", .Grid), ("inline-block", .InlineBlock), ("inline-flex", .InlineFlex), ("inline-grid", .InlineGrid)])? }
+            c.style.part = read_table_part(mut v)
+            c.style.display = if c.style.is_list_item || c.style.is_table || c.style.part != .None { Display.Block } else { pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex), ("grid", .Grid), ("inline-block", .InlineBlock), ("inline-flex", .InlineFlex), ("inline-grid", .InlineGrid)])? }
+        },
+        "border-collapse" => c.style.text.collapses_borders = pick(mut v, [("collapse", true), ("separate", false)])?,
+        "border-spacing" => {
+            let across = read_px(mut v, em)?
+            let down = if v.is_empty() { across } else { read_px(mut v, em)? }
+            if across < 0.0 || down < 0.0 { fail BadValue {} }
+            c.style.text.spaces_cells = across != 0.0 || down != 0.0
         },
         "vertical-align" => c.style.vertical_align = read_alignment(mut v, em)?,
         "position" => c.style.position = pick(mut v, [("static", Position.Static), ("relative", .Relative), ("absolute", .Absolute)])?,
@@ -320,6 +333,14 @@ priv fn read_font_size(mut v: Values, mut c: Cascade) fails { BadValue } {
     // A browser keeps it in 32 bits, and `font.page_size` depends on the last one.
     c.style.text.size = std.f64.min(size, MAX_FONT_SIZE).to_f32().to_f64()
     c.style.text.has_size = c.has_size || !is_share
+}
+
+/// The part of a table that `display` names, if it is one.
+priv fn read_table_part(mut v: Values) -> TablePart {
+    for (word, part) in [("table-header-group", TablePart.Head), ("table-row-group", .Body), ("table-footer-group", .Foot), ("table-row", .Row), ("table-cell", .Cell)] {
+        if v.take_word(word) { return part }
+    }
+    .None
 }
 
 priv fn read_alignment(mut v: Values, em: f64) -> Alignment fails { BadValue } {

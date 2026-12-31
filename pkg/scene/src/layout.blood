@@ -225,6 +225,10 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     let height = known_height ?? if space.is_natural { natural } else { fit_height(s, natural, space.base_height, frame.down()) }
     // A table is never lower than what is in it, whatever `max-height` is.
     if s.is_table { height = std.num.max(height, natural) }
+    // The rest would go to its rows, which are not known here.
+    if write && s.is_table && s.height == .Auto && height > natural && ((space.height.is_some() && s.position != .Absolute) || boxes[at].children.any({ c => boxes[c].style.part != .None })) {
+        l.found.error("BV5001", "display: table", "it is not supported if it gets higher than what is in it, by its `min-height` or by the flex box around it", boxes[at].source, "Remove `min-height` and `flex-grow`, or use `display: flex`.")
+    }
     // Where a limit cuts in, the margin of the last child does not reach the outside.
     if open_bottom && height != natural { bottom = Strut.of(margin.bottom) }
     if write {

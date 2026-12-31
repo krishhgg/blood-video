@@ -29,7 +29,8 @@ priv fn operations(html: str) -> Vec<bvideo.contract.Op> {
         id += 1
         ops.push(.Create { id, tag: name.clone(), source: .None })
         // These pages have the default of the browser.
-        ops.push(.SetStyle { id, name: "box-sizing", value: "content-box" })
+        // A <table> has another one by itself: `testdata/tags.tsv`.
+        if name != "table" { ops.push(.SetStyle { id, name: "box-sizing", value: "content-box" }) }
         // Names and values take turns between the quotes.
         let parts: Vec<str> = []
         let attributes = tag[name.len()..].clone()
@@ -255,7 +256,7 @@ test "the layout pages are as in Chromium" {
             }
         }
         assert refused == []
-        assert letters == 6521
+        assert letters == 6657
     }
 }
 
@@ -369,14 +370,16 @@ test "a table is refused where more would have to be known" {
     for margin in ["margin-left: 1px", "margin: -1px 0", "margin-left: -1px", "margin-right: -1px"] { assert codes_for("width: 90px", "$full; $margin", small)? == [] }
     for own in ["", "min-width: 99%", "width: 9px", "$full; max-width: 90px", "max-height: 3px"] { assert "$own: ${std.text.join(codes_for("width: 90px", own, small)?, " ")}" == "$own: " }
     for own in ["$full; height: 90px", "height: 100%", "overflow: hidden", "position: absolute; left: -1px; right: 0; margin-left: auto", "position: absolute; left: 0; right: -1px; margin: auto"] { assert "$own: ${std.text.join(codes_for("width: 90px", own, small)?, " ")}" == "$own: BV5001" }
-    for around in ["display: flex", "display: flex; flex-direction: column", "display: grid"] { assert codes_for(around, full, small)? == ["BV5001"] }
+    for around in ["display: flex", "display: grid"] { assert codes_for(around, full, small)? == ["BV5001"] }
+    assert codes_for("display: flex; flex-direction: column", full, small)? == []
     // A block gets longer between them, and a table keeps the height of its content.
     for own in ["top: 0; bottom: 0", "inset: 0; margin: auto", "top: 5%; bottom: 9px; min-height: 90px"] { assert codes_for("width: 90px", "$full; position: absolute; $own", small)? == ["BV5001"] }
     for own in ["position: absolute; top: 0", "position: absolute; left: 0; right: 0; margin: auto", "position: relative; top: 0; bottom: 0"] { assert codes_for("width: 90px", "$full; $own", small)? == [] }
     // It is in a line of text, and no font is loaded for that.
     assert codes_for("display: inline-block", full, small)? == ["BV4004", "BV5001"]
     // They count in a table, also from an element around it, and are of no interest anywhere else.
-    for more in ["border-spacing: 5px", "border-collapse: collapse", "table-layout: fixed"] {
+    assert codes_for("width: 90px", "$full; border-collapse: collapse", small)? == [] && codes_for("width: 90px; border-collapse: collapse", full, small)? == []
+    for more in ["border-spacing: 5px", "table-layout: fixed"] {
         assert !codes_for("width: 90px", "$full; $more", small)?.is_empty()
         if more != "table-layout: fixed" { assert !codes_for("width: 90px; $more", full, small)?.is_empty() }
     }
@@ -653,13 +656,13 @@ test "images that are missing are reported" {
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
 }
 
-priv const PAGES: [str; 82] = [
+priv const PAGES: [str; 83] = [
     "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins", "block-min-max", "blocks-in-elements", "border-widths", "border-widths-2", "box-sizing", "boxes-in-moved-text", "boxes-in-text", "boxes-in-words", "content-sizes", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
     "flex-column", "flex-column-full", "flex-gap", "flex-grow", "flex-justify", "flex-min-max", "flex-nested",
     "flex-reverse", "flex-row", "flex-shrink", "flex-wrap", "flex-wrap-reverse", "fractions", "gradients",
     "grid-app", "grid-tracks", "image-fixed", "image-opacity", "image-scaled", "image-translucent", "images-in-moved-text", "images-in-text", "inline-blocks", "inline-opacity", "kept-spaces", "letter-case", "near-one-scales", "one-way-borders", "one-way-scales", "one-way-scales-2", "opacity", "order-clips", "order-flex",
     "order-layers", "order-opacity", "own-clips", "padding-border", "padding-shorthand", "percentages", "rounded-clip",
-    "pure-scales", "rounded-corners", "scaled-clips", "shadow-edges", "shadows", "stretched-shadows", "text-align", "text-breaks", "text-colours", "text-in-flex",
+    "pure-scales", "rounded-corners", "scaled-clips", "shadow-edges", "shadows", "stretched-shadows", "table-calendar", "text-align", "text-breaks", "text-colours", "text-in-flex",
     "text-inherited", "text-kerning", "text-letter-spacing", "text-line-height", "text-sizes", "text-spans",
     "text-wrap", "thin-boxes", "thin-clips", "transform-nested", "transform-text", "transforms",
 ]

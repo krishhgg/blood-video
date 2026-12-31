@@ -37,6 +37,14 @@ priv fn own_styles(n: Node, in_list: bool) -> Option<Vec<(str, str)>> {
         "dt" => [("display", "block")],
         "dd" => [("display", "block"), ("margin-left", "40px")],
         "li" => [("display", "list-item")],
+        // 15.3.8 Tables. For the `text-align` of a `th` see `style_of`.
+        "table" => [("display", "table"), ("box-sizing", "border-box"), ("border-spacing", "2px"), ("border-collapse", "separate"), ("text-indent", "0")],
+        "thead" => [("display", "table-header-group"), ("vertical-align", "middle")],
+        "tbody" => [("display", "table-row-group"), ("vertical-align", "middle")],
+        "tfoot" => [("display", "table-footer-group"), ("vertical-align", "middle")],
+        "tr" => [("display", "table-row")],
+        "td" => [("display", "table-cell"), ("padding", "1px")],
+        "th" => [("display", "table-cell"), ("padding", "1px"), ("font-weight", "bold")],
         // 15.3.6 Sections and headings. An `h1` is as large inside of a `section` as anywhere else.
         "h1" => heading("2em", "0.67em"),
         "h2" => heading("1.5em", "0.83em"),

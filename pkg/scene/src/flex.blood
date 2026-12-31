@@ -149,7 +149,7 @@ priv fn start_item(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64
     let is_loose = limit_size == .Auto && !s.clips
     let narrow = 0i64
     let wide = 0i64
-    if column && (from_basis.is_none() || is_loose) {
+    if column && (from_basis.is_none() || is_loose || s.is_table) {
         // The height that the contents have in the width that the item will get. Its own `height` does
         // not count, not even for a share of it that an image in it takes.
         let width = column_width(boxes, faces, parent, item, inside, inside.width, .None, mut l)?
@@ -168,6 +168,7 @@ priv fn start_item(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64
     } else {
         item.least = std.num.max(outer(limit_size, room, s.border_box, frame) ?? 0, frame)
     }
+    if s.is_table && column { item.least = std.num.max(item.least, narrow) }
     item.wanted = between(item.base, .Some(item.least), item.most)
     item
 }
@@ -175,6 +176,16 @@ priv fn start_item(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64
 /// The width of an item in a column, or none for an image that decides it itself. `height` is the
 /// height of its content box, if that is known, and `room` the space that it can take.
 priv fn column_width(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, item: Item, inside: Inside, room: i64, height: Option<i64>, mut l: Layout) -> Option<i64> fails { TooComplex } {
+    if wished_width(boxes, faces, parent, item, inside, room, height, mut l)? is .Some(w) { .Some(at_least_table(boxes, faces, item.at, inside, w, mut l)?) } else { .None }
+}
+
+/// A table is never narrower than what is in it, whatever `max-width` and the space for it are.
+priv fn at_least_table(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, width: i64, mut l: Layout) -> i64 fails { TooComplex } {
+    if !boxes[at].style.is_table { return width }
+    std.num.max(width, child_widths(boxes, faces, at, .None, base_height(inside), .Some(inside.width), mut l)?.0)
+}
+
+priv fn wished_width(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, item: Item, inside: Inside, room: i64, height: Option<i64>, mut l: Layout) -> Option<i64> fails { TooComplex } {
     let s = boxes[item.at].style
     let frame = borders(s).across() + paddings(s, inside.width).across()
     let free = room - item.cross_margin.0 - item.cross_margin.1
@@ -376,7 +387,7 @@ priv fn place_across(boxes: Vec<LayoutBox>, faces: Vec<Face>, line: Line, at: u6
         item.is_stretched = true
         let size = line.cross - item.cross_margin.0 - item.cross_margin.1
         item.cross = if column {
-            fit_width(s, size, .Some(inside.width), border.across() + padding.across())
+            at_least_table(boxes, faces, item.at, inside, fit_width(s, size, .Some(inside.width), border.across() + padding.across()), mut l)?
         } else {
             fit_height(s, size, base_height(inside), border.down() + padding.down())
         }
