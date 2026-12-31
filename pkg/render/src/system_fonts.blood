@@ -124,7 +124,7 @@ priv fn installed_font(nth: u64, doubt: Option<str>, font: bvideo.sysfont.Font) 
 priv fn Worker.ask_beyond(w: Worker, settings: str, wish: bvideo.scene.FontWish, characters: Vec<u32>) -> Vec<OtherFont> needs { bvideo.sysfont.Library, std.sys.Fs } {
     // The layout has seen that no font of the project has the character, nor all its parts.
     let families = [if w.faces.any({ f => f.answer is .None && f.family.lower() == name.lower() }) { bvideo.sysfont.Listed.Project { has: false, has_parts: false } } else { listed(name) } for name in wish.families]
-    let found = bvideo.sysfont.look_beyond(settings, families, wish.weight.to_f64(), wish.italic, characters.clone()) catch { e => return [OtherFont { character: c, font: .Err(.Unknown { why: "the fonts of this computer cannot be used: ${reason(e)}" }) } for c in characters] }
+    let found = bvideo.sysfont.look_beyond(settings, families, wish.weight.to_f64(), wish.italic, characters) catch { e => return [OtherFont { character: c, font: .Err(.Unknown { why: "the fonts of this computer cannot be used: ${reason(e)}" }) } for c in characters] }
     let out: Vec<OtherFont> = []
     for i in 0..characters.len() {
         let font: Result<InstalledFont, bvideo.scene.Lack> = match found[i] {
