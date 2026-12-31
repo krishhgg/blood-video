@@ -145,7 +145,7 @@ These are reported:
 
 Three sorts of pixels are not in that column:
 
-- **On a hard edge.** Where the colour changes at once, a pixel whose centre lies on the edge has one or the other colour in Chromium, and we know no rule. In the boxes that are not moved, 0 of 2,275 pixels within 0.01 px of an edge straight up, down or to one side have the other colour, 157 of 281 on a diagonal, and 12 of 615 in other directions. An edge on a diagonal is a line of such pixels, so there it can look one pixel wider or narrower, and it has a warning, see below.
+- **On a hard edge.** Where the colour changes at once, a pixel whose centre lies on the edge has one or the other colour in Chromium, and we know no rule. In the boxes that are not moved, 0 of 2,275 pixels within 0.01 px of an edge straight up, down or to one side have the other colour, 157 of 281 on a diagonal, and 12 of 615 in other directions. Where an edge runs through the centres of a row of pixels, as on a diagonal, it can look one pixel wider or narrower, and it has a warning, see below.
 - **The middle.** If the centre of a pixel is exactly the middle of the gradient, that one pixel has no angle. We give it the colour at `from`. It was off in 25 of 65 boxes.
 - **The border of a moved box,** which is soft and differs a little for every box.
 
@@ -156,7 +156,7 @@ Three sorts of pixels are not in that column:
 | Most steps off | 2 | 3, in one pixel | 3 | 6 | 13 | 49 |
 
 - Two different colours less than 2° apart give the warning BV5013, whatever the colours are. A hard change, with both at one angle, does not.
-- A hard change of colour exactly on a diagonal (45°, 135°, 225° or 315°, with `from` counted in) gives the warning BV5013 if it runs through the centres of pixels in the box, and the colours are more than 3 steps apart. The edge at `from` counts too, where the last colour meets the first. A box that is turned or scaled has no such warning: a diagonal is no line of pixels there. 9 of the 500 boxes have it, and all of the 157 pixels above are in these 9. Of the 95 projects that we count, one has it, in the frames where its gradient is not turned.
+- A hard change of colour on a line through the centres of a row of pixels gives the warning BV5013, if the colours are more than 3 steps apart: at least 3 pixels of the box, and every fourth on the way or more. A diagonal is such a line in many boxes. What counts is the line in the picture, after every `transform`: a turn by 45° makes a diagonal of an edge that was straight. The edge at `from` counts too, where the last colour meets the first. An edge straight up, down or to one side has no warning if no angle has to be rounded, which is with `from` at 0°, 90°, 180° or 270° in a box that a `transform` only mirrors, turns by quarter turns, or moves by whole or half pixels. There 0 of 3,919 pixels had the other colour, in two trial sets of 720 boxes on Linux arm64. In both sets no box had 3 or more such pixels without a warning. Of the 500 boxes above 13 have it. Of the 95 projects that we count, one is known to have it, in its first frame.
 - A gradient that repeats within less than half a degree is refused. There nearly every pixel lies on such a change.
 
 ## Properties

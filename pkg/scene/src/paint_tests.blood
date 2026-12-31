@@ -416,7 +416,7 @@ test "a conic gradient goes around a place in the box" {
     ] { assert "$value ${painted_reports([], "<div style=\"width: 90px; height: 60px; background: $value\"></div>")?}" == "$value $wanted" }
 }
 
-test "a conic gradient with a hard change on a diagonal has a warning" {
+test "a conic gradient with a hard change on the centres of pixels has a warning" {
     for (style, warns) in [
         // Two hard changes: at `from`, and a quarter further on.
         ("background: conic-gradient(from 45deg, red 25%, blue 0)", true), ("background: conic-gradient(from 225deg, transparent, white 90deg, transparent 90deg)", true)
@@ -434,7 +434,21 @@ test "a conic gradient with a hard change on a diagonal has a warning" {
         ("background: conic-gradient(from 45deg at 100% 0, red, blue)", false), ("background: conic-gradient(from 45deg at 0 100%, red, blue)", true), ("background: conic-gradient(from 225deg at 0 100%, red, blue)", false)
         // Moved, scaled and turned.
         ("background: conic-gradient(from 45deg, red, blue); transform: translate(3px, 4px)", true), ("background: conic-gradient(from 45deg, red, blue); transform: translate(0.3px, 0)", false)
-        ("background: conic-gradient(from 45deg, red, blue); transform: scale(1.5)", false), ("background: conic-gradient(from 45deg, red, blue); transform: rotate(10deg)", false)
+        ("background: conic-gradient(from 45deg, red, blue); transform: rotate(10deg)", false), ("background: conic-gradient(from 45deg, red, blue); transform: scale(2, 1)", false)
+        // It stays on a diagonal in quarter turns, in a mirror and with one scale for both directions.
+        ("background: conic-gradient(red 45deg, blue 45deg 225deg, red 225deg); transform: rotate(90deg)", true), ("background: conic-gradient(red 45deg, blue 45deg 225deg, red 225deg); transform: rotate(180deg)", true)
+        ("background: conic-gradient(from 45deg, red, blue, blue); transform: scaleX(-1)", true), ("background: conic-gradient(from 45deg, red, blue, blue); transform: scale(1.5)", true)
+        ("background: conic-gradient(from 45deg, red, blue, blue); transform: scale(0.5)", true), ("background: conic-gradient(from 45deg, red, blue, blue); transform: scale(0)", false)
+        // Another edge gets there by a turn or by two scales.
+        ("background: conic-gradient(red 25%, blue 0 50%, green 0 75%, gold 0); transform: rotate(45deg)", true), ("background: conic-gradient(from 15deg, red, blue, blue); transform: rotate(30deg)", true)
+        ("background: conic-gradient(from 26.565051deg, red, blue, blue); transform: scale(2, 1)", true), ("background: conic-gradient(from 45deg, red, blue, blue); transform: rotate(45deg)", false)
+        // Straight to a side it is on centres too. Without an angle that has to be rounded, both pictures are the same there.
+        ("background: conic-gradient(at 20.5px 20.5px, red 25%, blue 0)", false), ("background: conic-gradient(at 20.5px 20.5px, red 25%, blue 0); transform: rotate(90deg)", false)
+        ("background: conic-gradient(at 20.25px 20.25px, red 25%, blue 0); transform: translate(0.25px, 0.25px)", true)
+        ("background: conic-gradient(from 26.56505deg at 20.5px 20.5px, red 63.43495deg, blue 0)", true), ("background: conic-gradient(from 26.56505deg at 20px 20px, red 63.43495deg, blue 90deg, blue)", false)
+        ("background: conic-gradient(at 20.5px 20.5px, red 25%, blue 0); transform: scale(1.5); transform-origin: 20.5px 20.5px", true)
+        // One pixel to the side for each two down.
+        ("background: conic-gradient(from 26.56505deg at 40.5px 30.5px, red, blue, blue)", true), ("background: conic-gradient(from 26.56505deg at 40px 30px, red, blue, blue)", false), ("background: conic-gradient(from 30deg, red, blue, blue)", false)
     ] {
         let codes = painted_reports([], "<div style=\"width: 90px; height: 60px; $style\"></div>")?
         assert "$style ${codes == ["BV5013 background-image"]}" == "$style $warns"
