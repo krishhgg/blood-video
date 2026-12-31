@@ -45,7 +45,7 @@ struct Worker {
     /// Finds one of `pictures` by the digest of its file.
     numbers: Map<bvideo.contract.DigestKey, u64>
     /// The answer to the last question of the script, as long as nothing has changed since.
-    sizes: Option<bvideo.scene.Sizes> = .None
+    sizes: Option<Measured> = .None
 }
 
 /// What is wrong with a picture that was decoded once. Its pixels are not kept: a video can show a thousand

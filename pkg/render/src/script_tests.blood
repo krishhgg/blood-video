@@ -24,11 +24,14 @@ priv fn moving_film(duration: u32) -> Composition fails { std.NotFound } { Compo
 priv const REST_NOT_CHECKED: str = "BV3032 some frames were not checked, because each frame builds on those before it, and frame 2 could not be made -\n"
 
 /// A line `code message first-frame` for each problem, from this many workers.
-priv fn told(build: str, body: str, video: Composition, workers: u64) -> str needs { bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Threads } fails { bvideo.contract.Error, std.sys.IoError, Stopped } {
+priv fn told(build: str, body: str, video: Composition, workers: u64) -> str needs { bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Threads } fails { bvideo.contract.Error, std.sys.IoError, std.NotFound, Stopped } {
     let dir = std.test.TempDir.new()?
     defer dir.close_quiet()
     let bundle = dir.join("bundle")?
-    write_bundle(bundle, std.bytes.of_str(asking(build, body)), [("own.ttf", std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Regular.ttf")?)])?
+    // The pictures have 8 x 8 pixels. A bundle has its files in the order of their addresses.
+    let assets = some_pictures(2)?
+    assets.push(("own.ttf", std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Regular.ttf")?))
+    write_bundle(bundle, std.bytes.of_str(asking(build, body)), assets)?
     let p = open_project(bundle)?
     defer Project.close(move p)
     let out = ""
@@ -89,6 +92,40 @@ test "what is wrong with the page at a question is an error of the frame, also i
     let body = "let caught = 'nothing'; try { ask(1) } catch (error) { caught = error.message } say(caught); writer.setStyle(1, 'display', 'block')"
     provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
         assert told(build, body, moving_film(2)?, 1)? == "BV3001 display: ruby: this CSS value is not supported 0\nBV2002 this CSS value is not supported 0\nBV3001 nothing 1\n"
+    }
+}
+
+test "a warning about the page at a question is reported, also if the script hides its cause afterwards, and once for many questions" {
+    let build = "${box(1, [("font-family", "Own"), ("font-size", "10px")])}writer.create(2, 'p', null); writer.setStyle(2, 'display', 'inline'); writer.createText(3, 'To'); writer.createText(4, 'me'); writer.insert(2, 1, 0); writer.insert(3, 2, 0); writer.insert(4, 1, 0);"
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        for workers in [1u64, 4] {
+            let lines = told(build, "fonts.push(own); if (frame === 0) { ask(2); writer.setStyle(1, 'color', 'red'); ask(2); writer.setStyle(1, 'display', 'none') }", moving_film(4)?, workers)?
+            assert lines.split("\n").len() == 2
+            assert lines.starts_with("BV5013 Chromium sets its text apart from what is beside it") && lines.ends_with(" 0\n")
+        }
+    }
+}
+
+test "a question whose answer depends on an image of the same frame is an error, because a browser has not loaded it yet" {
+    let picture: fn(str) -> str = { styles => "writer.create(2, 'img', null); writer.setStyle(2, 'display', 'block'); $styles writer.setAttribute(2, 'src', 'good0.png'); writer.insert(2, 1, 0);" }
+    let build = box(1, [("width", "20px")])
+    let ask = "let got; try { got = String(ask(ID).slice(0, 4)) } catch (error) { got = error.message } say(got)"
+    let waits = "BV3001 the answer depends on the size of an image whose src was set in this frame, and a browser has not loaded it yet at this moment. Give the image a width and a height"
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        for (id, styles, body, wanted) in [
+            // From the next frame on it is loaded.
+            ("2", "", "", "$waits 0\nBV3001 0,0,8,8 1\n")
+            ("1", "", "", "$waits 0\nBV3001 0,0,20,8 1\n")
+            // One side is not enough, because the other one follows from the shape.
+            ("2", "writer.setStyle(2, 'width', '6px');", "", "$waits 0\nBV3001 0,0,6,6 1\n")
+            ("2", "writer.setStyle(2, 'width', '6px'); writer.setStyle(2, 'height', '5px');", "", "BV3001 0,0,6,5 0\n")
+            // Another image in a later frame, also if this address was there before.
+            ("2", "", "if (frame) writer.setAttribute(2, 'src', frame === 1 ? 'good1.png' : 'good0.png');", "$waits 0\n")
+        ] {
+            for workers in [1u64, 4] {
+                assert "$id $styles: ${told("$build${picture(styles)}", "$body ${ask.replace("ID", id)}", moving_film(3)?, workers)?}" == "$id $styles: $wanted"
+            }
+        }
     }
 }
 

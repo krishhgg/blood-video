@@ -15,7 +15,12 @@ priv linear struct Helper { thread: std.sys.Thread<()>, page: std.sync.Shared<st
 /// What the helper needs for an answer. The worker lends its state while the script makes a frame, and this has a stand-in at all other
 /// times. The script waits for each answer. Only if it reaches a limit of time does it end before the answer, and then the worker waits
 /// for the lock.
-priv struct Page { w: Worker, is_lent: bool = false, n: u32, found: Vec<Found> }
+///
+/// `fresh` are the values of `src` that the script has set in this frame.
+priv struct Page { w: Worker, is_lent: bool = false, n: u32, found: Vec<Found>, fresh: Vec<str> = [] }
+
+/// The sizes of the page as it is now. `others` are those with other sizes of the fresh images, where they can be known.
+struct Measured { sizes: bvideo.scene.Sizes, others: Vec<Option<bvideo.scene.Sizes>> }
 
 priv linear struct Help { desk: bvideo.js.Desk, page: std.sync.Shared<std.sync.Mutex<Page>>, project: Content, width: u32, height: u32 }
 
@@ -65,6 +70,7 @@ fn Worker.evaluate(mut w: Worker, mut js: Script, job: Job, n: u32, mut found: V
     std.sync.Shared.with_mutex(helper.page, { mut page =>
         page.is_lent = true
         page.n = n
+        page.fresh = []
         std.mem.swap(mut page.w, mut w)
     })
     let out = try js.rt.evaluate(job.video.id, job.props, n, time_ms)
@@ -137,6 +143,7 @@ priv fn Page.answer(mut page: Page, p: Content, width: u32, height: u32, move q:
             page.found.push(at_frame(n, d.clone()))
             fail NoAnswer { reason: d.message.clone() }
         } }
+        for op in scene.ops { if op is .SetAttribute { name, value, .. } && name == "src" && !page.fresh.any({ url => url == value }) { page.fresh.push(value.clone()) } }
     }
     if fonts != page.w.asked {
         page.w.sizes = .None
@@ -152,7 +159,16 @@ priv fn Page.answer(mut page: Page, p: Content, width: u32, height: u32, move q:
             fail NoAnswer { reason: "${wrong.list[first].feature}: ${wrong.list[first].message}" }
         } })
     }
-    let .Some(sizes) = page.w.sizes else { fail NoAnswer { reason: "there is no layout" } }
+    let .Some(measured) = page.w.sizes else { fail NoAnswer { reason: "there is no layout" } }
+    let numbers = numbers_at(measured.sizes, about, node)?
+    for other in measured.others {
+        let same = if other is .Some(sizes) { match try numbers_at(sizes, about, node) { .Ok(others) => others == numbers, .Err(_) => false } } else { false }
+        if !same { fail NoAnswer { reason: "the answer depends on the size of an image whose src was set in this frame, and a browser has not loaded it yet at this moment. Give the image a width and a height" } }
+    }
+    numbers
+}
+
+priv fn numbers_at(sizes: bvideo.scene.Sizes, about: About, node: u32) -> Vec<f64> fails { NoAnswer } {
     let unknown = "the layout does not know this element, which is a fault in Blood Video"
     match about {
         .Sizes => {
@@ -172,9 +188,24 @@ priv fn Page.answer(mut page: Page, p: Content, width: u32, height: u32, move q:
 
 /// Lays out the page as it is now, as for its picture. This is the only place that does it for a question. A transition or an animation
 /// of a style sheet is an error of the layout, so no size can be one of its values in between.
-priv fn Page.measure(mut page: Page, p: Content, width: u32, height: u32) -> bvideo.scene.Sizes fails { bvideo.scene.Unsure } {
+///
+/// A browser has not loaded a fresh image yet. Its answer is the same as ours only if the size of the image does not matter, so the page
+/// is laid out again with two other sizes of other shapes.
+priv fn Page.measure(mut page: Page, p: Content, width: u32, height: u32) -> Measured fails { bvideo.scene.Unsure } {
     let laid = bvideo.scene.lay_out(page.w.tree, p.images, page.w.faces, width, height)
-    bvideo.scene.sizes_in(page.w.tree, laid)?
+    let sizes = bvideo.scene.sizes_in(page.w.tree, laid)?
+    // The script can change the page before its picture is made, but it has gone on with these numbers. Once for each cause, because it
+    // can ask many times.
+    collect(mut page.found, [at_frame(page.n, say_why(p, d)) for d in laid.found.list])
+    let others: Vec<Option<bvideo.scene.Sizes>> = []
+    if p.images.any({ i => page.fresh.any({ url => url == i.url }) }) {
+        for (w, h) in [(1u32, 1u32), (1, 2)] {
+            let images = [if page.fresh.any({ url => url == i.url }) { bvideo.scene.ImageFacts { width: w, height: h, ..i.clone() } } else { i.clone() } for i in p.images]
+            let laid = bvideo.scene.lay_out(page.w.tree, images, page.w.faces, width, height)
+            others.push((try bvideo.scene.sizes_in(page.w.tree, laid)).ok())
+        }
+    }
+    Measured { sizes, others }
 }
 
 /// `s.scroll` is not among them: the writing API has to take 21 numbers first.
