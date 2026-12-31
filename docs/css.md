@@ -282,7 +282,7 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 | A character that is a picture in colour, if it is mirrored to the side, stretched or skewed. 7 of 32 recorded rows were too far off, see [fonts.md](fonts.md#colour-pictures-of-glyphs). | Use an image instead of the character. |
 | An absolute box that reaches out of a box with `overflow: hidden`, from inside an element with an opacity between the two | Give the box with `overflow: hidden` a `position: relative`. |
 
-Drawn with the warning BV5013:
+Drawn with the warning BV5013. Several rows are about an element that an animation moves. That is also so during the delay of the animation and while `forwards` holds it, because Chromium draws the element for itself then too. The same rows count if an animation changes only its `opacity` and its own transform turns it or puts it between two pixels, except those about edges on the same line and about scales. On Linux arm64 a line of 1 px with `translateY(0.5px)` in an element at `translate(3.3px, 2.6px)` had an SSIM of 0.929 in the worst 32 by 32 pixels during the delay, and 0.933 while the opacity changed. A border had 0.975 there. A turned element with an animated `opacity` was not measured, and has the warning too.
 
 | What | How far it can be off |
 |---|---|

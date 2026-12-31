@@ -421,6 +421,24 @@ test "a warning says where a moving box can have other edges in Chromium" {
             assert look("", "$all; transform: translate(8.5px, 6.5px)", inner, 500.0) == ""
         }
     }
+    // An animation that waits for its start counts, and so does one of the opacity, for this kind only.
+    let still = "background: none; margin: 40px; transform: translate(3.3px, 2.6px)"
+    let shifted = "$line transform: translateY(0.5px)\"></div>"
+    let turn = "@keyframes a { to { transform: translate(17px, 13px) } }"
+    let fade = "@keyframes a { from { opacity: 0.2 } to { opacity: 0.8 } }"
+    for (css, animation, time, shows) in [
+        (turn.clone(), "a 0.2s linear 0.3s", 100.0f64, true), (turn.clone(), "a 0.2s linear 0.3s", 900.0, false)
+        (fade.clone(), "a 0.2s linear 0.3s", 100.0, true), (fade.clone(), "a 1s linear", 500.0, true), (fade.clone(), "a 0.2s linear", 900.0, false)
+        ("@keyframes a { from { color: red } to { color: blue } }", "a 1s linear", 500.0, false)
+    ] {
+        assert "$css $animation $time: ${look(css, "$still; animation: $animation", shifted, time)}" == "$css $animation $time: ${if shows { warned } else { "" }}"
+        assert look(css, "$still; animation: $animation", "$line\"></div>", time) == ""
+    }
+    assert look(fade, "background: none; margin: 40px; transform: translate(3px, 2px); animation: a 1s linear", shifted, 500.0) == ""
+    assert look(fade, "background: none; margin: 40px; animation: a 1s linear", shifted, 500.0) == ""
+    // A border around a background, between two pixels.
+    let framed = "margin: 40px; border: 2px solid red; transform: translate(3.3px, 2.6px); animation: a 1s linear"
+    assert look(fade, framed, "", 500.0) == "" && look(turn, framed, "", 500.0) == warned
     let moved = "<div style=\"width: 20px; animation: a 1s linear both\">$line\"></div></div>"
     assert look("@keyframes a { to { transform: translate(17px, 13px) } }", "background: none; margin: 40px; transform: translateY(0.5px)", moved, 500.0) == ""
 }
@@ -500,6 +518,8 @@ test "a warning says where a turning element can have other edges in Chromium" {
                 let css = "@keyframes a { from, to { transform: $move_ } }"
                 assert "$move_ $inner: ${look(css, "margin: 40px; $words; animation: a 1s infinite", inner, fonts)}" == "$move_ $inner: ${if shows && is_tilted { "BV5013 transform" } else { "" }}"
                 assert look("", "margin: 40px; $words; transform: $move_", inner, fonts) == ""
+                let faded = look("@keyframes a { from { opacity: 0.2 } to { opacity: 0.8 } }", "margin: 40px; $words; transform: $move_; animation: a 1s infinite", inner, fonts)
+                assert "faded $move_ $inner: $faded" == "faded $move_ $inner: ${if shows && is_tilted { "BV5013 transform" } else { "" }}"
             }
         }
         // A gradient with a hard edge differs under a scale and between two pixels too, and a soft one does not. An image is the

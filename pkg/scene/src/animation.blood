@@ -174,6 +174,7 @@ priv fn Mover.move_to(o: Mover, now: Progress, values: Vec<Vec<Option<str>>>, m:
             let has_both_ends = [0.0f64, 1.0].all({ end => stops.any({ stop => stop.at == end && stop.names.contains(name) }) })
             if o.was_over && !(is_single && !has_both_ends) { continue }
             if name == "opacity" || moves { s.is_lifted = true }
+            if now.at.is_none() && !s.motion[0].waiting.contains(name) { s.motion[0].waiting.push(name.clone()) }
             if moves { s.holds_children = true }
         }
     }

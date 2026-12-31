@@ -1302,14 +1302,19 @@ fn Painter.items(mut p: Painter, at: u64, parts: Vec<u64>) -> Vec<LineItem> {
 // Where a moving element can look different in Chromium: a warning, because we do not know the rules of Chromium there. What was
 // measured is in `docs/css.md`.
 
-/// Whether an animation of a style sheet gives the element its transform. A transition that starts is an error.
-priv fn moves_by_animation(s: Style) -> bool { !s.motion.is_empty() && !s.transform.is_empty() && s.motion[0].moved.any({ name => name == "transform" || name == "translate" || name == "rotate" || name == "scale" }) }
+/// Whether an animation of a style sheet gives the element one of these, or waits to do so. Chromium draws it in the same way during the
+/// delay. A transition that starts is an error.
+priv fn is_animated_in(s: Style, names: Vec<str>) -> bool { !s.motion.is_empty() && !s.transform.is_empty() && names.any({ name => s.motion[0].moved.contains(name) || s.motion[0].waiting.contains(name) }) }
+
+priv fn moves_by_animation(s: Style) -> bool { is_animated_in(s, ["transform", "translate", "rotate", "scale"]) }
 
 /// What is in a box.
 @derive(Copy)
 priv struct HeldIn {
     /// Whether the box is moved, by whatever it is.
     is_moved: bool
+    /// Whether an animation changes its opacity, and it has a transform.
+    is_fading: bool = false
     /// How far what is in it reaches, before its own transform.
     reach: Extent = NOWHERE
     /// Whether two painted edges lie on the same upright line, and on the same level one.
@@ -1369,8 +1374,9 @@ priv fn add_edges(group: u64, a: Extent, mut out: Vec<PaintedEdge>) {
 
 /// Looks at each box, line and edge once. `moved` says for each box whether it is moved. Empty if none is.
 priv fn look_inside(p: Painter, moved: Vec<bool>) -> Vec<HeldIn> {
-    if !moved.any({ is_moved => is_moved }) { return [] }
-    let out = [HeldIn { is_moved } for is_moved in moved]
+    let fading = [is_animated_in(b.style, ["opacity"]) for b in p.boxes]
+    if !moved.any({ is_moved => is_moved }) && !fading.any({ is_fading => is_fading }) { return [] }
+    let out = [HeldIn { is_moved: moved[i], is_fading: fading[i] } for i in 0..moved.len()]
     // Every box comes after the one around it.
     let order: Vec<u64> = [0]
     let group: Vec<u64> = [0 for _ in p.boxes]
@@ -1487,7 +1493,7 @@ priv fn numbers_of(m: bvideo.contract.Transform) -> [f64; 6] { [m.a.to_f64(), m.
 
 /// Warns for a box that is moved and stands at a part of a pixel. To call when its transform is open.
 priv fn note_part_of_a_pixel(mut p: Painter, at: u64) {
-    if at >= p.insides.len() || !p.insides[at].is_moved { return }
+    if at >= p.insides.len() || !(p.insides[at].is_moved || p.insides[at].is_fading) { return }
     let inside = p.insides[at]
     let m = p.map()
     let (x, y, w, h) = p.edges(at)
@@ -1508,14 +1514,15 @@ priv fn note_part_of_a_pixel(mut p: Painter, at: u64) {
     // Measured for the scale of the element itself, not for one around it. What is flat shows nothing.
     let own = numbers_of(p.matrix(at))
     let is_grown = (own[0] * own[0] + own[1] * own[1] - 1.0).abs() > 0.000001 || (own[2] * own[2] + own[3] * own[3] - 1.0).abs() > 0.000001
-    let has_grown = is_grown && own[0] * own[3] != own[1] * own[2] && (inside.has_paint || inside.painted > 1 || inside.has_hard)
+    let has_grown = inside.is_moved && is_grown && own[0] * own[3] != own[1] * own[2] && (inside.has_paint || inside.painted > 1 || inside.has_hard)
     let has_hard = inside.has_hard && (is_off || has_grown)
     if !is_off && !is_round && !has_grown { return }
     let area = mapped(m, inside.reach)
     let reaches_out = !p.boxes[at].style.clips && inside.reach.left <= inside.reach.right && (area.left < p.page.left || area.right > p.page.right) && is_off
-    let shares = (is_off_x && inside.shares_x) || (is_off_y && inside.shares_y)
+    // With only the opacity animated, a border around a background stayed above the line.
+    let shares = inside.is_moved && ((is_off_x && inside.shares_x) || (is_off_y && inside.shares_y))
     if !reaches_out && !shares && !is_round && !inside.has_shadow && !is_cut && !has_shift && !has_hard && !has_text && !has_inner && !has_grown { return }
-    let how = if is_tilted { "turns this element" } else if is_round && !reaches_out && !shares && !is_off { "turns and scales this element" } else if has_grown && (!is_off || (!reaches_out && !shares && !inside.has_shadow && !has_shift)) { "scales this element" } else { "moves this element by a part of a pixel" }
+    let how = if !inside.is_moved { "changes the opacity of this element, which is turned or stands between two pixels" } else if is_tilted { "turns this element" } else if is_round && !reaches_out && !shares && !is_off { "turns and scales this element" } else if has_grown && (!is_off || (!reaches_out && !shares && !inside.has_shadow && !has_shift)) { "scales this element" } else { "moves this element by a part of a pixel" }
     let why = if reaches_out { "something in it reaches out of the picture on the left or right" } else if shares { "two painted edges in it lie on the same line, such as a border around a background" } else if inside.has_shadow { "there is a shadow in it" } else if is_round { "there is a circle or a round border in it" } else if is_cut { "a box in it cuts off something" } else if has_shift { "something painted in it has a transform of its own that is not a move by whole pixels" } else if has_hard { "there is a gradient with a hard edge in it" } else if has_text { "there is text in it" } else if !has_inner { "something is painted in it, such as a border or a box" } else { "something is painted in it that has edges inside, such as an image or a box on a box" }
     let fix = if reaches_out { "Give the element `overflow: hidden`, or keep what is in it inside of the picture." } else if is_tilted || is_round || has_grown { "Compare this frame with a browser." } else { "Compare this frame with a browser. If you see a difference, move the element by whole pixels." }
     p.found.warning("BV5013", "transform", "an animation $how, and $why, so the picture may differ. Look at the edges in it: they can be sharper or have another colour in Chromium", p.boxes[at].source.clone(), fix)
