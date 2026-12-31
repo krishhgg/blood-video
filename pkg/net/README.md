@@ -1,6 +1,6 @@
 # bvideo.net
 
-Loads files from the web, once for a whole job. All workers get the same stored bytes, so the number of workers does not change the film. **Nothing uses it yet:** `fetch()` and pictures from the web come in later pull requests.
+Loads files from the web, once for a whole job. All workers get the same stored bytes, so the number of workers does not change the film. The render command loads pictures with it ([render.md](../../docs/render.md#pictures-from-the-web)). `fetch()` comes in a later pull request.
 
 ```blood
 let loader = Loader.new(Config { allow_hosts: ["localhost:3000"] })

@@ -9,6 +9,8 @@
 //  - Ctrl-C while frames are written leaves the older frames as they were, and a whole render replaces them. A name that is in use by something else than frames is refused.
 //  - With a remotion.config.ts, older frames are replaced only with --overwrite.
 //  - The name of an MP4 file stops before any work, and so does a wrong argument.
+//  - Pictures from a server on this computer: each is loaded once, also one that only later frames show, and the frames are the same with 1, 4
+//    and 8 workers. Without --allow-host, with --no-network and for a missing picture the render stops, and nothing shows what follows a "?".
 //  - On Linux, a small film in which every frame clearly moves becomes a WebM file. It passes every line of check-video, also the
 //    order of the pictures. Two films with a wrong order, one with a swapped and one with a doubled frame, do not pass.
 //  - The title card becomes a WebM file too, with the same bytes from 1 and from 4 workers. They are also the bytes that ENCODE_FRAMES, the
@@ -19,10 +21,13 @@
 //
 // Exit code: 0 passed, 1 failed.
 import { execFile, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { isDeepStrictEqual, parseArgs } from "node:util";
+import { crc32, deflateSync } from "node:zlib";
 
 const root = resolve(import.meta.dirname, "../..");
 const { values: options, positionals } = parseArgs({ allowPositionals: true, options: { encoder: { type: "string" }, update: { type: "boolean", default: false } } });
@@ -342,6 +347,80 @@ async function withConfig() {
   return problems;
 }
 
+/** A PNG file with one colour. */
+function plainPng(red, green, blue) {
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const [length, sum] = [Buffer.alloc(4), Buffer.alloc(4)];
+    length.writeUInt32BE(data.length);
+    sum.writeUInt32BE(crc32(body));
+    return Buffer.concat([length, body, sum]);
+  };
+  const head = Buffer.from([0, 0, 0, 8, 0, 0, 0, 8, 8, 2, 0, 0, 0]);
+  const row = Buffer.from([0, ...Array.from({ length: 8 }, () => [red, green, blue]).flat()]);
+  return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", head), chunk("IDAT", deflateSync(Buffer.concat(Array(8).fill(row)))), chunk("IEND", Buffer.alloc(0))]);
+}
+
+/** Pictures from a server on this computer, one of them only in later frames. Nothing here needs the internet. */
+async function fromTheWeb() {
+  const at = join(folder, "web");
+  mkdirSync(at);
+  const asked = [];
+  const server = createServer((request, response) => {
+    asked.push(`${request.url} ${Object.keys(request.headers).sort().join(",")} ${request.headers["user-agent"]}`);
+    const path = request.url.split("?")[0];
+    if (path === "/missing.png") response.writeHead(404).end();
+    else response.end(plainPng(...(path === "/a.png" ? [200, 0, 0] : [0, 0, 200])));
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  const problems = [];
+  try {
+    const host = `127.0.0.1:${server.address().port}`;
+    writeFileSync(join(at, "package.json"), "{}\n");
+    writeFileSync(
+      join(at, "index.tsx"),
+      `import { Composition, Img, registerRoot, useCurrentFrame } from "remotion";
+const Film = ({ last }: { last: string }) => <Img src={"http://${host}/" + (useCurrentFrame() < 17 ? "a.png" : last) + "?token=secret"} style={{ width: 64, height: 36 }} />;
+registerRoot(() => <Composition id="Film" component={Film} width={64} height={36} fps={30} durationInFrames={24} defaultProps={{ last: "b.png" }} />);
+`,
+    );
+    const start = (output, ...more) => render(join(at, "index.tsx"), "Film", `${join(at, output)}/`, ...more);
+    const line = new RegExp(`^network: 2 requests, \\d+ bytes from 127\\.0\\.0\\.1$`, "m");
+    const hashes = [];
+    for (const workers of [1, 4, 8]) {
+      asked.length = 0;
+      const { status, stderr } = await start(`frames${workers}`, `--workers=${workers}`, `--allow-host=${host}`);
+      if (status !== 0) return [`with ${workers} workers the exit code is ${status}, with this text: ${stderr}`];
+      if (!line.test(stderr)) problems.push(`no line names the host: ${stderr}`);
+      const wanted = ["a", "b"].map((name) => `/${name}.png?token=secret accept,accept-encoding,host,user-agent blood-video`);
+      if (!isDeepStrictEqual(asked.toSorted(), wanted)) problems.push(`with ${workers} workers the server was asked: ${asked.join("; ")}`);
+      const names = readdirSync(join(at, `frames${workers}`)).sort();
+      hashes.push(names.map((name) => createHash("sha256").update(readFileSync(join(at, `frames${workers}`, name))).digest("hex")));
+    }
+    const [first] = hashes;
+    if (first.length !== 24 || new Set(first).size !== 2 || first[16] !== first[0] || first[17] === first[0]) problems.push("the second picture does not come with frame 17");
+    if (hashes.some((h) => !isDeepStrictEqual(h, first))) problems.push("1, 4 and 8 workers draw other frames");
+
+    asked.length = 0;
+    for (const [text, sent, ...more] of [
+      [`--allow-host ${host}`, 0],
+      ["--no-network", 0, "--no-network"],
+      ["status 404", 4, `--allow-host=${host}`, '--props={"last":"missing.png"}'],
+      ['"severity":"error"', 8, `--allow-host=${host}`, '--props={"last":"missing.png"}', "--json"],
+    ]) {
+      const { status, stdout, stderr } = await start("none", ...more);
+      const all = `${stdout}${stderr}`;
+      if (status !== 1 || !all.includes(text) || !all.includes(`http://${host}/`) || all.includes("secret")) problems.push(`${more.join(" ")}: the exit code is ${status}, with this text: ${all}`);
+      if (more.includes("--json") && !isDeepStrictEqual(JSON.parse(stdout).network?.hosts, ["127.0.0.1"])) problems.push(`--json does not name the host: ${stdout}`);
+      if (asked.length !== sent) problems.push(`${more.join(" ")}: the server was asked: ${asked.join("; ")}`);
+    }
+    if (existsSync(join(at, "none"))) problems.push("frames appeared after an error");
+  } finally {
+    server.close();
+  }
+  return problems;
+}
+
 /** Arguments that stop the command before any work. */
 async function early() {
   const at = join(folder, "early");
@@ -363,7 +442,7 @@ async function early() {
 }
 
 try {
-  await Promise.all([part("a name that is in use", inUse), part("a config", withConfig), part("arguments", early), ...readdirSync(join(root, "fixtures/refusals")).map((project) => part(`refusal of ${project}`, () => refusal(project))), part("title card", titleCard)]);
+  await Promise.all([part("a name that is in use", inUse), part("a config", withConfig), part("arguments", early), part("pictures from the web", fromTheWeb), ...readdirSync(join(root, "fixtures/refusals")).map((project) => part(`refusal of ${project}`, () => refusal(project))), part("title card", titleCard)]);
   if (JSON.parse(readFileSync(UNSUPPORTED, "utf8")).length > 0) skipped("Ctrl-C and videos", "the title card cannot be rendered yet.");
   else {
     await part("Ctrl-C", interrupted);

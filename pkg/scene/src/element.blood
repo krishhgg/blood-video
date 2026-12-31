@@ -2,7 +2,34 @@
 namespace bvideo.scene
 
 /// Diagnostics of one frame, each of them once.
-pub struct Findings { pub list: Vec<bvideo.contract.Diagnostic> }
+pub struct Findings {
+    pub list: Vec<bvideo.contract.Diagnostic>
+    /// Pictures from the web that were not given. Each is an error in `list` too. Whoever can load them does so, and lays out again.
+    pub lacks: Vec<Lack> = []
+}
+
+/// A picture that is shown, and is not among the images. `feature` is that of its error, in which the address has no query.
+@derive(Eq, Show)
+pub struct Lack { pub url: str, pub feature: str, pub source: Option<bvideo.contract.SourcePos> }
+
+priv fn starts_as(text: str, scheme: str) -> bool { text[0..text.floor_char_boundary(std.num.min(text.len(), scheme.len()))].clone().ascii_lower_str() == scheme }
+
+/// Whether an address of a picture leads to the web. A browser drops spaces around it.
+pub fn is_web(url: str) -> bool { starts_as(url.trim(), "https://") || starts_as(url.trim(), "http://") }
+
+/// An address as people may see it. What follows a "?" can hold a key. In an address with a host, a password can come before an "@".
+pub fn without_query(url: str) -> str {
+    if url.contains("@") && (url.contains("//") || url.contains("\\")) { return "…" }
+    if url.contains("?") { "${url.split("?")[0]}?…" } else { url.clone() }
+}
+
+/// A picture that is not among the images.
+fn Findings.lack(mut f: Findings, url: str, source: Option<bvideo.contract.SourcePos>) {
+    let feature = shortened("<img src=\"${without_query(url)}\">")
+    if url.trim().starts_with("//") { return f.error("BV5003", feature, "an address that starts with // has no page here from which it could take https:", source, "Write https:// at its start.") }
+    f.error("BV5003", feature, "the image is not among the loaded files", source, "Check the path, and that the file is in the public folder.")
+    if is_web(url) { f.lacks.push(Lack { url: url.clone(), feature, source: source.clone() }) }
+}
 
 /// Most diagnostics that one frame reports. If there are more, the last one says so.
 pub const MAX_FINDINGS: u64 = 256

@@ -1,0 +1,12 @@
+200: load 160x120
+404: load 160x120
+403: load 160x120
+500: load 160x120
+503: load 160x120
+302: load 160x120
+304: error 0x0
+206: load 160x120
+410: load 160x120
+200-as-html: load 160x120
+404-with-text: error 0x0
+accept: image/jxl,image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8

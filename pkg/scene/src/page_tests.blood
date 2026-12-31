@@ -338,6 +338,23 @@ priv fn deep_page(open: str, levels: u64) -> str {
     "$boxes"
 }
 
+test "a picture from the web that was not given is named as lacking, without what can be secret" {
+    let lacks: fn(str) -> str = { src => match try lay_out_page([], "<img src=\"$src\" style=\"display: block\"/>", 9, 9) {
+        .Err(_) => "no page",
+        .Ok((_, laid)) => "${std.text.join([d.feature.clone() for d in laid.found.list], " ")} | ${std.text.join([l.url.clone() for l in laid.found.lacks if laid.found.list.any({ d => d.feature == l.feature })], " ")}",
+    } }
+    for (src, feature) in [
+        ("https://a.b/c.png", "https://a.b/c.png"), ("https://a.b/c.png?key=1#x", "https://a.b/c.png?…"), ("HTTP://a.b/c.png#x?y", "HTTP://a.b/c.png#x?…")
+        ("https://me:word@a.b/c.png", "…"), ("https://a.b/c.png?mail=me@a.b", "…"), ("http://", "http://")
+    ] { assert lacks(src) == "<img src=\"$feature\"> | $src" }
+    // The reader of these pages drops a space around a value, and a project can have one.
+    assert is_web(" https://a.b/c.png?key=1") && is_web("\thttp://a.b") && !is_web(" /c.png") && without_query(" https://a.b/c.png?key=1") == " https://a.b/c.png?…"
+    // A file of the project, and other kinds of addresses.
+    for src in ["river@2x.png", "https.png", "https:/a.png", "//a.b/c.png", "file:///a.png", "é", "httpsé://a"] { assert lacks(src) == "<img src=\"$src\"> | " }
+    // Also here nothing shows what can be a key.
+    for (src, feature) in [("river.png?v=1", "river.png?…"), ("//a.b/c.png?key=1", "//a.b/c.png?…"), ("https:/a.b/c.png?key=1", "https:/a.b/c.png?…"), ("//me:word@a.b/c.png", "…")] { assert lacks(src) == "<img src=\"$feature\"> | " }
+}
+
 test "the deepest tree fits on the stack of a thread" {
     provide { std.tasks.PoolTasks } {
         // An absolute box after white space or text takes the most stack.

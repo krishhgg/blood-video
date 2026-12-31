@@ -4,6 +4,7 @@ Package {
         Dep { name: "bvideo.contract" }
         Dep { name: "bvideo.draw" }
         Dep { name: "bvideo.js", allow_ffi: true }
+        Dep { name: "bvideo.net", allow_ffi: true }
         Dep { name: "bvideo.picture" }
         Dep { name: "bvideo.scene" }
         Dep { name: "bvideo.woff" }
@@ -12,5 +13,5 @@ Package {
         Dep { name: "timeline", source: .Blood }
     ]
     caps: [.Fs, .Stdio, .Scheduler]
-    test_caps: [.Env, .Fs, .Process, .Stdio, .Scheduler]
+    test_caps: [.Env, .Fs, .Net, .Process, .Stdio, .Scheduler]
 }

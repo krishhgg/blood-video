@@ -349,30 +349,32 @@ test "an error is printed even if many warnings come before it" {
 
 /// The problems as one report. If the contract does not allow it, for example because it is too large, the report
 /// says that instead, so that a program can always read it.
-priv fn to_json(all: Vec<Found>) -> str {
+priv fn to_json(all: Vec<Found>, network: Option<bvideo.contract.Network> = .None) -> str {
     let is_complete = is_whole(all)
     let list: Vec<bvideo.contract.Diagnostic> = []
     for f in all {
         let (first_frame, frames) = frames_of(f, is_complete)
         list.push(bvideo.contract.Diagnostic { first_frame, frames, ..f.diagnostic.clone() })
     }
-    try { bvideo.contract.Report.new(move list).to_json()? } catch { e => {
+    try { bvideo.contract.Report { network: network.clone(), ..bvideo.contract.Report.new(move list) }.to_json()? } catch { e => {
         let (code, why) = match e {
             .TooLarge => ("BV9001", "it is too large"),
             other => ("BV9004", "one of them is not valid: $other"),
         }
         let d = problem(code, "--json", "the report with ${all.len()} problems cannot be written, because $why", .Some("Start again without --json."))
         if errors_in(all) == 0 { d.severity = .Warning }
-        std.json.encode(bvideo.contract.Report.new([move d]))
+        std.json.encode(bvideo.contract.Report { network: network.clone(), ..bvideo.contract.Report.new([move d]) })
     } }
 }
 
-/// A report goes to standard output, as from the bundler. Text goes to standard error.
-pub fn print(all: Vec<Found>, as_json: bool) needs { std.sys.Stdio } {
+/// A report goes to standard output, as from the bundler. Text goes to standard error. `network` is what the user has to hear
+/// about the web, whatever came of the render.
+pub fn print(all: Vec<Found>, as_json: bool, network: Option<bvideo.contract.Network> = .None) needs { std.sys.Stdio } {
     if as_json {
-        std.sys.Stdio.write_out("${to_json(all)}\n") catch { std.sys.IoError { kind, .. } => std.sys.Stdio.eprintln("the report cannot be written: ${kind.message()}") }
+        std.sys.Stdio.write_out("${to_json(all, network)}\n") catch { std.sys.IoError { kind, .. } => std.sys.Stdio.eprintln("the report cannot be written: ${kind.message()}") }
         return
     }
+    if network is .Some(n) { std.sys.Stdio.eprintln(network_text(n)) }
     let text = to_text(all)
     if !text.is_empty() { std.sys.Stdio.eprintln(text.trim()) }
 }
@@ -423,5 +425,8 @@ test "a report is always valid JSON" {
         one.diagnostic.severity = severity
         let list = bvideo.contract.Report.from_json(to_json([one]))?.diagnostics
         assert list.len() == 1 && list[0].code == code && list[0].severity == severity && list[0].message.contains(why)
+        // The hosts are not lost with the problems.
+        let network = bvideo.contract.Network { requests: 2, bytes: 5, hosts: ["a.b"] }
+        assert bvideo.contract.Report.from_json(to_json([f.clone()], .Some(network.clone())))?.network == .Some(network)
     } }
 }

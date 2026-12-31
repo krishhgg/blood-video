@@ -1,0 +1,288 @@
+/// These tests ask a small server on this computer, never the web.
+namespace bvideo.render
+
+/// A picture of one colour.
+priv fn plain_png(red: u8) -> Vec<u8> fails { image.Error } {
+    image.png_encode(image.Image { w: 8, h: 8, pixels: [if i % 4 == 0 { red } else if i % 4 == 3 { 255u8 } else { 0 } for i in 0..256u64] })?
+}
+
+priv fn head_only(line: str) -> Vec<u8> { std.bytes.of_str("HTTP/1.1 $line\r\nConnection: close\r\n\r\n") }
+
+priv fn with_body(body: Vec<u8>) -> Vec<u8> {
+    let out = head_only("200 OK")
+    out.append_copy(body)
+    out
+}
+
+/// The answer for a path that was asked for `times` times before.
+priv fn answer(path: str, times: u64) -> Vec<u8> fails { image.Error } {
+    let cut = plain_png(9)?
+    cut.truncate(cut.len() - 20)
+    match path {
+        // Another picture each time, so that a second request would be seen.
+        "/a.png" => with_body(plain_png((10 + times * 50).to_u8())?),
+        "/b.png" => with_body(plain_png((30 + times * 50).to_u8())?),
+        "/late.png" => if times == 0 { [] } else { with_body(plain_png(200)?) },
+        // A picture is drawn whatever the status says.
+        "/stand-in.png" => {
+            let out = head_only("404 Not Found")
+            out.append_copy(plain_png(9)?)
+            out
+        }
+        "/closed.png" => head_only("403 Forbidden"),
+        "/moved.png" => head_only("302 Found\r\nLocation: /a.png"),
+        "/inside.png" => head_only("302 Found\r\nLocation: https://127.0.0.1:1/a.png?token=secret"),
+        "/page.png" => with_body(std.bytes.of_str("<!doctype html><p>Log in</p>")),
+        "/empty.png" => with_body([]),
+        "/damaged.png" => with_body(cut),
+        "/large.png" => with_body(Vec.filled(MOST_PICTURE_BYTES + 1, 7)),
+        _ => head_only("404 secret words"),
+    }
+}
+
+/// A server on this computer. End it with [[Server.close]].
+priv linear struct Server {
+    port: u16
+    /// The head of every request.
+    heads: std.sync.Shared<std.sync.Mutex<Vec<str>>>
+    thread: std.sys.Thread<()>
+}
+
+/// What its thread owns.
+priv linear struct Desk { listener: std.os.Fd, heads: std.sync.Shared<std.sync.Mutex<Vec<str>>> }
+
+priv fn Desk.close(move d: Desk) needs { std.sys.Net } {
+    let Desk { listener, heads } = move d
+    std.sys.Net.close_quiet(move listener)
+    std.sync.Shared.release_mutex(move heads)
+}
+
+/// Answers until somebody asks for "/stop".
+priv fn Desk.serve(d: Desk) needs { std.sys.Net } {
+    loop {
+        let client = std.sys.Net.accept(d.listener) catch { std.sys.IoError { .. } => return }
+        defer std.sys.Net.close_quiet(move client)
+        let got = std.bytes.Bytes.new()
+        while !std.text.from_utf8_lossy(got.view_of()).contains("\r\n\r\n") {
+            let n = std.sys.Net.recv_upto(client, mut got, 65536) catch { std.sys.IoError { .. } => 0 }
+            if n == 0 { break }
+        }
+        let head = std.text.from_utf8_lossy(got.view_of())
+        if head.split(" ").len() < 2 { continue }
+        if target_of(head) == "/stop" { return }
+        let path = path_of(head)
+        let times = std.sync.Shared.with_mutex(d.heads, { mut heads => {
+            let n = 0u64
+            for h in heads { if path_of(h) == path { n += 1 } }
+            heads.push(head.clone())
+            n
+        } })
+        let bytes = answer(path, times) catch { image.Error.Malformed | image.Error.Unsupported | image.Error.PixelLimit { .. } => [] }
+        std.sys.Net.send(client, bytes) catch { std.sys.IoError { .. } => continue }
+    }
+}
+
+priv fn target_of(head: str) -> str { head.split(" ")[1].clone() }
+
+priv fn path_of(head: str) -> str { target_of(head).split("?")[0].clone() }
+
+priv fn start_server() -> Server needs { std.sys.Net, std.sys.Threads } fails { std.sys.IoError } {
+    let listener = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {})?
+    let port = std.sys.Net.local_port(listener) catch { e => { std.sys.Net.close_quiet(move listener); fail e } }
+    let none: Vec<str> = []
+    let heads = std.sync.Shared.new_mutex(move none)
+    match std.sys.Thread.spawn(Desk { listener: move listener, heads: heads.share() }, std.sys.Thread.Options {}, { move d => {
+        d.serve()
+        Desk.close(move d)
+    } }) {
+        .Ok(thread) => Server { port, heads, thread }
+        .Err(e) => {
+            let std.sys.Thread.SpawnError { arg, error } = move e
+            Desk.close(move arg)
+            std.sync.Shared.release_mutex(move heads)
+            fail error
+        }
+    }
+}
+
+priv fn Server.asked(s: Server) -> Vec<str> { std.sync.Shared.with_mutex(s.heads, { mut heads => heads.clone() }) }
+
+priv fn Server.close(move s: Server) needs { std.sys.Net } {
+    let Server { port, heads, thread } = move s
+    end_server(port)
+    std.sys.Thread.join(move thread)
+    std.sync.Shared.release_mutex(move heads)
+}
+
+priv fn end_server(port: u16) needs { std.sys.Net } {
+    let fd = std.sys.Net.connect(std.sys.SocketAddr.localhost(port), .None) catch { std.sys.IoError { .. } => return }
+    defer std.sys.Net.close_quiet(move fd)
+    std.sys.Net.send(fd, "GET /stop HTTP/1.1\r\n\r\n") catch { std.sys.IoError { .. } => return }
+}
+
+/// An `<img>` that fills the left or the right half of a small film.
+priv fn web_image(id: u64, src: str) -> str { element(id, "img", [("position", "absolute"), ("left", "${(id - 1) % 2 * 8}px"), ("width", "8px"), ("height", "16px")], [("src", src.clone())]) }
+
+/// A project with these elements, that may load from this port.
+priv fn web_project(folder: str, port: u16, build: str, body: str, web: Web) -> Project needs { bvideo.js.Engine, bvideo.net.Curl, std.sys.Fs } fails { bvideo.contract.Error, std.sys.IoError, Stopped } {
+    write_bundle(folder, std.bytes.of_str("const at = 'http://127.0.0.1:$port'; ${scripted(build, body)}"), [])?
+    open_project_with(folder, web)?
+}
+
+priv fn allowing(port: u16) -> Web { Web.new(bvideo.net.Config { allow_hosts: ["127.0.0.1:$port"] }) }
+
+/// Everything that a user could read about these problems.
+priv fn all_text(found: Vec<Found>) -> str { std.text.join(["${f.diagnostic.to_text()} ${f.stack}" for f in found], "\n") }
+
+test "an address that a later frame chooses is loaded once, and every worker draws the same bytes" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.net.Curl, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let wanted: Vec<Vec<u8>> = []
+        for workers in [1u64, 4, 8] {
+            let dir = std.test.TempDir.new()?
+            defer dir.close_quiet()
+            let out = dir.join("out")?
+            let server = start_server()?
+            defer server.close()
+            let port = server.port
+            let web = allowing(port)
+            defer web.close()
+            // `b` comes with frame 9, and both are there again later. The part after "#" makes no other file.
+            let body = "writer.setAttribute(1, 'src', at + (frame % 12 < 9 ? '/a.png?token=secret' : '/b.png')); writer.setAttribute(2, 'src', at + (frame === 13 ? '/moved.png' : '/a.png?token=secret#' + frame))"
+            let p = web_project(dir.join("bundle")?, port, "${web_image(1, "x")}${web_image(2, "x")}", body, web)?
+            defer Project.close(move p)
+            assert stored(p, small_film(24)?, 0, 23, workers, out)?.is_empty()
+            assert web.asked() is .Some(n) && n.requests == 4 && n.bytes > 0 && n.hosts == ["127.0.0.1"]
+            let heads = server.asked()
+            for n in 0u32..24 {
+                let bytes = std.sys.Fs.read(png_name(out, n))?
+                if workers == 1 { wanted.push(bytes) } else { assert bytes == wanted[n.to_u64()] }
+            }
+            assert [red_of(out, n)? for n in [0u32, 9, 12, 23]] == [10, 30, 10, 30]
+            let asked = [target_of(h) for h in heads]
+            asked.sort()
+            // The redirect of frame 13 is another address, and its file is asked for by that one.
+            assert asked == ["/a.png", "/a.png?token=secret", "/b.png", "/moved.png"]
+            for h in heads {
+                assert h.contains("User-Agent: blood-video\r\n") && h.contains("accept: $ACCEPT\r\n")
+                assert !h.ascii_lower_str().contains("referer") && !h.ascii_lower_str().contains("cookie")
+            }
+        }
+    }
+}
+
+test "each failure names the element and the host, and no text has what follows a question mark" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.net.Curl, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let server = start_server()?
+        defer server.close()
+        let port = server.port
+        let web = allowing(port)
+        defer web.close()
+        let paths = ["missing", "inside", "page", "empty", "damaged", "large", "late", "stand-in", "closed"]
+        let build = std.text.join([web_image(i + 1, "x").replace("'x'", "at + '/${paths[i]}.png?token=secret'") for i in 0..paths.len()], "")
+        let other = web_image(20, "https://user:secret@127.0.0.1:2/a.png?token=secret")
+        let plain = web_image(21, "http://127.0.0.1:3/a.png#secret")
+        // A browser drops the space, and takes the scheme of the page for the other one.
+        let odd = "${web_image(22, " https://127.0.0.1:4/a.png?token=secret")}${web_image(23, "//127.0.0.1:5/a.png?token=secret")}"
+        let p = web_project(dir.join("bundle")?, port, "$build$other$plain$odd", "", web)?
+        defer Project.close(move p)
+        let found = looked(p, small_film(9)?, 0, 8, 4)?
+        let at = "<img src=\"http://127.0.0.1:$port"
+        let said = ["${f.diagnostic.code} ${f.diagnostic.feature}: ${f.diagnostic.message} ${f.frames}" for f in found]
+        for line in [
+            "BV5003 $at/missing.png?…\">: the server answered with the status 404 and no picture 9"
+                "BV5003 $at/closed.png?…\">: the server answered with the status 403 and no picture 9"
+            "BV5003 $at/inside.png?…\">: 127.0.0.1 is in a private network. If you trust the project, allow it with --allow-host 127.0.0.1:1 9"
+            "BV5003 <img src=\"https://127.0.0.1:4/a.png?…\">: 127.0.0.1 is in a private network. If you trust the project, allow it with --allow-host 127.0.0.1:4 9"
+            "BV5003 <img src=\"//127.0.0.1:5/a.png?…\">: an address that starts with // has no page here from which it could take https: 9"
+            "BV5012 $at/damaged.png?…\">: the file is damaged or cut off 9"
+            "BV5003 $at/large.png?…\">: the file is larger than 50 MB 9"
+        ] { assert said.contains(line) }
+        // What a server sends in the place of a picture.
+        for path in ["page", "empty"] { assert said.any({ s => s.starts_with("BV5012 $at/$path.png?…\">: ") }) }
+        // It fails once, and is there at the second try.
+        assert !said.any({ s => s.contains("late.png") || s.contains("stand-in.png") })
+        assert found.len() == 11 && found.all({ f => f.diagnostic.source.is_some() && !f.diagnostic.fix.is_empty() })
+        assert !all_text(found).contains("secret") && !"${web.asked()}".contains("secret")
+        let heads = server.asked()
+        // Only what can be right a second later is asked for again, and the closed door of another port is no request.
+        for (path, times) in [("missing", 3u64), ("late", 2), ("inside", 1), ("page", 1), ("damaged", 1)] {
+            let n = 0u64
+            for h in heads { if h.starts_with("GET /$path.png") { n += 1 } }
+            assert n == times
+        }
+    }
+}
+
+test "without the network each address is an error, and nothing is sent" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.net.Curl, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let server = start_server()?
+        defer server.close()
+        let port = server.port
+        let web = Web.new(bvideo.net.Config { is_off: true })
+        defer web.close()
+        let p = web_project(dir.join("bundle")?, port, web_image(1, "x"), "writer.setAttribute(1, 'src', at + '/a.png?token=secret')", web)?
+        defer Project.close(move p)
+        let found = looked(p, small_film(3)?, 0, 2, 2)?
+        assert short(found) == ["BV5003 <img src=\"http://127.0.0.1:$port/a.png?…\"> 0/3"]
+        assert found[0].diagnostic.message.contains("switched off") && web.asked().is_none()
+        let heads = server.asked()
+        assert heads.is_empty()
+    }
+}
+
+test "drawing never loads" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.net.Curl, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let server = start_server()?
+        defer server.close()
+        let port = server.port
+        let web = allowing(port)
+        defer web.close()
+        let p = web_project(dir.join("bundle")?, port, web_image(1, "x"), "writer.setAttribute(1, 'src', at + (frame < 2 ? '/a.png' : '/b.png?token=secret'))", web)?
+        defer Project.close(move p)
+        // Only the first two frames were checked.
+        assert looked(p, small_film(3)?, 0, 1, 1)?.is_empty()
+        let stop = Stop.new()
+        defer stop.close()
+        let frames = p.start_frames(small_film(3)?, "{}", 0, 2, 2, stop)?
+        defer frames.close()
+        assert frames.next()?.is_some() && frames.next()?.is_some()
+        match try frames.next() {
+            .Ok(_) => assert false,
+            .Err(s) => { assert reasons(s) == ["BV5003 2"] && s.list[0].diagnostic.message.contains("no frame showed this address") && !all_text(s.list).contains("secret") }
+        }
+        let heads = server.asked()
+        assert heads.len() == 1
+    }
+}
+
+test "a stop ends the wait for a server" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.net.Curl, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let server = start_server()?
+        defer server.close()
+        let port = server.port
+        let web = allowing(port)
+        defer web.close()
+        let p = web_project(dir.join("bundle")?, port, web_image(1, "x"), "writer.setAttribute(1, 'src', at + '/a.png')", web)?
+        defer Project.close(move p)
+        let stop = Stop.new()
+        defer stop.close()
+        stop.ask()
+        assert (try p.check(small_film(3)?, "{}", 0, 2, 1, stop)) is .Err(_)
+        assert web.pictures(["http://127.0.0.1:$port/a.png"], true, stop)[0] is .Wrong(_)
+    }
+}
+
+test "the line about the network has every host and a size that one can read" {
+    let n = bvideo.contract.Network { requests: 18, bytes: 3565158, hosts: ["a.org", "b.org"] }
+    assert network_text(n) == "network: 18 requests, 3.4 MB from a.org, b.org"
+    assert network_text(bvideo.contract.Network { requests: 1, bytes: 5, hosts: ["a.org"] }) == "network: 1 request, 5 bytes from a.org"
+    assert [size_text(n) for n in [0u64, 104857, 104858, 3565158, 524288000]] == ["0 bytes", "104857 bytes", "0.1 MB", "3.4 MB", "500.0 MB"]
+}
