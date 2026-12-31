@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { builtinModules, SourceMap, type SourceMapPayload } from "node:module";
-import { relative, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import * as esbuild from "esbuild";
 import { byText, isImportableAsset, isInside, toPosix } from "./assets.ts";
 import { type Diagnostic, locate, problem, type SourcePosition } from "./diagnostics.ts";
@@ -10,6 +10,8 @@ import { loaderOf, readable } from "./loader.ts";
 import { isPlainPath } from "./not-found.ts";
 import { realPath } from "./real-path.ts";
 import { sourcePath } from "./source-map.ts";
+import { installedMajor } from "./tailwind.ts";
+import type { Named } from "./tailwind-3.ts";
 
 const FOLLOWING = Symbol("following");
 const CODE = /\.([cm]?[jt]s|[jt]sx)$/;
@@ -21,10 +23,12 @@ const HARMLESS = /^(node:)?(path|url|os|fs|util)$/;
 const REQUIRED = "#required";
 /** The modules of Remotion that have `Config`. */
 const CONFIG = /^@remotion\/cli(\/config)?$/;
-/** Has only `enableTailwind`, which compiles stylesheets for Tailwind 4, and so does this bundler. */
-const TAILWIND = "@remotion/tailwind-v4";
+/** Each has only `enableTailwind`, which compiles stylesheets for this version of Tailwind, and so does this bundler. */
+const TAILWIND = new Map([["@remotion/tailwind-v4", 4], ["@remotion/tailwind", 3]] as const);
 const MADE_UP = "blood-video-config";
 const WHOLE = "_whole";
+/** What Tailwind 3 and its override do anyway, without spaces. autoprefixer rewrites CSS for old browsers. */
+const USUAL_POSTCSS = /^(?:module\.exports=|exportdefault)\{plugins:\{"?tailwindcss"?:\{\},"?autoprefixer"?:\{\},?\},?\};?$/;
 const POSTCSS = /^(postcss\.config\.[cm]?[jt]s|\.postcssrc(\..+)?)$/;
 
 const configLoader = (path: string) => (CODE.test(path) ? loaderOf(path) : "js");
@@ -34,12 +38,12 @@ const configLoader = (path: string) => (CODE.test(path) ? loaderOf(path) : "js")
  * and nothing of it runs. `others` are more names that it
  * imports from the module of Config, each as its file writes it.
  */
-async function read(root: string, config: string, others: ReadonlyMap<string, string> = new Map()): Promise<{ files: Map<string, string>; unknown: string[]; publicFolders: Diagnostic[]; publicFolder: PublicFolder | null; isOnlyTailwind: boolean }> {
+async function read(root: string, config: string, others: ReadonlyMap<string, string> = new Map()): Promise<{ files: Map<string, string>; unknown: string[]; publicFolders: Diagnostic[]; publicFolder: PublicFolder | null; tailwind: Override | null }> {
   const files = new Map<string, string>();
   const unknown = new Set<string>();
   const publicFolders: Diagnostic[] = [];
   let publicFolder: PublicFolder | null = null;
-  let isOnlyTailwind = false;
+  let tailwind: Override | null = null;
   // No code of a project has this name. So wherever it is in the output, the code uses Config there.
   const name = `config_${randomUUID().replaceAll("-", "")}`;
   const follow: esbuild.Plugin = {
@@ -51,7 +55,7 @@ async function read(root: string, config: string, others: ReadonlyMap<string, st
         if (namespace === MADE_UP || HARMLESS.test(path)) return external;
         // What require() and import() give cannot be followed.
         if (CONFIG.test(path)) return kind === "import-statement" ? { path: "config", namespace: MADE_UP } : { ...external, warnings: [{ text: "", detail: MADE_UP }] };
-        if (path === TAILWIND && kind === "import-statement") return external;
+        if (TAILWIND.has(path as "@remotion/tailwind") && kind === "import-statement") return external;
         const isBuiltin = path.startsWith("node:") || builtinModules.includes(path);
         const found = isBuiltin ? null : await build.resolve(path, { kind, importer, resolveDir, pluginData: FOLLOWING });
         if (found !== null && found.errors.length === 0 && found.namespace === "file" && !/[\\/]node_modules[\\/]/.test(found.path) && isInside(realPath(root), realPath(found.path))) return kind === "require-call" ? { ...found, suffix: REQUIRED } : found;
@@ -100,7 +104,7 @@ async function read(root: string, config: string, others: ReadonlyMap<string, st
     const [output = "", map = "{}"] = [".js", ".js.map"].map((ending) => outputFiles.find(({ path }) => path.endsWith(ending))?.text);
     const { found, only } = otherPublicFolders(root, config, files, name, output, JSON.parse(map) as SourceMapPayload);
     publicFolders.push(...found);
-    isOnlyTailwind = hasOnlyTailwind(name, output);
+    tailwind = onlyTailwind(name, output);
     for (const { detail, location } of warnings) if (detail === MADE_UP && location) publicFolders.push(uncertainFolder(positionOf(location)));
     for (const { id, location } of warnings) if (/^(unsupported-(dynamic-import|require-call)|indirect-require)$/.test(id)) unknown.add(`loads something in ${location?.file}:${location?.line}, and it cannot be told what`);
     if (only !== null && publicFolders.length === 1 && (await startsStatement(output, name))) publicFolder = only;
@@ -125,29 +129,41 @@ async function read(root: string, config: string, others: ReadonlyMap<string, st
       if (found) publicFolders.push(uncertainFolder(found.at));
     }
   }
-  return { files, unknown: [...unknown].sort(byText), publicFolders, publicFolder, isOnlyTailwind };
+  return { files, unknown: [...unknown].sort(byText), publicFolders, publicFolder, tailwind };
 }
 
 const OVERRIDE = /\boverride(Webpack|Rspack|Bundler)Config\b/;
 
+/** An override that only turns on Tailwind. */
+interface Override {
+  version: 3 | 4;
+  /** `configLocation` as it is written, for version 3. */
+  settings?: string;
+}
+
 /**
- * Whether the only override is enableTailwind, given as it is or in a function that does nothing else. `output` is the code of the
- * config as esbuild prints it, with `name` for every use of Config. Recorded with Remotion 4.0.550: this override does not read
- * the project's settings for PostCSS either.
+ * The only override, if that is enableTailwind, given as it is or in a function that does nothing else. `output` is the code of the
+ * config as esbuild prints it, with `name` for every use of Config. Recorded with Remotion 4.0.550: the override for version 4 does
+ * not read the project's settings for PostCSS, and the one for version 3 does.
  */
-function hasOnlyTailwind(name: string, output: string): boolean {
+function onlyTailwind(name: string, output: string): Override | null {
+  const found: Override[] = [];
   let rest = output;
   for (const [, names = "", from] of output.matchAll(/^import \{([^}]*)\} from "([^"\n]*)";$/gm)) {
-    if (from !== TAILWIND) continue;
+    const version = TAILWIND.get(from as "@remotion/tailwind");
+    if (version === undefined) continue;
     for (const one of names.split(",")) {
-      const [found, renamed = "enableTailwind"] = /^\s*enableTailwind(?: as ([\w$]+))?\s*$/.exec(one) ?? [];
-      if (found !== undefined) {
-        const own = renamed.replaceAll("$", "\\$");
-        rest = rest.replace(new RegExp(`${name}\\.${OVERRIDE.source}\\((?:${own}|\\(([\\w$]+)\\) => ${own}\\(\\2\\))\\);`, "g"), "");
-      }
+      const [is, renamed = "enableTailwind"] = /^\s*enableTailwind(?: as ([\w$]+))?\s*$/.exec(one) ?? [];
+      if (is === undefined) continue;
+      const own = renamed.replaceAll("$", "\\$");
+      const options = version === 3 ? /(?:, \{ configLocation: ("[^"\\\n]*") \})?/.source : "()";
+      rest = rest.replace(new RegExp(`${name}\\.${OVERRIDE.source}\\((?:${own}|\\(([\\w$]+)\\) => ${own}\\(\\2${options}\\))\\);`, "g"), (...[, , , settings]: (string | undefined)[]) => {
+        found.push({ version, ...(settings && { settings }) });
+        return "";
+      });
     }
   }
-  return rest !== output && !OVERRIDE.test(rest);
+  return found.length === 0 || OVERRIDE.test(rest) || found.some(({ version, settings }) => version !== found[0]!.version || settings !== found[0]!.settings) ? null : found[0]!;
 }
 
 const positionOf = ({ file, line, column, lineText }: esbuild.Location): SourcePosition => ({ file: file.replace(REQUIRED, ""), line, column: Buffer.from(lineText).subarray(0, column).toString().length + 1 });
@@ -228,7 +244,13 @@ export interface ConfigReport {
   publicFolder: PublicFolder | null;
   /** Whether it can be no other folder. It may be if the config names one that is not used, or takes in something that is not read here. */
   isPublicFolderSure: boolean;
+  /** The settings for Tailwind 3 that an accepted override names. */
+  tailwindSettings: Named | null;
 }
+
+/** Where a config names the settings of Tailwind. */
+const placeOfSettings = (files: ReadonlyMap<string, string>, config: string): SourcePosition =>
+  [...files].map(([file, code]) => locate(file, code, /\bconfigLocation\b/)?.at).find((at) => at !== undefined) ?? { file: config, line: 1, column: 1 };
 
 /**
  * Looks for overrides for another bundler and for another public folder. Files with settings for PostCSS do not count by
@@ -238,7 +260,9 @@ export interface ConfigReport {
 export async function readConfig(root: string): Promise<ConfigReport> {
   const names = readdirSync(root).sort(byText);
   const configs = await Promise.all(names.filter((name) => /^remotion\.config\.[cm]?[jt]s$/.test(name)).map(async (name) => ({ name, ...(await read(root, name)) })));
-  const files = new Map(configs.filter(({ isOnlyTailwind }) => !isOnlyTailwind).flatMap(({ files }) => [...files]));
+  // Version 3 compiles only with the copy of the project, so another one there would not do what the override says.
+  const isApplied = (one: Override | null) => one !== null && (one.version === 4 || [3, null].includes(installedMajor(root)));
+  const files = new Map(configs.filter(({ tailwind }) => !isApplied(tailwind)).flatMap(({ files }) => [...files]));
   const sorted = [...files].sort(([a], [b]) => byText(a, b));
   // With two configs it is not known which one counts.
   const publicFolder = configs.length === 1 ? configs[0]!.publicFolder : null;
@@ -252,11 +276,17 @@ export async function readConfig(root: string): Promise<ConfigReport> {
     return override ? [problem("ignoredSettings", override.found, "this override is not applied", "Move path aliases to compilerOptions.paths in tsconfig.json. If it is for Tailwind or PostCSS, import stylesheets that are already compiled. Then pass --ignore-bundler-settings to bundle without the override. The output may then differ.", override.at)] : [];
   });
   const postcss = names.find((name) => POSTCSS.test(name));
+  const three = configs.find(({ tailwind }) => tailwind?.version === 3 && isApplied(tailwind));
+  if (three !== undefined && postcss !== undefined && !USUAL_POSTCSS.test(readFileSync(join(root, postcss), "utf8").replace(/\/\*[^]*?\*\/|^\s*\/\/.*$|\s/gm, "").replaceAll("'", '"'))) {
+    overrides.push(problem("ignoredSettings", postcss, "these settings are not applied, and enableTailwind() for Tailwind 3 uses them", "Import stylesheets that PostCSS has already processed. Or, if only tailwindcss and autoprefixer in them matter, write only these two. Or pass --ignore-bundler-settings to bundle without them. The output may then differ.", { file: postcss, line: 1, column: 1 }));
+  }
+  const settings = three?.tailwind?.settings;
+  const tailwindSettings = settings === undefined ? null : { path: resolve(root, JSON.parse(settings) as string), at: placeOfSettings(three!.files, three!.name) };
   const [config] = configs.filter(({ unknown }) => unknown.length > 0);
-  if (overrides.length > 0 || postcss === undefined || config === undefined) return { ignored: overrides, publicFolders, publicFolder, isPublicFolderSure };
+  if (overrides.length > 0 || postcss === undefined || config === undefined) return { ignored: overrides, publicFolders, publicFolder, isPublicFolderSure, tailwindSettings };
   const warning: Diagnostic = {
     ...problem("ignoredSettings", postcss, `these settings are not applied, and it is not known whether they should be: ${config.name} ${config.unknown[0]}`, "If the stylesheets of the video need them, import stylesheets that PostCSS has already processed. If they are only for a website, pass --ignore-bundler-settings.", { file: postcss, line: 1, column: 1 }),
     severity: "warning",
   };
-  return { ignored: [warning], publicFolders, publicFolder, isPublicFolderSure };
+  return { ignored: [warning], publicFolders, publicFolder, isPublicFolderSure, tailwindSettings };
 }

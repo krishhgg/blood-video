@@ -160,7 +160,8 @@ We have no copy of version 3, because two of its packages are under Apache 2.0. 
 - **The files in `content`** are found by the search below, so a folder outside of the project needs `--also-read`. Version 3 gets only their text. A pattern with a group such as `+(a|b)` is an error.
 - **An `@import` moves before all rules,** as `css-loader` does it. Another sheet is compiled by itself.
 - **Not done:** `autoprefixer` and `postcss-preset-env`, which `@remotion/tailwind` also runs. They rewrite CSS for old browsers. In 176 pictures of common classes they changed nothing in Chrome.
-- An override in `remotion.config.ts` that switches Tailwind on is still BV1016, and needs `--ignore-bundler-settings` too.
+- **The override in `remotion.config.ts`** that is only `enableTailwind` from `@remotion/tailwind` needs no option of its own, in the same forms as the one for version 4. It can have `configLocation` as a plain text, which starts at the project's folder. `@config` in a sheet comes before it. `path.join(__dirname, …)` is still BV1016: in Remotion 4.0.550, `__dirname` is not the project's folder there, and the bundle stops.
+- **Remotion reads `postcss.config.js` with this override,** and this bundler does not. So with it, such a file is BV1016, except if it has only `tailwindcss` and `autoprefixer` without options.
 
 Tested with 3.4.19: `npm --prefix packages/dev-bundler/test/tailwind-3 ci --ignore-scripts` installs it for the tests.
 

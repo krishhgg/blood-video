@@ -144,7 +144,8 @@ test("the override that only turns on Tailwind 4 is no error, and any other stil
     `${HEAD}Config.overrideWebpackConfig(enableTailwind);\nconst set = Config.overrideWebpackConfig;\nset((c) => c);`,
     `${HEAD}Config.overrideWebpackConfig((c) => enableTailwind);`,
     `${HEAD}const c = {}; Config.overrideWebpackConfig((d) => enableTailwind(c));`,
-    `${HEAD.replace("tailwind-v4", "tailwind")}Config.overrideWebpackConfig(enableTailwind);`,
+    // Only the package for version 3 has an option.
+    `${HEAD}Config.overrideWebpackConfig((c) => enableTailwind(c, { configLocation: "./tw.js" }));`,
     `${HEAD.split("\n")[0]}\nconst enableTailwind = (c) => c;\nConfig.overrideWebpackConfig(enableTailwind);`,
   ]) assert.deepEqual(await found(text), error, text);
   assert.deepEqual(await found(`import "./a";\n${HEAD}Config.overrideWebpackConfig(enableTailwind);`, { "a.ts": `${HEAD}Config.overrideWebpackConfig((c) => c);` }), [["error", "BV1016", "a.ts"], ...error]);

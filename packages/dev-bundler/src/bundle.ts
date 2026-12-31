@@ -941,7 +941,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const lock = readFontLock(root);
   const styleAssets: Import[] = [];
   const loaded = new Set<string>();
-  const context: Context = { root, readable, entry, publicFolder, isPublicFolderSure, api, own: new OwnFiles(api), assets: new Map(), styleAssets, fonts: lock.families, loaded, tailwind: new Tailwind(root, readable, styleAssets, loaded, TAILWIND.fix, RESOLVING, options.projectTailwind) };
+  const context: Context = { root, readable, entry, publicFolder, isPublicFolderSure, api, own: new OwnFiles(api), assets: new Map(), styleAssets, fonts: lock.families, loaded, tailwind: new Tailwind(root, readable, styleAssets, loaded, TAILWIND.fix, RESOLVING, options.projectTailwind, config.tailwindSettings) };
   // Who accepts a missing override may not know that files come from another folder. So that is still said.
   const ofConfig = options.ignoreBundlerSettings ? publicFolders.map((one): Diagnostic => ({ ...one, severity: "warning" })) : [...ignored, ...publicFolders];
   const settings = [...setWarnings, ...ofConfig, ...lock.problems];

@@ -11,7 +11,7 @@ import { readable as decoded } from "./loader.ts";
 import type { Import } from "./origin.ts";
 import { realPath } from "./real-path.ts";
 import { mapOf, type Mapping, sourcePath } from "./source-map.ts";
-import { compileThree, Wrong } from "./tailwind-3.ts";
+import { compileThree, type Named, Wrong } from "./tailwind-3.ts";
 import { searchedFiles, type Source } from "./tailwind-files.ts";
 import { addWords } from "./tailwind-words.ts";
 
@@ -78,6 +78,12 @@ function installedIn(resolver: NodeJS.Require): Omit<Installed, "from"> | null {
   } catch {
     return null;
   }
+}
+
+/** The first number of the version that a project has. */
+export function installedMajor(root: string): number | null {
+  const own = installedIn(createRequire(join(root, "package.json")));
+  return own === null ? null : Number.parseInt(own.version, 10);
 }
 
 /** Ours. The code of a project runs only if the caller asks for that, and if it is a finished version 4. */
@@ -202,6 +208,8 @@ export class Tailwind {
   readonly #advice: string;
   readonly #resolving: symbol;
   readonly #mayRunProject: boolean;
+  /** The settings that remotion.config.ts names for version 3. */
+  readonly #settings: Named | null;
   /** The bundler builds more than once, and the files are the same each time. */
   readonly #sheets = new Map<string, Promise<OnLoadResult | null>>();
   readonly #words = new Map<string, Set<string>>();
@@ -214,7 +222,7 @@ export class Tailwind {
   /** One for each stylesheet, by the version that the project has. */
   readonly #warnings: [project: string, Diagnostic][] = [];
 
-  constructor(root: string, readable: readonly string[], uses: Import[], loaded: Set<string>, advice: string, resolving: symbol, mayRunProject = false) {
+  constructor(root: string, readable: readonly string[], uses: Import[], loaded: Set<string>, advice: string, resolving: symbol, mayRunProject = false, settings: Named | null = null) {
     this.#root = root;
     this.#readable = readable;
     this.#uses = uses;
@@ -223,6 +231,7 @@ export class Tailwind {
     this.#advice = `${advice.charAt(0).toLowerCase()}${advice.slice(1)}`;
     this.#resolving = resolving;
     this.#mayRunProject = mayRunProject;
+    this.#settings = settings;
   }
 
   /** Whether the file was compiled here, by its real path. */
@@ -308,7 +317,9 @@ export class Tailwind {
       this.#compiled.add(realPath(file));
       this.#loaded.add(path);
       const lineText = decoded(readFileSync(path, "utf8")).split("\n")[line - 1] ?? "";
-      return { errors: [{ text: detail.message, detail, location: { file: name(path), line, column: Buffer.byteLength(lineText.slice(0, column)), length: 0, lineText } }] };
+      // The word itself, if it is there. In code, a place without it is taken for the import that JSX adds.
+      const length = lineText.startsWith(detail.feature, column) ? Buffer.byteLength(detail.feature) : 0;
+      return { errors: [{ text: detail.message, detail, location: { file: name(path), line, column: Buffer.byteLength(lineText.slice(0, column)), length, lineText } }] };
     };
     if (own === null || !FINISHED_3.test(own.version) || !this.#mayRunProject) {
       const found = locate(name(file), written, OLD) ?? locate(name(file), written, DIRECTIVE)!;
@@ -319,7 +330,7 @@ export class Tailwind {
       return refuse(file, { code: "cssNeedsCompiler", feature: found.found, message, fix: `${fix}. Or ${this.#advice}` }, found.at.line, found.at.column - 1);
     }
     try {
-      const { css, map, hasContent, bare, plain } = await compileThree({ root: this.#root, file, folder: own.folder, readable: this.#readable, advice: this.#advice, textOf: (path) => (isText(path) ? readFileSync(path, "utf8") : null) });
+      const { css, map, hasContent, bare, plain } = await compileThree({ root: this.#root, file, folder: own.folder, readable: this.#readable, advice: this.#advice, named: this.#settings, textOf: (path) => (isText(path) ? readFileSync(path, "utf8") : null) });
       let made = css;
       // Spaces keep every place in the map.
       for (const { start, end } of await unreadable(build, css, bare, plain)) made = made.slice(0, start) + made.slice(start, end).replace(/[^\n]/g, " ") + made.slice(end);

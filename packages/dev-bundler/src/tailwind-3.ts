@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire, type SourceMapPayload } from "node:module";
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { isInside, toPosix } from "./assets.ts";
-import type { Explanation } from "./diagnostics.ts";
+import type { Explanation, SourcePosition } from "./diagnostics.ts";
 import { readable as decoded } from "./loader.ts";
 import { realPath } from "./real-path.ts";
 import { type Data, NotPlain, readSettings, type Settings } from "./tailwind-3-settings.ts";
@@ -54,6 +54,12 @@ export interface Made {
   plain(words: string[]): Promise<string>;
 }
 
+/** Settings that remotion.config.ts names, and where. */
+export interface Named {
+  path: string;
+  at: SourcePosition;
+}
+
 interface Job {
   root: string;
   file: string;
@@ -62,6 +68,8 @@ interface Job {
   readable: readonly string[];
   /** What else can be done. It goes on after another sentence. */
   advice: string;
+  /** `@config` in the sheet comes before it, as in version 3. */
+  named: Named | null;
   textOf(path: string): string | null;
 }
 
@@ -90,7 +98,7 @@ function contentOf(settings: Settings, file: string): { patterns: string[]; own:
   return { patterns, own, isRelative: isObject(content) && content["relative"] === true };
 }
 
-export async function compileThree({ root, file, folder, readable, advice, textOf }: Job): Promise<Made> {
+export async function compileThree({ root, file, folder, readable, advice, named, textOf }: Job): Promise<Made> {
   const name = (path: string) => toPosix(relative(root, path));
   const need = createRequire(join(folder, "package.json"));
   const postcss = need("postcss") as PostCss;
@@ -101,17 +109,25 @@ export async function compileThree({ root, file, folder, readable, advice, textO
   const imports: AtRule[] = [];
   sheet.walkAtRules("import", (rule) => void (PART.test(rule.params) || imports.push(rule)));
   sheet.prepend(imports);
+  let config: string | null = null;
+  const take = (path: string, from: string, refuse: (detail: Omit<Explanation, "feature">) => Wrong): void => {
+    if (!existsSync(path)) throw refuse({ code: "notFound", message: "there is no such file", fix: `Write the path from ${from}.` });
+    if (!readable.some((one) => isInside(one, realPath(path)))) throw refuse({ code: "outsideRoot", message: "this file is outside the project root", fix: `Move it into the project, or allow its folder with --also-read "${name(dirname(path))}".` });
+    config = path;
+  };
   // Version 3 would load and run the file that this names.
-  let config: string | null = NAMES.map((one) => join(root, one)).find((path) => existsSync(path)) ?? null;
   sheet.walkAtRules("config", (rule) => {
     const path = /^(["'])(.*)\1$/.exec(rule.params)?.[2];
     const at = [rule.source?.start?.line, (rule.source?.start?.column ?? 1) - 1] as const;
     const refuse = (detail: Omit<Explanation, "feature">) => new Wrong(file, { ...detail, feature: `@config ${rule.params}` }, ...at);
-    if (path === undefined || !existsSync(resolve(dirname(file), path))) throw refuse({ code: "notFound", message: "there is no such file", fix: "Write the path from the folder of this stylesheet, in quotes." });
-    config = resolve(dirname(file), path);
-    if (!readable.some((one) => isInside(one, realPath(config!)))) throw refuse({ code: "outsideRoot", message: "this file is outside the project root", fix: `Move it into the project, or allow its folder with --also-read "${name(dirname(config))}".` });
+    take(path === undefined ? "" : resolve(dirname(file), path), "the folder of this stylesheet, in quotes", refuse);
     rule.remove();
   });
+  if (config === null && named !== null) {
+    const { path, at } = named;
+    take(path, "the project's folder", (detail) => new Wrong(join(root, at.file), { ...detail, feature: "configLocation" }, at.line, at.column - 1));
+  }
+  config ??= NAMES.map((one) => join(root, one)).find((path) => existsSync(path)) ?? null;
 
   let settings: Settings = {};
   if (config !== null) {
