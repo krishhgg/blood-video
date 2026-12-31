@@ -1,0 +1,108 @@
+/// From finished pictures and sound to a WebM file with VP9 and Opus. Linux only, because `pkg/codecs` is.
+namespace bvideo.video_file
+
+@derive(Copy)
+pub struct VideoConfig {
+    pub width: u32
+    pub height: u32
+    pub rate: timeline.Timebase
+    /// 1 or 2 channels of sound, or 0 for a silent video without a sound track.
+    pub channels: u16 = 0
+}
+
+/// A video that is being made. Write `defer v.close()` right after `create`. The file has its name only after `finish`.
+/// After an error nothing can be added any more.
+pub linear struct VideoFile {
+    priv config: VideoConfig
+    priv video: bvideo.codecs.Vp9Encoder
+    /// Gets no samples if the video is silent.
+    priv sound: bvideo.codecs.OpusEncoder
+    priv writer: bvideo.file.Writer<bvideo.webm.Muxer>
+    priv count: u64
+    priv pictures: Vec<bvideo.contract.Packet>
+    priv sounds: Vec<bvideo.contract.Packet>
+    /// The encoder knows its track once the first picture has a packet, and the sound waits for that.
+    priv has_tracks: bool
+    priv stopped: bool
+}
+
+/// Refuses what the encoder cannot take, such as an odd size. Call it before any picture is drawn.
+pub fn VideoConfig.check(c: VideoConfig) -> () needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx } fails { bvideo.contract.MediaError } {
+    let (video, sound) = open_encoders(c)?
+    video.close()
+    sound.close()
+}
+
+priv fn open_encoders(c: VideoConfig) -> (bvideo.codecs.Vp9Encoder, bvideo.codecs.OpusEncoder) needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx } fails { bvideo.contract.MediaError } {
+    let video = bvideo.codecs.Vp9Encoder.open(bvideo.codecs.Vp9Config { width: c.width, height: c.height, rate: c.rate })?
+    errdefer video.close()
+    let sound = bvideo.codecs.OpusEncoder.open(bvideo.codecs.OpusConfig.of(if c.channels == 0 { 1 } else { c.channels }))?
+    (video, sound)
+}
+
+/// The folder of `path` must exist. A file with that name stays as it is until `finish` replaces it.
+pub fn VideoFile.create(path: str, config: VideoConfig) -> VideoFile needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, std.sys.Fs } fails { bvideo.contract.MediaError } {
+    let (video, sound) = open_encoders(config)?
+    errdefer video.close()
+    errdefer sound.close()
+    let writer = bvideo.file.Writer.create(path, bvideo.webm.Muxer.new())?
+    VideoFile { config, video, sound, writer, count: 0, pictures: [], sounds: [], has_tracks: false, stopped: false }
+}
+
+/// Without `finish` before it, this cancels the video and deletes the temporary files.
+pub fn VideoFile.close(move v: VideoFile) needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, std.sys.Fs } {
+    let VideoFile { video, sound, writer, .. } = move v
+    writer.close()
+    sound.close()
+    video.close()
+}
+
+/// Adds the next picture, from the first one on without a gap. It must be opaque.
+pub fn VideoFile.add(mut v: VideoFile, frame: bvideo.contract.Frame) -> () needs { bvideo.codecs.Vpx, std.sys.Fs } fails { bvideo.contract.MediaError } {
+    v.check_open()?
+    errdefer { v.stopped = true }
+    let time = bvideo.contract.FrameTime.of(v.config.rate, v.count)?
+    v.video.encode(frame, time.pts, time.duration, mut v.pictures)?
+    v.count += 1
+    v.store()?
+}
+
+/// Adds sound: 48000 samples a second, one of each channel in turn. The first one is heard with the first picture. It can
+/// come before or after its pictures, but what comes long before them waits in memory.
+pub fn VideoFile.add_sound(mut v: VideoFile, samples: [f32]) -> () needs { bvideo.codecs.OpusLib, std.sys.Fs } fails { bvideo.contract.MediaError } {
+    v.check_open()?
+    errdefer { v.stopped = true }
+    if v.config.channels == 0 { fail bvideo.contract.MediaError.Invalid { why: "the video was made without sound" } }
+    v.sound.write(samples, mut v.sounds)?
+    v.store()?
+}
+
+/// Completes the file and gives it its name, replacing a file that was there.
+pub fn VideoFile.finish(mut v: VideoFile) -> bvideo.contract.EncodeReport needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, std.sys.Fs } fails { bvideo.contract.MediaError } {
+    v.check_open()?
+    v.stopped = true
+    if v.count == 0 { fail bvideo.contract.MediaError.Invalid { why: "the video has no pictures" } }
+    let report = v.video.finish(mut v.pictures)?
+    if v.config.channels > 0 { v.sound.finish(mut v.sounds)? }
+    v.store()?
+    v.writer.finish()?
+    report
+}
+
+priv fn VideoFile.check_open(v: VideoFile) -> () fails { bvideo.contract.MediaError } {
+    if v.stopped { fail bvideo.contract.MediaError.Invalid { why: "the video has failed or finished" } }
+}
+
+/// Hands the packets to the writer.
+priv fn VideoFile.store(mut v: VideoFile) -> () needs { std.sys.Fs } fails { bvideo.contract.MediaError } {
+    if !v.has_tracks {
+        if v.pictures.is_empty() { return }
+        let _ = v.writer.add_track(v.video.track()?)?
+        if v.config.channels > 0 { let _ = v.writer.add_track(v.sound.track())? }
+        v.has_tracks = true
+    }
+    for p in v.pictures { v.writer.write(0, p)? }
+    v.pictures.clear()
+    for p in v.sounds { v.writer.write(1, p)? }
+    v.sounds.clear()
+}
