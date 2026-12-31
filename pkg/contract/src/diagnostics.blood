@@ -23,6 +23,9 @@ pub struct Diagnostic {
     pub source: Option<SourcePos>
     /// What to change. Empty when no fix is known.
     pub fix: str
+    /// The first frame with this problem, and in how many frames it is. Only the report of a render has them.
+    @std.Json(omit_empty: true) pub first_frame: Option<u32> = .None
+    @std.Json(omit_empty: true) pub frames: Option<u32> = .None
 }
 
 @derive(Eq, Show, std.Json)
@@ -44,7 +47,8 @@ pub fn Diagnostic.is_valid(d: Diagnostic) -> bool {
             if d.code.byte(i) < '0' || d.code.byte(i) > '9' { digits = false }
         }
     }
-    digits && source_is_valid(d.source) && !d.feature.is_empty() && !d.message.is_empty()
+    let is_counted = if d.frames is .Some(n) { n > 0 && d.first_frame.is_some() } else { true }
+    digits && is_counted && source_is_valid(d.source) && !d.feature.is_empty() && !d.message.is_empty()
 }
 
 /// The JSON form. Its bytes follow the canonical JSON rule in `docs/contracts/README.md`.
