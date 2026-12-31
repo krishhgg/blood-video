@@ -44,9 +44,10 @@ A `<TransitionSeries.Transition>` without a `presentation` is a `slide()` too.
 The documentation does not say how the scenes are cut. We read it from pictures of version 4.0.552, all made on Linux arm64:
 
 - **`wipe()`** cuts both scenes along one edge, and what is in them is in the middle. In 200 random pictures with the elements that our code makes, drawn by the same browser, every pixel is the same.
+- **From a corner** each scene is cut to a triangle in a corner of its own, the entering one in the corner that it comes from. Its two short sides are twice the progress of the width and of the height, and for the leaving scene twice the rest. In 297 of 300 new random pictures every pixel is the same. In the other three, pixels along the slanted edge differ by up to 39 of 255.
 - **`iris()`** cuts only the entering scene, by a circle around the middle of its `width` and `height`. The size and the place of the circle fit, but **pixels on its edge often differ**: in 56 of 88 random pictures, by up to 76 of 255. How Remotion writes the circle is not known.
 
-**A wipe from a corner, `clockWipe()` and `flip()` are errors (BV3003).**
+**`clockWipe()` and `flip()` are errors (BV3003).**
 
 ### Limits
 
@@ -152,7 +153,7 @@ The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes
 | `TransitionSeries.Overlay` | `durationInFrames`, `offset`, `hidden` |
 | `linearTiming`, `springTiming`, `useTransitionProgress` | Everything but the [springs that swing](#limits) |
 | `none`, `fade`, `slide` | Everything, but `slide` with [small differences](#slides) |
-| `wipe`, `iris` | `wipe` from the four sides, not from a corner. See [Wipes](#wipes) |
+| `wipe`, `iris` | Everything, but see [Wipes](#wipes) |
 
 Anything else in this table's right column is reported when it is used. Other names from `remotion` and `@remotion/transitions` are reported by the bundler, and so are the other presentations, such as `@remotion/transitions/dissolve`. `clockWipe` and `flip` are reported where they are called.
 
