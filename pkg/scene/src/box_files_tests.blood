@@ -39,6 +39,12 @@ test "the box for an emoji is that of the file that would have set it" {
                 for i in 0..files.len() { if files[i].contains(" ${c[4]} ") { wanted = i } }
             }
             if got != wanted { wrong.push("$line: $got") }
+            // A file that gives only a box makes room in the line too, unless the height is set.
+            for (height, at) in [("normal", 5u64), ("1.2", 6)] {
+                let (_, laid) = lay_out_page(faces, "<div style=\"font: ${c[2]} 100px ${c[1]}; line-height: $height; width: 600px\">${c[3]}</div>", 640, 360)?
+                let own = laid.placed[laid.placed.len() - 1].height.to_f64() / 64.0
+                if (own - std.num.parse_f64(c[at])?).abs() > 0.0 { wrong.push("$line: line-height $height is $own") }
+            }
             count += 1
         }
         assert std.text.join(wrong, "\n") == ""

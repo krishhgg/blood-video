@@ -4,7 +4,8 @@
 //   node pkg/scene/testdata/record_box_files.mjs > pkg/scene/testdata/box-files.tsv
 //
 // Each line: the files in the order in which they are declared, each with family, name, weight and range; `font-family`;
-// `font-weight`; the text; and the file whose box is drawn, told by its width. No two of these boxes are equally wide.
+// `font-weight`; the text; the file whose box is drawn, told by its width; and the height of
+// the line in px, with `line-height: normal` and with 1.2. No two of these boxes are equally wide.
 // The only font of the computer is Poppins, which has no emoji. If its box is drawn, the line says "computer".
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -22,16 +23,19 @@ const data = Object.fromEntries(Object.entries(files).map(([name, file]) => [nam
 const ranges = { all: "", latin: "U+0-FF", emoji: "U+1F000-1FFFF", capitals: "U+41-5A", space: "U+20", both: "U+0-FF, U+1F000-1FFFF" };
 
 const browser = await launch(), page = await browser.newPage({ viewport: { width: 1000, height: 200 } });
-async function width(faces, family, weight, text) {
+async function measure(faces, family, weight, text) {
   const css = faces.map(([name, file, w, range]) => `@font-face{font-family:${name};font-weight:${w};src:url(data:font/ttf;base64,${data[file]})${ranges[range] ? `;unicode-range:${ranges[range]}` : ""}}`).join("");
   await page.setContent(`<!doctype html><html lang=en><style>${css}</style><body style="margin:0"><div id=t style="position:absolute;white-space:pre;font:${weight} 100px ${family};font-synthesis:none">${text}</div>`);
   return page.evaluate(async () => {
     await Promise.all([...document.fonts].map((f) => f.load())); await document.fonts.ready;
-    const node = document.getElementById("t").firstChild, at = node.data.indexOf("👋"), r = document.createRange(); r.setStart(node, at); r.setEnd(node, at + 2); return r.getBoundingClientRect().width;
+    const node = document.getElementById("t").firstChild, at = node.data.indexOf("👋"), r = document.createRange(); r.setStart(node, at); r.setEnd(node, at + 2);
+    const box = node.parentNode, width = r.getBoundingClientRect().width, normal = box.getBoundingClientRect().height;
+    box.style.lineHeight = "1.2";
+    return { width, normal, set: box.getBoundingClientRect().height };
   });
 }
-const own = { computer: await width([], "Poppins", 400, "👋") };
-for (const name of Object.keys(files)) own[name] = await width([["F", name, 400, "all"]], "F", 400, "👋");
+const own = { computer: (await measure([], "Poppins", 400, "👋")).width };
+for (const name of Object.keys(files)) own[name] = (await measure([["F", name, 400, "all"]], "F", 400, "👋")).width;
 if (new Set(Object.values(own)).size !== 4) throw new Error(`Boxes with the same width: ${JSON.stringify(own)}`);
 
 const cases = [], names = Object.keys(files), kinds = Object.keys(ranges);
@@ -44,8 +48,8 @@ for (const family of ["Missing, G", "Poppins, G", "G, Poppins", "Missing"]) case
 // Weights.
 for (const weight of [400, 700]) for (const a of ["all", "latin", "emoji"]) cases.push([[["F", "box", 400, "all"], ["F", "serif", 700, a]], "F", weight], [[["F", "serif", 700, "all"], ["F", "box", 400, a]], "F", weight]);
 for (const [faces, family, weight] of cases) for (const text of ["👋", "A 👋A"]) {
-  const got = await width(faces, family, weight, text), who = Object.keys(own).filter((name) => Math.abs(own[name] - got) < 0.02);
-  console.log([faces.map((f) => f.join(" ")).join("; "), family, weight, text, who[0] ?? `? ${got}`].join("\t"));
+  const { width: got, normal, set } = await measure(faces, family, weight, text), who = Object.keys(own).filter((name) => Math.abs(own[name] - got) < 0.02);
+  console.log([faces.map((f) => f.join(" ")).join("; "), family, weight, text, who[0] ?? `? ${got}`, normal, set].join("\t"));
 }
 await browser.close();
 rmSync(dir, { recursive: true, force: true });
