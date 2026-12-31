@@ -294,7 +294,7 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | `style.x = v`, `Object.assign(style, …)`, `style.setProperty()`, `style.removeProperty()` | A number without a unit is ignored where CSS needs one, as in a browser: write `` `${x}px` `` |
 | `setAttribute()`, `removeAttribute()`, `getAttribute()`, `hasAttribute()` | Not for `style` and events |
 | `textContent` | The text goes in place of the children |
-| Reading `style.x` and `style.getPropertyValue()` | Only if it is certain which text a browser gives. It writes `#fff` as `rgb(255, 255, 255)`, so that is an error here |
+| Reading `style.x` and `style.getPropertyValue()` | Only if it is certain which text a browser gives. It writes `#fff` as `rgb(255, 255, 255)`, so that is an error here. A style that nothing has set is `""`, for all 758 names of Chrome 161. If something is set that may give it a value too, such as `wordWrap` for `overflowWrap`, that is an error |
 | `"x" in style` | For the 758 styles that Chrome 161 has a name for, in `src/style-names.ts`. Any other name is not there, also when it is read |
 | `tagName`, `ownerSVGElement`, `compareDocumentPosition()` | The last one only with an element that is in the same element of the project |
 | `x instanceof Node`, `Element`, `HTMLElement`, `SVGElement` | Also for `document` and `document.documentElement`. Not the class of one tag, such as `HTMLDivElement` |

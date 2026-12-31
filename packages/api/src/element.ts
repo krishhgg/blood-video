@@ -101,6 +101,7 @@ const FIX = "Calculate it from useCurrentFrame(), and give it to the element as 
 type Report = (part: string, why?: string, fix?: string) => never;
 const NOT_THERE = "this part of an element is not supported";
 const UNSURE = "a browser may write this value in another way, so it cannot be read back here";
+const TOGETHER = "another part of the style that is set may give it a value, or take it away";
 
 /**
  * An object that has the given parts and reports everything else. `other` is asked first about a name that is not in `parts`. A symbol, and what
@@ -126,9 +127,17 @@ function reporting(report: Report, parts: Record<string, () => unknown>, other: 
 /** For a name in JavaScript, such as backgroundColor, webkitLineClamp or background-color. https://drafts.csswg.org/cssom/#css-property-to-idl-attribute */
 const nameOf = (part: string) => cssName(part.startsWith("webkit") ? part.replace(/^webkit(?=[A-Z])/, "Webkit") : part).name;
 let known: ReadonlySet<string> | null = null;
+const allNames = () => words(STYLE_NAMES.replaceAll("|", " "));
+let groups: ReadonlyMap<string, number> | null = null;
+/** Whether setting one of these two may give the other a value, if the table of short forms does not know both. */
+function belongTogether(name: string, other: string): boolean {
+  if (isKnown(name) && isKnown(other)) return false;
+  groups ??= new Map(STYLE_NAMES.split("|").slice(1).flatMap((group, index) => [...words(group)].map((one) => [one, index] as const)));
+  return groups.has(name) && groups.get(name) === groups.get(other);
+}
 /** Whether `name in element.style` is true, for a style. A browser knows background-color, backgroundColor, webkitTransform and WebkitTransform. */
 function isStyle(part: string): boolean {
-  known ??= words(STYLE_NAMES);
+  known ??= allNames();
   if (part === "cssFloat") return true;
   if (part.includes("-")) return known.has(part) || (part.startsWith("webkit-") && known.has(`-${part}`));
   return known.has(part.replace(/^[Ww]ebkit(?=[A-Z])/, "-webkit").replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`));
@@ -141,6 +150,7 @@ function styleOf(node: HostElement, reportElement: Report): object {
   const report: Report = (part, why, fix) => reportElement(`style.${part}`, why, fix);
 
   const takeAway = (name: string, part: string) => {
+    if (node.writable.style.names.some((other) => other !== name && belongTogether(name, other))) report(part, TOGETHER, FIX);
     const less = withoutStyle(node.writable, name);
     if (less === null) report(part, `this is one part of a short form that is set too, such as margin-top of margin, and what is left of that has no text here`, "Set the other parts one by one, and not the short form.");
     else node.write(less);
@@ -172,8 +182,8 @@ function styleOf(node: HostElement, reportElement: Report): object {
     const { names, values } = node.writable.style;
     const at = names.indexOf(name);
     // Another short form or part can have changed it.
-    if (names.some((other) => other !== name && (whenTaken(name, other) !== "stays" || whenTaken(other, name) !== "stays"))) report(part, UNSURE, FIX);
-    if (at === -1) return name.startsWith("--") || isKnown(name) ? "" : report(part, "this name is not known here, so it is not certain that a browser has it", FIX);
+    if (names.some((other) => other !== name && (whenTaken(name, other) !== "stays" || whenTaken(other, name) !== "stays" || belongTogether(name, other)))) report(part, at === -1 ? TOGETHER : UNSURE, FIX);
+    if (at === -1) return name.startsWith("--") || isStyle(name) || isKnown(name) ? "" : report(part, "this name is not known here, so it is not certain that a browser has it", FIX);
     return readBack(name, values[at]!) ?? report(part, UNSURE, FIX);
   };
 
@@ -182,7 +192,7 @@ function styleOf(node: HostElement, reportElement: Report): object {
       const part = `setProperty(${JSON.stringify(String(name))})`;
       if (priority !== undefined && priority !== null && priority !== "") report(part, "a priority such as important is not supported here", "Remove it.");
       const inCamelCase = !String(name).startsWith("--") && cssName(String(name)).name !== spelled(String(name));
-      if (inCamelCase && isKnown(cssName(String(name)).name)) return; // A browser knows no such name, and does nothing.
+      if (inCamelCase && isStyle(String(name))) return; // A browser knows no such name, and does nothing.
       write(spelled(String(name)), value, part);
     },
     removeProperty(name: unknown): unknown {

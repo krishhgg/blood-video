@@ -268,6 +268,19 @@ const MORE = await scriptOf(`
       useLayoutEffect(() => { old.current ??= [g.current, path.current]; set(old.current.map((one) => one.ownerSVGElement === svg.current ? "svg" : String(one.ownerSVGElement)).join(" ")); }, [frame]);
       return h("main", null, h("p", null, text), h("svg", { ref: svg }, frame < 1 ? h("g", { ref: g }, h("path", { ref: path })) : null));
     },
+    /** The browser has all of these names, and nothing gives them a value. */
+    Unset: () => {
+      const [text, set] = useState("");
+      const ref = useRef(null);
+      useLayoutEffect(() => {
+        const { style } = ref.current;
+        style.setProperty("accentColor", "red"); // No name in CSS, so nothing happens.
+        style.columnGap = "1px";
+        style.wordWrap = "";
+        set(JSON.stringify([style.accentColor, style.getPropertyValue("accent-color"), style.webkitTextStroke, style.scrollTimeline, style.overflowWrap, style.cssFloat, "accentColor" in style]));
+      }, []);
+      return h("main", null, h("div", { ref }), text);
+    },
     /** Which element comes first: 2 before, 4 after, 8 around, 16 inside. The last two change places in frame 1. */
     Order: () => {
       const frame = useCurrentFrame();
@@ -283,7 +296,8 @@ const MORE = await scriptOf(`
     ...Object.fromEntries(Object.entries({
       innerHTML: (el) => { el.innerHTML = "x"; }, orderOfNothing: (el) => el.compareDocumentPosition(null), offsetWidth: (el) => el.offsetWidth, classList: (el) => el.classList.add("x"), patches: () => { HTMLElement.prototype.focus = () => {}; }, takes: () => HTMLElement.prototype.click,
       looksInClass: () => "closest" in Element.prototype, describes: () => Object.getOwnPropertyDescriptor(HTMLElement.prototype, "style"), listsClass: () => Object.keys(Node.prototype), unknownStatic: () => SVGElement.DOCUMENT_POSITION_BEFORE, looksStatic: () => "observedAttributes" in HTMLElement, writesStatic: () => { Node.TEXT_NODE = 4; }, endless: (el) => { el.style.opacity = "1e400"; return el.style.opacity; }, endlessTurn: (el) => { el.style.transform = "rotate(1e400deg)"; return el.style.transform; }, cssText: (el) => el.style.cssText,
-      style: (el) => { el.style = "color: red"; }, lists: (el) => Object.keys(el.style), unknownStyle: (el) => el.style.accentColor, color: (el) => { el.style.color = "#fff"; return el.style.color; },
+      style: (el) => { el.style = "color: red"; }, lists: (el) => Object.keys(el.style), unknownStyle: (el) => el.style.getPropertyValue("no-such-style"), otherName: (el) => { el.style.wordWrap = "break-word"; return el.style.overflowWrap; }, partOfNew: (el) => { el.style.setProperty("grid-gap", "1px"); return el.style.getPropertyValue("column-gap"); },
+      takesOther: (el) => { el.style.overflowWrap = "anywhere"; el.style.wordWrap = ""; }, ownForm: (el) => { el.style.accentColor = "#FFF"; return el.style.accentColor; }, color: (el) => { el.style.color = "#fff"; return el.style.color; },
       digits: (el) => { el.style.width = "0.012345678px"; return el.style.width; }, part: (el) => { el.style.margin = "1px"; return el.style.marginTop; },
       undefinedValue: (el) => { el.style.animationName = undefined; }, important: (el) => { el.style.color = "red !important"; }, event: (el) => el.setAttribute("onclick", "x"),
       caught: (el) => { try { el.innerHTML = "x"; } catch {} }, oldValue: (el) => { el.style.color = "#fff"; return String(el.style.removeProperty("color").length); },
@@ -305,8 +319,16 @@ test("reading gives what a browser gives", async () => {
   assert.deepEqual(JSON.parse(textOf(top!.children![1]!)), ["12.5px", "0.5", "translateX(10px) rotate(-45deg) scale(1.5)", "red", "0px", "#FFF", "", "1", null, true, "k", "ab", "red", true]);
 });
 
+test("a style that the browser has and that nothing sets is empty", async () => {
+  const { top, errors } = await (await more())("Unset", 0);
+  assert.deepEqual([errors, JSON.parse(textOf(top!))], [[], ["", "", "", "", "", "", true]]);
+  const { messages } = await (await more())("refuses-ownForm", 0);
+  assert.match(messages[0]!, /may write this value in another way/);
+  assert.match((await (await more())("refuses-otherName", 0)).messages[0]!, /another part of the style/);
+});
+
 test("what is not certain or not supported is an error with its name, also if the project catches it", async () => {
-  for (const name of ["innerHTML", "orderOfNothing", "offsetWidth", "classList", "cssText", "patches", "takes", "looksInClass", "describes", "listsClass", "unknownStatic", "looksStatic", "writesStatic", "endless", "endlessTurn", "style", "lists", "unknownStyle", "color", "digits", "part", "undefinedValue", "important", "event", "caught", "oldValue"]) {
+  for (const name of ["innerHTML", "orderOfNothing", "offsetWidth", "classList", "cssText", "patches", "takes", "looksInClass", "describes", "listsClass", "unknownStatic", "looksStatic", "writesStatic", "endless", "endlessTurn", "style", "lists", "unknownStyle", "otherName", "partOfNew", "takesOther", "ownForm", "color", "digits", "part", "undefinedValue", "important", "event", "caught", "oldValue"]) {
     const { errors } = await (await more())(`refuses-${name}`, 0);
     assert.match(errors.join(), /^(BV3006 div ref: |BV3007 (the list of what is in )?(Node|(HTML|SVG)?Element)\b)[^,]*$/, name);
   }
