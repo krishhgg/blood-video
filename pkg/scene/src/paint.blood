@@ -26,6 +26,7 @@ priv struct Site {
 /// Paints a page in a frame of this size, in pixels. `images` and `faces` are those of `lay_out`.
 pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Painted {
     let Laid { boxes, placed, lines, found, .. } = move laid
+    follow_tracks(mut boxes, placed, mut found)
     let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], shown: [], cut_by: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
     p.context(images, faces, 0)
     if !fits_a_message(p.commands, p.resources.len()) { p.refuse(0, "page", "there is too much on it for one frame", "Draw fewer elements or less text at the same time.") }
@@ -131,10 +132,10 @@ priv const NEXT_TO_NOTHING: i64 = 4
 priv fn part_of(l: Length, size: f64) -> f64 { l.of(size) }
 
 /// Whether absolute boxes inside refer to this box.
-priv fn holds_absolutes(s: Style) -> bool { s.position != .Static || !s.transform.is_empty() || !s.filters.is_empty() || !s.backdrop.is_empty() || s.holds_children }
+priv fn holds_absolutes(s: Style) -> bool { s.position != .Static || is_transformed(s) || !s.filters.is_empty() || !s.backdrop.is_empty() || s.holds_children }
 
 /// Whether a box and all that is in it are painted as one group.
-priv fn is_group(s: Style) -> bool { s.opacity < 1.0 || !s.clip.is_empty() || !s.transform.is_empty() || !s.filters.is_empty() || !s.backdrop.is_empty() || s.mask.is_some() || s.is_lifted }
+priv fn is_group(s: Style) -> bool { s.opacity < 1.0 || !s.clip.is_empty() || is_transformed(s) || !s.filters.is_empty() || !s.backdrop.is_empty() || s.mask.is_some() || s.is_lifted }
 
 priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
     let out = [Site { x: 0, y: 0, clips: [], is_turned: false } for _ in boxes]
@@ -646,6 +647,10 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     }
     if is_empty { return }
     let has_gradient = s.gradient.is_some() && !p.is_covered(images, at)
+    if s.clips_to_text && (has_background || has_gradient) && p.is_box_on_page(at) && p.has_stroke(at) {
+        // Recorded: the background shows under the line too, also under a clear one.
+        p.refuse(at, "-webkit-text-stroke", "a line around the letters that a background shows in is not supported", "Remove `-webkit-text-stroke` or `background-clip: text`.")
+    }
     if s.clips_to_text && (has_background || has_gradient) && p.is_box_on_page(at) {
         p.refuse(at, "background-clip", "a background that only the letters show is not supported", "Remove `background-clip: text`, and give the text a `color`.")
     }
@@ -1025,12 +1030,23 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
         // Glyphs can reach out of their line, so for text the place does not count.
         if item.color.a > 0.0 { p.seen += 1 }
         let piece = p.lines[at].pieces[item.i].clone()
+        if piece.stroke == .Seen { p.refuse(at, "-webkit-text-stroke", "a line around letters is not supported", "Remove it, or give it a clear colour.") }
         let font = p.resource(.Font, faces[piece.face].sha256)
         // The baseline is on a whole pixel before any transform.
         let (left, baseline) = ((x + piece.x).to_f64() / 64.0, snap(y + piece.baseline).to_f64())
         let glyphs = [bvideo.contract.Glyph { id: g.id, x: f(left + g.x.to_f64() / 65536.0), y: f(baseline + g.y.to_f64() / 65536.0) } for g in piece.glyphs]
         p.commands.push(.DrawGlyphs { font, size: f(piece.size.to_f64() / 65536.0), color: item.color, glyphs })
     }
+}
+
+/// Whether letters in a box have a line around them, clear or not.
+fn Painter.has_stroke(p: Painter, at: u64) -> bool {
+    let open = [at].to_vec()
+    while open.try_pop() is .Some(place) {
+        if p.lines[place].pieces.any({ piece => piece.stroke != .None }) { return true }
+        open.append_cloned(p.boxes[place].children)
+    }
+    false
 }
 
 /// Where a part of an inline element is, before any rounding.
@@ -1054,8 +1070,9 @@ fn Painter.check_inline(mut p: Painter, at: u64, items: Vec<LineItem>) {
             if parts[end] is .Close { .. } { depth -= 1 }
             end += 1
         }
-        let is_there = false
+        let (is_there, is_stroked) = (false, false)
         for item in items {
+            if item.part >= part && item.part < end && item.is_text && p.lines[at].pieces[item.i].stroke != .None { is_stroked = true }
             if item.part >= part && item.part < end && item.color.a > 0.0 && (item.is_text || p.lines[at].fragments[item.i].width > 0) { is_there = true }
         }
         if s.opacity < 1.0 && is_there { p.refuse_inline_opacity(source) }
@@ -1067,6 +1084,7 @@ fn Painter.check_inline(mut p: Painter, at: u64, items: Vec<LineItem>) {
             let has_size = fragment.width > 0 && fragment.height > 0
             if has_size && p.is_on_page(place) {
                 if s.gradient.is_some() { p.found.error("BV5010", "background-image", "it is not supported on an inline element", source, "Use `background-color`, or make the element a flex item.") }
+                if s.clips_to_text && is_stroked && (s.background.a > 0.0 || s.gradient.is_some()) { p.found.error("BV5010", "-webkit-text-stroke", "a line around the letters that a background shows in is not supported", source, "Remove `-webkit-text-stroke` or `background-clip: text`.") }
                 if s.clips_to_text && (s.background.a > 0.0 || s.gradient.is_some()) { p.found.error("BV5010", "background-clip", "a background that only the letters show is not supported", source, "Remove `background-clip: text`, and give the text a `color`.") }
                 if s.corners != SQUARE && s.background.a > 0.0 { p.found.error("BV5010", "border-radius", "it is not supported on an inline element", source, "Make the element a flex item.") }
             }

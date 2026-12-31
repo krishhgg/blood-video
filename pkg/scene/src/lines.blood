@@ -8,6 +8,7 @@ pub struct Piece {
     pub node: u64
     pub text: str
     pub color: bvideo.contract.Color
+    pub stroke: Stroke
     /// Place in the list of faces.
     pub face: u64
     /// In 1/65536 px, like the glyphs.
@@ -42,10 +43,14 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
     let line = Cursor {}
     while line.start < p.text.len() {
         let end = line_end(p, faces, line, if s.wraps { Option.Some(inside.width) } else { .None }, false, mut l)?
-        let (piece, fragment) = (out.pieces.len(), out.fragments.len())
+        let (piece, fragment, from) = (out.pieces.len(), out.fragments.len(), line.start)
         let row = fill_line(p, faces, end, mut line, mut out, mut l)
         if write && p.is_split && (line.start < p.text.len() || row.width > inside.width) {
             l.found.error("BV5001", "position: absolute", "a box in the middle of a text is supported only if the text fits on one line", p.box_source, "Put the box before or after the text, and not into an inline element.")
+        }
+        // One unit more is no reason to break, as in `line_end`.
+        if write && s.wraps && (end.is_doubtful || row.width > inside.width + 1) && breaks_words(p, from, end.next) {
+            l.found.error("BV5001", "overflow-wrap", "a word that is too wide for its line is not broken yet", boxes[at].source, "Make the box wider or the text smaller, or put a space into the word.")
         }
         if write { check_reach(boxes, at, inside.x.abs() + row.width, mut l) }
         let free = std.num.max(inside.width - row.width, 0)
@@ -75,6 +80,11 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
         l.lines[at] = move out
     }
     Filled { height: y, baseline, is_through: p.text.is_empty() }
+}
+
+/// Whether some text between these two places has `overflow-wrap: break-word`.
+priv fn breaks_words(p: Paragraph, first: u64, next: u64) -> bool {
+    p.parts.any({ part => if part is .Text { look, from, to, .. } { from < next && to > first && p.looks[look].style.text.breaks_words } else { false } })
 }
 
 /// Widths of the longest line: when every possible break is taken, and when none is.
@@ -457,7 +467,7 @@ priv fn write_pieces(p: Paragraph, faces: Vec<Face>, s: Shaped, k: Look, node: u
             last += 1
         }
         let glyphs = [font.Glyph { at: s.from + g.at - from, ..g } for g in s.glyphs[first..last]]
-        out.pieces.push(Piece { node, text: p.text[from..to].clone(), color: k.style.text.text_fill ?? k.style.text.color, face, size: font.drawn_size(k.size), x: row.width, baseline: 0, width: if to == s.to { s.width } else { round_up(pen) }, glyphs: move glyphs, ascent: k.ascent, descent: k.descent })
+        out.pieces.push(Piece { node, text: p.text[from..to].clone(), color: k.style.text.text_fill ?? k.style.text.color, stroke: k.style.text.stroke_look(), face, size: font.drawn_size(k.size), x: row.width, baseline: 0, width: if to == s.to { s.width } else { round_up(pen) }, glyphs: move glyphs, ascent: k.ascent, descent: k.descent })
         if face != k.face && k.style.text.line_height == .Normal { reach_file(faces[face], k, mut row) }
         from = to
         first = last

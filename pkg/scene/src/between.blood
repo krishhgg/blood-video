@@ -28,8 +28,13 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
             if colors_move && x != y && (x.is_none() || y.is_none()) { fail BadValue {} }
             to.text.text_fill = if x == y { x } else { .Some(mix_color(x ?? a.text.color, y ?? a.text.color, p)) }
         },
+        "-webkit-text-stroke-color" => {
+            let (x, y) = (a.text.stroke, b.text.stroke)
+            if colors_move && x != y && (x.is_none() || y.is_none()) { fail BadValue {} }
+            to.text.stroke = if x == y { x } else { .Some(mix_color(x ?? a.text.color, y ?? a.text.color, p)) }
+        },
         "font-weight" => to.text.weight = whole_weight(mix(a.text.weight.to_f64(), b.text.weight.to_f64(), p)),
-        "letter-spacing" => to.text.letter_spacing = mix(a.text.letter_spacing, b.text.letter_spacing, p),
+        "letter-spacing" => to.text.letter_spacing = mix_length(a.text.letter_spacing, b.text.letter_spacing, p, false)?,
         "line-height" => to.text.line_height = match (a.text.line_height, b.text.line_height) {
             (.Times(x), .Times(y)) => .Times(std.f64.max(mix(x, y, p), 0.0)),
             (.Px(x), .Px(y)) => .Px(std.f64.max(mix(x, y, p), 0.0)),
@@ -99,6 +104,9 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
         "border-left-width" | "border-left-color" => to.sides.d = mix_side(a.sides.d, b.sides.d, a.text.color, name, p, colors_move, to.sides.d)?,
         "box-shadow" => to.shadows = mix_shadows(a.shadows, b.shadows, p, colors_move)?,
         "transform" => to.transform = mix_transforms(a.transform, b.transform, p)?,
+        "offset-distance" => to.offset = offset_with(to.track(), mix_length(a.distance(), b.distance(), p, false)?),
+        // What lies between two paths is not recorded.
+        "offset-path" => if a.track().is_some() && b.track().is_some() && a.track() != b.track() { fail BadValue {} } else { copy_value(name, (if p < 0.5 { a } else { b }), mut to)? },
         "transform-origin" => {
             to.origin_x = mix_length(a.origin_x, b.origin_x, p, false)?
             to.origin_y = mix_length(a.origin_y, b.origin_y, p, false)?

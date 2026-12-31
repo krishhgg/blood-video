@@ -22,6 +22,10 @@ export function measure() {
   const saved = elements.map((el) => [el.style.getPropertyValue("transform"), el.style.getPropertyPriority("transform")]);
   for (const el of elements) el.style.setProperty("transform", "none", "important");
 
+  // The same for a path that moves an element.
+  const paths = elements.map((el) => el.style.offsetPath);
+  for (const el of elements) if (el.style.offsetPath) el.style.offsetPath = "none";
+
   const context = document.createElement("canvas").getContext("2d");
   const segmenter = new Intl.Segmenter("en", { granularity: "grapheme" });
 
@@ -98,6 +102,7 @@ export function measure() {
   });
 
   elements.forEach((el, i) => {
+    if (paths[i]) el.style.offsetPath = paths[i];
     el.style.removeProperty("transform");
     if (saved[i][0]) el.style.setProperty("transform", ...saved[i]);
   });

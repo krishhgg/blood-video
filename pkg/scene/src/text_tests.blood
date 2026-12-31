@@ -175,6 +175,16 @@ test "texts for each rule are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("lines.txt")? == (354, 0, 0) }
 }
 
+test "a word that overflow-wrap would break is refused, and nothing else changes" {
+    // Without it, Chromium lays out 28 of them in another way: the same ones.
+    provide { std.sys.Host } { assert "${compare_texts("wraps.txt")?}" == "(400, 28, 0)" }
+    for (own, is_read) in [("overflow-wrap: normal", true), ("overflow-wrap: break-word", true), ("word-wrap: break-word", true), ("overflow-wrap: anywhere", false), ("word-break: break-word", false), ("word-break: normal", true)] {
+        assert "$own ${refusals(own).is_empty()}" == "$own $is_read"
+    }
+    let found = Findings { list: [] }
+    assert child_of("overflow-wrap: break-word", "color: red", mut found).text.breaks_words && !child_of("overflow-wrap: break-word", "word-wrap: initial", mut found).text.breaks_words
+}
+
 test "lines fit a box to 1/64 px as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("fits.txt")? == (177, 0, 0) }
 }

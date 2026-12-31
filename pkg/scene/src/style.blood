@@ -115,9 +115,15 @@ pub struct TextStyle {
     pub weight: u32 = 400
     pub italic: bool = false
     pub line_height: LineHeight = .Normal
-    pub letter_spacing: f64 = 0.0
+    /// A share is one of the size of the letters, also in children with another size.
+    pub letter_spacing: Length = Length.Px(0.0)
+    /// `-webkit-text-stroke-width` in px, and `-webkit-text-stroke-color`, which is none for `currentcolor`.
+    pub stroke_width: f64 = 0.0
+    pub stroke: Option<bvideo.contract.Color> = .None
     pub align: TextAlign = .Left
     pub wraps: bool = true
+    /// `overflow-wrap: break-word`. Such a word is reported if it is too wide for its line.
+    pub breaks_words: bool = false
     /// `font-kerning`: none for `auto`. A browser kerns then too, but not together with `normal`.
     pub kerning: Option<bool> = .None
     /// `font-variant-numeric: tabular-nums`
@@ -138,6 +144,19 @@ priv const NO_SIZE: f64 = 0.000001
 /// page's own. Then `em` still means the smaller size, but a number or a `%` for `line-height` does not. All
 /// recorded in `testdata/values.tsv`.
 fn TextStyle.letter_size(t: TextStyle) -> f64 { if !t.has_size && t.size > NO_SIZE { std.f64.max(t.size, 6.0) } else { t.size } }
+
+/// How much further each letter is from the next one, in px. CSS Text 4, section 8.2. Recorded in `testdata/letters.tsv`.
+fn TextStyle.spacing(t: TextStyle) -> f64 { t.letter_spacing.of(t.letter_size()) }
+
+/// What a line around the letters does to the picture.
+@derive(Copy, Eq, Show)
+pub enum Stroke { None, Clear, Seen }
+
+/// A line whose alpha is 0 in 8 bits changes nothing about the letters themselves: recorded in `testdata/letters.tsv`.
+fn TextStyle.stroke_look(t: TextStyle) -> Stroke {
+    if t.stroke_width <= 0.0 { return .None }
+    if channel((t.stroke ?? t.color).a.to_f64() * 255.0) == 0 { .Clear } else { .Seen }
+}
 
 @derive(Eq, Show)
 pub struct Style {
@@ -227,6 +246,8 @@ pub struct Style {
     pub transform: Vec<Transform> = []
     pub origin_x: Length = HALF
     pub origin_y: Length = HALF
+    /// `offset-path` and `offset-distance`, at most one.
+    priv offset: Vec<Offset> = []
     /// About transitions and animations. At most one, and none for the initial values, because most elements have those.
     priv motion: Vec<Motion> = []
     /// Whether an animation moves its opacity or its transform, and whether it is the transform. A browser then treats it as

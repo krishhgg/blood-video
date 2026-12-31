@@ -280,6 +280,7 @@ priv fn changes_between(a: Style, b: Style) -> Vec<str> {
     let out: Vec<str> = []
     if a.text.color != b.text.color { out.push("color") }
     if a.text.text_fill != b.text.text_fill { out.push("-webkit-text-fill-color") }
+    if a.text.stroke != b.text.stroke { out.push("-webkit-text-stroke-color") }
     if a.text.size != b.text.size { out.push("font-size") }
     if a.text.weight != b.text.weight { out.push("font-weight") }
     if a.text.letter_spacing != b.text.letter_spacing { out.push("letter-spacing") }
@@ -317,6 +318,8 @@ priv fn changes_between(a: Style, b: Style) -> Vec<str> {
     if a.lie.size != b.lie.size && has_between(a.lie.size, b.lie.size) { out.push("background-size") }
     if shadows_differ(a.shadows, b.shadows) { out.push("box-shadow") }
     if a.transform != b.transform { out.push("transform") }
+    if a.distance() != b.distance() { out.push("offset-distance") }
+    if a.track().is_some() && b.track().is_some() && a.track() != b.track() { out.push("offset-path") }
     if a.origin_x != b.origin_x || a.origin_y != b.origin_y { out.push("transform-origin") }
     out
 }

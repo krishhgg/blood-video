@@ -9,7 +9,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
 | `fixtures/harbour-notes/` | Wrapped text, an image, a shadow, opacity, movement and a late `Sequence`, in three sizes and rates. `Wide`, `Tall` and `Small` leave out what is listed as a [known difference](drawing.md#known-differences) of more than 2 of 255. `WideRich`, `TallRich` and `SmallRich` have round corners, a gradient, scales and turns too. 60 frames each |
-| `fixtures/layout/*.html` | 77 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/*.html` | 79 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
@@ -88,6 +88,10 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 ### Shadows that are stretched
 
 `stretched-shadows.html` has 48 boxes with a blurred shadow, scaled by different factors, half of them on whole pixels. In the upper half one factor is at most 4 times the other, and in the lower half it is more, so painting the page must give the warning BV5013. The browser ends a shadow with a hard edge if the element is only scaled. We do too, and differ by up to 16 of 255 in a few pixels, and by 29 without that edge.
+
+### Elements on a path
+
+`path-beams.html` and `path-beams-large.html` have ten cards with a border, round corners and a square with a gradient that is on its way around the card, with `offset-path: rect(0 auto auto 0 round …)`. Half of the cards cut the square off. A script on the pages changes the distance of each square once and sets it back, because the browser shows a new element at the corner of its holder until then. Painting a page must give the warning BV5013.
 
 ### Text in a box that hides its overflow
 
