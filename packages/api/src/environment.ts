@@ -627,24 +627,23 @@ export function noteRoot(): void {
 const samePromise = Promise.prototype.then;
 /**
  * What a project gets that asks for a font. It notes when code that waited for it goes on. `await` calls `then` too, because this is a class of
- * its own. What the project makes from it is an ordinary promise.
+ * its own. What the project makes from it with `then` or `catch` is one too, because that also comes after the font.
  */
 class FontPromise<T> extends Promise<T> {
-  static override get [Symbol.species]() {
-    return Promise;
-  }
-  readonly #faces: readonly FontFace[];
+  #faces: readonly FontFace[];
   constructor(start: ConstructorParameters<typeof Promise<T>>[0], faces: readonly FontFace[] = []) {
     super(start);
     this.#faces = faces;
   }
   override then<A = T, B = never>(onAnswer?: ((value: T) => A | PromiseLike<A>) | null, onError?: ((reason: unknown) => B | PromiseLike<B>) | null): Promise<A | B> {
-    if (typeof onAnswer !== "function") return super.then(onAnswer, onError);
     const [faces, isInFrame] = [this.#faces, evaluating];
-    return super.then((value) => {
+    const next = super.then(typeof onAnswer !== "function" ? onAnswer : (value) => {
       noteWait(faces, isInFrame);
       return onAnswer(value);
     }, onError);
+    const same: object = next;
+    if (#faces in same) same.#faces = faces;
+    return next;
   }
 }
 /** Ends when all of them have ended. With `mayFail` it does not matter how. */

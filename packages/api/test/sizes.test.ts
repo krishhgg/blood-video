@@ -214,6 +214,10 @@ const WAITS: [name: string, scene: string, register: string, waited: boolean[]][
   ["an effect that only looks for errors", "useEffect(() => { font.loaded.catch(() => {}); setLoaded(true); }, []);", "register();", [false, false]],
   ["a look at status", "useEffect(() => { if (font.status === 'loaded') setLoaded(true); }, []);", "register();", [false, true]],
   ["a promise from the module, asked in an effect", "useEffect(() => void early.then(() => setLoaded(true)), []);", "register();", [false, true]],
+  ["an effect with catch before then", "useEffect(() => void font.load().catch(() => {}).then(() => setLoaded(true)), []);", "register();", [false, true]],
+  ["an effect with await and catch", "useEffect(() => void (async () => { await font.load().catch(() => {}); setLoaded(true); })(), []);", "register();", [false, true]],
+  ["a promise made from it in the module, asked in an effect", "useEffect(() => void chain.then(() => setLoaded(true)), []);", "const chain = font.load().then((f) => f); register();", [false, true]],
+  ["a promise made from it in the module, that nobody asks", "", "const held = delayRender(); font.load().catch(() => {}).then(() => 1).then(() => continueRender(held)); register();", [false]],
 ];
 test("a question says for each font whether the project has waited for it", async (t) => {
   for (const [name, scene, register, waited] of WAITS) {
