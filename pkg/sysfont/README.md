@@ -10,7 +10,7 @@ provide { bvideo.sysfont.Library } {
     defer bvideo.sysfont.Fonts.close(move fonts)
     match fonts.choose(question)? {
         .Has { place } => ..,         // a font of the project, or `fonts.all()[font]` with its path and index
-        .Box { place } => ..,         // no font has the character
+        .Lacking => ..,               // no font of the list has the character: report it
         .Unsure { font, why } => ..,  // the rules name no font: report it
         .NoFont => ..,
     }
@@ -44,7 +44,7 @@ Measured with `testdata/bolder.mjs`: 12 families with files of the weights 400 t
 
 ## The rules
 
-`src/choose.blood` has them for the renderer, and `testdata/rules.mjs` for the recorder. The tests of both compare them with the same recording. We ask fontconfig, as Chromium does, and never guess its answer.
+`testdata/rules.mjs` has all of them, for the recorder. `src/choose.blood` has them for the renderer, but of rules 5 and 6 only the first point of rule 5: the fonts of the list and the one of rule 4. If none of them has a character, the answer is `Lacking`, and the caller has to stop with an error. It never means a box. The tests of both compare them with the same recording. We ask fontconfig, as Chromium does, and never guess its answer.
 
 1. **A name.** fontconfig is asked for the name with weight and slant. Its answer counts only if it is a font of that family, or of a twin with the same widths: Arial, Helvetica, Arimo and Liberation Sans; Times New Roman, Times, Tinos and Liberation Serif; Courier New, Courier, Cousine and Liberation Mono; Calibri and Carlito; Cambria and Caladea. Otherwise the next name is asked. For `monospace`, `sans` and `serif`, also in quotes, each answer counts.
 2. **Weights** between two that fontconfig knows lie on a straight line and are rounded down.
@@ -74,7 +74,7 @@ Such a font does not touch the others. `count_unusable` counts them, and `has_un
 
 **Known difference.** Rarely, Chromium gives a text the font of another text on the same page; alone on a page it follows the rules. All recorded cases have the weights 631, 815, 839 or 933.
 
-**Not measured:** web font files (WOFF) among the installed fonts, fontconfig settings of a user, other distributions than Ubuntu, emoji made of several characters, scripts that join letters or run from right to left. Of variable fonts, DevTools only tells the family, so their weights are not checked.
+**Not measured:** web font files (WOFF) among the installed fonts, fontconfig settings of a user, other distributions than Ubuntu 24.04, Debian 12 and Fedora 45, emoji made of several characters, scripts that join letters or run from right to left. Of variable fonts, DevTools only tells the family, so their weights are not checked.
 
 ## Where the rules come from
 
@@ -83,7 +83,7 @@ The first version was general knowledge, source unknown. It was wrong in several
 - fontconfig's user manual: patterns, names of the weights, sorted lists
 - fontconfig's settings file `30-metric-aliases.conf`: which families are twins
 - CSS Fonts 4: weights and generic names
-- Unicode: the two emoji properties (17.0, the same characters as in Chromium 161), and what a character is made of
+- Unicode: the two emoji properties, and what a character is made of. `rules.mjs` takes both from the JavaScript engine that runs it
 
 ## The checks
 
@@ -102,6 +102,15 @@ The rules failed the first four checks, on x86-64 and arm64, and changed after e
 So the last check missed its pass line by 3 rows. All three ask for a slanted `⁍` or `‱` and lead to that Caslon. The 13 rows of its column "right only alone" have the two names of Cabin Sketch. The last two cases without a claim came after that, so no fresh check has tested them; they only take claims away. With them, the same questions have nothing wrong.
 
 arm64 and x86-64 chose the same fonts in all 4,260 rows of the one set that was recorded on both.
+
+**Other distributions.** The same questions in containers of Debian 12 and Fedora 45 on x86-64, with the font names that are installed there. The pass line was again written down before, and both met it:
+
+| System | fontconfig | Fonts | Right | Right, by family only | No claim | Wrong |
+| --- | --- | --- | --- | --- | --- | --- |
+| Debian 12, five font packages | 2.14.1 | 319 | 4,253 | 0 | 7 | 0 |
+| Fedora 45, its group `fonts` | 2.18.4 | 387 | 2,878 | 1,371 | 11 | 0 |
+
+"By family only" are variable fonts. On Fedora they are the usual ones: `sans-serif`, `serif`, `monospace` and `Arial` all lead to a variable Noto font there. The packages on Debian were DejaVu, Liberation, FreeFont, Noto without Chinese, Japanese and Korean, and Noto Color Emoji.
 
 `testdata/reference.json` is the recording of the reference machine: a GitHub runner with Ubuntu 24.04 after `playwright install --with-deps chromium`, fontconfig 2.15.0. Its 90 fonts include Noto Color Emoji. There `sans-serif` is Liberation Sans, `serif` Liberation Serif, `monospace` DejaVu Sans Mono and `system-ui` DejaVu Sans. `scripts/system-fonts.test.ts` and `src/choose_tests.blood` compare it with the rules.
 
