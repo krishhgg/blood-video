@@ -6,7 +6,11 @@ namespace bvideo.scene
 pub enum Length { Px(f64), Percent(f64) }
 
 @derive(Copy, Eq, Show)
-pub enum Size { Auto, Set(Length) }
+pub enum Size { Auto, Set(Length), Content(ContentSize) }
+
+/// A size that follows from the contents, from CSS Box Sizing: `min-content`, `max-content` and `fit-content`.
+@derive(Copy, Eq, Show)
+pub enum ContentSize { Least, Most, Room }
 
 /// One value for each side or each corner, clockwise from the top or the top left.
 @derive(Copy, Eq, Show)
