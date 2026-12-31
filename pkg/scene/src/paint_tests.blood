@@ -306,6 +306,10 @@ test "a blur in a turned element is drawn around one box, and refused around any
         for (around, style, inside, is_refused) in [
             ("rotate(-45deg)", "background-color: #123; filter: blur(4px)", "", false), ("rotate(30deg) scale(1.5)", "border-radius: 9px; background-image: linear-gradient(red, blue); filter: blur(4px)", "", false)
             ("none", "background-color: #123; filter: blur(4px); transform: rotate(9deg)", "", false)
+            // A half turn, in three ways, and one direction only, which is a mirror.
+            ("none", "background-color: #123; filter: blur(4px); transform: rotate(180deg)", "", false), ("rotate(90deg)", "background-color: #123; filter: blur(4px); transform: rotate(90deg)", "", false)
+            ("scale(-1.5, -1.5)", "background-color: #123; filter: blur(4px)", "", false), ("rotate(180deg)", "background-color: #123; filter: blur(4px)", "a", true)
+            ("scaleX(-1)", "background-color: #123; filter: blur(4px)", "", true), ("scale(-1, -1.1)", "background-color: #123; filter: blur(4px)", "", true)
             // Nothing in it can be seen.
             ("rotate(9deg)", "filter: blur(4px)", "", false)
             ("rotate(9deg)", "background-color: #123; filter: blur(4px)", "a", true), ("rotate(9deg)", "background-color: #123; filter: blur(4px)", "<div style=\"width: 9px; height: 9px; background-color: red\"></div>", true)

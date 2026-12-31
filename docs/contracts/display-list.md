@@ -142,7 +142,7 @@ They are functions of the CSS property `filter`, in the order of the page. The f
 One form is drawn under a transform that turns:
 
 - The PushFilter has one function, a Blur, and one command between it and its PopFilter: FillRect, FillRoundedRect, FillLinearGradient or FillPaint.
-- All open transforms together only turn, move, and scale by one number in both directions. They do not skew or mirror.
+- All open transforms together only turn, move, and scale by one number in both directions. They do not skew or mirror. A half turn, also written as `scale(-1, -1)`, is a turn.
 
 Other contents, such as a text, an image, a group or a second box, are refused under a turn, and so is a second function or a DropShadow. The writer reports them.
 

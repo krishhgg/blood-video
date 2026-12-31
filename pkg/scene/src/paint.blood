@@ -298,10 +298,10 @@ fn Painter.open_filter(mut p: Painter, at: u64, functions: Vec<bvideo.contract.F
     p.page = Extent { left: p.page.left - x, top: p.page.top - y, right: p.page.right + x, bottom: p.page.bottom + y }
 }
 
-/// Whether `m` turns, and otherwise only moves and scales the same in both directions, without a mirror.
+/// Whether `m` turns, also by a half turn, and otherwise only moves and scales the same in both directions, without a mirror.
 priv fn turns_alone(m: [f64; 6]) -> bool {
     let k = (m[0] * m[0] + m[1] * m[1]).sqrt()
-    (m[1] != 0.0 || m[2] != 0.0) && (m[0] - m[3]).abs() <= k * 1.0e-7 && (m[1] + m[2]).abs() <= k * 1.0e-7
+    (m[1] != 0.0 || m[2] != 0.0 || m[0] < 0.0) && (m[0] - m[3]).abs() <= k * 1.0e-7 && (m[1] + m[2]).abs() <= k * 1.0e-7
 }
 
 /// A turned blur is drawn only around one box with a colour or a gradient, see docs/contracts/display-list.md. To be called when all of the
