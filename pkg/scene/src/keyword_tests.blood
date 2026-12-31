@@ -103,6 +103,29 @@ test "single transforms are inherited one by one" {
     assert found.list == []
 }
 
+test "a colour made from currentcolor is not inherited as another one" {
+    let mix = "color-mix(in oklab, currentcolor 50%, transparent)"
+    let parent = "color: red; background-color: $mix; box-shadow: 1px 1px $mix; border: 1px solid $mix"
+    for name in ["background-color", "background", "box-shadow", "border-color", "border", "border-top-color"] {
+        let found = Findings { list: [] }
+        let _ = child_of(parent, "color: lime; $name: inherit", mut found)
+        assert "$name ${found.list.len()}" == "$name 1"
+        let _ = child_of(parent, "$name: inherit", mut found)
+        assert found.list.len() == 1
+    }
+    let found = Findings { list: [] }
+    // `color` itself is the colour of the parent, so it does not change. Neither does the shape of a border.
+    assert child_of("color: $mix", "background-color: inherit; color: lime", mut found).background == CLEAR
+    let _ = child_of(parent, "color: lime; border-radius: inherit; width: inherit", mut found)
+    assert found.list == []
+    // Two spellings of one colour are not the same inside of another colour.
+    let _ = child_of("color: hsl(0 100% 50%); background: $mix", "color: red; background: inherit", mut found)
+    assert found.list.len() == 1
+    // The child has it too, and gives it to its own children.
+    let middle = child_of(parent, "background-color: inherit", mut found)
+    assert middle.mixes_current && !child_of(parent, "width: inherit", mut found).mixes_current
+}
+
 test "an image is cut off without overflow and with revert, but not with the value of the standard" {
     let found = Findings { list: [] }
     for (value, shows) in [("inherit", true), ("initial", true), ("unset", true), ("visible", true), ("hidden", false), ("revert", false)] {

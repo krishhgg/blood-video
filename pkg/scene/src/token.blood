@@ -36,7 +36,9 @@ pub enum Token {
 pub struct BadValue {}
 
 /// The tokens of one value, read from left to right.
-pub struct Values { priv tokens: Vec<Token>, priv at: u64 }
+///
+/// `mixes_current` says that a colour was made from `currentcolor`, so that it is another one in a child.
+pub struct Values { priv tokens: Vec<Token>, priv at: u64, priv mixes_current: bool, priv bend: Bend }
 
 priv fn is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
 priv fn is_name_start(b: u8) -> bool { (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '_' || b >= 0x80 }
@@ -161,7 +163,7 @@ fn Values.read(text: str) -> Values fails { BadValue } {
             i += 1
         }
     }
-    Values { tokens, at: 0 }
+    Values { tokens, at: 0, mixes_current: false, bend: Bend {} }
 }
 
 fn Values.is_empty(v: Values) -> bool { v.at == v.tokens.len() }

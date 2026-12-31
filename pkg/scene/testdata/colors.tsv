@@ -1519,8 +1519,32 @@ lab(-5% -13.85% 79.904)	color-mix(in lab, transparent, oklch(0.7317 0.4958 0.077
 	color-mix(in hsl, color-mix(in hsl, transparent, black 0%), color(xyz 0.5426 0.7923 none) 30%)	1	ecfdb2	3a4b00
 	color-mix(in hsl, color-mix(in hsl, hsl(110 74% 50% / 0), hsl(110 74% 50% / 0)), hsl(200 74% 50%))	1	90eec7	116f48
 	color-mix(in hwb, rebeccapurple, color-mix(in hwb, hwb(255.9deg 50% 59% / 50%), white))	1	9b89b9	7b6999
+	color-mix(in lch, #feffff, blue)	1	00acff	00acff
+	color-mix(in oklch, #feffff, blue)	1	00b6f5	00b6f5
+	color-mix(in lch, #040505, blue)	1	003282	003282
+	color-mix(in oklch, #040505, blue)	1	002e67	002e67
+	color-mix(in lch, #808081, blue)	1	5955c7	5955c7
+	color-mix(in oklch, #808081, blue)	1	545dc3	545dc3
+	color-mix(in lch, snow, blue)	1	f466c5	f466c5
+	color-mix(in oklch, snow, blue)	1	d180e1	d180e1
+	color-mix(in lch, oklch(98.5% 0.001 106.423), blue)	1	ff6571	ff6571
+	color-mix(in oklch, oklch(98.5% 0.001 106.423), blue)	1	00c2b1	00c2b1
+	color-mix(in lch, white, blue)	1	af89ff	af89ff
+	color-mix(in oklch, white, blue)	1	73a3ff	73a3ff
+	color-mix(in lch, gray, blue)	1	6e4fc0	6e4fc0
+	color-mix(in oklch, gray, blue)	1	3a64c4	3a64c4
+	color-mix(in lch, lab(50 0.25 0), blue)	1	a02894	a02894
 	color-mix(in oklab, color-mix(in srgb, rgb(0 255 0 / none) 30%, rgb(0 255 0 / none) 30%), red)	1	d0a800	d0a800
 	color-mix(in oklch, #0ce 0%, lab(120 69.39% -64.914 / 50%))	1	ffd9ff	b85ac1
 	color-mix(in lch, 1.6% transparent, oklch(1 0.0833 176))	1	c3fffd	bffff9
+	color-mix(in lch increasing hue, tomato, tomato)	1	ff6347	ff6347
+	color-mix(in lch longer hue, tomato, tomato)	1	00b4ed	00b4ed
+	color-mix(in hsl, red, cyan)	1	80ff00	80ff00
+	color-mix(in oklch longer hue, oklch(0.5 0.1 20), oklch(0.5 0.1 20.01))	1	00747a	00747a
+	color-mix(in oklch decreasing hue, oklch(0.5 0.1 20), oklch(0.5 0.1 20.01))	1	00747a	00747a
+	color-mix(in a98-rgb, red, blue)	1	800080	800080
+	color(from red a98-rgb r g b)	1	ff0000	ff0000
+	color-mix(in oklch, color(a98-rgb 0.9 0.9 0.9), blue)	1	00b9a0	00b9a0
+	color-mix(in oklch, color(srgb 0.9 0.9 0.9), blue)	1	6897fb	6897fb
 hsl(3 68% 0%)	color-mix(in hsl, hsl(89.3deg 6% 74%), currentcolor)	1	81713b	81713b
 rgb(100.4 100.4 100.4)	rgb(from currentcolor calc(r * 2.5) calc(g * 2.5) calc(b * 2.5))	1	fbfbfb	fbfbfb
