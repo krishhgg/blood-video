@@ -138,6 +138,23 @@ test "backdrops with a mask on the same element look like in Chromium" {
     }
 }
 
+test "backdrops in an element with a blur or a shadow look like in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let all: Vec<u8> = []
+        let (cases, near, pixels, wrong) = (0u64, 0u64, 0u64, "")
+        for (name, d) in filter_cases("pkg/draw/testdata", "backdrops-in-filters", mut all)? {
+            cases += 1
+            pixels += d.pixels
+            if d.largest <= 2 { near += 1 }
+            // docs/drawing.md has these: a scaled image that is alone, and boxes that a scale puts between two pixels.
+            let limit = if name.starts_with("right of the page") { 60 } else if name.starts_with("smaller around") { 74 } else if name.starts_with("smaller") { 27 } else if name.contains("round clip") { 5 } else { 3 }
+            if d.largest > limit || d.ssim < 0.985 { wrong.push("$name: ${d.pixels} px, ${d.largest}, ${d.ssim}\n") }
+        }
+        assert wrong == ""
+        assert "$cases $near $pixels ${std.enc.hex_str(std.crypto.sha256(all))}" == "55 45 31465 2adf26239c3a8321ef62e721ae504aad71930b48eca76b4d9fa248069761ba67"
+    }
+}
+
 test "cards that cut a backdrop between two pixels look like in Chromium" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let all: Vec<u8> = []
@@ -216,6 +233,16 @@ test "the end of a group is not the end of what is around it" {
     assert bounds_with_contents(small(64, 48, [glass, .PushGroup, first, .PopLayer, .PopBackdrop, wide]), 0, .Some(pane.rect)).to.x == 15.0
 }
 
+test "the picture of a filter ends with the box of a backdrop in it" {
+    let pane = rounded(box(5.0, 5.0, 11.0, 10.0), 0.0, 0.0, 0.0, 0.0)
+    let glass: bvideo.contract.Command = .PushBackdrop { shape: pane, box: box(5.0, 5.0, 10.0, 10.0), functions: [.Grayscale { amount: 1.0 }], opacity: 1.0, masks_result: false }
+    let (blur, first): (bvideo.contract.Command, bvideo.contract.Command) = (.PushFilter { functions: [.Blur { deviation: 2.0 }] }, fill(box(6.0, 6.0, 2.0, 2.0), WHITE))
+    let found = bounds_in_filter(small(64, 48, [blur.clone(), .PushGroup, first.clone(), .PopLayer, glass.clone(), .PopBackdrop, .PopFilter]), 0)
+    assert found is .Some(b) && b.from.x == 5.0 && b.to.x == 15.0 && b.to.y == 15.0
+    // The backdrop comes after the filter.
+    assert bounds_in_filter(small(64, 48, [blur, .PushGroup, first, .PopLayer, .PopFilter, glass, .PopBackdrop]), 0) is .None
+}
+
 test "paths and thin lines count for what is drawn again" {
     let zigzag: Vec<bvideo.contract.Segment> = [.Move { to: at(0.0, 0.0) }]
     for i in 0..4000u64 { zigzag.push(.Line { to: at((i % 64).to_f32(), if i % 2 == 0 { 1.0 } else { 63.0 }) }) }
@@ -243,8 +270,7 @@ test "backdrops that would differ from Chromium are refused" {
             ("move -1 0 0 1 50 0;backdrop 10 8 30 24 0 1 blur 2;end;end", "`backdrop-filter` is not supported in an element that is turned, skewed or mirrored")
             ("move 1.2 0 0 1 0 0;backdrop 10 8 30 24 0 1 blur 2;end;end", "`backdrop-filter` is not supported in an element that is scaled more in one direction than in the other")
             ("move 1.2 0 0 1.200001 0 0;backdrop 10 8 30 24 0 1 blur 2;end;end", "")
-            ("filter blur 2;backdrop 10 8 30 24 0 1 blur 2;end;end", "`backdrop-filter` is not supported inside of `blur()` or `drop-shadow()`, or inside of another `backdrop-filter` that lies between two pixels")
-            ("move 1 0 0 1 0.5 0;backdrop 10 8 30 24 0 1 blur 2;backdrop 10 8 30 24 0 1 blur 2;end;end;end", "`backdrop-filter` is not supported inside of `blur()` or `drop-shadow()`, or inside of another `backdrop-filter` that lies between two pixels")
+            ("move 1 0 0 1 0.5 0;backdrop 10 8 30 24 0 1 blur 2;backdrop 10 8 30 24 0 1 blur 2;end;end;end", "`backdrop-filter` is not supported inside of another `backdrop-filter` that lies between two pixels")
             ("backdrop 10 8 30 24 0 1 blur 201;end", "a blur of more than 200 pixels is not supported")
             ("clip 6 6 40 30 8;glass 10 8 30 24 1 180 0,0,0,1/0,0,0,0 blur 2;end;end", "`backdrop-filter` and a mask on the same element are not supported in a clip with round corners")
             ("move 1 0 0 1 0.5 0;glass 10 8 30 24 1 180 0,0,0,1/0,0,0,0 blur 2;end;end", "`backdrop-filter` and a mask on the same element are not supported between two pixels")

@@ -1,0 +1,55 @@
+over nothing, blur	filter blur 2;backdrop 10 8 34 26 0 1 blur 2;end;end
+over nothing, with contents, blur	filter blur 2;backdrop 10 8 34 26 0 1 blur 2;fill 6 6 20 30 200,40,90,0.7 0;end;end
+over a part, blur	filter blur 2;fill 14 10 26 20 250,240,60,1 0;backdrop 10 8 34 26 0 1 blur 2;end;end
+over a picture, blur	filter blur 2;image 8 8 37 24 alpha;backdrop 12 10 30 20 0 1 blur 3;end;end
+over an opaque ground, blur	filter blur 2;fill 4 4 48 36 20,60,120,1 0;fill 14 10 26 20 250,240,60,1 0;backdrop 10 8 34 26 0 1 blur 4;end;end
+round, blur	filter blur 2;fill 4 4 48 36 20,60,120,1 0;fill 14 10 26 20 250,240,60,1 0;backdrop 10 8 34 26 7 1 blur 4;fill 10 8 34 26 255,255,255,0.2 7;end;end
+round over a part, blur	filter blur 2;fill 14 10 26 20 250,240,60,1 0;backdrop 10 8 34 26 7 1 blur 4;end;end
+opacity, blur	filter blur 2;image 8 8 37 24 alpha;backdrop 12 10 30 20 0 0.5 blur 3;fill 6 6 20 30 200,40,90,0.7 0;end;end
+colours, blur	filter blur 2;image 8 8 37 24 alpha;backdrop 12 10 30 20 0 1 saturate 2 brightness 1.2;end;end
+large blur, blur	filter blur 2;fill 4 4 48 36 20,60,120,1 0;image 8 8 37 24 alpha;backdrop 10 8 34 26 0 1 blur 24;end;end
+in a clip, blur	filter blur 2;clip 10 9 30 22 0;fill 14 10 26 20 250,240,60,1 0;backdrop 6 6 40 30 0 1 blur 3;end;end;end
+in a round clip, blur	filter blur 2;clip 10 9 30 22 7;fill 4 4 48 36 20,60,120,1 0;fill 14 10 26 20 250,240,60,1 0;backdrop 6 6 40 30 0 1 blur 3;end;end;end
+in a group, blur	filter blur 2;group 0.6;fill 14 10 26 20 250,240,60,1 0;backdrop 10 8 34 26 0 1 blur 3;fill 6 6 20 30 200,40,90,0.7 0;end;end;end
+left of the page, blur	filter blur 2;fill 14 10 26 20 250,240,60,1 0;fill 6 6 20 30 200,40,90,0.7 0;backdrop -12 6 40 30 0 1 blur 3;end;end
+right of the page, blur	filter blur 2;image 20 14 45 40 even;backdrop 30 20 40 40 0 1 blur 3;end;end
+around the page, blur	filter blur 2;image 8 8 37 24 alpha;backdrop -10 -10 80 70 0 1 blur 4;end;end
+moved, blur	filter blur 2;move 1 0 0 1 3.4 2.3;fill 14 10 26 20 250,240,60,1 0;backdrop 10 8 30 24 0 1 blur 3;fill 6 6 20 30 200,40,90,0.7 0;end;end;end
+smaller, blur	filter blur 2;move 0.65 0 0 0.65 5 4;fill 0 0 60 52 20,60,120,1 0;fill 14 10 26 20 250,240,60,1 0;backdrop 8 6 44 34 9 1 blur 12;fill 8 6 44 34 255,255,255,0.2 9;end;end;end
+larger, blur	filter blur 2;move 1.5 0 0 1.5 -8 -6;fill 14 10 26 20 250,240,60,1 0;backdrop 12 10 24 18 0 1 blur 2;end;end;end
+one in another, blur	filter blur 2;image 8 8 37 24 alpha;backdrop 6 6 42 30 0 1 blur 2;fill 6 6 20 30 200,40,90,0.7 0;backdrop 12 10 24 18 0 1 blur 2;end;end;end
+two, blur	filter blur 2;image 8 8 37 24 alpha;backdrop 6 6 24 30 0 1 blur 2;end;backdrop 18 10 30 24 0 1 grayscale 1;end;end
+over nothing, shadow	filter drop-shadow 3,4,3,0,0,0,0.6;backdrop 10 8 34 26 0 1 blur 2;end;end
+over nothing, with contents, shadow	filter drop-shadow 3,4,3,0,0,0,0.6;backdrop 10 8 34 26 0 1 blur 2;fill 6 6 20 30 200,40,90,0.7 0;end;end
+over a part, shadow	filter drop-shadow 3,4,3,0,0,0,0.6;fill 14 10 26 20 250,240,60,1 0;backdrop 10 8 34 26 0 1 blur 2;end;end
+over a picture, shadow	filter drop-shadow 3,4,3,0,0,0,0.6;image 8 8 37 24 alpha;backdrop 12 10 30 20 0 1 blur 3;end;end
+over an opaque ground, shadow	filter drop-shadow 3,4,3,0,0,0,0.6;fill 4 4 48 36 20,60,120,1 0;fill 14 10 26 20 250,240,60,1 0;backdrop 10 8 34 26 0 1 blur 4;end;end
+round, shadow	filter drop-shadow 3,4,3,0,0,0,0.6;fill 4 4 48 36 20,60,120,1 0;fill 14 10 26 20 250,240,60,1 0;backdrop 10 8 34 26 7 1 blur 4;fill 10 8 34 26 255,255,255,0.2 7;end;end
+round over a part, shadow	filter drop-shadow 3,4,3,0,0,0,0.6;fill 14 10 26 20 250,240,60,1 0;backdrop 10 8 34 26 7 1 blur 4;end;end
+opacity, shadow	filter drop-shadow 3,4,3,0,0,0,0.6;image 8 8 37 24 alpha;backdrop 12 10 30 20 0 0.5 blur 3;fill 6 6 20 30 200,40,90,0.7 0;end;end
+colours, shadow	filter drop-shadow 3,4,3,0,0,0,0.6;image 8 8 37 24 alpha;backdrop 12 10 30 20 0 1 saturate 2 brightness 1.2;end;end
+large blur, shadow	filter drop-shadow 3,4,3,0,0,0,0.6;fill 4 4 48 36 20,60,120,1 0;image 8 8 37 24 alpha;backdrop 10 8 34 26 0 1 blur 24;end;end
+in a clip, shadow	filter drop-shadow 3,4,3,0,0,0,0.6;clip 10 9 30 22 0;fill 14 10 26 20 250,240,60,1 0;backdrop 6 6 40 30 0 1 blur 3;end;end;end
+in a round clip, shadow	filter drop-shadow 3,4,3,0,0,0,0.6;clip 10 9 30 22 7;fill 4 4 48 36 20,60,120,1 0;fill 14 10 26 20 250,240,60,1 0;backdrop 6 6 40 30 0 1 blur 3;end;end;end
+in a group, shadow	filter drop-shadow 3,4,3,0,0,0,0.6;group 0.6;fill 14 10 26 20 250,240,60,1 0;backdrop 10 8 34 26 0 1 blur 3;fill 6 6 20 30 200,40,90,0.7 0;end;end;end
+left of the page, shadow	filter drop-shadow 3,4,3,0,0,0,0.6;fill 14 10 26 20 250,240,60,1 0;fill 6 6 20 30 200,40,90,0.7 0;backdrop -12 6 40 30 0 1 blur 3;end;end
+right of the page, shadow	filter drop-shadow 3,4,3,0,0,0,0.6;image 20 14 45 40 even;backdrop 30 20 40 40 0 1 blur 3;end;end
+around the page, shadow	filter drop-shadow 3,4,3,0,0,0,0.6;image 8 8 37 24 alpha;backdrop -10 -10 80 70 0 1 blur 4;end;end
+moved, shadow	filter drop-shadow 3,4,3,0,0,0,0.6;move 1 0 0 1 3.4 2.3;fill 14 10 26 20 250,240,60,1 0;backdrop 10 8 30 24 0 1 blur 3;fill 6 6 20 30 200,40,90,0.7 0;end;end;end
+smaller, shadow	filter drop-shadow 3,4,3,0,0,0,0.6;move 0.65 0 0 0.65 5 4;fill 0 0 60 52 20,60,120,1 0;fill 14 10 26 20 250,240,60,1 0;backdrop 8 6 44 34 9 1 blur 12;fill 8 6 44 34 255,255,255,0.2 9;end;end;end
+larger, shadow	filter drop-shadow 3,4,3,0,0,0,0.6;move 1.5 0 0 1.5 -8 -6;fill 14 10 26 20 250,240,60,1 0;backdrop 12 10 24 18 0 1 blur 2;end;end;end
+one in another, shadow	filter drop-shadow 3,4,3,0,0,0,0.6;image 8 8 37 24 alpha;backdrop 6 6 42 30 0 1 blur 2;fill 6 6 20 30 200,40,90,0.7 0;backdrop 12 10 24 18 0 1 blur 2;end;end;end
+two, shadow	filter drop-shadow 3,4,3,0,0,0,0.6;image 8 8 37 24 alpha;backdrop 6 6 24 30 0 1 blur 2;end;backdrop 18 10 30 24 0 1 grayscale 1;end;end
+clip around	clip 14 12 24 18 0;filter blur 2;image 8 8 37 24 alpha;backdrop 10 8 34 26 0 1 blur 3;end;end;end
+group around	group 0.5;filter drop-shadow 3,4,3,0,0,0,0.6;fill 14 10 26 20 250,240,60,1 0;backdrop 10 8 34 26 0 1 blur 3;end;end;end
+a filter in a filter	filter blur 1;filter drop-shadow 3,4,3,0,0,0,0.6;fill 14 10 26 20 250,240,60,1 0;backdrop 10 8 34 26 0 1 blur 3;end;end;end
+a filter in a backdrop	fill 14 10 26 20 250,240,60,1 0;backdrop 6 6 44 32 0 1 blur 2;filter blur 1;fill 6 6 20 30 200,40,90,0.7 0;backdrop 10 8 34 26 0 1 blur 3;end;end;end
+smaller around	move 0.65 0 0 0.65 5 4;filter drop-shadow 3,4,3,0,0,0,0.6;fill 14 10 26 20 250,240,60,1 0;backdrop 10 8 34 26 7 1 blur 3;end;end;end
+a filter behind one	filter blur 2;fill 14 10 26 20 250,240,60,1 0;end;backdrop 10 8 34 26 0 1 blur 3;end
+a coloured shadow	filter drop-shadow -4,3,2,255,40,40,1;fill 14 10 26 20 250,240,60,1 0;backdrop 10 8 34 26 0 1 blur 2;end;end
+two shadows	filter drop-shadow 0,5,3,0,0,0,0.3 drop-shadow 0,2,1,0,0,0,0.8;fill 14 10 26 20 250,240,60,1 0;backdrop 10 8 34 26 0 1 blur 2;end;end
+a shadow and a blur	filter drop-shadow 3,4,3,0,0,0,0.6 blur 1;fill 14 10 26 20 250,240,60,1 0;backdrop 10 8 34 26 0 1 blur 2;end;end
+a ground in a wider clip	filter blur 1;clip 12 8 30 26 0;fill 4 4 48 36 20,60,120,1 0;end;clip 16 12 22 18 0;fill 14 10 26 20 250,240,60,1 0;backdrop 8 6 40 32 0 1 blur 3;end;end;end
+a round clip and nothing else	filter drop-shadow 3,4,3,0,0,0,0.6;clip 16 12 22 18 7;fill 14 10 26 20 250,240,60,1 0;backdrop 8 6 40 32 0 1 blur 3;end;end;end
+a clip around, blur	clip 16 12 22 18 0;filter blur 1;fill 4 4 48 36 20,60,120,1 0;fill 14 10 26 20 250,240,60,1 0;backdrop 8 6 40 32 0 1 blur 3;end;end;end
+a clip in a scale	filter blur 1;move 0.5 0 0 0.5 6 4;clip 16 12 44 36 0;fill 28 20 26 20 250,240,60,1 0;backdrop 8 6 80 64 0 1 blur 6;end;end;end;end

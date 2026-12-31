@@ -375,13 +375,55 @@ test "a scaled image that is alone in a backdrop, or before it in a group, gets 
         (glass("", "<div style=\"transform: scale(1.1)\">$own</div>"), 1), (glass("", "<div style=\"position: relative; width: 50px; height: 30px; overflow: hidden\">$image</div>"), 0)
         // It sees the page, where images are always the same.
         ("$image${glass("", box)}", 0), ("<div style=\"opacity: 0.9\">$image${glass("", box)}</div>", 1), ("<div style=\"opacity: 0.9\">$box$image${glass("", box)}</div>", 0), ("<div style=\"opacity: 0.9\">$own${glass("", box)}</div>", 0)
-        ("<div style=\"opacity: 0.9\">$box${glass("", box)}$image</div>", 0), ("<div style=\"filter: grayscale(1)\"><div style=\"opacity: 0.5\">$box</div>$image${glass("", image)}</div>", 1)
+        ("<div style=\"opacity: 0.9\">$box${glass("", box)}$image</div>", 0)
+        // In a filter that needs a picture every backdrop has one warning. The image has another one for the element with the filter, if it comes after the last backdrop. Also after the last backdrop, and in a group before the one with the filter.
+        ("<div style=\"filter: blur(1px)\">$image${glass("", box)}</div>", 1), ("<div style=\"filter: blur(1px)\">$box${glass("", box)}$image</div>", 2), ("<div style=\"filter: blur(1px)\">$box${glass("", box)}$own</div>", 1)
+        ("<div style=\"filter: blur(1px)\">$box${glass("", box)}$image$box</div>", 1), ("<div style=\"filter: blur(1px)\">$box$image</div>", 0), ("<div style=\"filter: blur(1px)\"><div style=\"opacity: 0.9\">$box${glass("", box)}$image</div></div>", 2)
+        ("<div style=\"opacity: 0.9\">$image<div style=\"filter: blur(1px)\">$box${glass("", box)}</div></div>", 1), ("<div style=\"opacity: 0.9\">$box$image<div style=\"filter: blur(1px)\">$box${glass("", box)}</div></div>", 1)
+        ("<div style=\"opacity: 0.9\">$image<div style=\"filter: blur(1px)\">$box</div></div>", 0)
+        ("<div style=\"filter: grayscale(1)\"><div style=\"opacity: 0.5\">$box</div>$image${glass("", image)}</div>", 1)
     ] {
         let t = Tree.new()
         t.apply(operations(html))?
         let found = paint(lay_out(t, images, [], 640, 360), images, [], 640, 360).found.list
         assert "$html: ${found.len()}" == "$html: $wanted"
         assert found.all({ d => d.code == "BV5013" && d.feature == "backdrop-filter" })
+    }
+}
+
+test "a backdrop in an element with a blur or a shadow has one warning if it can be seen" {
+    let place = "position: absolute; left: 0; top: 0; width: 60px; height: 40px"
+    let (box, image) = ("<div style=\"$place; background-color: #123\"></div>", "<img src=\"a.png\" style=\"$place\"/>")
+    let plain = "this element lies in one with"
+    for (html, wanted) in [
+        ("<div style=\"filter: blur(2px)\">$box${glass("", box)}</div>", plain.clone()), ("<div style=\"filter: drop-shadow(0 4px 6px #000)\">$box${glass("", box)}</div>", plain.clone())
+        // Also with a group between the two.
+        ("<div style=\"filter: blur(2px)\"><div style=\"opacity: 0.5\">$box${glass("", box)}</div></div>", plain.clone())
+        // Another warning for the same element is enough.
+        ("<div style=\"filter: blur(2px)\">$box${glass("transform: scale(1.03)", box)}</div>", "this element is scaled"), ("<div style=\"filter: blur(2px)\">$box${glass("", image)}</div>", "a scaled image is the only thing")
+        ("<div style=\"filter: blur(2px)\">$image${glass("", box)}</div>", "a scaled image is the only thing"), ("<div style=\"filter: blur(2px)\">$box${card("0.3px", glass("width: 90px", ""))}</div>", "a box with `overflow: hidden` cuts off")
+        ("<div style=\"filter: blur(2px)\">$box${glass("left: 0.6px; width: 60.5px", "<div style=\"position: absolute; left: 50px; width: 30px; height: 30px\"></div>")}</div>", "the place and size of this element are parts")
+        ("<div style=\"filter: blur(2px)\">$box${glass("width: 0.4px", "")}</div>", "this element is less than half a pixel")
+        ("<div style=\"filter: blur(2px)\">$box${moved_by("0.3px", cutting("border-radius: 9px", cutting("border-radius: 3px", glass("left: 10px", ""))))}</div>", "several boxes with `overflow: hidden`")
+        // A filter that needs no picture, one that is empty, and one beside it.
+        ("<div style=\"filter: grayscale(1)\">$box${glass("", box)}</div>", ""), ("<div style=\"filter: blur(0px)\">$box${glass("", box)}</div>", ""), ("<div style=\"filter: blur(2px)\">$box</div>${glass("", box)}", "")
+        // Nobody sees these.
+        ("<div style=\"filter: blur(2px)\">$box${glass("opacity: 0", box)}</div>", ""), ("<div style=\"filter: blur(2px); opacity: 0\">$box${glass("", box)}</div>", ""), ("<div style=\"filter: blur(2px)\">$box${glass("left: 900px", box)}</div>", "")
+        ("<div style=\"filter: blur(2px)\">$box${glass("transform: scale(0)", box)}</div>", ""), ("<div style=\"filter: blur(2px)\">$box${glass("height: 0", "")}</div>", "")
+        ("<div style=\"filter: blur(2px)\">$box${card("0px", glass("left: 80px", box))}</div>", "")
+        // It is refused.
+        ("<div style=\"filter: blur(2px)\">$box${glass("transform: rotate(4deg)", box)}</div>", "it is not supported in an element that is turned")
+    ] {
+        let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 30, height: 20, opaque: false, sha256: [7; 32] }]
+        let t = Tree.new()
+        t.apply(operations(html))?
+        let found = paint(lay_out(t, images, [], 640, 360), images, [], 640, 360).found.list
+        let count = if wanted == "" { 0u64 } else { 1 }
+        assert "$html: ${found.len()}" == "$html: $count"
+        for d in found {
+            assert "$html: ${d.message.starts_with(wanted)}" == "$html: true"
+            assert d.code == (if wanted.starts_with("it is") { "BV5010" } else { "BV5013" }) && d.feature == "backdrop-filter"
+        }
     }
 }
 
@@ -517,7 +559,9 @@ test "a backdrop takes the place of the group for the opacity" {
     for (style, wanted) in [("", ""), ("transform: rotate(4deg)", "BV5010 backdrop-filter"), ("transform: scaleX(-1)", "BV5010 backdrop-filter"), ("transform: scale(1.2, 1)", "BV5010 backdrop-filter"), ("transform: scale(1.2)", ""), ("transform: scale(0)", ""), ("transform: rotate(4deg); opacity: 0", ""), ("filter: grayscale(1)", "BV5010 backdrop-filter"), ("backdrop-filter: brightness(11)", "BV5013 backdrop-filter")] {
         assert "$style: ${std.text.join(painted_reports([], "<div style=\"$box; $style\"></div>")?, ", ")}" == "$style: $wanted"
     }
-    assert painted_reports([], "<div style=\"filter: blur(2px)\"><div style=\"$box\"></div></div>")? == ["BV5010 backdrop-filter"]
+    // In an element with a filter that needs a picture too.
+    for filter in ["blur(2px)", "drop-shadow(0 4px 6px #000)"] { assert painted_words([], "<div style=\"filter: $filter\"><div style=\"$box\"></div></div>")? == "filter behind fill end end" }
+    assert painted_reports([], "<div style=\"filter: blur(2px)\"><div style=\"$box\"></div></div>")? == ["BV5013 backdrop-filter"]
 }
 
 test "a mask on an element with a backdrop comes right after it, and counts for its result" {
