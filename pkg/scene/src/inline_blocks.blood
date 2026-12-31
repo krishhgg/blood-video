@@ -19,12 +19,12 @@ priv fn is_no_flow(s: Style) -> bool { s.display == .None || s.position == .Abso
 priv fn is_inline_element(n: Node, s: Style) -> bool { n.kind != .Text && s.display == .Inline && n.text != "img" && n.text != "br" }
 
 /// Whether this inline element, or one in it, has a block in the flow. Each element is looked at once.
-priv fn holds_block(mut h: Holders, t: Tree, place: u64) -> bool {
+priv fn holds_block(mut h: Holders, t: Tree, place: u64, own: Style) -> bool {
     if h.known.is_empty() { h.known = Vec.filled(t.nodes.len(), .None) }
     if h.known[place] is .Some(known) { return known }
     let ignored = Findings { list: [] }
     // The elements on the way down, each with the children that are left.
-    let open: Vec<(u64, Vec<u64>)> = [(place, t.children(place))]
+    let open: Vec<(u64, Vec<u64>, Style)> = [(place, t.children(place), own.clone())]
     while !open.is_empty() {
         let last = open.len() - 1
         if open[last].1.is_empty() {
@@ -35,14 +35,14 @@ priv fn holds_block(mut h: Holders, t: Tree, place: u64) -> bool {
         let child = open[last].1.pop() ?? break
         let n = t.node(child)
         if n.kind == .Text { continue }
-        let s = style_of(n, TextStyle {}, true, mut ignored)
+        let s = style_of(n, open[last].2, true, true, mut ignored)
         ignored.list.clear()
         if is_no_flow(s) { continue }
         if is_inline_element(n, s) {
             // One that is known has no block, or this would be known too.
-            if h.known[child].is_none() { open.push((child, t.children(child))) }
+            if h.known[child].is_none() { open.push((child, t.children(child), move s)) }
         } else if !s.display.is_in_line() {
-            for (at, _) in open { h.known[at] = .Some(true) }
+            for (at, _, _) in open { h.known[at] = .Some(true) }
             return true
         }
     }
@@ -68,7 +68,7 @@ priv fn edge_of(mut h: Holders, t: Tree, place: u64, own: Style, around: TextSty
     let ignored = Findings { list: [] }
     // The elements on the way down, and whether an empty piece of each makes a line higher.
     let way: Vec<(u64, bool)> = []
-    let (at, text, align) = (place, own.text.clone(), own.vertical_align)
+    let (at, outer) = (place, own.clone())
     let end = Edge.Block
     while true {
         let known = if is_last { h.edges[at].1 } else { h.edges[at].0 }
@@ -76,7 +76,7 @@ priv fn edge_of(mut h: Holders, t: Tree, place: u64, own: Style, around: TextSty
             end = edge
             break
         }
-        way.push((at, moves_strut(align) || !is_same_height(text, around)))
+        way.push((at, moves_strut(outer.vertical_align) || !is_same_height(outer.text, around)))
         let children = t.children(at)
         if is_last { children.reverse() }
         let next: Option<u64> = .None
@@ -88,13 +88,12 @@ priv fn edge_of(mut h: Holders, t: Tree, place: u64, own: Style, around: TextSty
                 end = .Line
                 break
             }
-            let s = style_of(n, text, true, mut ignored)
+            let s = style_of(n, outer, true, true, mut ignored)
             ignored.list.clear()
             if is_no_flow(s) { continue }
-            if is_inline_element(n, s) && holds_block(mut h, t, child) {
+            if is_inline_element(n, s) && holds_block(mut h, t, child, s) {
                 next = .Some(child)
-                text = s.text.clone()
-                align = s.vertical_align
+                outer = move s
             } else if s.display.is_in_line() { end = .Line }
             break
         }
@@ -121,12 +120,12 @@ priv fn is_same_height(a: TextStyle, b: TextStyle) -> bool {
 
 /// Whether there is text or something else for a line in this element, at any depth, but not in its blocks. It has a
 /// part around each such line. `own` is its text style. Each element is looked at once.
-priv fn holds_line(mut h: Holders, t: Tree, place: u64, own: TextStyle) -> bool {
+priv fn holds_line(mut h: Holders, t: Tree, place: u64, own: Style) -> bool {
     if h.lines.is_empty() { h.lines = Vec.filled(t.nodes.len(), .None) }
     if h.lines[place] is .Some(known) { return known }
     let ignored = Findings { list: [] }
     // The elements on the way down, each with the children that are left and its text style.
-    let open: Vec<(u64, Vec<u64>, TextStyle)> = [(place, t.children(place), own.clone())]
+    let open: Vec<(u64, Vec<u64>, Style)> = [(place, t.children(place), own.clone())]
     while !open.is_empty() {
         let last = open.len() - 1
         if open[last].1.is_empty() {
@@ -137,12 +136,12 @@ priv fn holds_line(mut h: Holders, t: Tree, place: u64, own: TextStyle) -> bool 
         let child = open[last].1.pop() ?? break
         h.steps += 1
         let n = t.node(child)
-        let is_line = if n.kind == .Text { has_effect(n.text, open[last].2.spaces, false) } else {
-            let s = style_of(n, open[last].2, true, mut ignored)
+        let is_line = if n.kind == .Text { has_effect(n.text, open[last].2.text.spaces, false) } else {
+            let s = style_of(n, open[last].2, true, true, mut ignored)
             ignored.list.clear()
             if is_no_flow(s) || !s.display.is_in_line() { continue }
-            if is_inline_element(n, s) && holds_block(mut h, t, child) {
-                if h.lines[child].is_none() { open.push((child, t.children(child), s.text.clone())) }
+            if is_inline_element(n, s) && holds_block(mut h, t, child, s) {
+                if h.lines[child].is_none() { open.push((child, t.children(child), move s)) }
                 h.lines[child] == .Some(true)
             } else { true }
         }
@@ -172,24 +171,26 @@ priv fn as_block(move s: Style, around: TextStyle, has_line: bool, source: Optio
         ""
     }
     if !reason.is_empty() { found.error("BV5001", IN_ELEMENT, reason, source, BLOCK_FIX) }
-    // A block ignores `vertical_align`, but `check_holders` needs it.
-    let Style { text, position, inset, layer, opacity, vertical_align, .. } = move s
-    Style { text, display: .Block, position, inset, layer, opacity, vertical_align }
+    let Style { text, position, inset, layer, opacity, .. } = move s
+    Style { text, display: .Block, position, inset, layer, opacity }
 }
 
 const IN_ELEMENT: str = "a block in an inline element"
 const BLOCK_FIX: str = "Set `display: block` on the inline element, or put the text into an element of its own."
 
 /// Reports absolute boxes whose place depends on text on the other side of the start or end of such an element. We put
-/// them at the start of a line of their own: `testdata/boxes-by-blocks.txt`. This goes once through the box at `place`,
-/// which has such elements in it, and through all of them. `around` is its text style.
-priv fn check_boxes_beside(t: Tree, place: u64, around: TextStyle, mut b: Builder) {
+/// them at the start of a line of their own: `testdata/boxes-by-blocks.txt`. This goes once through the box `at`, which
+/// has such elements in it, and through all of them.
+priv fn check_boxes_beside(t: Tree, at: u64, mut b: Builder) {
+    let place = b.boxes[at].place
+    let own = if b.boxes[at].computed.is_empty() { b.boxes[at].style.clone() } else { b.boxes[at].computed[0].clone() }
+    let is_left = own.text.align == .Left
     let ignored = Findings { list: [] }
     // Whether there is something on the line so far, and the boxes at its start.
     let has_line = false
     let first: Vec<(u64, Style)> = []
-    // The box and the elements on the way down, each with the children that are left and its text style.
-    let open: Vec<(Vec<u64>, TextStyle)> = [(last_first(t, place), around.clone())]
+    // The box and the elements on the way down, each with the children that are left and its style.
+    let open: Vec<(Vec<u64>, Style)> = [(last_first(t, place), move own)]
     while !open.is_empty() {
         let last = open.len() - 1
         let Some(child) = (try open[last].0.pop()).ok() else {
@@ -198,10 +199,10 @@ priv fn check_boxes_beside(t: Tree, place: u64, around: TextStyle, mut b: Builde
         }
         let n = t.node(child)
         let is_line = if n.kind == .Text {
-            if !has_effect(n.text, open[last].1.spaces, false) { continue }
+            if !has_effect(n.text, open[last].1.text.spaces, false) { continue }
             true
         } else {
-            let s = style_of(n, open[last].1, true, mut ignored)
+            let s = style_of(n, open[last].1, last > 0 || place != ROOT, true, mut ignored)
             ignored.list.clear()
             if s.display == .None { continue }
             if s.position == .Absolute {
@@ -209,8 +210,8 @@ priv fn check_boxes_beside(t: Tree, place: u64, around: TextStyle, mut b: Builde
                 if !has_line { first.push((child, move s)) } else if s.display.is_in_line() { refuse_in_text(s, n.source, mut b.found) }
                 continue
             }
-            if is_inline_element(n, s) && holds_block(mut b.holders, t, child) {
-                open.push((last_first(t, child), s.text.clone()))
+            if is_inline_element(n, s) && holds_block(mut b.holders, t, child, s) {
+                open.push((last_first(t, child), move s))
                 continue
             }
             s.display.is_in_line()
@@ -218,7 +219,7 @@ priv fn check_boxes_beside(t: Tree, place: u64, around: TextStyle, mut b: Builde
         if is_line {
             for (box, s) in first {
                 // Text at the left starts where this box is. But a block goes below the line of the text.
-                if around.align != .Left || !s.display.is_in_line() { refuse_in_text(s, t.node(box).source, mut b.found) }
+                if !is_left || !s.display.is_in_line() { refuse_in_text(s, t.node(box).source, mut b.found) }
             }
         }
         first.clear()
@@ -234,27 +235,30 @@ priv fn last_first(t: Tree, place: u64) -> Vec<u64> {
 
 /// Reports text beside such an element that would share a line with its first or its last text, or with an empty
 /// piece of it that makes the line higher.
-priv fn check_holders(t: Tree, children: Vec<(u64, Style)>, holders: Vec<u64>, around: TextStyle, spaces: KeptSpaces, mut b: Builder) {
+priv fn check_holders(t: Tree, children: Vec<Made>, holders: Vec<u64>, at: u64, mut b: Builder) {
+    let around = b.boxes[if b.boxes[at].holds_blocks { b.boxes[at].block } else { at }].style.text.clone()
+    let spaces = b.boxes[at].style.text.spaces
     // Whether there is something on the line so far, and whether nothing from outside may follow.
     let is_open = false
     let is_closed = false
     let nth = 0u64
-    for (place, style) in children {
-        if style.position == .Absolute { continue }
+    for made in children {
+        let place = made.place
+        if made.style.position == .Absolute { continue }
         let n = t.node(place)
         let is_holder = nth < holders.len() && holders[nth] == place
         if is_holder { nth += 1 }
         if n.kind == .Text && !has_effect(n.text, spaces, false) { continue }
-        if !is_holder && !style.display.is_in_line() {
+        if !is_holder && !made.style.display.is_in_line() {
             is_open = false
             is_closed = false
             continue
         }
-        let start = if is_holder { edge_of(mut b.holders, t, place, style, around, spaces, false) } else { Edge.Line }
+        let start = if is_holder { edge_of(mut b.holders, t, place, made.computed[0], around, spaces, false) } else { Edge.Line }
         if (is_open && is_holder && start != .Block) || (is_closed && start == .Line) {
             b.found.error("BV5001", IN_ELEMENT, "it is not supported if its first or last text, or an empty start or end with another font, size or line height or a `vertical-align`, shares a line with something outside of it", if n.source.is_some() { n.source.clone() } else { t.node(n.parent).source.clone() }, BLOCK_FIX)
         }
-        let end = if is_holder { edge_of(mut b.holders, t, place, style, around, spaces, true) } else { Edge.Line }
+        let end = if is_holder { edge_of(mut b.holders, t, place, made.computed[0], around, spaces, true) } else { Edge.Line }
         is_open = end == .Line
         is_closed = is_holder && end != .Block
     }

@@ -58,7 +58,7 @@ priv fn split_elements(t: Tree, laid: Laid) -> Vec<u64> {
         let b = laid.boxes[at]
         if !b.holds_blocks { continue }
         has_text[at] = b.children.any({ child => laid.boxes[child].is_anonymous || has_text[child] })
-        let s = style_of(t.node(b.place), TextStyle {}, false, mut Findings { list: [] })
+        let s = style_of(t.node(b.place), Style {}, true, false, mut Findings { list: [] })
         assert !has_text[at] || !laid.found.list.is_empty() || !(is_decorated(s) || s.border != NO_BORDERS)
     }
     [b.place for b in laid.boxes if b.holds_blocks]
@@ -380,6 +380,10 @@ test "layouts with every other word are as in Chromium" {
 
 test "layouts with calc() and its like are as in Chromium" {
     provide { std.sys.Host } { assert compare("sums.txt")? == (47, 4) }
+}
+
+test "boxes that justify-items and justify-self would move are refused" {
+    provide { std.sys.Host } { assert compare("places.txt")? == (56, 0) }
 }
 
 test "layouts that once differed are as in Chromium or refused" {

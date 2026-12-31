@@ -420,6 +420,9 @@ test "text that we cannot set as Chromium does is refused" {
             ("", "a<span style=\"line-height: 3\"><div>b</div></span>", "BV5001 a block in an inline element"), ("", "<span style=\"line-height: 3\"><div>b</div></span>a", "BV5001 a block in an inline element"), ("", "a<span><span style=\"font-size: 30px\"><div>b</div></span></span>", "BV5001 a block in an inline element"),
             ("", "a<span style=\"vertical-align: 6px\"><div>b</div></span>", "BV5001 a block in an inline element"), ("", "<span style=\"vertical-align: 6px\"><div>b</div></span>a", "BV5001 a block in an inline element"), ("", "a<span><span style=\"vertical-align: middle\"><div>b</div></span></span>", "BV5001 a block in an inline element"),
             ("", "<span style=\"vertical-align: 6px\"><div>b</div></span>", ""), ("", "a<span style=\"vertical-align: top\"><div>b</div></span>", ""),
+            // The same with a value from outside.
+            ("vertical-align: 6px", "a<span style=\"vertical-align: inherit\"><div>b</div></span>", "BV5001 a block in an inline element"), ("vertical-align: 6px", "<span style=\"vertical-align: inherit\"><div>b</div></span>", ""), ("vertical-align: 6px", "a<span><div>b</div></span>", ""),
+            ("", "a<span style=\"vertical-align: 6px\"><span style=\"vertical-align: inherit\"><div>b</div></span></span>", "BV5001 a block in an inline element"), ("vertical-align: 6px", "a<span><span style=\"vertical-align: inherit\"><div>b</div></span></span>", ""),
             // An italic file has heights of its own.
             ("", "a<span style=\"font-style: italic\"><div style=\"font-style: normal\">b</div></span>", "BV5001 a block in an inline element"),
             ("", "<span style=\"line-height: 3\"><div>b</div></span>", ""), ("", "<div>c</div><span style=\"line-height: 3\"><div>b</div></span><div>c</div>a", ""), ("", "<span style=\"padding: 1px\"><div>b</div></span>", "BV5001 a block in an inline element"),

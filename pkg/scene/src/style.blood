@@ -163,6 +163,7 @@ priv const NO_SIZE: f64 = 0.000001
 /// recorded in `testdata/values.tsv`.
 fn TextStyle.letter_size(t: TextStyle) -> f64 { if !t.has_size && t.size > NO_SIZE { std.f64.max(t.size, 6.0) } else { t.size } }
 
+@derive(Eq, Show)
 pub struct Style {
     pub text: TextStyle = TextStyle {}
 
@@ -199,6 +200,9 @@ pub struct Style {
     pub align_self: Option<Align> = .None
     /// Whether `align-self` is the word `normal`. That is `stretch`, except for absolute images.
     pub self_is_normal: bool = false
+    /// Whether `justify-items` or `justify-self` would move or shrink boxes in a block layout.
+    pub justifies_items: bool = false
+    pub justifies_self: bool = false
     pub grow: f64 = 0.0
     pub shrink: f64 = 1.0
     /// `Auto` takes the width or height.
@@ -218,6 +222,8 @@ pub struct Style {
     pub background: bvideo.contract.Color = CLEAR
     pub gradient: Option<Gradient> = .None
     pub border: Four<Border> = NO_BORDERS
+    /// What `border` is made from. Children can inherit it.
+    priv sides: Four<Side> = NO_SIDES
     pub corners: Four<Corner> = SQUARE
     /// The first one is on top.
     pub shadows: Vec<Shadow> = []
@@ -236,6 +242,8 @@ priv const ZERO_SIZES: Four<Size> = Four { a: ZERO_SIZE, b: ZERO_SIZE, c: ZERO_S
 priv const AUTO_SIZES: Four<Size> = Four { a: Size.Auto, b: Size.Auto, c: Size.Auto, d: Size.Auto }
 priv const NO_BORDER: Border = Border { width: 0, color: BLACK }
 priv const NO_BORDERS: Four<Border> = Four { a: NO_BORDER, b: NO_BORDER, c: NO_BORDER, d: NO_BORDER }
+priv const NO_SIDE: Side = Side { solid: false, width: 3.0, color: Option.None }
+priv const NO_SIDES: Four<Side> = Four { a: NO_SIDE, b: NO_SIDE, c: NO_SIDE, d: NO_SIDE }
 priv const SHARP: Corner = Corner { x: ZERO, y: ZERO }
 priv const SQUARE: Four<Corner> = Four { a: SHARP, b: SHARP, c: SHARP, d: SHARP }
 

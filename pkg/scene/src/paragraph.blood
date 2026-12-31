@@ -160,6 +160,13 @@ priv fn paragraph(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, t
     b.boxes[at].paragraph = move p
 }
 
+/// The parent of loose text is not its own box, but the element around that.
+priv fn style_in_line(n: Node, place: u64, at: u64, look: u64, p: Paragraph, mut b: Builder) -> Vec<Made> {
+    if look > 0 { return [Made { place, style: style_of(n, p.looks[look].style, true, b.allows_classes, mut b.found) }] }
+    let owner = b.boxes[at].owner
+    [Made { place, style: child_style(n, owner, b.boxes[at].place != ROOT, mut b) }]
+}
+
 /// Warns about inline elements that isolate their text, if there is something in the text outside of them, or a line
 /// feed anywhere. Chromium does not kern across their sides, and an empty line in one can have another height:
 /// `testdata/isolates.txt`.
@@ -399,13 +406,13 @@ priv fn change_case(text: str, k: Look, before: u32, mut found: Findings) -> str
 priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, place: u64, look: u64, mut p: Paragraph, mut b: Builder) {
     let n = t.node(place)
     if n.kind == .Text { return collect_text(place, n.text, look, mut p, mut b) }
-    let s = style_of(n, p.looks[look].style.text, b.allows_classes, mut b.found)
-    if s.display == .None { return }
-    if s.position == .Absolute {
-        refuse_in_text(s, n.source, mut b.found)
+    let made = style_in_line(n, place, at, look, p, mut b)
+    if made[0].style.display == .None { return }
+    if made[0].style.position == .Absolute {
+        refuse_in_text(made[0].style, n.source, mut b.found)
         let box = b.boxes.len()
         place_box(n, box, mut p)
-        add(t, images, faces, at, place, move s, mut b)
+        add(t, images, faces, at, mut made[0], mut b)
         b.boxes[box].holder = holder_of(p, look)
         return
     }
@@ -416,16 +423,16 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
         b.last = 0
         return
     }
-    if s.display == .InlineBlock || s.display == .InlineFlex || (n.text == "img" && s.display == .Inline) {
+    if made[0].style.display == .InlineBlock || made[0].style.display == .InlineFlex || (n.text == "img" && made[0].style.display == .Inline) {
         let box = b.boxes.len()
         place_image(box, look, mut p)
-        add(t, images, faces, at, place, move s, mut b)
+        add(t, images, faces, at, mut made[0], mut b)
         b.boxes[box].is_in_element = look > 0
         b.boxes[box].holder = holder_of(p, look)
         return
     }
-    if !is_supported(n, s, p, mut b.found) { return }
-    let own = open_look(n, place, look, move s, mut p)
+    if !is_supported(n, made[0].style, p, mut b.found) { return }
+    let own = open_look(n, place, look, std.mem.replace(mut made[0].style, Style {}), mut p)
     let (is_left, is_right) = sides_of(p.looks[own].style)
     let (open, from) = (p.parts.len(), p.text.len())
     // Glyphs do not reach across the side of an element that has a border, a padding or a margin, also if

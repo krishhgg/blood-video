@@ -1179,7 +1179,7 @@ fn Painter.stand_in(mut p: Painter, at: u64, part: Fragment, move s: Style) -> u
     let source = p.boxes[at].paragraph.looks[part.look].source.clone()
     p.sites.push(Site { x: p.sites[at].x + part.x, y: p.sites[at].y + part.y, clips: p.clips_of_lines(at), is_turned: p.sites[at].is_turned })
     p.placed.push(Placed { x: part.x, y: part.y, width: part.width, height: part.height, border: borders(s) })
-    p.boxes.push(LayoutBox { place: part.node, is_anonymous: false, was_inline: true, source, style: s, content: .Blocks, isolated: true, children: [], inline: [], paragraph: Paragraph {} })
+    p.boxes.push(LayoutBox { place: part.node, is_anonymous: false, owner: p.boxes.len(), was_inline: true, source, style: s, content: .Blocks, isolated: true, children: [], inline: [], paragraph: Paragraph {} })
     p.boxes.len() - 1
 }
 
