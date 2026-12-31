@@ -249,3 +249,10 @@ test "the first text of an inline element with a block in it is found with what 
     let codes: fn(str) -> str = { display => std.text.join((page("<div>a<span><b style=\"display: $display\">b</b><div></div></span></div>", 640, 360) catch { BadScene { .. } => return "bad" }).1, " ") }
     assert codes("inherit").contains("BV5001") && codes("inherit") == codes("inline")
 }
+
+test "rules for text from right to left have no report" {
+    let from_right = ":where(:dir(rtl), [dir=\"rtl\"], [dir=\"rtl\"] *)"
+    assert sheet_reports(".a:where($from_right) > :not(:last-child), p$from_right { width: 1zed }")? == ""
+    assert sheet_reports("p:dir(ltr) { width: 1zed }")? == "BV2002 p:dir(ltr) { width: 1zed } (1.css:1)"
+    assert sheet_reports(".a { direction: rtl } p:dir(rtl) { width: 1zed }")? == "BV2001 .a { direction: rtl } (1.css:1)"
+}
