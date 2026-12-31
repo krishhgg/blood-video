@@ -1,7 +1,7 @@
-// Events that never come while a video is made, and MutationObserver for an element that never changes. The functions are taken and never called.
+// Events that never come while a video is made. The functions are taken and never called.
 // What Remotion does was recorded with version 4.0.550 on Linux x64 and macOS, in 60 frames with one and four tabs, for listeners that were
 // added at the top of a module and in an effect.
-import { refuse } from "./problem.ts";
+import { addLoadListener, type Place, removeLoadListener } from "./load-events.ts";
 
 const words = (text: string) => text.trim().split(/\s+/);
 const NEVER = new Set(
@@ -26,7 +26,7 @@ const WHY_OTHER = "this event may come in a browser, and it never does here";
 
 export interface Listeners {
   readonly addEventListener: (type: unknown, listener?: unknown, options?: unknown) => void;
-  readonly removeEventListener: () => void;
+  readonly removeEventListener: (type?: unknown, listener?: unknown, options?: unknown) => void;
 }
 /** https://dom.spec.whatwg.org/#concept-flatten-options */
 const captures = (options: unknown): boolean => Boolean(Object(options) === options ? (options as { capture?: unknown }).capture : options);
@@ -34,49 +34,20 @@ const captures = (options: unknown): boolean => Boolean(Object(options) === opti
 /**
  * The two methods of a page or an element. window.ts takes `resize` before this. `report` stops the frame. `isPage` is true for window and
  * document. `hasImages` is true for document: the `load` of an image passes through it, but not through window
- * (https://dom.spec.whatwg.org/#interface-document, "get the parent").
+ * (https://dom.spec.whatwg.org/#interface-document, "get the parent"). With `page`, load-events.ts takes the listeners that
+ * it can call.
  */
-export function quietListeners(report: (part: string, why: string) => never, isPage: () => boolean, hasImages = false): Listeners {
-  const addEventListener = (type: unknown, _listener?: unknown, options?: unknown): void => {
+export function quietListeners(report: (part: string, why: string) => never, isPage: () => boolean, hasImages = false, page: Place | null = null): Listeners {
+  const addEventListener = (type: unknown, listener?: unknown, options?: unknown): void => {
     const name = String(type);
     if (hasImages && name === "load" && captures(options)) report('addEventListener("load")', WHY_IMAGES);
     if (NEVER.has(name) || (BEFORE_COMPONENTS.has(name) && isPage())) return;
+    if (page !== null && addLoadListener(page, name, listener, options)) return;
     report(`addEventListener(${JSON.stringify(name)})`, BEFORE_COMPONENTS.has(name) ? WHY_BEFORE : WHY_OTHER);
   };
-  // Nothing that could be added is ever called, so nothing has to be taken away.
-  const removeEventListener = (): void => {};
+  // Nothing else that could be added is ever called, so nothing has to be taken away.
+  const removeEventListener = (type?: unknown, listener?: unknown, options?: unknown): void => void (page !== null && removeLoadListener(page, String(type), listener, options));
   // All frames share them.
   return Object.freeze({ addEventListener: Object.freeze(addEventListener), removeEventListener: Object.freeze(removeEventListener) });
 }
 export const LISTENER_FIX = "Remove the listener. Calculate what it does from useCurrentFrame() and useVideoConfig().";
-
-/**
- * Only for <html>, and only for its attributes. Remotion never changes them (recorded), and a project cannot change them here. Any other
- * element may change with the frame.
- */
-export function observerFor(html: object): new (changed: unknown) => object {
-  const report = (feature: string, why: string) => refuse("browserGlobal", feature, why, "Remove the observer. Calculate what it does from useCurrentFrame().");
-  class MutationObserver {
-    constructor(changed: unknown) {
-      if (typeof changed !== "function") throw new TypeError("MutationObserver needs a function");
-    }
-    observe(target: unknown, options: unknown): void {
-      // https://dom.spec.whatwg.org/#dom-mutationobserver-observe, steps 1 to 6.
-      // Only the options that the page names there are read, each one once. An option may be inherited, and `undefined` is the same as none.
-      const given = Object(options) as Record<string, unknown>;
-      const { attributeFilter, attributeOldValue, attributes = attributeOldValue !== undefined || attributeFilter !== undefined } = given;
-      const { characterDataOldValue, characterData = characterDataOldValue !== undefined, childList, subtree } = given;
-      if (!childList && !attributes && !characterData) throw new TypeError("MutationObserver.observe() needs at least one of childList, attributes and characterData");
-      if (!attributes && (attributeOldValue || attributeFilter !== undefined)) throw new TypeError("MutationObserver.observe() has options for attributes, but attributes is false");
-      if (!characterData && characterDataOldValue) throw new TypeError("MutationObserver.observe() has characterDataOldValue, but characterData is false");
-      if (target !== html) report("MutationObserver.observe()", "only document.documentElement is certain never to change");
-      if (childList || characterData || subtree) report("MutationObserver.observe()", "of document.documentElement, only its attributes are certain never to change");
-    }
-    disconnect(): void {}
-    takeRecords(): unknown[] {
-      return [];
-    }
-  }
-  Object.freeze(MutationObserver.prototype);
-  return Object.freeze(MutationObserver);
-}

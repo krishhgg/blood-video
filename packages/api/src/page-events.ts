@@ -1,6 +1,7 @@
 // Events of the page that do come in Remotion. 4.0.550 sends `resize` in every frame although the size stays the same. It does so after the
 // effects and before the picture: recorded in 60 frames on Linux x64 and macOS, with one and four tabs, also for listeners from the top of a
 // module. What the listener set was in the picture in every frame that was checked.
+import { whileNotAborted } from "./abort.ts";
 import { startNextFrameFresh, undoAfterFrame } from "./environment.ts";
 
 interface Listener {
@@ -28,7 +29,12 @@ export function addPageListener(target: object, type: string, run: unknown, opti
   if (run === null || run === undefined || findListener(target, type, run, options)) return;
   if (Object(run) !== run) throw new TypeError("addEventListener() needs a function or an object");
   const once = Boolean((Object(options) as { once?: unknown }).once);
-  change([...listeners, { target, type, run, capture: captures(options), once, isCertain, event }]);
+  const added = { target, type, run, capture: captures(options), once, isCertain, event };
+  whileNotAborted(
+    options,
+    () => change([...listeners, added]),
+    () => change(listeners.filter((one) => one !== added)),
+  );
 }
 export function removePageListener(target: object, type: string, run: unknown, options: unknown): void {
   const found = findListener(target, type, run, options);

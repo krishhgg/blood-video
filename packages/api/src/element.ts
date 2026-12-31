@@ -1,12 +1,19 @@
 // The element behind a ref, if the time follows the video. Then every frame is made after the one before, so what a project writes to an
 // element can stay there, as in a browser. If frames can come in any order, reconciler.ts refuses every use of a ref.
+import { contextMaker, isCanvas, isSide, sizeIn, sizeText } from "./canvas.ts";
 import { kindOf } from "./element-kinds.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
+import { classListOf, listOfNodes } from "./lists.ts";
+import { findElementsWith } from "./mutation-observer.ts";
 import { refuse } from "./problem.ts";
-import { layoutPart } from "./sizes.ts";
+import { boxesInBody, takeFromBody } from "./body.ts";
+import { isMadeStyle, stylePartsOf } from "./head.ts";
+import { search } from "./search.ts";
+import { inPage, layoutPart } from "./sizes.ts";
 import { NAMES_IN_TABLE, whenTaken } from "./short-forms.ts";
 import { type Content, cssName } from "./style.ts";
-import { type HostElement, type HostNode, HostText, PROBLEM } from "./tree.ts";
+import { HostElement, type HostNode, HostText, PROBLEM } from "./tree.ts";
+import { STYLE_NAMES } from "./style-names.ts";
 import { withAttribute, withoutStyle, withStyle } from "./written.ts";
 
 const words = (text: string) => new Set(text.trim().split(/\s+/));
@@ -67,7 +74,7 @@ function shortNumbers(text: string, cut: boolean): string | null {
 const CUTS = new RegExp(`^(?:(?:translate[XYZ]\\(${PIXELS}\\)|translate\\(${PIXELS}, *${PIXELS}\\)|translate3d\\(${PIXELS}, *${PIXELS}, *${PIXELS}\\)|rotateZ?\\(${NUMBER}deg\\)|scale3d\\(${NUMBER}, *${NUMBER}, *${NUMBER}\\)) *)+$`);
 
 /** The text that a browser gives back for this one, or null if it may be another: "#fff" becomes "rgb(255, 255, 255)". */
-function readBack(name: string, text: string): string | null {
+export function readBack(name: string, text: string): string | null {
   if (name.startsWith("--")) return text;
   if (LENGTHS.has(name)) {
     if (text === "auto") return text;
@@ -98,15 +105,16 @@ const UNSURE = "a browser may write this value in another way, so it cannot be r
 
 /**
  * An object that has the given parts and reports everything else. `other` is asked first about a name that is not in `parts`. A symbol, and what
- * a promise or JSON.stringify() asks for, is simply not there. Neither is what is in `absent`, because a browser has no such part.
+ * a promise or JSON.stringify() asks for, is simply not there. Neither is what is in `absent`, because a browser has no such part. `isThere`
+ * answers `in` where all names are known.
  */
-function reporting(report: Report, parts: Record<string, () => unknown>, other: (part: string) => unknown, write: (part: string, value: unknown) => void, absent: readonly string[] = [], kind: object = Object.prototype): object {
+export function reporting(report: Report, parts: Record<string, () => unknown>, other: (part: string) => unknown, write: (part: string, value: unknown) => void, absent: readonly string[] = [], kind: object = Object.prototype, isThere: ((part: string) => boolean) | null = null): object {
   return new Proxy(
     Object.create(kind) as object,
     {
       get: (_, part) => (typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : Object.hasOwn(parts, part) ? parts[part]!() : absent.includes(part) ? undefined : other(part)),
       set: (_, part, value) => (typeof part === "symbol" ? report(String(part)) : write(part, value), true),
-      has: (_, part) => typeof part !== "symbol" && !absent.includes(part) && (Object.hasOwn(parts, part) || report(`${JSON.stringify(part)} in`)),
+      has: (_, part) => typeof part !== "symbol" && !absent.includes(part) && (Object.hasOwn(parts, part) || (isThere === null ? report(`${JSON.stringify(part)} in`) : isThere(part))),
       ownKeys: () => report("the list of its parts"),
       defineProperty: (_, part) => report(String(part)),
       deleteProperty: (_, part) => report(`delete ${String(part)}`),
@@ -118,17 +126,52 @@ function reporting(report: Report, parts: Record<string, () => unknown>, other: 
 
 /** For a name in JavaScript, such as backgroundColor, webkitLineClamp or background-color. https://drafts.csswg.org/cssom/#css-property-to-idl-attribute */
 const nameOf = (part: string) => cssName(part.startsWith("webkit") ? part.replace(/^webkit(?=[A-Z])/, "Webkit") : part).name;
+let known: ReadonlySet<string> | null = null;
+/** Whether `name in element.style` is true, for a style. A browser knows background-color, backgroundColor, webkitTransform and WebkitTransform. */
+function isStyle(part: string): boolean {
+  known ??= words(STYLE_NAMES);
+  if (part === "cssFloat") return true;
+  if (part.includes("-")) return known.has(part) || (part.startsWith("webkit-") && known.has(`-${part}`));
+  return known.has(part.replace(/^[Ww]ebkit(?=[A-Z])/, "-webkit").replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`));
+}
 /** For setProperty() and the like. */
 const spelled = (name: string) => (name.startsWith("--") ? name : name.toLowerCase());
 const NO_STYLES = words("cssText length item parentRule getPropertyPriority");
 
-function styleOf(node: HostElement, reportElement: Report): object {
-  const report: Report = (part, why, fix) => reportElement(`style.${part}`, why, fix);
+function styleOf(node: HostElement, reportElement: Report): { style: object; writeAll: (text: string, by: string) => void } {
+  const report: Report = (part, why, fix) => reportElement(part.startsWith("setAttribute(") ? part : `style.${part}`, why, fix);
 
+  /** While all of it is written at once, which counts as one write. */
+  let isWhole = false;
+  const writeStyle = (next: Content) => {
+    const isNew = next !== node.writable;
+    node.write(next);
+    if (isNew && !isWhole) node.tell("style");
+  };
   const takeAway = (name: string, part: string) => {
     const less = withoutStyle(node.writable, name);
     if (less === null) report(part, `this is one part of a short form that is set too, such as margin-top of margin, and what is left of that has no text here`, "Set the other parts one by one, and not the short form.");
-    else node.write(less);
+    else writeStyle(less);
+  };
+  /** https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-csstext. Nothing of what was there stays. */
+  const writeAll = (text: string, by: string) => {
+    if (/[\\{}]|\/\*/.test(text)) report(by, "comments, escapes and blocks in it are not supported here", "Set the parts of .style one by one.");
+    isWhole = true;
+    try {
+      writeParts(text, by);
+    } finally {
+      isWhole = false;
+    }
+    node.tell("style");
+  };
+  const writeParts = (text: string, by: string) => {
+    node.write({ ...node.writable, written: null, style: { names: [], values: [] } });
+    // Not at a semicolon in brackets or quotes.
+    for (const one of text.match(/(?:"[^"]*"|'[^']*'|\([^)]*\)|[^;])+/g) ?? []) {
+      const [, name, value] = /^\s*([\w-]+)\s*:([^]*)$/.exec(one) ?? [];
+      if (name === undefined || (!name.startsWith("--") && !isStyle(name.toLowerCase()))) continue; // A browser leaves it out.
+      if (value!.trim() !== "") write(spelled(name), value, by);
+    }
   };
   const write = (name: string, value: unknown, part: string) => {
     const text = value === null ? "" : String(value).trim();
@@ -140,7 +183,7 @@ function styleOf(node: HostElement, reportElement: Report): object {
       // A browser needs a unit here, and keeps what was there. Any other text that it cannot read stops the frame later, in the renderer.
       if (LENGTHS.has(name) && IS_NUMBER.test(text) && Number(text) !== 0) return;
     }
-    node.write(withStyle(node.writable, name, text));
+    writeStyle(withStyle(node.writable, name, text));
   };
   const read = (name: string, part: string): string => {
     const { names, values } = node.writable.style;
@@ -174,15 +217,20 @@ function styleOf(node: HostElement, reportElement: Report): object {
     },
   };
   const parts = Object.fromEntries(Object.entries(methods).map(([name, method]) => [name, () => method]));
-  return reporting(
+  const style = reporting(
     report,
     parts,
-    (part) => (NO_STYLES.has(part) || part.startsWith("--") ? report(part) : read(nameOf(part), part)),
+    (part) => (NO_STYLES.has(part) || part.startsWith("--") ? report(part) : isStyle(part) ? read(nameOf(part), part) : part in Object.prototype ? report(part) : undefined),
     (part, value) => {
+      if (part === "cssText") return writeAll(value === null ? "" : String(value), "cssText");
       if (NO_STYLES.has(part) || Object.hasOwn(parts, part)) report(part);
       if (!part.startsWith("--")) write(nameOf(part), value, part); // A custom property can only be set with setProperty().
     },
+    [],
+    Object.prototype,
+    (part) => NO_STYLES.has(part) || isStyle(part) || part in Object.prototype,
   );
+  return { style, writeAll };
 }
 
 const textOf = (nodes: readonly HostNode[]): string => nodes.map((node) => (node instanceof HostText ? node.text : node.tag === PROBLEM ? "" : textOf(node.shownChildren))).join("");
@@ -215,10 +263,12 @@ function positionOf(other: HostElement, node: HostElement): number | null {
   return their === -1 || mine === -1 ? null : their < mine ? 2 : 4;
 }
 
+const thePage = (): unknown => (globalThis as { document?: unknown }).document;
+
 function build(node: HostElement): object {
   const report: Report = (part, why = NOT_THERE, fix = FIX) => refuse("elementAccess", `${node.tag} ref: ${part}`, why, fix, node.source);
   const listeners = quietListeners((part, why) => report(part, why, LISTENER_FIX), () => false);
-  const style = styleOf(node, report);
+  const { style, writeAll } = styleOf(node, report);
 
   /** HTML writes the names of attributes small. A prop such as srcSet is kept as React gives it. */
   const attribute = (given: unknown, method: string): string => {
@@ -235,33 +285,70 @@ function build(node: HostElement): object {
     if (className !== "") return className;
     return node.written === null && (node.props["className"] ?? node.props["class"] ?? null) === null ? null : report(`${method}("class")`, "it is empty, and it is not known here if the attribute is there", FIX);
   };
-  const change = (next: Content) => node.write(next);
   const methods = {
     ...listeners,
-    setAttribute: (name: unknown, value: unknown): void => change(withAttribute(node.writable, attribute(name, "setAttribute"), String(value))),
-    removeAttribute: (name: unknown): void => change(withAttribute(node.writable, attribute(name, "removeAttribute"), null)),
+    ...searchesOf(node, report),
+    setAttribute: (name: unknown, value: unknown): void => {
+      // The same as writing cssText: https://drafts.csswg.org/cssom/#dom-elementcssinlinestyle-style
+      if (/^style$/i.test(String(name))) return writeAll(String(value), 'setAttribute("style")');
+      const own = attribute(name, "setAttribute");
+      node.write(withAttribute(node.writable, own, String(value)));
+      if (isSide(own)) node.drawing?.reset();
+      node.tell(own);
+    },
+    removeAttribute: (name: unknown): void => {
+      const own = attribute(name, "removeAttribute");
+      const isThere = node.watchers.length > 0 && read(own, "removeAttribute") !== null;
+      node.write(withAttribute(node.writable, own, null));
+      if (isSide(own)) node.drawing?.reset();
+      if (isThere) node.tell(own);
+    },
     getAttribute: (name: unknown): string | null => read(name, "getAttribute"),
     hasAttribute: (name: unknown): boolean => read(name, "hasAttribute") !== null,
+    /** https://dom.spec.whatwg.org/#dom-node-getrootnode. Its option is about shadow trees, and there are none. */
+    getRootNode: (): unknown => (node.isInPage ? thePage() : elementOfNode(pathOf(node)[0]!)),
     compareDocumentPosition: (other: unknown): number => {
       const position = positionOf(elementOf(other) ?? report("compareDocumentPosition()", "it can only compare with another element behind a ref"), node);
       return position ?? report("compareDocumentPosition()", "the two are not inside one element of the project, so their order is not known here");
     },
   };
+  const writeClass = (text: string) => methods.setAttribute("class", text);
+  const classList = classListOf(() => node.writable.className, writeClass);
   const parts: Record<string, () => unknown> = {
     ...Object.fromEntries(Object.entries(methods).map(([name, method]) => [name, () => method])),
     style: () => style,
+    classList: () => classList,
     // https://dom.spec.whatwg.org/#element-html-uppercased-qualified-name
     tagName: () => (node.isSvg ? node.tag : node.tag.toUpperCase()),
     textContent: () => textOf(node.shownChildren),
+    // Also of one that is not in the page. https://dom.spec.whatwg.org/#dom-node-ownerdocument
+    ownerDocument: thePage,
   };
+  if (isCanvas(node)) {
+    const getContext = contextMaker(node, () => elementOfNode(node));
+    parts["getContext"] = () => getContext;
+    parts["width"] = () => sizeIn(node, "width");
+    parts["height"] = () => sizeIn(node, "height");
+  }
   const other = (part: string): unknown => {
     const found = layoutPart(node, part);
     return found === null ? report(part) : found.value;
   };
+  const ofStyle = isMadeStyle(node) ? stylePartsOf(node, report) : null;
   const write = (part: string, value: unknown) => {
+    if (isCanvas(node) && isSide(part)) return methods.setAttribute(part, sizeText(part, value));
+    // https://dom.spec.whatwg.org/#dom-element-classlist: what is written goes to its value.
+    if (part === "classList") return writeClass(String(value));
     if (part !== "textContent") report(part);
-    node.writeText(value === null || value === undefined ? "" : String(value));
+    const text = value === null || value === undefined ? "" : String(value);
+    if (ofStyle !== null) ofStyle.writeText(text);
+    else node.writeText(text);
   };
+  if (node.isMade) {
+    const remove = () => takeFromBody(node);
+    parts["remove"] = () => remove;
+  }
+  if (ofStyle !== null) Object.assign(parts, ofStyle.parts);
   // An <svg> that is not in another one has none: https://svgwg.org/svg2-draft/types.html#__svg__SVGElement__ownerSVGElement
   if (node.isSvg) parts["ownerSVGElement"] = () => ownerOf(node);
   return reporting(report, parts, other, write, node.isSvg ? [] : ["ownerSVGElement"], kindOf(node.isSvg).prototype);
@@ -287,3 +374,63 @@ class Behind extends Given {
 export const elementOfNode = (node: HostElement): object => (node.instance ??= new Behind(build(node), node));
 /** The node of an element that a project hands in, for example to an observer. Null for anything else. */
 export const elementOf = (value: unknown): HostElement | null => (Object(value) === value ? Behind.nodeOf(value as object) : null);
+findElementsWith(elementOf);
+
+/** The first element of the project with this id. https://dom.spec.whatwg.org/#dom-nonelementparentnode-getelementbyid */
+export function elementById(given: unknown): object | null {
+  const id = String(given);
+  const search = (nodes: readonly HostNode[]): HostElement | null => {
+    for (const node of nodes) {
+      if (node instanceof HostText || node.tag === PROBLEM) continue;
+      const found = node.writable.attributes.get("id") === id ? node : search(node.shownChildren);
+      if (found !== null) return found;
+    }
+    return null;
+  };
+  const found = id === "" ? null : (search(inPage()) ?? search(boxesInBody()));
+  return found === null ? null : elementOfNode(found);
+}
+
+/** The two searches, of an element, the head or, with null, the document. The names are put together as in MAKE. */
+export function searchesOf(inside: HostElement | "head" | null, report: (part: string, why: string, fix: string) => never): Record<string, (...given: unknown[]) => unknown> {
+  const [one, all] = [["query", "Selector"].join(""), ["query", "SelectorAll"].join("")];
+  const find = (name: string, given: unknown[]) => {
+    if (given.length === 0) throw new TypeError(`${name}() needs a selector`);
+    const text = String(given[0]);
+    return search(text, inside, (why) => report(`${name}(${JSON.stringify(text)})`, why, "Use a ref, or give the element a class or an id and search for that."));
+  };
+  return {
+    [one]: (...given) => {
+      const [first] = find(one, given);
+      return first === undefined ? null : elementOfNode(first);
+    },
+    [all]: (...given) => listOfNodes(find(all, given).map(elementOfNode)),
+  };
+}
+
+export const searchHead = (report: (part: string, why: string, fix: string) => never) => searchesOf("head", report);
+
+// ---- Elements that the project makes itself. They are in no page, and only an empty one can be put there, so nobody sees them. See body.ts.
+
+const [XHTML, SVG] = ["http://www.w3.org/1999/xhtml", "http://www.w3.org/2000/svg"];
+const MADE_FIX = "Return the elements from the component instead.";
+/** Put together here, because the renderer takes the word in a bundle for code that makes style sheets. */
+export const MAKE = ["create", "Element"].join("");
+function made(node: HostElement): object {
+  node.isMade = true;
+  return elementOfNode(node);
+}
+/** https://dom.spec.whatwg.org/#dom-document-createelement */
+export function makeElement(given: unknown, options?: unknown): object {
+  const name = String(given);
+  if (options !== undefined || !/^[a-z][a-z\d-]*$/i.test(name)) refuse("browserGlobal", `document.${MAKE}(${JSON.stringify(name)}${options === undefined ? "" : ", …"})`, "this is not supported", MADE_FIX);
+  return made(new HostElement(name.toLowerCase(), {}));
+}
+/** https://dom.spec.whatwg.org/#dom-document-createelementns */
+export function makeElementNS(space: unknown, given: unknown, options?: unknown): object {
+  const name = String(given);
+  if (options !== undefined || (space !== XHTML && space !== SVG) || !(space === SVG ? /^[a-z][a-z\d-]*$/i : /^[a-z][a-z\d-]*$/).test(name)) {
+    refuse("browserGlobal", `document.${MAKE}NS(${JSON.stringify(space === null ? null : String(space))}, ${JSON.stringify(name)}${options === undefined ? "" : ", …"})`, "this is not supported", MADE_FIX);
+  }
+  return made(new HostElement(name, {}, space === SVG));
+}

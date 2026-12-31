@@ -2,11 +2,12 @@
 //
 // Changes are found by comparing the two trees once per frame, not by recording what React did. React may build elements that it
 // throws away, or commit several times before a frame is complete, and none of that may reach the message.
+import type { Drawing } from "./canvas.ts";
 import { type Diagnostic, note, problem, type SourcePosition } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
 import { type Content, contentOf, hasId, hiddenContent, ID_PREFIX, type Texts } from "./style.ts";
 import { SceneWriter } from "./wire.ts";
-import { shownAgain, withChanges } from "./written.ts";
+import { shownAgain, withChanges, writtenNames } from "./written.ts";
 
 export type Props = Record<string, unknown>;
 
@@ -23,6 +24,8 @@ interface Sent {
   content: Content;
   source: SourcePosition | null;
   children: readonly HostNode[];
+  /** The version of what is drawn on it. */
+  drawing: number;
 }
 
 /** One for all elements without children, because an empty list for each takes memory. Frozen, so that a write by mistake is an error. */
@@ -38,9 +41,17 @@ interface Written {
   text: readonly HostText[] | null;
 }
 
+const MOVED = ["transform", "opacity", "-webkit-transform", "all"];
+let styleElements = false;
+/** Whether React has made a <style> since the project was loaded. */
+export const hasStyleElement = (): boolean => styleElements;
 let writes = 0;
 /** Grows each time a project writes to an element through a ref. */
 export const writeCount = (): number => writes;
+/** For what a project writes to the page beside its elements. */
+export const wrote = (): void => void writes++;
+
+const NO_WATCHERS: readonly never[] = Object.freeze([]);
 
 export class HostElement {
   /** 0 until the node has been sent. */
@@ -57,8 +68,22 @@ export class HostElement {
   written: Written | null = null;
   /** Null at the top, and once React has taken it away. */
   parent: HostElement | null = null;
+  /** At the top of what React renders. False once React has taken it away. */
+  isAtTop = false;
+  /** Whether a script has made it, and React has not. */
+  isMade = false;
+  /** Whether a script has put it into <body>. See body.ts. */
+  isInBody = false;
+  /** Whether a script has put it into <head>. See head.ts. */
+  isInHead = false;
+  /** Whether it may have had another transform or opacity before, from which a transition would come. */
+  mayComeFromValue = false;
   /** What a ref gets, once one has asked. */
   instance: object | null = null;
+  /** What is on a canvas, once the project has asked for its context. */
+  drawing: Drawing | null = null;
+  /** Each is told the name of an attribute, once for each time that somebody writes it. See mutation-observer.ts. */
+  watchers: readonly ((attribute: string) => void)[] = NO_WATCHERS;
 
   constructor(tag: string, props: Props, isSvg = false) {
     this.tag = tag;
@@ -67,12 +92,23 @@ export class HostElement {
     this.source = sourceOf(props);
     this.content = contentOf(tag, props, this.source);
     this.#readText();
+    if (tag === "style") styleElements = true;
+  }
+  /** False too while React is still building it. */
+  get isInPage(): boolean {
+    let top: HostElement = this;
+    while (top.parent !== null) top = top.parent;
+    return top.isAtTop || top.isInBody;
   }
   update(props: Props) {
     const before = this.props;
     this.props = props;
     this.source = sourceOf(props);
+    if (this.drawing !== null && (before["width"] !== props["width"] || before["height"] !== props["height"])) this.drawing.reset();
     const { written } = this;
+    if (this.watchers.length > 0) {
+      for (const name of writtenNames(this.writable, before, props, contentOf(this.tag, props, this.source))) this.tell(name);
+    }
     if (written !== null) {
       written.own = contentOf(this.tag, props, this.source, written.own);
       written.shown = withChanges(written.shown, before, props, written.own, (name) => this.#unclear(`React takes away ${name}`, "the project has written a short form that covers it, and what is left of that has no text here"));
@@ -102,18 +138,25 @@ export class HostElement {
   }
   /** React hides what it has already built while something beside it is still loading. */
   setHidden(hidden: boolean) {
+    if (this.hidden !== hidden) this.tell("style");
     this.hidden = hidden;
     if (!hidden && this.written !== null) this.written.shown = shownAgain(this.written.shown, this.written.own);
     this.#show();
   }
   #show() {
     const content = this.written?.shown ?? contentOf(this.tag, this.props, this.source, this.content);
+    const before = this.content;
     this.content = this.hidden ? hiddenContent(content) : content;
+    this.mayComeFromValue ||= before.className !== content.className || MOVED.some((name) => before.style.names.includes(name));
   }
 
   /** What a write through a ref changes and reads. Without the `display` that React hides the element with. */
   get writable(): Content {
     return this.written?.shown ?? (this.hidden ? contentOf(this.tag, this.props, this.source) : this.content);
+  }
+  /** Somebody has written this attribute, also if its text is the same as before. */
+  tell(attribute: string) {
+    for (const watcher of this.watchers) watcher(attribute);
   }
   /** Writes what the project gives through a ref. It is in `content` at once. */
   write(shown: Content) {
@@ -186,7 +229,9 @@ function ownChildren(parent: Container): HostNode[] {
 }
 
 function setParent(child: HostNode, parent: Container | null): void {
-  if (child instanceof HostElement) child.parent = parent instanceof HostElement ? parent : null;
+  if (!(child instanceof HostElement)) return;
+  child.parent = parent instanceof HostElement ? parent : null;
+  child.isAtTop = parent !== null && child.parent === null;
 }
 
 export function place(parent: Container, child: HostNode, before: HostNode | null): void {
@@ -220,6 +265,12 @@ export function pictureOf(nodes: readonly HostNode[], out: unknown[] = [], idNam
     else if (node.tag !== PROBLEM) {
       const { className, style, attributes } = stableContent(node.content, idNames);
       out.push(node.tag, className, style.names.length, ...style.names, ...style.values, attributes.size, ...[...attributes].flat());
+      if (node.drawing !== null) {
+        const { colors, shapes } = node.drawing;
+        out.push(colors.length);
+        for (const color of colors) out.push(color);
+        for (const number of shapes) out.push(number);
+      }
       pictureOf(node.shownChildren, out, idNames);
       out.push(END);
     }
@@ -343,13 +394,14 @@ export class Scene {
   #problems: Diagnostic[] = [];
   #idNames = new Map<string, string>();
 
-  message(frame: number, stage: Container): { bytes: Uint8Array | null; problems: Diagnostic[] } {
+  /** `head` comes before everything else. */
+  message(frame: number, stage: Container, head: HostElement | null = null): { bytes: Uint8Array | null; problems: Diagnostic[] } {
     this.#writer = new SceneWriter(frame);
     this.#problems = [];
     this.#idNames.clear();
     for (const id of this.#gone) this.#writer.remove(id);
     this.#gone = [];
-    this.#sentChildren = this.#children(0, stage.children, this.#sentChildren);
+    this.#sentChildren = this.#children(0, head === null ? stage.children : [head, ...stage.children], this.#sentChildren, stage.children);
     return { bytes: this.#writer.finish(), problems: this.#problems };
   }
 
@@ -359,7 +411,8 @@ export class Scene {
     this.#sentChildren = NO_NODES;
   }
 
-  #children(parent: number, rendered: readonly HostNode[], sent: readonly HostNode[]): readonly HostNode[] {
+  /** `stage` is what is rendered without the head, for those who look at the nodes beside theirs. */
+  #children(parent: number, rendered: readonly HostNode[], sent: readonly HostNode[], stage = rendered): readonly HostNode[] {
     if (sameNodes(rendered, sent)) {
       for (const child of sent) this.#node(child);
       return sent;
@@ -368,7 +421,7 @@ export class Scene {
     for (const child of rendered) {
       if (child instanceof HostElement && child.tag === PROBLEM) {
         const { problem, check } = child.props as { problem?: Diagnostic; check?: (nodes: readonly HostNode[]) => Diagnostic | null };
-        const found = check ? check(rendered) : problem!;
+        const found = check ? check(stage) : problem!;
         if (found !== null) this.#problems.push(found);
       } else wanted.push(child);
     }
@@ -415,14 +468,24 @@ export class Scene {
       node.id = ++this.#lastId;
       this.#writer.create(node.id, node.tag, source);
       this.#content(node.id, content, NO_CONTENT);
-      node.sent = { content, source, children: this.#children(node.id, node.shownChildren, NO_NODES) };
+      this.#drawing(node, -1);
+      node.sent = { content, source, drawing: node.drawing?.version ?? -1, children: this.#children(node.id, node.shownChildren, NO_NODES) };
       return;
     }
     if (!samePosition(sent.source, source)) this.#writer.setSource(node.id, source);
     if (sent.content !== content) this.#content(node.id, content, sent.content);
+    this.#drawing(node, sent.drawing);
+    sent.drawing = node.drawing?.version ?? -1;
     sent.source = source;
     sent.content = content;
     sent.children = this.#children(node.id, node.shownChildren, sent.children);
+  }
+
+  #drawing({ id, drawing, source }: HostElement, sent: number) {
+    if (drawing === null || drawing.version === sent) return;
+    if (typeof this.#writer.setDrawing !== "function") {
+      this.#problems.push(problem("elementAccess", "canvas", "whoever renders this video cannot draw what is on a canvas", "Use an <svg> instead.", source));
+    } else this.#writer.setDrawing(id, drawing.width, drawing.height, drawing.colors, drawing.shapes);
   }
 
   #content(id: number, content: Content, sent: Content) {

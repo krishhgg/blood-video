@@ -31,6 +31,11 @@ test("every operation has the golden bytes", () => {
   w.insert(2, 1, 4);
   w.setSource(2, { file, line: 11, column: 7 });
   w.remove(4);
+  w.create(5, "canvas", null);
+  const shapes = new Float64Array([0, -1.5, 0, 4, 4.25, 0, 10, 20.5, 3, 0]);
+  new Uint32Array(shapes.buffer).set([1, 1], 10); // The second colour, and a circle.
+  w.setDrawing(5, 300, 150, Uint32Array.of(0xff0000ff, 0x80030201), shapes);
+  w.insert(5, 0, 0);
   const ours = w.finish()!;
   // Bytes 8 to 12 are the length, and the golden file goes on with audio, which we refuse.
   assert.deepEqual(ours.subarray(0, 8), golden.subarray(0, 8));

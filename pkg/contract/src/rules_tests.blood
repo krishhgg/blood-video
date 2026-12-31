@@ -19,7 +19,7 @@ priv fn raw_scene(ops: Vec<Op>, audio: Vec<AudioClip>) -> Vec<u8> fails { Error 
     let out = start_message(SCENE_MAGIC)
     out.push_u32_le(0)
     put_count(mut out, ops.len())?
-    for op in ops { put_op(mut out, op) }
+    for op in ops { put_op(mut out, op)? }
     put_count(mut out, audio.len())?
     for clip in audio { put_clip(mut out, clip)? }
     finish_message(move out)?
@@ -60,6 +60,7 @@ test "node 0 is only ever a parent" {
             .SetAttribute { id, name: "alt", value: "" },
             .RemoveAttribute { id, name: "alt" },
             .SetSource { id, source: .None },
+            .SetDrawing { id, drawing: Drawing { width: 0, height: 0, colors: [], shapes: [] } },
         ]
         for op in ops { assert op_verdict(op)? == want }
     }
@@ -75,6 +76,29 @@ test "tags and names are not empty" {
         assert op_verdict(.RemoveStyle { id: 1, name: name.clone() })? == want
         assert op_verdict(.SetAttribute { id: 1, name: name.clone(), value: "" })? == want
         assert op_verdict(.RemoveAttribute { id: 1, name: name.clone() })? == want
+    }
+}
+
+priv fn shape_verdict(shape: CanvasShape) -> str fails { Error } {
+    op_verdict(.SetDrawing { id: 1, drawing: Drawing { width: 8, height: 6, colors: [0, 1], shapes: [shape] } })?
+}
+
+test "the shapes on a canvas have a size and a colour of the list" {
+    for (color, size, good) in [(0u32, 1.0f64, true), (1, 0.001, true), (2, 1.0, false), (0, 0.0, false), (0, -1.0, false)] {
+        let want = if good { "ok" } else { "operation breaks a rule" }
+        assert shape_verdict(.Rectangle { color, x: -5.0, y: 0.0, width: size, height: 1.0 })? == want
+        assert shape_verdict(.Rectangle { color, x: -5.0, y: 0.0, width: 1.0, height: size })? == want
+        assert shape_verdict(.Circle { color, x: -5.0, y: 0.0, radius: size })? == want
+    }
+    // The first shape is at 46, after one colour: its kind is at 50, and its last number at 78.
+    let circle = raw_scene([.SetDrawing { id: 1, drawing: Drawing { width: 8, height: 6, colors: [0], shapes: [.Circle { color: 0, x: 1.0, y: 1.0, radius: 1.0 }] } }], [])?
+    assert scene_reason(circle) == "ok"
+    assert scene_reason(patched(circle, 50, 2)) == "unknown kind of shape"
+    assert scene_reason(patched(circle, 85, 0x40)) == "a circle has a fourth number"
+    // `x` ends at 61, `y` at 69 and the radius at 77. The last byte of 1.0 makes it infinite, and one more no number.
+    for end in [61u64, 69, 77] {
+        assert scene_reason(patched(circle, end, 0x7F)) == "number is not finite, or is negative zero"
+        assert scene_reason(patched(patched(circle, end, 0x7F), end - 1, 0xF8)) == "number is not finite, or is negative zero"
     }
 }
 

@@ -81,6 +81,22 @@ export class ScriptWriter {
     this.#op(38, id);
     this.#source(source);
   }
+  /**
+   * Everything that is on a canvas now, in its own pixels. A colour is red, green, blue and alpha, with red in the lowest byte. A shape is five
+   * numbers of 8 bytes. The first one is two whole numbers of 4 bytes: the place of its colour, and 0 for a rectangle or 1 for a circle.
+   * Then x, y, width and height, or the middle, the radius and 0.
+   */
+  setDrawing(id: number, width: number, height: number, colors: Uint32Array, shapes: Float64Array) {
+    this.#op(39, id);
+    this.#u32(width);
+    this.#u32(height);
+    this.#u32(colors.length);
+    for (const color of colors) this.#u32(color);
+    this.#u32(shapes.length / 5);
+    this.#room(shapes.byteLength);
+    if (!this.#tooLarge) this.#bytes.set(new Uint8Array(shapes.buffer, shapes.byteOffset, shapes.byteLength), this.#at);
+    this.#at += shapes.byteLength;
+  }
 
   /** The message, or null when it is larger than the contract allows. Audio is refused elsewhere, so its list is empty. */
   finish(): Uint8Array | null {

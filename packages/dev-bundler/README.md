@@ -89,7 +89,9 @@ The API package, `packages/api` by default, describes itself in its `package.jso
 
 The API connects to the host, through `bloodVideo.connect`, when the project calls `registerRoot()`. The bundler adds no code for that.
 
-A package can have several builds, listed under `exports` in its `package.json`. The bundler accepts the ones for `worker`, `browser`, `module`, `import` or `require`, and `default`, and takes the first in the package's own order. Most packages with a `worker` build list it before the one for browsers. A worker has no `document`, as here.
+A package can have several builds, listed under `exports` in its `package.json`. The bundler accepts the ones for `worker`, `browser`, `module`, `import` or `require`, and `default`, and takes the first in the package's own order. Most packages with a `worker` build list it before the one for browsers. A worker has no page, as here.
+
+The packages of emotion, `@emotion/…`, are the exception: the bundler takes their build for `browser`. It puts its rules into `document.head`, which the writing API has. The build for `worker` is made for servers, and writes a `<style>` beside each element.
 
 `react-dom` and `react-dom/client` also come from the API package. They can be imported in every way, because many packages import more than they use, and a part that needs a page is BV1006 only when it is called, or for `createPortal` when its result is in the tree. At bundle time these are BV1006, in dependencies too: a name that this version of React does not have, such as `findDOMNode`, any other entry point, such as `react-dom/server`, and the npm package behind an alias or a file path.
 

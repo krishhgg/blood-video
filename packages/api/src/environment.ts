@@ -4,10 +4,15 @@ import { callingPackage, hasPackage, takePackageLines } from "./caller.ts";
 import { utcDates } from "./dates.ts";
 import { getCanonicalLocales, structuredClone } from "./language.ts";
 import { looksForTime, takeUndefinedNames, timeFollowsVideo, usesTime } from "./host.ts";
-import { LISTENER_FIX, observerFor, quietListeners } from "./listeners.ts";
+import { LISTENER_FIX, quietListeners } from "./listeners.ts";
+import { observerFor } from "./mutation-observer.ts";
+import { callLoadListener, type Place } from "./load-events.ts";
+import { missingFunction } from "./missing-function.ts";
 import { addNew, CODES, type Diagnostic, errorText, note, problem, refusalOf, refuse, takeNoted } from "./problem.ts";
+import { TextDecoder, TextEncoder } from "./text-coding.ts";
 import { listKey } from "./text.ts";
 import { START, VideoTime } from "./video-time.ts";
+import { DOCUMENT_METHODS } from "./window-names.ts";
 
 const globals = globalThis as unknown as Record<string, unknown>;
 
@@ -240,16 +245,22 @@ export function explainFailedLoad(error: unknown): { diagnostics: readonly Diagn
 export function fireLoadTimer(isWaiting: boolean): boolean {
   if (evaluating) return false;
   keepNoted();
+  if (videoTime !== null && whileLoading("listener", sendLoadEvent)) return true;
   if (videoTime !== null && !isWaiting) return false;
   // As in a frame, fonts take no time. So a timer that is a time limit for a font does not fire before it.
   if (pendingFonts().length > 0) return false;
+  return whileLoading("timer", () => (videoTime === null ? fireNextTimer() : videoTime.early()));
+}
+const sendLoadEvent = (): boolean =>
+  callLoadListener((type: string, place: Place) => only(`the "${type}" event`, { type, target: globals["document"], currentTarget: globals[place] }, "this part of the event is not supported", LISTENER_FIX) as { currentTarget: unknown });
+function whileLoading(what: string, run: () => boolean): boolean {
   try {
-    return videoTime === null ? fireNextTimer() : videoTime.early();
+    return run();
   } catch (error) {
     // The project is not as it should be, so this holds for every frame.
     const noted = takeNoted();
     // What has thrown a refusal has recorded why.
-    keep(noted.length > 0 || refusalOf(error) !== null ? noted : [missingBrowserPart(error) ?? problem("componentFailed", "a timer of the project", `it threw an error while the project loaded: ${errorText(error)}`, "")]);
+    keep(noted.length > 0 || refusalOf(error) !== null ? noted : [missingBrowserPart(error) ?? problem("componentFailed", `a ${what} of the project`, `it threw an error while the project loaded: ${errorText(error)}`, "")]);
     return true;
   }
 }
@@ -257,7 +268,11 @@ export function beginEvaluating(): void {
   if (evaluating) return;
   keepNoted();
   if (videoTime === null) keep(dropTimers());
-  else videoTime.endWait();
+  else {
+    while (whileLoading("listener", sendLoadEvent)); // If the host has not asked for timers.
+    keepNoted();
+    videoTime.endWait();
+  }
   takePackageLines(); // If the host has not run the promise jobs yet.
   reportCaughtNames(loadProblems);
   evaluating = true;
@@ -284,6 +299,7 @@ export function handOverToProject(): void {
     const time = videoTime;
     const start = (repeat: boolean) => (run: unknown, delay?: unknown, ...args: unknown[]) => (usesTime(), tellTime(repeat ? "setInterval()" : "setTimeout()"), time.startTimer(repeat, run, delay, args));
     const stop = (id?: unknown) => time.stopTimer(id);
+    const planJob = globals["queueMicrotask"] as (run: () => void) => void;
     Object.assign(globals, {
       setTimeout: start(false),
       clearTimeout: stop,
@@ -291,6 +307,21 @@ export function handOverToProject(): void {
       clearInterval: stop,
       requestAnimationFrame: (run: unknown) => (usesTime(), tellTime("requestAnimationFrame()"), time.requestFrame(run)),
       cancelAnimationFrame: (id?: unknown) => time.cancelFrame(id),
+      // A refusal is noted when it is made, and stops the frame. The host would say no more than its text.
+      queueMicrotask(run: unknown): void {
+        if (typeof run !== "function") throw new TypeError("queueMicrotask() needs a function");
+        planJob(() => {
+          try {
+            (run as () => void)();
+          } catch (error) {
+            if (refusalOf(error) === null) throw error;
+          }
+        });
+      },
+      // https://html.spec.whatwg.org/multipage/webappapis.html#dom-reporterror: like an error that nobody has caught. React calls it too.
+      reportError(error: unknown): void {
+        if (refusalOf(error) === null) note(problem("componentFailed", "reportError()", `it was called with an error: ${errorText(error)}`, ""));
+      },
       performance: { now: () => clock("performance.now()"), timeOrigin: START },
     });
     return;
@@ -344,6 +375,18 @@ function tellOnce(what: string, code: "timeFollows" | "randomRepeats", feature: 
   if (told.has(what)) return;
   told.add(what);
   keep([problem(code, feature, message, fix, null, "warning")]);
+}
+
+let askedNavigator: { readonly names: string; readonly found: Diagnostic } | null = null;
+/** One report with all names, because many packages only look. A later one takes the place of the one before. */
+export function tellAsked(name: string): void {
+  const names = askedNavigator === null ? name : askedNavigator.names + ", " + name;
+  const found = problem("caughtBrowserGlobal", "navigator", `the code asked for ${names}, which a page of Remotion has and ours does not. It was told that there is none, so it may take another path, and the picture may differ`, "Compare the picture. If it is wrong, remove the code that asks, or pass the value in as a prop.", null, "warning");
+  const others: Diagnostic[] = [];
+  for (let i = 0; i < loadProblems.length; i++) if (loadProblems[i] !== askedNavigator?.found) addNew(others, loadProblems[i]!);
+  loadProblems = others;
+  keep([found]);
+  askedNavigator = { names, found };
 }
 
 /** Packages that move things by the clock on their own. With us they have no correct use of it, so for them it stays an error. */
@@ -704,10 +747,19 @@ const LOOKS = {
   /** underscore asks whether it is a function. https://dom.spec.whatwg.org/#dom-node-childnodes: a NodeList, which is an object. */
   childNodes: only("document.childNodes", {}, NO_BROWSER, USE_ELEMENTS),
 };
-const listenersOf = (name: string) => quietListeners((part, why) => refuse("browserGlobal", `${name}.${part}`, why, LISTENER_FIX), () => evaluating && name === "document", name === "document");
+/** If there is a window, code goes on to look whether `document.createElement` is there. */
+const missingMethods = (): object =>
+  timeFollowsVideo ? Object.fromEntries(DOCUMENT_METHODS.replaceAll(".", "").trim().split(/\s+/).map((name) => [name, missingFunction(`document.${name}`, NO_BROWSER, USE_ELEMENTS)])) : {};
+const listenersOf = (name: string) => quietListeners((part, why) => refuse("browserGlobal", `${name}.${part}`, why, LISTENER_FIX), () => evaluating && name === "document", name === "document", name === "document" && timeFollowsVideo ? "document" : null);
 // Recorded in Remotion 4.0.550 on Linux x64 and macOS: <html> has only lang="en", and the page is visible.
 const classList = only("document.documentElement.classList", { contains: () => false }, NO_BROWSER, "Set the class on an element of the component instead.");
-const html = only("document.documentElement", { className: "", classList, lang: "en", ...listenersOf("document.documentElement") }, NO_BROWSER, USE_ELEMENTS);
+// Nobody scrolls the page, so it stays at 0. How far it could be scrolled depends on the layout: content that is larger than the composition
+// makes the page longer. So scrollHeight and the like stay errors.
+const atStart = timeFollowsVideo ? { scrollTop: 0, scrollLeft: 0 } : {};
+const html = only("document.documentElement", { className: "", classList, lang: "en", ...atStart, ...listenersOf("document.documentElement") }, NO_BROWSER, USE_ELEMENTS);
+/** The standards mode, see compatMode: https://drafts.csswg.org/cssom-view/#dom-document-scrollingelement */
+const bodyParts = {};
+const scrolling = timeFollowsVideo ? { scrollingElement: html, body: only("document.body", bodyParts, NO_BROWSER, USE_ELEMENTS) } : {};
 const VISIBLE = { hidden: false, visibilityState: "visible" };
 
 let hostTimer: ((run: () => void, delay: number) => unknown) | null = null;
@@ -762,6 +814,11 @@ function ownConsole(): object {
   return Object.fromEntries(CONSOLE.map((name) => [name, methodOf(name)]));
 }
 
+const documentParts = { ...missingMethods(), fonts: pageFonts, documentElement: html, ...listenersOf("document"), ...VISIBLE, ...LOOKS, ...scrolling };
+/** For what needs the elements, whose file needs this one. */
+export const addToDocument = (more: object): void => void Object.defineProperties(documentParts, Object.getOwnPropertyDescriptors(more));
+export const addToBody = (more: object): void => void Object.assign(bodyParts, more);
+
 /** Fills in what the engine does not have, and replaces what a frame could change or what differs between runs. */
 export function installEnvironment(): void {
   // It only passes the call on, so the one of the host will do.
@@ -780,10 +837,12 @@ export function installEnvironment(): void {
   const fixed = {
     console: ownConsole(),
     FontFace,
-    document: only("document", { fonts: pageFonts, documentElement: html, ...listenersOf("document"), ...VISIBLE, ...LOOKS }, NO_BROWSER, USE_ELEMENTS),
+    document: only("document", documentParts, NO_BROWSER, USE_ELEMENTS),
     MutationObserver: observerFor(html),
     crypto: only("crypto", randomSource, "this part of crypto is not supported", "Calculate the value before the render, and pass it in as a prop."),
     structuredClone,
+    TextEncoder,
+    TextDecoder,
     Intl: only("Intl", { getCanonicalLocales }, NO_LOCALE, "Build the text yourself, or pass it in as a prop."),
   };
   for (const [name, value] of Object.entries(fixed)) Object.defineProperty(globals, name, { value, writable: true, configurable: true });

@@ -10,7 +10,7 @@ import { elementOfNode } from "../src/element.ts";
 import { HostElement } from "../src/tree.ts";
 import { ask, type Host, Replayer, type ReplayedNode } from "./engine-host.ts";
 // @ts-expect-error A plain script, because record.mjs gives it to Chrome too.
-import { CASES, ONE_OF_TWO, READS, REFUSED } from "./fixtures/refs/cases.mjs";
+import { CASES, ONE_OF_TWO, READS, REFUSED, SPELLED } from "./fixtures/refs/cases.mjs";
 
 type Shown = { style?: string; attributes?: Record<string, string>; text?: string };
 type Case = { name: string; tag?: string; steps: [unknown[], Shown | typeof REFUSED][] };
@@ -172,6 +172,19 @@ test("reading a style back gives what Chrome gives, or an error if that is not c
   for (const [name, written] of ONE_OF_TWO as [string, string][]) assert.ok(refused.has(`${name}: ${written}`), written);
 });
 
+test("a style has the names that it has in Chrome, however they are written", () => {
+  const { spelled, inStyle } = JSON.parse(readFileSync(new URL("observed-refs.json", import.meta.url), "utf8")) as { spelled: string[]; inStyle: string };
+  const { style } = elementOfNode(new HostElement("div", {})) as { style: Record<string, unknown> };
+  const recorded = spelled.map((one) => JSON.parse(one) as [string, boolean]);
+  assert.deepEqual(recorded.map(([name]) => name), SPELLED);
+  assert.deepEqual(recorded.map(([name]) => [name, name in style]), recorded);
+  const all = inStyle.split(" ");
+  assert.ok(all.length > 700);
+  assert.deepEqual(all.filter((name) => !(name in style)), []);
+  // What no browser has is not there. Until now that was an error.
+  assert.deepEqual([style["nope"], style["MozTransform"], style["Transform"]], [undefined, undefined, undefined]);
+});
+
 test("without the switch, a ref refuses the first use as before", async () => {
   const at = cases.findIndex(({ steps }) => steps[1]![0][0] === "assign");
   const { status, errors } = await viewer(await load(bareRealm(), STEPS))(`case${at}`, 1);
@@ -245,6 +258,30 @@ const MORE = await scriptOf(`
       useLayoutEffect(() => { old.current ??= [g.current, path.current]; set(old.current.map((one) => one.ownerSVGElement === svg.current ? "svg" : String(one.ownerSVGElement)).join(" ")); }, [frame]);
       return h("main", null, h("p", null, text), h("svg", { ref: svg }, frame < 1 ? h("g", { ref: g }, h("path", { ref: path })) : null));
     },
+    /** Its document and its root. Taken away in frame 1, together with what is in it. */
+    RootOf: () => {
+      const frame = useCurrentFrame(); const [b, i] = [useRef(null), useRef(null)]; const old = useRef(null); const [text, set] = useState("");
+      const nameOf = (x) => (x === document ? "document" : x === old.current[0] ? "b" : "other");
+      useLayoutEffect(() => { old.current ??= [b.current, i.current]; set(old.current.map((one) => nameOf(one.ownerDocument) + " " + nameOf(one.getRootNode())).join(", ")); }, [frame]);
+      return h("main", null, h("p", null, text), frame < 1 ? h("b", { ref: b }, h("i", { ref: i })) : null);
+    },
+    /** By id: before React has made it, in the page, after a write, twice, hidden, an empty one, in an <svg>, and after it is gone. */
+    ById: () => {
+      const frame = useCurrentFrame(); const b = useRef(null); const [text, set] = useState(""); const early = useRef(document.getElementById("b") === null);
+      const nameOf = (x) => (x === null ? "null" : x === b.current ? "same" : x.tagName);
+      useLayoutEffect(() => {
+        if (frame === 0) document.getElementById("s").setAttribute("id", "written");
+        set([early.current, ...["b", "s", "written", "twice", "hidden", "", "g", "nope"].map((id) => nameOf(document.getElementById(id)))].join(" "));
+      }, [frame]);
+      return h("main", null, h("p", { id: "", className: "text" }, text), frame < 1 ? h("b", { ref: b, id: "b" }) : null, h("s", { id: "s" }), h("i", null, h("u", { id: "twice" })), h("em", { id: "twice" }), h("i", { id: "hidden", style: { display: "none" } }), h("svg", null, h("g", { id: "g" })));
+    },
+    /** React writes the class again only when its own value changes, in frame 2. */
+    Classes: () => {
+      const frame = useCurrentFrame(); const ref = useRef(null); const heard = useRef([]);
+      useLayoutEffect(() => { new MutationObserver((all) => heard.current.push(...all.map((one) => one.attributeName))).observe(ref.current, { attributes: true }); }, []);
+      useLayoutEffect(() => { if (frame === 0) ref.current.classList.add("on", "late"); if (frame === 1) ref.current.classList.toggle("late"); }, [frame]);
+      return h("main", null, h("b", { ref, className: frame < 2 ? "a" : "b" }), h("p", null, heard.current.join()));
+    },
     /** Which element comes first: 2 before, 4 after, 8 around, 16 inside. The last two change places in frame 1. */
     Order: () => {
       const frame = useCurrentFrame();
@@ -258,8 +295,8 @@ const MORE = await scriptOf(`
       return h("main", { ref: to("all") }, h("p", { key: "p" }, text), h("div", { key: "a", ref: to("a") }, "text", h("i", { ref: to("inA") })), ...(frame ? ["c", "b"] : ["b", "c"]).map((key) => h("div", { key, ref: to(key) })));
     },
     ...Object.fromEntries(Object.entries({
-      innerHTML: (el) => { el.innerHTML = "x"; }, orderOfNothing: (el) => el.compareDocumentPosition(null), offsetWidth: (el) => el.offsetWidth, classList: (el) => el.classList.add("x"), patches: () => { HTMLElement.prototype.focus = () => {}; }, takes: () => HTMLElement.prototype.click, cssText: (el) => { el.style.cssText = "x"; },
-      style: (el) => { el.style = "color: red"; }, looksFor: (el) => "transform" in el.style, lists: (el) => Object.keys(el.style), unknownStyle: (el) => el.style.noSuchName, color: (el) => { el.style.color = "#fff"; return el.style.color; },
+      innerHTML: (el) => { el.innerHTML = "x"; }, orderOfNothing: (el) => el.compareDocumentPosition(null), offsetWidth: (el) => el.offsetWidth, classList: (el) => el.classList.supports("x"), patches: () => { HTMLElement.prototype.focus = () => {}; }, takes: () => HTMLElement.prototype.click, cssText: (el) => el.style.cssText,
+      style: (el) => { el.style = "color: red"; }, lists: (el) => Object.keys(el.style), unknownStyle: (el) => el.style.accentColor, color: (el) => { el.style.color = "#fff"; return el.style.color; },
       digits: (el) => { el.style.width = "0.012345678px"; return el.style.width; }, part: (el) => { el.style.margin = "1px"; return el.style.marginTop; },
       undefinedValue: (el) => { el.style.animationName = undefined; }, important: (el) => { el.style.color = "red !important"; }, event: (el) => el.setAttribute("onclick", "x"),
       caught: (el) => { try { el.innerHTML = "x"; } catch {} }, oldValue: (el) => { el.style.color = "#fff"; return String(el.style.removeProperty("color").length); },
@@ -281,10 +318,35 @@ test("reading gives what a browser gives", async () => {
   assert.deepEqual(JSON.parse(textOf(top!.children![1]!)), ["12.5px", "0.5", "translateX(10px) rotate(-45deg) scale(1.5)", "red", "0px", "#FFF", "", "1", null, true, "k", "ab", "red", true]);
 });
 
+test("an element knows its document, and its root also after React has taken it away", async () => {
+  const show = await more();
+  for (const said of ["document document, document document", "document b, document b"]) {
+    const { top, errors } = await show("RootOf", said.startsWith("document d") ? 0 : 1);
+    assert.deepEqual([textOf(top!), errors], [said, []]);
+  }
+});
+
+test("an element is found by its id", async () => {
+  const show = await more();
+  for (const [frame, b] of [[0, "same"], [1, "null"]] as const) {
+    const { top, errors } = await show("ById", frame);
+    assert.deepEqual([textOf(top!), errors], [`true ${b} null S U I null g null`, []]);
+  }
+});
+
+test("what classList writes is in the picture until React writes the class again", async () => {
+  const show = await more();
+  for (const [frame, wanted, heard] of [[0, "a on late", ""], [1, "a on", "class"], [2, "b", "class,class"]] as const) {
+    const { top, errors } = await show("Classes", frame);
+    const [b, p] = top!.children!;
+    assert.deepEqual([b!.className, textOf(p!), errors], [wanted, heard, []]);
+  }
+});
+
 test("what is not certain or not supported is an error with its name, also if the project catches it", async () => {
-  for (const name of ["innerHTML", "orderOfNothing", "offsetWidth", "classList", "cssText", "patches", "takes", "style", "looksFor", "lists", "unknownStyle", "color", "digits", "part", "undefinedValue", "important", "event", "caught", "oldValue"]) {
+  for (const name of ["innerHTML", "orderOfNothing", "offsetWidth", "classList", "cssText", "patches", "takes", "style", "lists", "unknownStyle", "color", "digits", "part", "undefinedValue", "important", "event", "caught", "oldValue"]) {
     const { errors } = await (await more())(`refuses-${name}`, 0);
-    assert.match(errors.join(), /^(BV3006 div ref: |BV3007 HTMLElement\.prototype\.)/, name);
+    assert.match(errors.join(), /^(BV3006 div ref: |BV3007 (HTMLElement|DOMTokenList)\.prototype\.)/, name);
   }
   assert.deepEqual((await (await more())("Removes", 0)).errors, []);
 });

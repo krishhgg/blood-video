@@ -56,8 +56,8 @@ test("an event that may come is an error that names it, also if the project catc
       ObservesText: ["BV3001 component", /TypeError: .*characterData is false/],
       HtmlLoad: ['BV3007 document.documentElement.addEventListener("load")', /./],
       HtmlStyle: ["BV3007 document.documentElement.style", /./],
-      ObservesRef: ["BV3007 MutationObserver.observe()", /only document\.documentElement/],
-      ObservesTree: ["BV3007 MutationObserver.observe()", /only its attributes/],
+      ObservesRef: ["BV3007 MutationObserver.observe()", /only document\.documentElement and the element of a ref/],
+      ObservesTree: ["BV3007 MutationObserver.observe()", /only the attributes of the element itself/],
       Replaces: ["BV3007 window.addEventListener =", /cannot change the window/],
     };
     for (const [scene, [said, message]] of Object.entries(cases)) {

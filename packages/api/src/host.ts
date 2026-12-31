@@ -20,11 +20,22 @@ interface Offered {
   usesTime?: () => void;
   /** What calculateMetadata() gave for this render: the `metadata` of a composition in the list. */
   metadata?: string;
+  /** The text of all style sheets of the project, or "" if it has none. Without it, getComputedStyle() is an error. */
+  styles?: string;
   /**
    * Asks the layout how large an element is, and waits. `changes` is a message with everything since the last one, or null. The numbers are
    * those of Size in sizes.ts. Throws an error with the reason if they are not certain. Only there if the host has a layout at hand.
    */
   sizes?: (changes: Uint8Array | null, node: number, fonts: string) => readonly number[];
+  /**
+   * The same for what is left of an element after everything around it has cut off its part: x, y, width and height of its border box after
+   * all transforms, from the corner of the video. The page itself does not cut. A width of -1 means that nothing is left. 0 is an edge.
+   */
+  visiblePart?: (changes: Uint8Array | null, node: number, fonts: string) => readonly number[];
+  /** The same for the text that a browser gives for a property of the computed style. So far only asked for "background-color". */
+  computed?: (changes: Uint8Array | null, node: number, fonts: string, name: string) => string;
+  /** Whether a browser takes a text as one CSS rule: "taken", "refused" or "unknown". The answer depends on nothing else, so it is asked once for each text. */
+  rule?: (text: string) => string;
 }
 const globals = globalThis as { bloodVideo?: Offered };
 const offered = globals.bloodVideo;
@@ -38,7 +49,10 @@ export const onFailedLoad = typeof offered?.onFailedLoad === "function" ? offere
 export const takeUndefinedNames = typeof offered?.takeUndefinedNames === "function" ? offered.takeUndefinedNames.bind(offered) : null;
 /** Must write the same bytes as the one in wire.ts. It is faster in an interpreter. */
 export const NativeWriter = offered?.SceneWriter;
+export const ruleAnswer = typeof offered?.rule === "function" ? offered.rule.bind(offered) : null;
+export const computed = typeof offered?.computed === "function" ? offered.computed.bind(offered) : null;
 export const sizes = typeof offered?.sizes === "function" ? offered.sizes.bind(offered) : null;
+export const visiblePart = typeof offered?.visiblePart === "function" ? offered.visiblePart.bind(offered) : null;
 // Read once, because a getter could give another value the second time.
 const offeredProps: unknown = offered?.inputProps;
 /** Null for a host that gives the props only with a request. */
@@ -58,4 +72,6 @@ const offeredMetadata: unknown = offered?.metadata;
 if (offeredMetadata !== undefined && typeof offeredMetadata !== "string") throw new TypeError("bloodVideo.metadata must be a text from the list of compositions");
 /** Null if the host has none, because the composition has no calculateMetadata(). */
 export const metadataText = offeredMetadata ?? null;
+const offeredStyles: unknown = offered?.styles;
+export const sheetText = typeof offeredStyles === "string" ? offeredStyles : null;
 delete globals.bloodVideo;

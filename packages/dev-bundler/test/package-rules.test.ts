@@ -54,6 +54,32 @@ test("the build for workers is used, in the order of the package", async (t) => 
   assert.deepEqual(await outOf(t, Object.assign({ "src/index.js": code }, ...files) as Files), wanted);
 });
 
+test("a package of emotion gets its build for browsers, whichever one it lists first", async (t) => {
+  const files = (at: string) => Object.fromEntries(["worker", "browser", "required", "part", "plain"].map((name) => [`${name}.js`, `${name === "required" ? "module.exports =" : "export default"} ${JSON.stringify(`${at} ${name}`)};\n`]));
+  const exports = {
+    ".": { types: "./index.d.ts", node: "./no.js", worker: { module: "./worker.js", default: "./worker.js" }, browser: { import: { node: "./no.js", default: "./browser.js" }, require: "./required.js" }, default: "./no.js" },
+    "./part": { worker: "./worker.js", browser: { module: "./part.js" }, default: "./no.js" },
+    "./plain": "./plain.js",
+    "./package.json": "./package.json",
+  };
+  const emotion = (at: string) => pkg("@emotion/a", files(at), { exports });
+  const inner = Object.fromEntries(Object.entries(emotion("inner")).map(([path, code]) => [`node_modules/user/${path}`, code]));
+  const code = 'import a from "@emotion/a"; import part from "@emotion/a/part"; import plain from "@emotion/a/plain"; import user from "user"; import other from "@emotions/a"; import old from "@emotion/old";\nout.push(a, part, plain, require("@emotion/a"), user, other, old);\n';
+  assert.deepEqual(
+    await outOf(t, {
+      "src/index.js": code,
+      ...emotion("outer"),
+      ...inner,
+      ...pkg("user", { "index.js": 'export { default } from "@emotion/a";\n' }),
+      ...pkg("@emotions/a", files("other"), { exports }),
+      ...pkg("@emotion/old", { "index.js": 'export default "without exports";\n' }),
+    }),
+    ["outer browser", "outer part", "outer plain", "outer required", "inner browser", "other worker", "without exports"],
+  );
+  // What the package does not have stays an error.
+  assert.deepEqual(await errorsOf(t, { "src/index.js": 'import "@emotion/a/none"; import "@emotion/missing";', ...emotion("outer") }), ["error BV1004 @emotion/a/none src/index.js:1:8", "error BV1004 @emotion/missing src/index.js:1:34"]);
+});
+
 test("flushSync and unstable_batchedUpdates can be imported, in each of these ways", async (t) => {
   const use = "out.push(flushSync(() => 1), unstable_batchedUpdates((n) => n + 1, 1));\n";
   assert.deepEqual(

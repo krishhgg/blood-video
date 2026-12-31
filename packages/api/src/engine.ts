@@ -1,5 +1,7 @@
 // The interface between the JavaScript engine's host and a bundle. The README describes how a host uses it.
 import { createElement, type ReactElement } from "react";
+import { emptyBody, seenInBody } from "./body.ts";
+import { headToSend, headVersion, sendHeadAgain } from "./head.ts";
 import { missingBrowserPart } from "./browser.ts";
 import { checkInputProps, setInputProps } from "./input-props.ts";
 import { calculationOf, type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
@@ -10,6 +12,8 @@ import { callPageListeners, hasPageListeners } from "./page-events.ts";
 import { commitCount, finishReactWork, isChanging, Mount } from "./reconciler.ts";
 import { countsByItself, couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE, writeCount } from "./tree.ts";
 import { measureWith } from "./sizes.ts";
+import { forgetViews, intersectionStep, isTellingViews } from "./intersection-observer.ts";
+import { forgetObservers, isTelling, resizeStep } from "./resize-observer.ts";
 import { isSameSnapshot } from "./snapshot.ts";
 import { inputProps, tellLoaded } from "./host.ts";
 import { calculate, type Calculating, finishMetadata } from "./metadata.ts";
@@ -104,12 +108,13 @@ function sendPageEvents(mount: Mount, stage: HostElement): boolean {
       return true;
     }
     remembered = mount.snapshot();
+    videoTime?.watchStops();
     heardAgain = callPageListeners(false);
     for (const name of heardAgain) heard.add(name);
     return true;
   }
   // Not after everything was rendered again: a component may remember how often that was.
-  if (heardAgain.length > 0 && !isRenderedAgain && !isSameSnapshot(remembered, mount.snapshot())) {
+  if (heardAgain.length > 0 && !isRenderedAgain && !isSameSnapshot(remembered, mount.snapshot(), (before, now) => videoTime?.isRestarted(before, now) ?? false)) {
     const name = listenerFor(heardAgain);
     heardAgain = [];
     heard.clear(); // One report is enough.
@@ -185,7 +190,7 @@ function compareAgain(picture: unknown[] | null): Result {
  * If the time follows the video, frame n is what frames 0 to n have led to. So each one is rendered in turn, and `frame` is where we are.
  * `soFar` is what was noted on the way. A frame answers with all of it, so the answer does not depend on which frames were asked for.
  */
-let order: { frame: number; isBetween: boolean; soFar: Diagnostic[] } | null = null;
+let order: { frame: number; isBetween: boolean; soFar: Diagnostic[]; head: number } | null = null;
 let forgetList: (() => void) | null = null;
 
 function unmount() {
@@ -205,6 +210,12 @@ function forget() {
   resetHolds();
   dropTimers();
   videoTime?.endWait();
+  forgetObservers();
+  forgetViews();
+  emptyBody();
+  sendHeadAgain();
+  // A package gives each rule only once, so those of this video would be in the next one too, in an order that nobody asked for.
+  if (order !== null && order.head !== headVersion()) throw (broken = new Error("The video before has put styles into document.head. Load the bundle again for another one."));
   try {
     undoChanges();
   } catch (error) {
@@ -218,7 +229,7 @@ measureWith(() => {
   const [stage] = find(mounted.mount.container, STAGE);
   if (!stage) return null;
   const { frame } = order;
-  return { frame, version: commitCount() + writeCount(), isChanging: isChanging(), fonts: addedFonts(), children: stage.children, changes: () => scene.message(frame, stage) };
+  return { frame, version: commitCount() + writeCount(), isChanging: isChanging(), fonts: addedFonts(), children: stage.children, changes: () => scene.message(frame, stage, headToSend()) };
 });
 
 /** Loading is not over before it has ended its own holds and there is something to render. */
@@ -290,7 +301,7 @@ function begin(next: Request): void {
     if (videoTime !== null) {
       if (next.kind === "list") forgetList = leaveOut();
       else {
-        order = { frame: 0, isBetween: false, soFar: [] };
+        order = { frame: 0, isBetween: false, soFar: [], head: headVersion() };
         videoTime.goTo(0, 1);
       }
     }
@@ -321,6 +332,8 @@ function runs(call: () => boolean): boolean {
     return true;
   }
 }
+/** First the sizes, and only when they are at rest, what is in view. https://html.spec.whatwg.org/multipage/webappapis.html#update-the-rendering */
+const observerStep = (frame: number): boolean => (!isTellingViews() && resizeStep(frame)) || intersectionStep(frame);
 function fail(...found: Diagnostic[]): Result {
   collect();
   if (done !== null) return compareAgain(null);
@@ -384,6 +397,11 @@ function poll(): Result {
     runs(() => (isBetween ? videoTime!.before() : videoTime!.at()));
     return waiting([], []);
   }
+  if (order !== null && (isTelling() || isTellingViews()) && thrown === null) {
+    const { frame } = order;
+    runs(() => observerStep(frame));
+    return waiting([], []);
+  }
   const before = commitCount();
   settles &&= finishReactWork();
   collect();
@@ -416,6 +434,11 @@ function poll(): Result {
   // Whatever React has just done may have started a promise.
   if (commitCount() !== before) return waiting(on, fonts);
   if (on.length > 0) frameStillWaits();
+  // What the frame waits for may be the call of an observer. With a font or a component on its way, there is no layout to look at yet.
+  if (order !== null && on.length > 0 && fonts.length === 0 && !isLoading) {
+    const { frame } = order;
+    if (runs(() => observerStep(frame))) return waiting(on, []);
+  }
   try {
     const goesOn = () => {
       if (videoTime !== null) return on.length > 0 && (fonts.length > 0 || videoTime.early());
@@ -479,6 +502,8 @@ function poll(): Result {
     if (frame >= MOST_FRAMES_IN_ORDER) return fail(problem("tooLate", named, `frame ${frame} would need all frames before it, because the time follows the video, and that works only for the first ${MOST_FRAMES_IN_ORDER}`, "Make the video shorter. If the project does not use the time, render it without this."));
     videoTime!.endWait();
     if (runs(() => videoTime!.at())) return waiting([], pendingFonts());
+    const now = order.frame;
+    if (runs(() => observerStep(now))) return waiting([], pendingFonts());
     if (order.frame < frame && !(Number.isFinite(fps) && fps > 0)) {
       // Nothing of the project runs in it, and there is no time to go through. It shows only what is wrong with it.
       order.frame = frame;
@@ -493,7 +518,9 @@ function poll(): Result {
     }
   }
 
-  const { bytes, problems } = scene.message(frame, stage);
+  const seen = seenInBody();
+  if (seen.length > 0) return fail(...seen);
+  const { bytes, problems } = scene.message(frame, stage, headToSend());
   if (bytes === null) {
     broken = new Error("A message was too large to send, so later ones would build on a tree that the host does not have. Load the bundle again.");
     return fail(problem("tooLarge", named, `the changes in frame ${frame} do not fit in one message`, "Use fewer elements."));
