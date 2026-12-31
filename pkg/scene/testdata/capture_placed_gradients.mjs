@@ -7,13 +7,15 @@
 // CLEAR=1 with it makes a fifth of the translucent ones fully clear.
 // EDGES=1 writes edge_gradients instead: one copy that is almost as large as its box or below 1 px, and hard edges at 45 degrees, half of
 // them through the centres of pixels. If more than one of these three is set, EDGES counts first, then REPEATING.
+// STEPS=1 writes stepped_gradients instead of all others: grids, dots and stripes with a hard step between a colour and `transparent`, soft
+// ends in `transparent`, and all of these between two pixels and on an element in a line of text.
 // The stored files are KEEP=20 of the set that docs/css.md names, from Linux x86-64. Run from the root of the repository, with the packages of tools/reference.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 const require = createRequire(resolve(process.env.LAB ?? "tools/reference/package.json"));
 const { chromium } = require("playwright"), { PNG } = require("pngjs");
-const OUT = process.env.OUT ?? "out", COUNT = Number(process.env.COUNT ?? 100), RADIAL = process.env.RADIAL === "1", SEE = process.env.SEE_THROUGH === "1", REPEATING = process.env.REPEATING === "1", EDGES = process.env.EDGES === "1", NAME = EDGES ? "edge_gradients" : REPEATING ? "repeating_gradients" : SEE ? "see_through_gradients" : "placed_gradients", W = 160, H = 120;
+const OUT = process.env.OUT ?? "out", COUNT = Number(process.env.COUNT ?? 100), RADIAL = process.env.RADIAL === "1", SEE = process.env.SEE_THROUGH === "1", REPEATING = process.env.REPEATING === "1", EDGES = process.env.EDGES === "1", STEPS = process.env.STEPS === "1", NAME = STEPS ? "stepped_gradients" : EDGES ? "edge_gradients" : REPEATING ? "repeating_gradients" : SEE ? "see_through_gradients" : "placed_gradients", W = 160, H = 120;
 mkdirSync(OUT, { recursive: true });
 let seed = Number(process.env.SEED ?? 7301);
 const random = (a = 0, b = 1) => a + ((seed = (seed * 48271) % 2147483647) / 2147483647) * (b - a);
@@ -98,6 +100,26 @@ if (EDGES) {
       return i % 2 ? `width: 130px; height: 100px; background: ${image} ${whole(0, 20)}px ${whole(0, 10)}px / ${n}px ${n}px no-repeat` : `width: ${n}px; height: ${n}px; background-image: ${image}`; },
   });
 }
+if (STEPS) {
+  for (const kind of Object.keys(kinds)) delete kinds[kind];
+  const paint = () => { const p = random(), c = channels(); return p < 0.5 ? `rgb(${c})` : p < 0.8 ? `rgba(${c}, ${random(0.05, 0.95).toFixed(2)})` : p < 0.9 ? `oklch(${random(0.3, 0.9).toFixed(2)} ${random(0, 0.12).toFixed(2)} ${whole(0, 359)})` : `rgba(${c}, 0)`; };
+  // Next to a fully clear colour stands one that can be seen, or the cell would show nothing.
+  const next = (c) => c.endsWith(", 0)") ? `rgb(${channels()})` : "transparent";
+  const thin = () => pick([1, 1, 1, 2, 2, 3, 1.5]), side = () => pick([8, 10, 16, 20, 24, 30, 32, 40, whole(6, 50)]);
+  const where = () => pick(["0 0", "0 0", "center", `${whole(-20, 20)}px ${whole(-20, 20)}px`]);
+  const grid = () => { const n = thin(), s = side(), c = paint(); return `background-image: linear-gradient(${pick([0, 90, 90, 180, 180, 270])}deg, ${c} ${n}px, ${next(c)} ${n}px); background-size: ${s}px ${maybe(0.7) ? s : side()}px; background-position: ${where()}`; };
+  const dots = () => { const n = thin(), s = side(), c = paint(); return `background-image: radial-gradient(${pick(["", "circle, ", "circle at center, ", `circle at ${n}px ${n}px, `])}${c} ${n}px, ${next(c)} ${n}px); background-size: ${s}px ${s}px; background-position: ${where()}`; };
+  const stripes = () => { const n = pick([1, 2, 4, 5, 8, 10, whole(1, 14)]), m = n + pick([1, 2, n, n, whole(1, 14)]), c = paint(), e = next(c), way = pick([0, 45, 45, 45, 90, 90, 135, -45, 180, whole(1, 359)]);
+    const list = pick([() => `${e} 0 ${n}px, ${c} ${n}px ${m}px`, () => `${c} 0 ${n}px, ${e} ${n}px ${m}px`, () => `${e}, ${e} ${n}px, ${c} ${n}px, ${c} ${m}px`])();
+    return `background-image: repeating-linear-gradient(${way}deg, ${list})${pick(["", "", `; background-size: ${side()}px ${side()}px; background-position: ${where()}`, `; background-size: ${whole(20, 95)}% ${whole(20, 95)}%; background-repeat: no-repeat; background-position: ${where()}`])}`; };
+  const soft = () => { const c = paint(), e = next(c), s = side(), size = pick([`${s}px ${s}px`, "200% 100%", `${whole(20, 90)}px ${whole(20, 60)}px; background-repeat: no-repeat`]);
+    return `background-image: ${pick([() => `linear-gradient(${whole(0, 7) * 45}deg, ${e}, ${c}, ${e})`, () => `linear-gradient(${whole(0, 7) * 45}deg, ${c}, ${e} ${whole(30, 90)}%)`, () => `radial-gradient(circle, ${c}, ${e} ${whole(30, 90)}%)`])()}; background-size: ${size}`; };
+  const any = (i) => [grid, dots, stripes, soft][i % 4](), steps = (a, b) => whole(a * 64, b * 64) / 64;
+  Object.assign(kinds, { grid, dots, stripes, soft,
+    between: (i) => `left: ${steps(5, 20)}px; top: ${steps(5, 15)}px; width: ${steps(40, 130)}px; height: ${steps(30, 90)}px; ${any(i)}`,
+    inline: (i) => any(i),
+  });
+}
 const cells = [];
 for (const [kind, style] of Object.entries(kinds)) for (let i = 0; i < COUNT; i++) {
   if (kind === "inline") {
@@ -110,7 +132,7 @@ for (const [kind, style] of Object.entries(kinds)) for (let i = 0; i < COUNT; i+
 }
 if (process.env.KEEP) cells.splice(0, cells.length, ...cells.filter((_, i) => i % COUNT < Number(process.env.KEEP)));
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME, args: ["--font-render-hinting=none", "--force-device-scale-factor=1", "--force-color-profile=srgb", "--disable-lcd-text"] });
-const font = REPEATING ? `@font-face{font-family:Poppins;src:url(data:font/ttf;base64,${readFileSync("fixtures/fonts/poppins/Poppins-Regular.ttf").toString("base64")})}` : "";
+const font = REPEATING || STEPS ? `@font-face{font-family:Poppins;src:url(data:font/ttf;base64,${readFileSync("fixtures/fonts/poppins/Poppins-Regular.ttf").toString("base64")})}` : "";
 const sheet = new PNG({ width: W * 10, height: H * Math.ceil(cells.length / 10) });
 await Promise.all([0, 1, 2, 3].map(async (q) => {
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });

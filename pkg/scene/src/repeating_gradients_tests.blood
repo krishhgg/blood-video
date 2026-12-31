@@ -8,7 +8,8 @@ namespace bvideo.scene
 /// The limits for `CLEAR=1` and for `EDGES=1`, written down before the recordings of 100 cells of each kind: at most 20 are refused, of
 /// the ones without a warning at least 95 of 100 are not off, none is below, and at most 10 are also right after the move. With
 /// `EDGES=1` no cell of `wide` and `high` is refused or off, no `diagonal` one is off, and the move is not counted: many of these
-/// cells show nothing or one row.
+/// cells show nothing or one row. With `STEPS=1` there are 50 cells of each kind: at most 10 are refused and 5 warned, of the others at
+/// least 95 of 100 are not off, none is below, and at most 5 are also right after the move.
 priv fn judged_cells(path: str) -> str needs { std.sys.Fs, std.tasks.Tasks } fails { image.Error, std.sys.IoError, std.Malformed, std.NotFound, std.Overflow, bvideo.draw.Error, BadScene, font.Malformed, font.Unsupported } {
     let want = image.decode(std.sys.Fs.read("$path.png")?, image.Caps.default())?
     let fonts = faces()?
