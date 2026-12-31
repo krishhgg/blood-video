@@ -32,6 +32,7 @@ export const CODES = {
   neverSettles: "BV3013",
   timerLeft: "BV3014",
   motionComponent: "BV3016",
+  ownRandom: "BV3017",
   fontSource: "BV4001",
   fontFailed: "BV4002",
   fontForgotten: "BV4003",
