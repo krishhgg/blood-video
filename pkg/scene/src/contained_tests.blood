@@ -148,3 +148,43 @@ test "a frame that is not drawn has the same styles with the units of containers
         assert kept.elements.lookup(key).map({ move k => k.style.clone() }) == drawn.elements.lookup(key).map({ move k => k.style.clone() })
     }
 }
+
+test "two lengths are divided with tan() and atan2()" {
+    let whole = "container-type: size; width: 200px; height: 100px"
+    // CSS Values 4, section 10.4. The size of the container is known in the second round.
+    for (value, wanted) in [
+        ("tan(atan2(100cqw, 400px))", "0.5"), ("calc(2 * tan(atan2(50cqw - 60px, 10px)))", "8"), ("tan(atan2(-3px, 4px))", "-0.75"), ("tan(atan2(3px, -4px))", "-0.75"), ("tan(atan2(-3px, -4px))", "0.75"),
+        ("tan(atan2(2em, 1rem))", "2"), ("tan(atan2(0px, 0px))", "0"), ("tan(atan2(0px, -3px))", "0"), ("tan(atan2(3, 4))", "0.75"), ("TAN(ATAN2(min(100cqw, 9px), 4px)) , 2", "2.25, 2"),
+    ] { assert (value.clone(), innermost([whole.clone(), "transform: scale($value)"])?.0.transform) == (value.clone(), innermost([whole.clone(), "transform: scale($wanted)"])?.0.transform) }
+    assert innermost([whole.clone(), "width: calc(10px * tan(atan2(100cqw, 50px)))"])?.0.width == .Set(.Px(40.0))
+    assert innermost([whole.clone(), "opacity: tan(atan2(50cqw, 400px))"])?.0.opacity == 0.25
+    assert innermost([whole.clone(), "line-height: tan(atan2(3em, 2em))"])?.0.text.line_height == innermost([whole.clone(), "line-height: 1.5"])?.0.text.line_height
+    for value in ["tan(atan2(3px, 0px))", "tan(atan2(3px, 4))", "tan(atan2(50%, 4px))", "tan(45deg)", "tan(1)", "atan2(3px, 4px)", "tan(atan2(3px))", "tan(atan2(3px, 4px, 5px))", "tan(atan2(45deg, 1deg))", "tan()"] {
+        assert "$value ${innermost([whole.clone(), "transform: scale($value)"])?.1}" == "$value BV2002"
+    }
+    for style in ["z-index: tan(atan2(1em, 2px))", "flex-grow: tan(atan2(1em, 2px))", "transform: matrix(tan(atan2(1em, 2px)), 0, 0, 1, 0, 0)"] { assert "$style ${innermost([whole.clone(), style.clone()])?.1}" == "$style BV2002" }
+}
+
+test "boxes that are scaled by one length through another are those of Chromium" {
+    provide { std.sys.Host } {
+        let (seen, refused, wrong): (u64, u64, Vec<str>) = (0, 0, [])
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/length-ratios.txt")?.lines() {
+            let parts = line.split("\t")
+            let (s, codes) = innermost(["container-type: size; width: ${parts[0]}px; height: ${parts[1]}px", parts[2].clone()])?
+            if codes != "" { refused += 1; assert "$line $codes" == "$line BV2002"; continue }
+            let (.Set(.Px(w)), .Set(.Px(h)), .Set(margin)) = (s.width, s.height, s.margin.d) else { assert line == "a size in px and a margin"; continue }
+            // The size and the margin are whole 1/64 px. The rectangle around the box after its transform:
+            let units: fn(f64) -> f64 = { v => (v * 64.0).trunc() / 64.0 }
+            let (w, h, x) = (units(w), units(h), units(margin.of(0.0)))
+            let (over, down) = (s.origin_x.of(w), s.origin_y.of(h))
+            let m = product([1.0, 0.0, 0.0, 1.0, x + over, down], s.transform, w, h)
+            let (left, top) = (m[4] - m[0] * over, m[5] - m[3] * down)
+            let got = [left + std.f64.min(m[0] * w, 0.0), top + std.f64.min(m[3] * h, 0.0), (m[0] * w).abs(), (m[3] * h).abs()]
+            let wanted = [std.num.parse_f64(v)? for v in parts[3].split(" ")]
+            if [i for i in 0..4 if (got[i] - wanted[i]).abs() > 0.001].len() > 0 { wrong.push("${got[0]} ${got[1]} ${got[2]} ${got[3]} for $line") }
+            seen += 1
+        }
+        assert std.text.join(wrong, "\n") == ""
+        assert "$seen compared, $refused refused" == "400 compared, 0 refused"
+    }
+}

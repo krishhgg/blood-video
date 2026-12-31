@@ -1,0 +1,400 @@
+351.5	314.2	width: 14px; height: 56px; font-size: 11.5px; transform: scaleX(tan(atan2(calc(22em * 3 - 15rem), 55.87vw))) translateX(9px); transform-origin: top left	13.063249588012695 0 20.320608139038086 56
+574.88	251	width: 67.61px; height: 26px; font-size: 24px; transform: scaleX(tan(atan2(min(100cqw, 100cqw), 77.6cqw))) translateX(3.19px); transform-origin: top left	4.110825061798096 0 87.12548065185547 26
+358.02	60.6	width: 18.42px; height: 79.38px; font-size: 11.5px; transform: scale(calc(1 - tan(atan2(0px, 22rem)))); transform-origin: top left	0 0 18.40625 79.375
+452.55	180	width: 51.23px; height: 81px; font-size: 24px; margin-left: calc(23px * tan(atan2(7rem, 25em))); transform-origin: center	4.28125 0 51.21875 81
+223.67	154.2	width: 80px; height: 25.27px; font-size: 16px; margin-left: calc(9px * tan(atan2(calc(230px * 2.4 - 219px), 151px))); transform-origin: top left	19.84375 0 80 25.265625
+247	200.76	width: 83.3px; height: 50px; font-size: 16px; transform: scale(tan(atan2(calc(19cqw * 4 - 26.59em), 100cqw))); transform-origin: 50% 0	1.5647659301757812 -48.1214599609375 80.16734313964844 48.1214599609375
+83.50	349	width: 42px; height: 59px; font-size: 24px; transform: scale(calc(tan(atan2(0px, 21.46vw)) * 3)); transform-origin: 50% 0	21 0 0 0
+262.97	285	width: 46.77px; height: 32.01px; font-size: 11.5px; transform: scaleX(tan(atan2(min(100cqw, 21.27rem), 23em))) translateX(29px); transform-origin: 50% 0	28.967483520507812 0 46.49488830566406 32
+86.98	218.7	width: 90px; height: 64px; font-size: 11.5px; transform: scaleX(tan(atan2(0px, 15rem))) translateX(39px); transform-origin: center	45 0 0 64
+528.0	119.52	width: 28.9px; height: 69px; font-size: 16px; transform: scale(calc(1 - tan(atan2((100cqw + 382px), 47.11cqw)))); transform-origin: 50% 0	-23.956493377685547 -183.4314422607422 76.8036117553711 183.4314422607422
+216.91	83	width: 55px; height: 27.7px; font-size: 16px; margin-left: calc(11px * tan(atan2(29.0cqw, 13.6rem))); transform-origin: top left	3.171875 0 55 27.6875
+387	331.37	width: 51.5px; height: 61.10px; font-size: 16px; transform: scaleX(tan(atan2(-18rem, 96cqw))) translateX(27.80px); transform-origin: top left	-61.472869873046875 0 39.9224853515625 61.09375
+239.2	235.41	width: 17px; height: 35px; font-size: 11.5px; margin-left: calc(4.78px * tan(atan2(15.34rem, 44vw))); transform-origin: center	4.15625 0 17 35
+547	205	width: 87px; height: 34px; font-size: 11.5px; margin-left: calc(1px * tan(atan2(min(57.62cqh, 9rem), 28.3vw))); transform-origin: top left	0.640625 0 87 34
+489.6	309.8	width: 58px; height: 71px; font-size: 24px; transform: scale(tan(atan2(79vw, 14vw))); transform-origin: 50% 0	-134.64285278320312 0 327.28570556640625 400.6428527832031
+157.80	293.44	width: 62.99px; height: 23px; font-size: 16px; margin-left: calc(6.51px * tan(atan2(calc(24.2vw * 2 - 100cqw), 43.77px))); transform-origin: 50% 0	22.59375 0 62.984375 23
+482	64.92	width: 64px; height: 71px; font-size: 16px; transform: scale(tan(atan2(-69cqw, 18em))); transform-origin: 50% 0	-4.953330993652344 -81.9902114868164 73.90666961669922 81.9902114868164
+528	97.1	width: 39px; height: 62.2px; font-size: 16px; margin-left: calc(23.51px * tan(atan2(0px, 3.00em))); transform-origin: 50% 0	0 0 39 62.1875
+395.17	128.7	width: 33px; height: 59px; font-size: 11.5px; transform: scaleX(tan(atan2(calc(48cqh * 1.63 - 9.43px), 7.9em))) translateX(9px); transform-origin: top left	9.040131568908691 0 33.14714813232422 59
+130.42	65	width: 74.94px; height: 36px; font-size: 24px; margin-left: calc(6.7px * tan(atan2(calc(44vw * 2 - 83.52cqw), 9em))); transform-origin: top left	14.078125 0 74.9375 36
+423.46	152	width: 41px; height: 65.62px; font-size: 24px; transform: scale(calc(1 - tan(atan2(-53cqw, -100cqw)))); transform-origin: top left	0 0 19.270000457763672 30.836406707763672
+499.3	127.73	width: 29.10px; height: 29.68px; font-size: 24px; margin-left: calc(2px * tan(atan2(min(81.08cqh, 16.2rem), 80.82vw))); transform-origin: 50% 0	0.390625 0 29.09375 29.671875
+216.91	165	width: 81.52px; height: 22px; font-size: 16px; transform: scale(tan(atan2(min(100cqw, 7.36em), 100cqw)), tan(atan2(457px, 22.20rem))); transform-origin: top left	0 0 44.25543212890625 28.305179595947266
+206	144.1	width: 18px; height: 88.59px; font-size: 16px; margin-left: calc(1.49px * tan(atan2(calc(56vw * 2 - 18rem), 8.61rem))); transform-origin: top left	4.625 0 18 88.578125
+480	261.7	width: 44px; height: 89px; font-size: 24px; transform: scaleX(tan(atan2(0px, -5.22em))) translateX(5px); transform-origin: 50% 0	22 0 0 89
+491.76	307	width: 73px; height: 88px; font-size: 16px; margin-left: calc(30px * tan(atan2(374.44px, 6.80cqh))); transform-origin: 50% 0	538.078125 0 73 88
+535	167.4	width: 35.4px; height: 86.6px; font-size: 16px; transform: scale(tan(atan2(100cqw, 24.38em))); transform-origin: center	-6.574047088623047 -16.085372924804688 48.538719177246094 118.76449584960938
+234	72	width: 20px; height: 82.7px; font-size: 16px; margin-left: calc(11.69px * tan(atan2(100cqw, 17.6em))); transform-origin: 50% 0	9.703125 0 20 82.6875
+162	345.49	width: 32px; height: 10.95px; font-size: 24px; margin-left: calc(20px * tan(atan2(-89.83vw, 52.42vw))); transform-origin: center	-34.265625 0 32 10.9375
+89	210.2	width: 39px; height: 32.2px; font-size: 16px; transform: scaleX(tan(atan2(490.0px, 100cqw))) translateX(10.59px); transform-origin: center	-29.5550537109375 0 214.71910095214844 32.1875
+56.47	85.95	width: 55px; height: 42.6px; font-size: 24px; transform: scaleX(tan(atan2(49cqw, 70.2cqw))) translateX(13px); transform-origin: 50% 0	17.378917694091797 0 38.39031219482422 42.59375
+66	65.23	width: 37px; height: 24px; font-size: 11.5px; transform: scaleX(tan(atan2(8.32rem, 35cqw))) translateX(21px); transform-origin: top left	121.01818084716797 0 213.22250366210938 24
+275	233.65	width: 55.0px; height: 19px; font-size: 16px; transform: scale(tan(atan2(0px, 7.6rem))); transform-origin: 50% 0	27.5 0 0 0
+111	147	width: 73.2px; height: 64.69px; font-size: 24px; transform: scaleX(tan(atan2((50.47vw + 340px), 3.4rem))) translateX(32px); transform-origin: top left	390.00469970703125 0 891.9833374023438 64.6875
+64	52	width: 26px; height: 52px; font-size: 16px; transform: scaleX(tan(atan2(0px, 71vw))) translateX(37.7px); transform-origin: top left	0 0 0 52
+547	345.1	width: 50.4px; height: 13px; font-size: 16px; margin-left: calc(27.29px * tan(atan2(-100cqw, 332.14px))); transform-origin: top left	-44.9375 0 50.390625 13
+168.37	107	width: 27.56px; height: 30.1px; font-size: 11.5px; margin-left: calc(7.65px * tan(atan2(45.6cqh, -52vw))); transform-origin: center	-1.109375 0 27.546875 30.09375
+233.18	244	width: 86px; height: 63px; font-size: 24px; transform: scaleX(tan(atan2(100cqw, 110.8px))) translateX(7.3px); transform-origin: center	-32.128482818603516 0 180.98178100585938 63
+276.93	273.1	width: 32.98px; height: 33.6px; font-size: 16px; margin-left: calc(32px * tan(atan2(min(17.4rem, 100cqw), 24.3cqh))); transform-origin: center	133.53125 0 32.96875 33.59375
+500	230	width: 82.32px; height: 72.2px; font-size: 24px; margin-left: calc(38.4px * tan(atan2(calc(272.8px * 1.67 - 100cqw), 32.89vw))); transform-origin: top left	-8.09375 0 82.3125 72.1875
+173.30	90	width: 46px; height: 80.8px; font-size: 16px; margin-left: calc(35.6px * tan(atan2(calc(467.3px * 1.36 - 18em), 100cqw))); transform-origin: top left	71.390625 0 46 80.796875
+191	106	width: 72px; height: 82.57px; font-size: 11.5px; transform: scaleX(tan(atan2(calc(25cqh * 1.2 - 11.73em), 100cqw))) translateX(17px); transform-origin: center	7.392486572265625 0 38.863037109375 82.5625
+268.3	128.97	width: 53px; height: 59px; font-size: 16px; transform: scale(tan(atan2(-11rem, -14.6em)), tan(atan2((11em + 76.40px), 100cqw))); transform-origin: top left	0 0 39.9315071105957 55.504188537597656
+181.35	77.14	width: 81px; height: 15.19px; font-size: 11.5px; transform: scale(tan(atan2(0px, 14rem))); transform-origin: 50% 0	40.5 0 0 0
+194	189.27	width: 75.94px; height: 47px; font-size: 11.5px; transform: scaleX(tan(atan2(6.25cqw, 31vw))) translateX(7px); transform-origin: 50% 0	36.07612991333008 0 4.640838623046875 47
+88	253	width: 64px; height: 49.0px; font-size: 11.5px; transform: scale(calc(1 - tan(atan2(81.6vw, 2.95em)))); transform-origin: 50% 0	-428.60662841796875 -705.3038940429688 921.2132568359375 705.3038940429688
+75	158.93	width: 69.3px; height: 45.93px; font-size: 24px; margin-left: calc(20.7px * tan(atan2(22.50em, 100cqw))); transform-origin: 50% 0	149.03125 0 69.296875 45.921875
+93.50	271	width: 23.38px; height: 83.6px; font-size: 11.5px; transform: scale(tan(atan2(-27.16px, 204px)), tan(atan2((36cqw + 83cqw), 78vw))); transform-origin: 50% 0	10.131458282470703 0 3.1120834350585938 18.631929397583008
+323.4	304	width: 45.63px; height: 47.4px; font-size: 24px; transform: scale(tan(atan2(calc(100cqw * 1.26 - 94.8cqw), 17rem))); transform-origin: 50% 0	14.350247383117676 0 16.92450714111328 17.5794620513916
+245.19	207	width: 68px; height: 31px; font-size: 16px; margin-left: calc(32.51px * tan(atan2(calc(63cqh * 2 - 91cqw), 437.9px))); transform-origin: 50% 0	2.796875 0 68 31
+215	75.2	width: 81px; height: 36.8px; font-size: 11.5px; transform: scale(tan(atan2(min(8.78em, 64vw), 24.1rem)), tan(atan2(64cqh, 100cqw))); transform-origin: 50% 0	29.895008087158203 0 21.20998764038086 8.2356538772583
+291.8	275.5	width: 44.59px; height: 69.51px; font-size: 24px; transform: scale(tan(atan2(56.1cqw, 95.0cqw)), tan(atan2(min(13rem, 23.3em), 81.9cqh))); transform-origin: 50% 0	9.126784324645996 0 26.324554443359375 64.0682144165039
+511	318.8	width: 55.8px; height: 81.09px; font-size: 24px; transform: scaleX(tan(atan2(4em, 34cqw))) translateX(25px); transform-origin: top left	13.81374454498291 0 30.830551147460938 81.078125
+242	348.24	width: 17px; height: 28px; font-size: 11.5px; margin-left: calc(38px * tan(atan2(301.81px, 15em))); transform-origin: top left	66.484375 0 17 28
+67.3	156	width: 66px; height: 65px; font-size: 24px; transform: scale(tan(atan2(calc(12.9cqh * 2.4 - 37cqw), 1.8rem)), tan(atan2(15.5rem, 28em))); transform-origin: top left	0 0 53.61985778808594 23.988094329833984
+124	171	width: 47.35px; height: 54.33px; font-size: 16px; transform: scale(calc(1 - tan(atan2(100cqw, 25em)))); transform-origin: 50% 0	7.338281631469727 0 32.66719055175781 37.48640441894531
+217	58	width: 63.53px; height: 29px; font-size: 16px; margin-left: calc(6.10px * tan(atan2(0px, 201.7px))); transform-origin: center	0 0 63.515625 29
+66	346	width: 47.56px; height: 11px; font-size: 16px; margin-left: calc(18.9px * tan(atan2(100cqw, 290.71px))); transform-origin: center	4.28125 0 47.546875 11
+310.47	295	width: 23.85px; height: 23.5px; font-size: 11.5px; margin-left: calc(33.45px * tan(atan2(10.85cqh, 13em))); transform-origin: top left	7.15625 0 23.84375 23.5
+225.63	174.1	width: 30px; height: 33.43px; font-size: 24px; transform: scale(tan(atan2(88.7cqh, 61.64cqw))); transform-origin: center	-1.6551380157470703 -1.8439273834228516 33.31027603149414 37.10972595214844
+288	103.20	width: 17.50px; height: 64px; font-size: 16px; transform: scaleX(tan(atan2((14.73em + 74cqw), 37vw))) translateX(13px); transform-origin: 50% 0	16.80489730834961 0 33.16722869873047 64
+207	158	width: 49px; height: 24px; font-size: 24px; margin-left: calc(13.6px * tan(atan2((44vw + 27.66rem), 34.17cqh))); transform-origin: top left	182.40625 0 49 24
+193	218	width: 52px; height: 87px; font-size: 16px; transform: scale(tan(atan2(-21rem, 20.2rem))); transform-origin: 50% 0	-1.0297050476074219 -90.44554138183594 54.05940628051758 90.44554138183594
+326.91	60	width: 32.5px; height: 12px; font-size: 24px; transform: scaleX(tan(atan2(-90.4cqw, 76.59vw))) translateX(14.89px); transform-origin: top left	-28.571056365966797 0 19.593994140625 12
+443	66	width: 23px; height: 13.8px; font-size: 11.5px; transform: scaleX(tan(atan2(-73cqw, 76.7cqh))) translateX(13px); transform-origin: center	-145.01406860351562 0 146.93157958984375 13.796875
+444.2	94.8	width: 87.6px; height: 14.5px; font-size: 24px; transform: scale(tan(atan2(88.37cqh, 100cqw))); transform-origin: 50% 0	35.536956787109375 0 16.519832611083984 2.734642267227173
+482	245.60	width: 86.6px; height: 67px; font-size: 11.5px; margin-left: calc(5px * tan(atan2(0px, 100cqw))); transform-origin: center	0 0 86.59375 67
+546	118	width: 75.60px; height: 67.61px; font-size: 11.5px; transform: scaleX(tan(atan2(-305px, 87.3cqw))) translateX(34.06px); transform-origin: top left	-70.16433715820312 0 48.370304107666016 67.609375
+420	217	width: 47px; height: 71.8px; font-size: 24px; transform: scale(tan(atan2((100cqw + 26rem), 100cqw))); transform-origin: center	-23.276187896728516 -35.556549072265625 93.5523681640625 142.90997314453125
+197.2	274.1	width: 64px; height: 69.9px; font-size: 24px; transform: scale(tan(atan2(0px, 6.3rem))); transform-origin: center	32 34.9453125 0 0
+493	120	width: 23px; height: 15px; font-size: 16px; margin-left: calc(27px * tan(atan2(63cqw, -71.9cqw))); transform-origin: 50% 0	-23.65625 0 23 15
+404.7	90	width: 41px; height: 36px; font-size: 24px; margin-left: calc(32.09px * tan(atan2(min(2vw, 100cqw), 393.22px))); transform-origin: top left	1.03125 0 41 36
+234.32	346	width: 65.20px; height: 57px; font-size: 16px; transform: scale(tan(atan2(27.63vw, 24.2em))); transform-origin: center	17.7083740234375 15.484214782714844 29.770751953125 26.031570434570312
+382.67	321.5	width: 15px; height: 32px; font-size: 16px; margin-left: calc(7.49px * tan(atan2(-17.9cqh, -45.3cqh))); transform-origin: top left	2.953125 0 15 32
+554.81	292.22	width: 18.5px; height: 83px; font-size: 16px; transform: scaleX(tan(atan2(100cqw, 64.4px))) translateX(18px); transform-origin: 50% 0	84.63002014160156 0 159.3748779296875 83
+258.62	166	width: 58px; height: 22px; font-size: 16px; transform: scaleX(tan(atan2(0px, 100cqw))) translateX(17.99px); transform-origin: center	29 0 0 22
+79.39	61	width: 31.1px; height: 45px; font-size: 11.5px; margin-left: calc(20.0px * tan(atan2(32.48cqh, 49.21cqh))); transform-origin: top left	13.1875 0 31.09375 45
+561	89	width: 60px; height: 75.33px; font-size: 11.5px; transform: scale(tan(atan2(74vw, 46cqh))); transform-origin: center	-317.0444641113281 -398.0393981933594 694.0889282226562 871.4069213867188
+71	342	width: 54.2px; height: 41px; font-size: 11.5px; transform: scaleX(tan(atan2(337.31px, 18.8rem))) translateX(31px); transform-origin: center	31.4741268157959 0 60.76457214355469 41
+517	177.50	width: 50.67px; height: 89.7px; font-size: 11.5px; margin-left: calc(28px * tan(atan2(41cqw, 18rem))); transform-origin: top left	20.59375 0 50.65625 89.6875
+307.2	279	width: 71.42px; height: 23.01px; font-size: 11.5px; margin-left: calc(22.90px * tan(atan2(22rem, 7em))); transform-origin: top left	100.125 0 71.40625 23
+58.6	53.53	width: 79.7px; height: 64px; font-size: 11.5px; transform: scale(calc(1 - tan(atan2(61.0vw, 21.12rem)))); transform-origin: 50% 0	33.6558952331543 -9.939393997192383 12.375709533691406 9.939393997192383
+207	96	width: 61px; height: 88.32px; font-size: 24px; transform: scale(tan(atan2(22.8em, 100cqw))); transform-origin: 50% 0	-50.12608337402344 0 161.25216674804688 233.45216369628906
+489	264	width: 76.63px; height: 89px; font-size: 24px; transform: scale(calc(1 - tan(atan2(248px, 49.8vw)))); transform-origin: 50% 0	29.811433792114258 0 17.002134323120117 19.74799156188965
+454	316	width: 77px; height: 57.0px; font-size: 16px; transform: scaleX(tan(atan2(44.6cqh, 42cqw))) translateX(30.05px); transform-origin: center	32.25440979003906 0 56.91248321533203 57
+148	224	width: 45.14px; height: 55px; font-size: 24px; transform: scale(calc(1 - tan(atan2(242px, 88cqw)))); transform-origin: center	3.201435089111328 3.902027130126953 38.722129821777344 47.195945739746094
+249.69	97.2	width: 60px; height: 39px; font-size: 11.5px; transform: scale(tan(atan2((3em + 16em), 13.74rem))); transform-origin: top left	0 0 59.63427734375 38.76227951049805
+520	310	width: 37px; height: 43.96px; font-size: 16px; margin-left: calc(21.51px * tan(atan2(98.6cqh, -93.3cqw))); transform-origin: top left	-13.546875 0 37 43.953125
+180	94	width: 39px; height: 39.7px; font-size: 16px; margin-left: calc(6.9px * tan(atan2(min(92cqh, 156px), 4.7em))); transform-origin: 50% 0	7.921875 0 39 39.6875
+249	92.8	width: 48.52px; height: 14px; font-size: 16px; margin-left: calc(15.57px * tan(atan2(9.45rem, 66.73cqw))); transform-origin: top left	14.15625 0 48.515625 14
+228.0	316.28	width: 54px; height: 53px; font-size: 24px; margin-left: calc(6.5px * tan(atan2(9.0cqh, 341px))); transform-origin: 50% 0	0.53125 0 54 53
+205.4	343.79	width: 35.74px; height: 52.7px; font-size: 16px; transform: scaleX(tan(atan2(0px, 79.7cqw))) translateX(19px); transform-origin: 50% 0	17.8671875 0 0 52.6875
+191.1	236.6	width: 37px; height: 75px; font-size: 11.5px; transform: scale(calc(tan(atan2(0px, 25.4rem)) * 2)); transform-origin: top left	0 0 0 0
+506	211.08	width: 84.52px; height: 67px; font-size: 16px; transform: scale(tan(atan2(0px, 100cqw))); transform-origin: 50% 0	42.2578125 0 0 0
+577.1	262.07	width: 21px; height: 61px; font-size: 24px; transform: scale(tan(atan2(80cqh, 20em)), tan(atan2(28cqw, 100cqw))); transform-origin: 50% 0	5.913906097412109 0 9.172187805175781 17.079999923706055
+497.4	185	width: 13.3px; height: 75px; font-size: 16px; transform: scaleX(tan(atan2(335.43px, 48.92cqh))) translateX(15px); transform-origin: center	37.60205841064453 0 49.282569885253906 75
+457.6	241.0	width: 61.36px; height: 89.66px; font-size: 11.5px; margin-left: calc(27.6px * tan(atan2(calc(43.27cqh * 2.8 - 100cqw), 24.58vw))); transform-origin: center	-29.046875 0 61.359375 89.65625
+101	235.8	width: 72.10px; height: 70.3px; font-size: 16px; transform: scale(calc(tan(atan2(168px, 100cqw)) * 1.2)); transform-origin: 50% 0	-35.90411376953125 0 143.9019775390625 140.3153533935547
+193.36	68	width: 28.0px; height: 83px; font-size: 16px; transform: scaleX(tan(atan2(20.6cqw, 96cqh))) translateX(34.9px); transform-origin: center	26.75259780883789 0 17.084815979003906 83
+599	69.5	width: 81px; height: 21.99px; font-size: 16px; transform: scale(tan(atan2(72.9vw, 2vw))); transform-origin: top left	0 0 2952.449951171875 801.3305053710938
+444	277	width: 49.01px; height: 49.84px; font-size: 16px; margin-left: calc(5.94px * tan(atan2(min(10.18rem, 87vw), 6.72cqw))); transform-origin: 50% 0	32.421875 0 49 49.828125
+233.5	129.6	width: 41px; height: 70px; font-size: 16px; transform: scale(tan(atan2(calc(15em * 2.2 - 23.87em), 35.3vw))); transform-origin: center	7.244688987731934 12.368980407714844 26.5106201171875 45.26203918457031
+549	319	width: 36.00px; height: 80px; font-size: 11.5px; margin-left: calc(7px * tan(atan2(71cqh, 12px))); transform-origin: 50% 0	132.109375 0 36 80
+362.0	228.4	width: 65px; height: 13.4px; font-size: 11.5px; transform: scaleX(tan(atan2((51cqh + 33.00vw), 24.07vw))) translateX(23px); transform-origin: top left	48.92385482788086 0 138.2630615234375 13.390625
+493.7	347	width: 25.9px; height: 27px; font-size: 24px; transform: scale(calc(1 - tan(atan2(18.33vw, -152px)))); transform-origin: center	-9.99105453491211 -10.419157028198242 45.87273406982422 47.83831787109375
+302	194	width: 43px; height: 50px; font-size: 24px; transform: scale(calc(tan(atan2((490px + 27.54cqw), 31vw)) * 3)); transform-origin: center	-164.83828735351562 -191.67242431640625 372.67657470703125 433.3448486328125
+131	253	width: 46px; height: 15px; font-size: 11.5px; margin-left: calc(19px * tan(atan2(4cqh, 327.37px))); transform-origin: 50% 0	0.578125 0 46 15
+373.96	90	width: 48px; height: 33px; font-size: 16px; transform: scale(calc(1 - tan(atan2(min(23.90rem, 100cqw), 38vw)))); transform-origin: top left	-25.806537628173828 -17.741994857788086 25.806537628173828 17.741994857788086
+79.6	210.6	width: 62px; height: 74px; font-size: 11.5px; transform: scaleX(tan(atan2((2.33cqh + 12rem), -24cqh))) translateX(25px); transform-origin: center	-187.1685333251953 0 241.54373168945312 74
+535.22	183.7	width: 40px; height: 56px; font-size: 24px; transform: scaleX(tan(atan2(5em, 7em))) translateX(6px); transform-origin: center	9.999998092651367 0 28.571428298950195 56
+545.60	264.1	width: 46.6px; height: 56.32px; font-size: 24px; transform: scaleX(tan(atan2((7.9rem + 23.44em), 277.50px))) translateX(37px); transform-origin: center	57.31815719604492 0 115.68009948730469 56.3125
+486.09	140	width: 40.5px; height: 71.2px; font-size: 16px; transform: scale(calc(1 - tan(atan2(39.15vw, 100cqw)))); transform-origin: center	10.438322067260742 18.347606658935547 19.623355865478516 34.492286682128906
+425	73	width: 61px; height: 59px; font-size: 16px; transform: scale(calc(tan(atan2(min(58cqw, 101px), 25.4cqh)) * 2)); transform-origin: top left	0 0 664.5453491210938 642.7569580078125
+316.3	76	width: 62px; height: 29px; font-size: 11.5px; transform: scale(tan(atan2(-11em, 47vw))); transform-origin: 50% 0	17.96310043334961 -12.19581127166748 26.073802947998047 12.19581127166748
+105	63.63	width: 60.48px; height: 52.3px; font-size: 24px; transform: scale(tan(atan2(calc(23.22em * 3.0 - 100cqw), 15em))); transform-origin: center	-101.355712890625 -87.65828704833984 263.18017578125 227.61346435546875
+464	79.3	width: 89.77px; height: 45.4px; font-size: 24px; transform: scaleX(tan(atan2(0px, 43cqh))) translateX(32px); transform-origin: 50% 0	44.8828125 0 0 45.390625
+212.81	207.3	width: 89.0px; height: 16.7px; font-size: 11.5px; margin-left: calc(15px * tan(atan2(32.0vw, 5rem))); transform-origin: top left	38.390625 0 89 16.6875
+447	282	width: 76px; height: 27.77px; font-size: 11.5px; transform: scale(tan(atan2(0px, 25.66rem))); transform-origin: 50% 0	38 0 0 0
+336.5	307	width: 86.0px; height: 34.3px; font-size: 11.5px; transform: scale(tan(atan2((421px + 100cqw), 309px))); transform-origin: center	-62.412620544433594 -24.890209197998047 210.82525634765625 84.0772933959961
+165.13	73.3	width: 38.34px; height: 76px; font-size: 16px; margin-left: calc(16.1px * tan(atan2((21.4em + 23.79cqw), 7.96rem))); transform-origin: top left	48.234375 0 38.328125 76
+345	212	width: 48.90px; height: 88px; font-size: 16px; margin-left: calc(37.94px * tan(atan2(69cqh, 9rem))); transform-origin: top left	38.53125 0 48.890625 88
+508	338	width: 16px; height: 35.8px; font-size: 24px; transform: scale(tan(atan2(18.7vw, 100cqw))); transform-origin: top left	0 0 3.769448757171631 8.433404922485352
+200.8	96	width: 69px; height: 51px; font-size: 11.5px; transform: scale(calc(tan(atan2(15cqh, 100cqw)) * 2.8)); transform-origin: center	27.572402954101562 20.379600524902344 13.855194091796875 10.24079704284668
+67.88	318	width: 16.94px; height: 68px; font-size: 24px; transform: scale(tan(atan2((10cqw + 33.1cqw), -100cqw))); transform-origin: center	4.818718910217285 19.34600067138672 7.30006217956543 29.307998657226562
+380	109	width: 76.4px; height: 31.9px; font-size: 24px; transform: scaleX(tan(atan2(100cqw, 12vw))) translateX(39px); transform-origin: center	42.176849365234375 0 377.97442626953125 31.890625
+464	169.16	width: 41.0px; height: 87.23px; font-size: 24px; transform: scale(tan(atan2(42cqw, 11rem))); transform-origin: 50% 0	-2.1990909576416016 0 45.39817810058594 96.57494354248047
+592	154.0	width: 37.32px; height: 62.3px; font-size: 16px; margin-left: calc(20px * tan(atan2((22.39cqh + 88.1cqh), 24rem))); transform-origin: top left	8.859375 0 37.3125 62.296875
+207.9	51.04	width: 28px; height: 60px; font-size: 16px; transform: scaleX(tan(atan2(61.46cqh, 71.90vw))) translateX(18.95px); transform-origin: top left	1.2916032075881958 0 1.9084373712539673 60
+156	194	width: 43px; height: 49.4px; font-size: 11.5px; transform: scale(calc(tan(atan2(100cqw, 7em)) * 2.24)); transform-origin: top left	0 0 186.65737915039062 214.39825439453125
+185.09	218	width: 89px; height: 60.22px; font-size: 16px; transform: scale(tan(atan2(min(29.2cqw, 36.97vw), 6.3cqw)), tan(atan2(-26.05cqw, 5vw))); transform-origin: 50% 0	-161.75396728515625 -90.72867584228516 412.5079345703125 90.72867584228516
+158.5	238	width: 27px; height: 14.56px; font-size: 16px; transform: scaleX(tan(atan2(468px, 100cqw))) translateX(37.3px); transform-origin: center	83.77381134033203 0 79.72240447998047 14.546875
+455	67	width: 55.0px; height: 60.4px; font-size: 11.5px; transform: scaleX(tan(atan2((25em + 14.1em), 100cqw))) translateX(18px); transform-origin: 50% 0	18.111705780029297 0 54.35329055786133 60.390625
+271	208.96	width: 76.6px; height: 19px; font-size: 11.5px; margin-left: calc(22.96px * tan(atan2((58.8px + 21.43em), 1.30cqh))); transform-origin: 50% 0	2580.046875 0 76.59375 19
+470	214.8	width: 73.3px; height: 85.2px; font-size: 24px; margin-left: calc(8.5px * tan(atan2(4rem, 19cqw))); transform-origin: center	6.078125 0 73.296875 85.1875
+252.37	209	width: 41px; height: 18.23px; font-size: 11.5px; transform: scale(calc(1 - tan(atan2(-11.08rem, -100cqw)))); transform-origin: 50% 0	14.401050567626953 0 12.197898864746094 5.4202561378479
+84.6	277	width: 77px; height: 30px; font-size: 24px; transform: scaleX(tan(atan2(367.16px, 59cqh))) translateX(7px); transform-origin: 50% 0	-32.267547607421875 0 172.98733520507812 30
+459.80	147	width: 53.8px; height: 87.3px; font-size: 24px; transform: scaleX(tan(atan2(0px, 16rem))) translateX(25.9px); transform-origin: 50% 0	26.8984375 0 0 87.296875
+249	338.7	width: 52px; height: 70.45px; font-size: 11.5px; transform: scaleX(tan(atan2(calc(66px * 3 - 81.02cqw), 67cqw))) translateX(25.6px); transform-origin: top left	-1.7395461797714233 0 1.1656752824783325 70.4375
+306	168	width: 80.43px; height: 33.2px; font-size: 24px; transform: scaleX(tan(atan2(0px, 100cqw))) translateX(32px); transform-origin: 50% 0	40.2109375 0 0 33.1875
+541	132	width: 19px; height: 22px; font-size: 24px; margin-left: calc(12.21px * tan(atan2(100cqw, 44.50vw))); transform-origin: center	23.1875 0 19 22
+554.1	55.5	width: 55.41px; height: 90px; font-size: 11.5px; margin-left: calc(37px * tan(atan2(-27.0em, 95cqh))); transform-origin: center	-217.890625 0 55.40625 90
+402	76	width: 39px; height: 14.22px; font-size: 16px; transform: scale(calc(1 - tan(atan2(1em, 152px)))); transform-origin: center	2.052631378173828 0.7483553886413574 34.894737243652344 12.722038269042969
+336.54	143.3	width: 56px; height: 72px; font-size: 16px; margin-left: calc(7.13px * tan(atan2(-9.64em, 100cqw))); transform-origin: 50% 0	-3.265625 0 56 72
+267	52.89	width: 76px; height: 69px; font-size: 11.5px; transform: scaleX(tan(atan2(100cqw, 10.1rem))) translateX(14px); transform-origin: center	-1.6534690856933594 0 125.56932067871094 69
+527.72	175	width: 58px; height: 36px; font-size: 24px; transform: scaleX(tan(atan2(0px, -100cqw))) translateX(32.0px); transform-origin: center	29 0 0 36
+308.50	139	width: 41.5px; height: 69.51px; font-size: 11.5px; margin-left: calc(18.35px * tan(atan2((16.8vw + 18em), 25rem))); transform-origin: center	14.421875 0 41.5 69.5
+383	298	width: 35px; height: 88px; font-size: 24px; margin-left: calc(16px * tan(atan2(-11vw, 100cqw))); transform-origin: top left	-2.9375 0 35 88
+383.57	191	width: 53.83px; height: 24.8px; font-size: 24px; transform: scale(calc(tan(atan2(289px, 73.24cqh)) * 1.89)); transform-origin: top left	0 0 210.177978515625 96.82218933105469
+335.9	270	width: 29.9px; height: 20px; font-size: 16px; transform: scaleX(tan(atan2(-27.09rem, 4.75vw))) translateX(30px); transform-origin: top left	-853.9141845703125 0 426.1773376464844 20
+139	218	width: 57px; height: 28.85px; font-size: 24px; margin-left: calc(2.00px * tan(atan2(0px, 115.65px))); transform-origin: top left	0 0 57 28.84375
+231	75	width: 45.34px; height: 28px; font-size: 24px; margin-left: calc(5.47px * tan(atan2(calc(254.9px * 2 - 100cqw), 169.3px))); transform-origin: top left	9 0 45.328125 28
+102	320.16	width: 19px; height: 16px; font-size: 11.5px; margin-left: calc(8px * tan(atan2(87cqw, 1.03px))); transform-origin: top left	689.234375 0 19 16
+84	230.2	width: 56px; height: 54px; font-size: 11.5px; margin-left: calc(20px * tan(atan2((339px + 20.2em), 23em))); transform-origin: center	43.1875 0 56 54
+482	280	width: 76.96px; height: 10px; font-size: 16px; transform: scaleX(tan(atan2(0px, 20em))) translateX(9.4px); transform-origin: top left	0 0 0 10
+165.6	136.3	width: 18px; height: 55px; font-size: 24px; transform: scaleX(tan(atan2(-9.52em, 4.97rem))) translateX(20px); transform-origin: center	-74.32394409179688 0 51.71830749511719 55
+237	155	width: 73px; height: 37px; font-size: 16px; margin-left: calc(33.41px * tan(atan2(calc(100cqw * 1.9 - 100cqw), 39.58vw))); transform-origin: 50% 0	28.125 0 73 37
+497	55	width: 41px; height: 20.9px; font-size: 16px; margin-left: calc(11px * tan(atan2(55.61cqw, 38.9vw))); transform-origin: center	12.203125 0 41 20.890625
+484.88	96.01	width: 75.76px; height: 25px; font-size: 24px; transform: scale(calc(tan(atan2(min(416px, 100cqw), 13.24rem)) * 1)); transform-origin: 50% 0	-36.50188446044922 0 148.75376892089844 49.09365463256836
+198	279.68	width: 63.25px; height: 26px; font-size: 24px; margin-left: calc(16.2px * tan(atan2(calc(37px * 4 - 100cqw), 11.54rem))); transform-origin: top left	-4.375 0 63.25 26
+521	111.5	width: 79.09px; height: 29.84px; font-size: 16px; transform: scaleX(tan(atan2(-100cqw, 80.1vw))) translateX(35.32px); transform-origin: 50% 0	-36.54077911376953 0 80.36770629882812 29.828125
+548	341	width: 46.64px; height: 61px; font-size: 11.5px; transform: scaleX(tan(atan2(calc(80cqw * 3.9 - 24.87em), 5em))) translateX(38.40px); transform-origin: center	396.8934326171875 0 1154.4796142578125 61
+521.11	165	width: 41.3px; height: 34px; font-size: 24px; transform: scale(tan(atan2(39cqw, 13rem))); transform-origin: 50% 0	0.47326087951660156 0 40.35035705566406 33.22072219848633
+287	75.9	width: 44px; height: 47px; font-size: 11.5px; transform: scaleX(tan(atan2(min(20.4em, 23em), 2px))) translateX(39.1px); transform-origin: top left	4586.43017578125 0 5161.20068359375 47
+551	175	width: 50px; height: 43px; font-size: 24px; transform: scaleX(tan(atan2(33.4cqw, 6cqh))) translateX(38.05px); transform-origin: top left	666.9041748046875 0 876.3524169921875 43
+472	165	width: 54.74px; height: 23.4px; font-size: 24px; transform: scaleX(tan(atan2(24rem, 72.7cqh))) translateX(8px); transform-origin: center	-34.631065368652344 0 175.21572875976562 23.390625
+566	347.6	width: 31.9px; height: 33.14px; font-size: 24px; transform: scale(calc(tan(atan2(calc(100cqw * 1 - 98.64cqh), 53.4cqh)) * 1)); transform-origin: 50% 0	-3.223033905029297 0 38.336692810058594 39.82057189941406
+487	238.4	width: 18px; height: 83px; font-size: 24px; transform: scale(tan(atan2(0px, 41cqh))); transform-origin: top left	0 0 0 0
+560.08	279	width: 23.2px; height: 23px; font-size: 16px; transform: scale(calc(1 - tan(atan2(100cqw, 18.4rem)))); transform-origin: top left	-20.925312042236328 -20.756103515625 20.925312042236328 20.756103515625
+84	293.69	width: 38.41px; height: 29px; font-size: 11.5px; margin-left: calc(29px * tan(atan2(0px, -129px))); transform-origin: top left	0 0 38.40625 29
+149	162.1	width: 23.49px; height: 78.7px; font-size: 24px; margin-left: calc(37.27px * tan(atan2(-15.61em, 77.56cqh))); transform-origin: 50% 0	-111.0625 0 23.484375 78.6875
+292	214.9	width: 21px; height: 45px; font-size: 24px; margin-left: calc(12.8px * tan(atan2(83vw, 77.54vw))); transform-origin: 50% 0	13.6875 0 21 45
+523.7	87	width: 18px; height: 78px; font-size: 11.5px; transform: scaleX(tan(atan2(0px, -7.48rem))) translateX(33px); transform-origin: top left	0 0 0 78
+479.42	181.18	width: 23.63px; height: 84px; font-size: 24px; transform: scaleX(tan(atan2(100cqw, 100cqw))) translateX(4px); transform-origin: center	4 0 23.625 84
+85	277	width: 38px; height: 87.4px; font-size: 24px; transform: scaleX(tan(atan2(78.87vw, -100cqw))) translateX(8.43px); transform-origin: top left	-275.72210693359375 0 225.66099548339844 87.390625
+511.09	67.81	width: 79.5px; height: 57px; font-size: 11.5px; transform: scaleX(tan(atan2(-66cqw, 100cqw))) translateX(5.1px); transform-origin: center	10.148998260498047 0 52.470001220703125 57
+571.7	280	width: 53.43px; height: 84.35px; font-size: 24px; transform: scaleX(tan(atan2(calc(19cqh * 4.0 - 13.17em), 5em))) translateX(33.0px); transform-origin: top left	-74.38043212890625 0 45.978431701660156 84.34375
+200.20	108	width: 15.96px; height: 76.9px; font-size: 16px; margin-left: calc(19px * tan(atan2(min(64.90cqw, 3.50rem), 74.03vw))); transform-origin: top left	2.234375 0 15.953125 76.890625
+480	113.5	width: 10.9px; height: 72.2px; font-size: 16px; transform: scale(tan(atan2(0px, 15rem)), tan(atan2(29em, 100cqw))); transform-origin: top left	0 0 0 69.78125
+569.3	313.76	width: 74px; height: 32px; font-size: 24px; margin-left: calc(16px * tan(atan2(-100cqh, 100cqw))); transform-origin: center	-8.8125 0 74 32
+392	113.02	width: 12.6px; height: 26.36px; font-size: 24px; transform: scale(tan(atan2((100cqw + 12.9em), 81.18cqh)), tan(atan2(calc(38.1cqw * 2 - 49cqw), 100cqw))); transform-origin: center	-41.856544494628906 9.594812393188477 96.30683898925781 7.169750213623047
+415.4	281.29	width: 64px; height: 58px; font-size: 16px; transform: scale(calc(1 - tan(atan2(calc(121px * 3 - 20px), 1.5em)))); transform-origin: top left	-850.6666870117188 -770.9166870117188 850.6666870117188 770.9166870117188
+492	143.69	width: 75px; height: 32.4px; font-size: 24px; margin-left: calc(33.4px * tan(atan2((74.11vw + 100cqw), 47cqw))); transform-origin: 50% 0	139.5625 0 75 32.390625
+426	91	width: 76px; height: 85px; font-size: 11.5px; transform: scale(tan(atan2(0px, 44cqw))); transform-origin: top left	0 0 0 0
+561.1	259.4	width: 23.24px; height: 44px; font-size: 16px; transform: scaleX(tan(atan2(calc(48cqw * 2 - 26rem), 14.5cqh))) translateX(23.6px); transform-origin: top left	76.9586181640625 0 75.76632690429688 44
+239.55	127.5	width: 32px; height: 78px; font-size: 24px; margin-left: calc(15px * tan(atan2(min(47cqh, 14.73rem), 84cqh))); transform-origin: top left	8.390625 0 32 78
+338.6	62	width: 26px; height: 87.6px; font-size: 16px; transform: scale(tan(atan2(min(11vw, 7vw), 95cqh))); transform-origin: 50% 0	3.1120548248291016 0 19.775890350341797 66.62478637695312
+393	214	width: 20px; height: 55.29px; font-size: 24px; margin-left: calc(16px * tan(atan2(-50px, 152.4px))); transform-origin: top left	-5.234375 0 20 55.28125
+52	133	width: 34.18px; height: 35.14px; font-size: 16px; transform: scale(tan(atan2((10.0em + 21rem), -48cqh)), tan(atan2(10.79em, 97px))); transform-origin: top left	-265.4957580566406 0 265.4957580566406 62.5152587890625
+481.2	126	width: 80px; height: 23px; font-size: 24px; transform: scale(tan(atan2(-76.83vw, 118.9px))); transform-origin: 50% 0	-125.42036437988281 -95.11670684814453 330.8407287597656 95.11670684814453
+340.2	260	width: 22px; height: 29.24px; font-size: 16px; transform: scale(tan(atan2((61.81vw + 100cqw), 77cqh))); transform-origin: 50% 0	-29.427005767822266 0 80.85401153564453 107.44165802001953
+377	257	width: 14px; height: 65px; font-size: 16px; margin-left: calc(6.0px * tan(atan2(98px, 155.2px))); transform-origin: top left	3.78125 0 14 65
+433	323.29	width: 47.78px; height: 78.02px; font-size: 24px; transform: scale(calc(1 - tan(atan2(2.5rem, 100cqw)))); transform-origin: 50% 0	2.2062644958496094 0 43.35309600830078 70.80863952636719
+305	322	width: 59.4px; height: 75px; font-size: 24px; transform: scale(calc(tan(atan2(-89.46vw, 404px)) * 3)); transform-origin: 50% 0	-96.55622863769531 -318.8673400878906 252.50306701660156 318.8673400878906
+76.4	214.1	width: 79.6px; height: 50.96px; font-size: 11.5px; transform: scale(tan(atan2(40px, 50.3cqw))); transform-origin: 50% 0	-1.6317863464355469 0 82.85733032226562 53.04235076904297
+414	67.04	width: 68.1px; height: 34.8px; font-size: 11.5px; transform: scale(tan(atan2(100cqw, 94cqw)), tan(atan2((24em + 23rem), 87cqh))); transform-origin: 50% 0	-2.173206329345703 0 72.44015502929688 384.26385498046875
+165	328	width: 42px; height: 39px; font-size: 11.5px; transform: scaleX(tan(atan2(min(15em, 100cqw), 100cqw))) translateX(25px); transform-origin: center	25 0 42 39
+281	228.9	width: 52.5px; height: 39px; font-size: 11.5px; transform: scaleX(tan(atan2(0px, 30vw))) translateX(16px); transform-origin: center	26.25 0 0 39
+215.8	70	width: 57.1px; height: 41.6px; font-size: 16px; transform: scale(calc(1 - tan(atan2(-69cqh, 100cqw)))); transform-origin: 50% 0	-6.389408111572266 0 69.87256622314453 50.9033317565918
+152	194	width: 70.9px; height: 77px; font-size: 16px; margin-left: calc(11px * tan(atan2(66.1vw, 100cqw))); transform-origin: top left	30.609375 0 70.890625 77
+547.67	233	width: 57.19px; height: 21.47px; font-size: 11.5px; transform: scaleX(tan(atan2(min(14cqh, 20.1cqw), 7.1cqh))) translateX(26px); transform-origin: 50% 0	23.47931671142578 0 112.76409149169922 21.46875
+483.61	243.07	width: 40.4px; height: 64px; font-size: 24px; transform: scale(tan(atan2(min(100cqw, 90.66cqh), 18em)), tan(atan2(30rem, 57cqh))); transform-origin: 50% 0	9.893811225891113 0 20.603004455566406 221.7320098876953
+173	84.0	width: 36px; height: 89.88px; font-size: 24px; transform: scale(calc(1 - tan(atan2(0px, 31.5vw)))); transform-origin: center	0 0 36 89.875
+97	56.54	width: 61.8px; height: 83.80px; font-size: 24px; margin-left: calc(13.48px * tan(atan2((431px + 24.48rem), 93cqw))); transform-origin: center	122.921875 0 61.796875 83.796875
+51.98	90.5	width: 19.2px; height: 20.95px; font-size: 16px; margin-left: calc(4px * tan(atan2(86.1vw, 24px))); transform-origin: 50% 0	91.828125 0 19.1875 20.9375
+203.9	124	width: 80.49px; height: 48.9px; font-size: 11.5px; transform: scaleX(tan(atan2(min(25.20rem, 10em), 100cqw))) translateX(3.3px); transform-origin: center	19.405763626098633 0 45.39543914794922 48.890625
+288	199.25	width: 12.94px; height: 85px; font-size: 11.5px; transform: scaleX(tan(atan2(59.5cqw, 1vw))) translateX(11px); transform-origin: top left	294.5249938964844 0 346.4015197753906 85
+286	183	width: 81px; height: 70px; font-size: 11.5px; transform: scale(calc(1 - tan(atan2(258.0px, 23rem)))); transform-origin: center	28.39402198791504 24.538043975830078 24.211957931518555 20.923912048339844
+517.9	99	width: 72px; height: 57.25px; font-size: 16px; margin-left: calc(10.9px * tan(atan2(100cqw, 32cqh))); transform-origin: 50% 0	178.1875 0 72 57.25
+189	121.44	width: 11.9px; height: 52.3px; font-size: 11.5px; transform: scaleX(tan(atan2(calc(439.55px * 4 - 38vw), 68cqh))) translateX(2px); transform-origin: 50% 0	-66.43697357177734 0 218.15017700195312 52.296875
+146.1	309.1	width: 16.57px; height: 56px; font-size: 11.5px; transform: scaleX(tan(atan2(358px, 3em))) translateX(10px); transform-origin: top left	103.76811981201172 0 171.86593627929688 56
+389	125	width: 41.54px; height: 13.71px; font-size: 11.5px; transform: scale(calc(1 - tan(atan2(calc(19.02em * 1.8 - 70cqh), 5rem)))); transform-origin: center	-37.95281219482422 -12.522430419921875 117.43688201904297 38.74798583984375
+574.7	161	width: 12.7px; height: 63px; font-size: 16px; margin-left: calc(25.04px * tan(atan2(min(73cqw, 25vw), -19.7cqh))); transform-origin: top left	-126.3125 0 12.6875 63
+226.73	319	width: 42px; height: 37px; font-size: 11.5px; transform: scaleX(tan(atan2(calc(100cqw * 3 - 78vw), 100cqw))) translateX(2px); transform-origin: top left	1.5963059663772583 0 33.52242660522461 37
+415.2	210.73	width: 50.46px; height: 54px; font-size: 16px; transform: scale(tan(atan2(76.7cqw, 28em))); transform-origin: top left	0 0 35.86325454711914 38.384456634521484
+168.32	200	width: 76.80px; height: 85.6px; font-size: 16px; margin-left: calc(9.90px * tan(atan2(17.25cqw, 2.2em))); transform-origin: 50% 0	8.15625 0 76.796875 85.59375
+81.47	141.7	width: 38.0px; height: 31px; font-size: 11.5px; transform: scaleX(tan(atan2((56vw + 76vw), 24.6cqh))) translateX(21px); transform-origin: 50% 0	67.47491455078125 0 921.0238037109375 31
+321.67	333.43	width: 48px; height: 78.48px; font-size: 11.5px; transform: scaleX(tan(atan2(0px, 2.0rem))) translateX(16.94px); transform-origin: center	24 0 0 78.46875
+227	342.89	width: 86px; height: 15px; font-size: 11.5px; transform: scaleX(tan(atan2(min(9.5rem, 48.11px), 60cqw))) translateX(14.1px); transform-origin: center	32.79164123535156 0 30.377826690673828 15
+90	217	width: 29px; height: 74.43px; font-size: 16px; margin-left: calc(33.15px * tan(atan2((19rem + 9.35em), 100cqw))); transform-origin: top left	167.0625 0 29 74.421875
+237	241	width: 41px; height: 86.0px; font-size: 11.5px; transform: scale(tan(atan2(0px, 17cqw))); transform-origin: center	20.5 43 0 0
+573	295.06	width: 38.88px; height: 36px; font-size: 11.5px; margin-left: calc(31px * tan(atan2((100cqw + 55.98vw), 100cqw))); transform-origin: top left	50.375 0 38.875 36
+259.1	260.0	width: 84.7px; height: 41px; font-size: 11.5px; margin-left: calc(2.2px * tan(atan2(calc(27px * 4 - 91cqh), 74.69cqh))); transform-origin: center	-1.453125 0 84.6875 41
+441	246.46	width: 77.45px; height: 25px; font-size: 16px; transform: scaleX(tan(atan2(57cqh, -23.8vw))) translateX(32px); transform-origin: center	-26.502151489257812 0 71.41732025146484 25
+119	75.0	width: 49px; height: 23px; font-size: 24px; transform: scale(tan(atan2(0px, -256px))); transform-origin: center	24.5 11.5 0 0
+535	169.9	width: 59px; height: 24px; font-size: 24px; transform: scale(tan(atan2(calc(356px * 3 - 6.0rem), 19rem))); transform-origin: top left	0 0 188.6447296142578 76.7368392944336
+132.5	100	width: 26.76px; height: 64px; font-size: 16px; margin-left: calc(2.6px * tan(atan2(57cqw, 52cqh))); transform-origin: 50% 0	3.765625 0 26.75 64
+441	261.26	width: 76.48px; height: 41px; font-size: 16px; transform: scale(tan(atan2(calc(27.3cqh * 3 - 12rem), 22.8cqh)), tan(atan2(calc(4em * 2 - 3.54rem), 100cqw))); transform-origin: 50% 0	24.135990142822266 0 28.196765899658203 6.634376525878906
+94	168.0	width: 53.42px; height: 81px; font-size: 24px; margin-left: calc(8px * tan(atan2(13em, -16rem))); transform-origin: 50% 0	-9.75 0 53.40625 81
+482.34	198	width: 22.8px; height: 50px; font-size: 11.5px; margin-left: calc(29.14px * tan(atan2((63.1cqw + 2cqw), 28vw))); transform-origin: 50% 0	51.046875 0 22.796875 50
+524	221	width: 77px; height: 82.9px; font-size: 16px; transform: scale(calc(tan(atan2(calc(25.45em * 2 - 100cqw), 25.33rem)) * 1.1)); transform-origin: top left	0 0 60.69107437133789 65.33403778076172
+101.49	60.7	width: 24.6px; height: 13px; font-size: 24px; margin-left: calc(2.7px * tan(atan2((68vw + 13rem), -316.0px))); transform-origin: top left	-5.484375 0 24.59375 13
+89	76.75	width: 80px; height: 83.5px; font-size: 24px; margin-left: calc(20px * tan(atan2(-17cqw, 37cqh))); transform-origin: 50% 0	-10.640625 0 80 83.5
+151.9	339	width: 17.0px; height: 36.63px; font-size: 11.5px; transform: scaleX(tan(atan2(0px, 48cqw))) translateX(26px); transform-origin: center	8.5 0 0 36.625
+298.9	220	width: 81px; height: 53px; font-size: 11.5px; transform: scaleX(tan(atan2(calc(27em * 2 - 11rem), 332.7px))) translateX(19px); transform-origin: center	11.74285888671875 0 108.34085083007812 53
+548	283	width: 12.5px; height: 49px; font-size: 24px; transform: scaleX(tan(atan2(calc(100cqw * 3.4 - 52cqw), 53cqw))) translateX(2px); transform-origin: top left	10.867924690246582 0 67.92453002929688 49
+210	249.87	width: 61.3px; height: 86px; font-size: 16px; transform: scaleX(tan(atan2(100cqw, 61.9vw))) translateX(32.92px); transform-origin: 50% 0	31.85256576538086 0 32.4927864074707 86
+307	287	width: 62.63px; height: 42px; font-size: 24px; margin-left: calc(28.5px * tan(atan2(calc(48.77vw * 1.45 - 6.9rem), 100cqw))); transform-origin: 50% 0	31.765625 0 62.625 42
+489.61	90.32	width: 54px; height: 88.9px; font-size: 11.5px; transform: scaleX(tan(atan2(41.8vw, 94cqh))) translateX(22.2px); transform-origin: top left	69.95738220214844 0 170.16659545898438 88.890625
+243	221.43	width: 18px; height: 86.7px; font-size: 16px; transform: scaleX(tan(atan2(2.30rem, 3.33em))) translateX(3.54px); transform-origin: top left	2.445044994354248 0 12.432432174682617 86.6875
+585.1	123	width: 18px; height: 35.8px; font-size: 16px; transform: scale(tan(atan2(23em, 29.92em))); transform-origin: 50% 0	2.0815505981445312 0 13.836898803710938 27.517650604248047
+114	345	width: 36px; height: 68.4px; font-size: 16px; margin-left: calc(19.4px * tan(atan2(calc(100cqw * 2.6 - 100cqw), 49cqh))); transform-origin: top left	20.921875 0 36 68.390625
+190.73	329.29	width: 15px; height: 72px; font-size: 11.5px; transform: scale(calc(1 - tan(atan2(0px, 49cqh)))); transform-origin: top left	0 0 15 72
+592	289.46	width: 34.28px; height: 20.1px; font-size: 16px; margin-left: calc(39px * tan(atan2(-15.23rem, 3em))); transform-origin: top left	-197.984375 0 34.265625 20.09375
+540	263.09	width: 85px; height: 12px; font-size: 16px; transform: scale(tan(atan2(calc(26.08cqw * 1.68 - 19em), 21px))); transform-origin: 50% 0	-93.9093017578125 -38.51556396484375 272.818603515625 38.51556396484375
+386	74.4	width: 73px; height: 59px; font-size: 16px; transform: scaleX(tan(atan2(-9em, 100cqw))) translateX(22px); transform-origin: top left	-35.44041442871094 0 27.2331600189209 59
+108	333	width: 88.38px; height: 68px; font-size: 24px; transform: scale(calc(1 - tan(atan2(100cqw, 18cqw)))); transform-origin: 50% 0	-157.11109924316406 -309.77777099609375 402.5971984863281 309.77777099609375
+569.99	131	width: 51.5px; height: 75px; font-size: 11.5px; margin-left: calc(39.6px * tan(atan2(-10.53em, 17.5px))); transform-origin: center	-274.015625 0 51.5 75
+148	325.49	width: 22.4px; height: 59.8px; font-size: 16px; transform: scale(calc(tan(atan2(0px, -90.69px)) * 2)); transform-origin: 50% 0	11.1953125 0 0 0
+568.1	305.81	width: 18px; height: 21.0px; font-size: 16px; transform: scale(tan(atan2((45vw + 9em), 46cqw))); transform-origin: center	-5.878131866455078 -6.857820510864258 29.756263732910156 34.715641021728516
+314.06	350	width: 42.0px; height: 82.7px; font-size: 24px; transform: scaleX(tan(atan2(calc(100cqw * 4 - 93.25cqw), 31.31cqh))) translateX(10px); transform-origin: top left	87.90790557861328 0 369.21319580078125 82.6875
+320.22	148.9	width: 54px; height: 25.7px; font-size: 16px; transform: scale(calc(1 - tan(atan2(min(83.83cqw, 12vw), -19cqw)))); transform-origin: top left	0 0 122.16393280029297 58.112701416015625
+219	169.75	width: 28.6px; height: 48px; font-size: 11.5px; transform: scale(calc(1 - tan(atan2(-17.50rem, 27.14em)))); transform-origin: top left	0 0 54.245765686035156 91.0617446899414
+161	122.28	width: 89.81px; height: 74.80px; font-size: 24px; transform: scaleX(tan(atan2(11rem, 44cqh))) translateX(39.3px); transform-origin: 50% 0	26.582778930664062 0 293.7763671875 74.796875
+523.61	259.98	width: 15px; height: 29px; font-size: 24px; transform: scaleX(tan(atan2(-7.9rem, 100cqw))) translateX(39.82px); transform-origin: center	-3.9231112003326416 0 3.6210198402404785 29
+433.1	221.34	width: 36.64px; height: 71px; font-size: 11.5px; transform: scaleX(tan(atan2(100cqw, 6.74rem))) translateX(8.2px); transform-origin: center	-22.300079345703125 0 147.0888214111328 71
+462	332	width: 40px; height: 65px; font-size: 16px; transform: scale(tan(atan2(0px, 100cqw))); transform-origin: 50% 0	20 0 0 0
+266	252.5	width: 89.3px; height: 72.3px; font-size: 11.5px; margin-left: calc(3px * tan(atan2((7.26rem + 29.48vw), 7cqh))); transform-origin: top left	51.734375 0 89.296875 72.296875
+164	245	width: 30px; height: 83px; font-size: 24px; margin-left: calc(11.7px * tan(atan2(99.8px, 100cqw))); transform-origin: 50% 0	7.109375 0 30 83
+158.43	82	width: 26px; height: 75px; font-size: 16px; transform: scale(tan(atan2(calc(76vw * 2 - 9em), 1.7em)), tan(atan2(22rem, 286.6px))); transform-origin: top left	0 0 792.2352905273438 92.11444091796875
+242	58	width: 83px; height: 42.40px; font-size: 16px; transform: scale(tan(atan2(0px, 22.9em))); transform-origin: center	41.5 21.1953125 0 0
+223.49	133.46	width: 59.97px; height: 69.6px; font-size: 16px; transform: scale(tan(atan2(242.40px, 36.6vw))); transform-origin: center	-1.0445365905761719 -1.2121849060058594 62.057823181152344 72.01812744140625
+102.88	149.7	width: 49px; height: 42px; font-size: 11.5px; transform: scaleX(tan(atan2((100cqw + 25.87em), 8rem))) translateX(40px); transform-origin: center	72.98350524902344 0 153.27047729492188 42
+265	51	width: 45px; height: 49.60px; font-size: 16px; transform: scale(tan(atan2(-100cqw, -53cqh))); transform-origin: top left	0 0 441.1764831542969 486.2132568359375
+92.0	188.92	width: 47.2px; height: 89.97px; font-size: 16px; transform: scale(tan(atan2(0px, 82cqw))); transform-origin: center	23.59375 44.984375 0 0
+456	164.7	width: 75px; height: 89px; font-size: 11.5px; transform: scale(calc(tan(atan2(-17.3cqh, 35vw)) * 2)); transform-origin: top left	-19.078754425048828 -22.640121459960938 19.078754425048828 22.640121459960938
+538.78	255.0	width: 68.3px; height: 36.0px; font-size: 11.5px; transform: scaleX(tan(atan2((100cqw + 402.7px), 100cqw))) translateX(39px); transform-origin: top left	68.15052032470703 0 119.34532928466797 36
+94	207	width: 82px; height: 34px; font-size: 16px; margin-left: calc(1px * tan(atan2(52.82cqh, 8.13em))); transform-origin: center	0.828125 0 82 34
+429	317.4	width: 86.96px; height: 62.1px; font-size: 16px; transform: scale(tan(atan2(min(45cqw, 42.46cqh), 100cqw))); transform-origin: 50% 0	29.81903839111328 0 27.315048217773438 19.505842208862305
+521.56	71	width: 81.66px; height: 65.42px; font-size: 24px; transform: scale(tan(atan2(100cqw, -71.8cqw))); transform-origin: top left	-113.72736358642578 -91.09505462646484 113.72736358642578 91.09505462646484
+463	231	width: 29.98px; height: 74.89px; font-size: 11.5px; transform: scaleX(tan(atan2(-9.68rem, 466px))) translateX(22.6px); transform-origin: 50% 0	2.492812156677246 0 9.960429191589355 74.875
+252	251.9	width: 68.72px; height: 57.90px; font-size: 24px; transform: scaleX(tan(atan2((319.30px + 72.08vw), 100cqw))) translateX(24px); transform-origin: center	2.2694854736328125 0 212.86778259277344 57.890625
+187	149.72	width: 30px; height: 68px; font-size: 24px; margin-left: calc(25.55px * tan(atan2(min(89.1vw, 100cqw), 227.67px))); transform-origin: center	20.984375 0 30 68
+267	105	width: 72px; height: 87.1px; font-size: 16px; transform: scaleX(tan(atan2(min(6.9vw, 69.54cqh), 44cqh))) translateX(19px); transform-origin: top left	18.161039352416992 0 68.8207778930664 87.09375
+356	129.56	width: 71px; height: 27px; font-size: 11.5px; transform: scale(tan(atan2(calc(18.5rem * 1.7 - 85cqw), 339px))); transform-origin: top left	0 0 42.01356887817383 15.976991653442383
+425	198	width: 57px; height: 36.1px; font-size: 16px; margin-left: calc(34px * tan(atan2(49cqw, 30cqw))); transform-origin: center	55.53125 0 57 36.09375
+166.63	287.7	width: 77px; height: 85px; font-size: 16px; transform: scaleX(tan(atan2(0px, 11.1rem))) translateX(7.93px); transform-origin: center	38.5 0 0 85
+433	60	width: 87px; height: 54.79px; font-size: 16px; margin-left: calc(27.93px * tan(atan2(-46.5vw, 100cqw))); transform-origin: center	-19.1875 0 87 54.78125
+397.26	174.41	width: 73px; height: 84px; font-size: 16px; margin-left: calc(28px * tan(atan2(calc(13.9em * 1.74 - 15em), 321.25px))); transform-origin: 50% 0	12.796875 0 73 84
+372	326.96	width: 45.87px; height: 33.1px; font-size: 16px; margin-left: calc(3px * tan(atan2(16.9rem, 4.73rem))); transform-origin: center	10.71875 0 45.859375 33.09375
+174.21	66	width: 22px; height: 80.8px; font-size: 11.5px; transform: scaleX(tan(atan2(470.8px, 64.3cqh))) translateX(13.32px); transform-origin: 50% 0	36.73767852783203 0 244.06430053710938 80.796875
+305	263.74	width: 30.78px; height: 49.43px; font-size: 16px; transform: scaleX(tan(atan2(-35.19cqw, 100cqw))) translateX(16px); transform-origin: center	4.339200973510742 0 10.826423645019531 49.421875
+447	51.90	width: 47.23px; height: 38.60px; font-size: 16px; transform: scaleX(tan(atan2(calc(33.92cqw * 2 - 348px), 4em))) translateX(22px); transform-origin: top left	-48.40467071533203 0 33.02007293701172 38.59375
+62	153	width: 18.1px; height: 79.86px; font-size: 24px; margin-left: calc(2px * tan(atan2(min(174px, 15em), 29.4vw))); transform-origin: 50% 0	1.84375 0 18.09375 79.859375
+174.2	258	width: 29px; height: 30.9px; font-size: 11.5px; transform: scale(tan(atan2(0px, 13.59cqh)), tan(atan2(min(5.09em, 17.6rem), 28.51cqh))); transform-origin: 50% 0	14.5 0 0 24.58246421813965
+251.8	291	width: 51px; height: 80px; font-size: 24px; transform: scale(calc(1 - tan(atan2(min(6.28em, 14.5em), 19rem)))); transform-origin: top left	0 0 25.714736938476562 40.33684158325195
+507	140	width: 57.3px; height: 49.20px; font-size: 24px; margin-left: calc(3px * tan(atan2(calc(100cqw * 1 - 3em), 12vw))); transform-origin: 50% 0	16.984375 0 57.296875 49.1875
+201	311	width: 75px; height: 68px; font-size: 11.5px; margin-left: calc(11px * tan(atan2(calc(20vw * 2 - 26.9cqw), 100cqw))); transform-origin: center	11.046875 0 75 68
+157.55	147	width: 50.4px; height: 16.3px; font-size: 24px; transform: scale(tan(atan2(min(36vw, 79.0vw), 16.7cqw))); transform-origin: top left	0 0 441.2715759277344 142.71202087402344
+190	119.0	width: 18.8px; height: 45.31px; font-size: 24px; margin-left: calc(36px * tan(atan2(18em, 27rem))); transform-origin: top left	36 0 18.796875 45.296875
+352	206.0	width: 35.72px; height: 82px; font-size: 24px; transform: scaleX(tan(atan2(26.6em, 95.94px))) translateX(3px); transform-origin: center	-81.01726531982422 0 237.67825317382812 82
+463.60	157	width: 51.6px; height: 23px; font-size: 11.5px; transform: scaleX(tan(atan2(43cqw, 491px))) translateX(39.68px); transform-origin: top left	16.110023498535156 0 20.946990966796875 23
+84.1	244	width: 34.6px; height: 69px; font-size: 16px; transform: scale(calc(1 - tan(atan2((112.26px + 14.7em), 26.7em)))); transform-origin: top left	0 0 6.457176208496094 12.879354476928711
+395.84	64	width: 46px; height: 78.88px; font-size: 16px; margin-left: calc(10.35px * tan(atan2(19.50cqw, 14rem))); transform-origin: top left	3.5625 0 46 78.875
+329	186	width: 70px; height: 24px; font-size: 24px; transform: scaleX(tan(atan2(calc(32.61cqh * 2.9 - 29rem), 307.32px))) translateX(21.32px); transform-origin: 50% 0	-17.798011779785156 0 65.62252807617188 24
+306.95	306.93	width: 57.0px; height: 65.9px; font-size: 16px; margin-left: calc(18.96px * tan(atan2(93.2cqh, 289px))); transform-origin: center	18.765625 0 57 65.890625
+475.05	257	width: 67.1px; height: 29px; font-size: 16px; transform: scale(tan(atan2((19.34em + 12.1cqh), 22cqh))); transform-origin: top left	0 0 404.10162353515625 174.66525268554688
+471	217	width: 32.77px; height: 23px; font-size: 11.5px; transform: scale(tan(atan2(73vw, 441px)), tan(atan2(0px, 71.2px))); transform-origin: top left	0 0 34.71224594116211 0
+278	301	width: 26px; height: 89px; font-size: 16px; transform: scale(tan(atan2(0px, 38cqh))); transform-origin: center	13 44.5 0 0
+525.4	294	width: 63.33px; height: 35px; font-size: 24px; transform: scaleX(tan(atan2(min(11vw, 83.19cqw), 100cqw))) translateX(20px); transform-origin: 50% 0	30.10112762451172 0 8.485687255859375 35
+493.33	108.4	width: 41px; height: 80.8px; font-size: 16px; margin-left: calc(21px * tan(atan2(15.6em, 16.9rem))); transform-origin: 50% 0	19.375 0 41 80.796875
+599.75	210	width: 74.01px; height: 79px; font-size: 24px; transform: scaleX(tan(atan2(calc(39cqh * 1 - 74vw), 55.33cqh))) translateX(8.2px); transform-origin: 50% 0	-115.37440490722656 0 249.4625244140625 79
+590.99	321.82	width: 68px; height: 12px; font-size: 24px; transform: scaleX(tan(atan2(calc(22.67em * 1 - 11.5em), 100cqw))) translateX(22.6px); transform-origin: center	28.828777313232422 0 30.845890045166016 12
+578.31	276.86	width: 48px; height: 81.3px; font-size: 16px; transform: scaleX(tan(atan2(min(27.8em, 18rem), 7rem))) translateX(26.00px); transform-origin: center	29.142852783203125 0 123.42857360839844 81.296875
+483	280	width: 40px; height: 16.4px; font-size: 24px; transform: scale(tan(atan2(-27.91rem, 77cqh))); transform-origin: top left	-82.84972381591797 -33.94896697998047 82.84972381591797 33.94896697998047
+212	122.5	width: 84px; height: 82px; font-size: 24px; transform: scale(tan(atan2(72vw, 15.72cqw))); transform-origin: center	-538.728759765625 -525.9019165039062 1161.45751953125 1133.8038330078125
+202.4	324.52	width: 29px; height: 34px; font-size: 24px; transform: scaleX(tan(atan2((100cqw + 43cqh), 92.3cqw))) translateX(21px); transform-origin: center	26.397655487060547 0 53.081851959228516 34
+60	280.57	width: 21.6px; height: 41px; font-size: 11.5px; margin-left: calc(20px * tan(atan2(min(1.12rem, 16.91em), 100cqw))); transform-origin: center	5.96875 0 21.59375 41
+451	55.8	width: 52.6px; height: 79.37px; font-size: 16px; transform: scale(calc(1 - tan(atan2(min(14.19em, 29.6em), 11.98em)))); transform-origin: top left	-9.70218563079834 -14.639751434326172 9.70218563079834 14.639751434326172
+546.68	52.5	width: 53px; height: 24px; font-size: 11.5px; margin-left: calc(33.11px * tan(atan2(0px, -100cqw))); transform-origin: 50% 0	0 0 53 24
+371	133.2	width: 38px; height: 80.9px; font-size: 11.5px; margin-left: calc(11px * tan(atan2(min(22em, 13.6cqh), 2cqw))); transform-origin: 50% 0	26.84375 0 38 80.890625
+553	156.8	width: 64.6px; height: 55px; font-size: 24px; margin-left: calc(2.01px * tan(atan2(83cqh, 39.56vw))); transform-origin: center	1.03125 0 64.59375 55
+272.70	344.1	width: 74.8px; height: 83px; font-size: 24px; transform: scaleX(tan(atan2(calc(100cqw * 1.7 - 73.22cqh), -231px))) translateX(39.80px); transform-origin: top left	-104.98428344726562 0 68.52278137207031 83
+87	303.28	width: 62.3px; height: 76px; font-size: 24px; transform: scale(tan(atan2(0px, -46.25cqw))); transform-origin: top left	0 0 0 0
+494.43	111	width: 16.82px; height: 19.5px; font-size: 16px; transform: scaleX(tan(atan2(-100cqw, -1.55cqw))) translateX(10.54px); transform-origin: 50% 0	146.06756591796875 0 1084.67724609375 19.5
+467	122	width: 14px; height: 41.6px; font-size: 11.5px; transform: scale(tan(atan2(18.0vw, 5.2vw))); transform-origin: top left	0 0 48.46154022216797 143.97836303710938
+149.94	75	width: 22.45px; height: 60px; font-size: 24px; margin-left: calc(11.00px * tan(atan2(-22.46em, 194.3px))); transform-origin: top left	-30.515625 0 22.4375 60
+168	107.58	width: 31px; height: 77px; font-size: 11.5px; margin-left: calc(22.71px * tan(atan2(min(437px, 100cqw), 17.30rem))); transform-origin: top left	13.78125 0 31 77
+134	184	width: 79.94px; height: 18.44px; font-size: 24px; transform: scale(tan(atan2(-19.8px, 100cqw))); transform-origin: center	34.06291961669922 7.856575965881348 11.811660766601562 2.7243471145629883
+513.47	273	width: 64.70px; height: 42px; font-size: 11.5px; margin-left: calc(11.93px * tan(atan2(min(8em, 448px), -67.2cqh))); transform-origin: center	-5.96875 0 64.6875 42
+210	128	width: 36.4px; height: 48.52px; font-size: 11.5px; transform: scaleX(tan(atan2(301px, 100cqw))) translateX(36.36px); transform-origin: 50% 0	44.231361389160156 0 52.159889221191406 48.515625
+411.61	70	width: 22.5px; height: 11px; font-size: 11.5px; margin-left: calc(12px * tan(atan2(0px, 100cqw))); transform-origin: center	0 0 22.5 11
+244	325.77	width: 18px; height: 16.11px; font-size: 11.5px; transform: scale(calc(tan(atan2(83cqh, 100cqw)) * 1.65)); transform-origin: 50% 0	-7.455837249755859 0 32.91167449951172 29.454805374145508
+360	144.13	width: 23px; height: 17.7px; font-size: 16px; transform: scale(tan(atan2(calc(27rem * 3.20 - 28rem), 86px))); transform-origin: top left	0 0 249.89767456054688 192.17674255371094
+179.7	313.9	width: 20.45px; height: 25px; font-size: 16px; transform: scaleX(tan(atan2(calc(94cqh * 1.3 - 1.83em), 91cqh))) translateX(13px); transform-origin: top left	16.124557495117188 0 25.34966278076172 25
+541	242.3	width: 15.8px; height: 63.40px; font-size: 24px; transform: scale(tan(atan2((85.15vw + 89.73cqh), 100cqw)), tan(atan2(0px, 153.5px))); transform-origin: 50% 0	-3.2319793701171875 0 22.260833740234375 0
+579.0	251	width: 16px; height: 60px; font-size: 24px; transform: scale(calc(tan(atan2(1rem, 147.7px)) * 2)); transform-origin: center	6.266757011413574 23.50033950805664 3.4664859771728516 12.999324798583984
+92	342	width: 79.66px; height: 21.59px; font-size: 24px; transform: scale(calc(tan(atan2((14.0rem + 2cqh), 75.2cqw)) * 2)); transform-origin: center	-225.95367431640625 -61.208717346191406 531.5635986328125 143.9955596923828
+451.6	94.7	width: 47px; height: 27.8px; font-size: 24px; transform: scale(tan(atan2(calc(373.10px * 3 - 100cqw), -100cqw))); transform-origin: center	-11.246044158935547 -6.6511688232421875 69.4920883178711 41.099212646484375
+240.12	247	width: 14px; height: 18px; font-size: 11.5px; transform: scale(tan(atan2(0px, 40.44cqh))); transform-origin: top left	0 0 0 0
+432	265.13	width: 83.88px; height: 60.8px; font-size: 11.5px; margin-left: calc(20.0px * tan(atan2(10cqw, 100cqw))); transform-origin: top left	2 0 83.875 60.796875
+504	126	width: 56.1px; height: 47.3px; font-size: 16px; transform: scale(tan(atan2(38.87cqw, 100cqw))); transform-origin: top left	0 0 21.803640365600586 18.384296417236328
+299	173	width: 69.48px; height: 21.84px; font-size: 16px; margin-left: calc(2.5px * tan(atan2((100cqw + 14.3cqw), -95cqh))); transform-origin: 50% 0	-5.1875 0 69.46875 21.828125
+593	176.8	width: 65.4px; height: 78px; font-size: 11.5px; transform: scaleX(tan(atan2(100cqw, 27rem))) translateX(21px); transform-origin: 50% 0	16.64133071899414 0 89.7607421875 78
+562.68	306	width: 89px; height: 22.6px; font-size: 11.5px; transform: scale(tan(atan2(66.39vw, 33cqw))); transform-origin: 50% 0	-57.32947540283203 0 203.658935546875 51.70134353637695
+492	93.0	width: 14.20px; height: 38.85px; font-size: 16px; margin-left: calc(7.9px * tan(atan2((7.22rem + 16.90em), 29em))); transform-origin: 50% 0	6.5625 0 14.1875 38.84375
+165	70	width: 22px; height: 68px; font-size: 16px; transform: scaleX(tan(atan2((64.1vw + 9rem), 1.9rem))) translateX(17px); transform-origin: center	120.38946533203125 0 401.0947265625 68
+422.6	171	width: 41.2px; height: 66.44px; font-size: 11.5px; transform: scale(tan(atan2(36.05cqh, 248px))); transform-origin: center	15.474750518798828 24.9615478515625 10.237998962402344 16.514404296875
+281	215.2	width: 59.16px; height: 54.1px; font-size: 24px; transform: scale(tan(atan2(calc(76.5vw * 3.08 - 403.87px), 27cqh)), tan(atan2(calc(39.24cqh * 3.2 - 100cqw), -100cqw))); transform-origin: top left	0 0 1124.1583251953125 2.0777697563171387
+510	97.4	width: 72.8px; height: 37.6px; font-size: 16px; transform: scaleX(tan(atan2(2.3vw, 139px))) translateX(27.2px); transform-origin: top left	2.880460500717163 0 7.709136962890625 37.59375
+168	245	width: 70px; height: 49px; font-size: 16px; transform: scaleX(tan(atan2(13px, 17.74cqh))) translateX(5px); transform-origin: top left	1.4955248832702637 0 20.937349319458008 49
+591	278	width: 49px; height: 55.5px; font-size: 16px; transform: scale(tan(atan2(21.3em, 161.96px)), tan(atan2(0px, 38cqh))); transform-origin: top left	0 0 103.10694122314453 0
+160	130.4	width: 54.62px; height: 63.98px; font-size: 16px; margin-left: calc(33.2px * tan(atan2(min(25.6cqw, 7em), 100cqw))); transform-origin: center	8.484375 0 54.609375 63.96875
+434.12	333	width: 26.2px; height: 51px; font-size: 24px; transform: scaleX(tan(atan2(0px, 17cqw))) translateX(13px); transform-origin: center	13.09375 0 0 51
+349	152	width: 89px; height: 36px; font-size: 16px; margin-left: calc(1.85px * tan(atan2(calc(24rem * 4 - 254px), 16em))); transform-origin: top left	9.25 0 89 36
+547.9	264.40	width: 88.22px; height: 54.9px; font-size: 11.5px; transform: scale(calc(tan(atan2(calc(8.1em * 2.2 - 39.98cqh), 100cqw)) * 2)); transform-origin: 50% 0	28.132373809814453 0 31.954002380371094 19.88211441040039
+321	251.33	width: 71px; height: 52px; font-size: 24px; transform: scaleX(tan(atan2(55cqh, 57vw))) translateX(31.01px); transform-origin: center	33.79864501953125 0 26.90340805053711 52
+216	149	width: 54.3px; height: 63.7px; font-size: 24px; transform: scaleX(tan(atan2(26rem, 31cqh))) translateX(36.1px); transform-origin: top left	325.1266174316406 0 489.0127868652344 63.6875
+570.76	151.89	width: 86px; height: 35px; font-size: 16px; margin-left: calc(29px * tan(atan2(min(100cqw, 25.7em), 12.10vw))); transform-origin: 50% 0	153.984375 0 86 35
+284.4	104.51	width: 36.6px; height: 49.5px; font-size: 11.5px; margin-left: calc(35.96px * tan(atan2((100cqw + 13cqw), 29rem))); transform-origin: 50% 0	24.890625 0 36.59375 49.5
+111.36	324	width: 58px; height: 51.92px; font-size: 11.5px; margin-left: calc(32.21px * tan(atan2((63.9cqw + 34cqh), 22.3rem))); transform-origin: 50% 0	16.359375 0 58 51.90625
+482.93	313.1	width: 64px; height: 29.4px; font-size: 11.5px; margin-left: calc(33.92px * tan(atan2(161.29px, 100cqw))); transform-origin: 50% 0	11.328125 0 64 29.390625
+395	286	width: 89px; height: 11.06px; font-size: 16px; transform: scale(tan(atan2((71cqh + 307px), 15rem))); transform-origin: center	-50.073631286621094 -6.215249061584473 189.14727783203125 23.477371215820312
+487.76	348.2	width: 81px; height: 32.5px; font-size: 24px; margin-left: calc(1px * tan(atan2((13.4rem + 393.3px), 52vw))); transform-origin: 50% 0	1.8125 0 81 32.5
+405.0	273	width: 38px; height: 56px; font-size: 11.5px; transform: scale(tan(atan2(-13.3rem, 21cqh))); transform-origin: top left	-141.05006408691406 -207.86325073242188 141.05006408691406 207.86325073242188
+231.63	322.9	width: 36.8px; height: 54.3px; font-size: 11.5px; transform: scaleX(tan(atan2(-4.29rem, 24rem))) translateX(5.77px); transform-origin: center	14.078330039978027 0 6.577441215515137 54.296875
+333	347	width: 34.0px; height: 74.05px; font-size: 24px; margin-left: calc(13px * tan(atan2(35cqw, 7rem))); transform-origin: 50% 0	13.515625 0 34 74.046875
+84.46	330	width: 64.71px; height: 19.61px; font-size: 24px; transform: scale(tan(atan2(91.5cqw, 13vw))); transform-origin: 50% 0	2.3040332794189453 0 60.095062255859375 18.21282196044922
+187	170	width: 52.7px; height: 65px; font-size: 24px; margin-left: calc(12px * tan(atan2((100cqw + 100cqw), 93.40cqw))); transform-origin: top left	25.6875 0 52.6875 65
+275.1	212.01	width: 50.5px; height: 13px; font-size: 24px; margin-left: calc(36px * tan(atan2(0px, 23.3cqh))); transform-origin: 50% 0	0 0 50.5 13
+107	53	width: 65.4px; height: 65.75px; font-size: 16px; margin-left: calc(11px * tan(atan2(46cqh, 99.98px))); transform-origin: top left	2.671875 0 65.390625 65.75
+261.21	52.65	width: 87.8px; height: 51px; font-size: 11.5px; transform: scaleX(tan(atan2(-68vw, 36.02vw))) translateX(27px); transform-origin: 50% 0	-89.94647216796875 0 165.7464599609375 51
+486	184	width: 58px; height: 40px; font-size: 24px; transform: scale(tan(atan2(25.30cqw, 85.7vw))); transform-origin: center	22.49879264831543 15.516408920288086 13.002412796020508 8.967182159423828
+159	281	width: 70px; height: 74.7px; font-size: 16px; transform: scaleX(tan(atan2(calc(100cqw * 2 - 24rem), 210px))) translateX(32.75px); transform-origin: 50% 0	13.707141876220703 0 22 74.6875
+216.6	122.9	width: 21.45px; height: 46.0px; font-size: 11.5px; margin-left: calc(2px * tan(atan2(100cqw, -42cqh))); transform-origin: top left	-8.390625 0 21.4375 46
+328	125.1	width: 24.81px; height: 34px; font-size: 24px; transform: scale(calc(1 - tan(atan2(min(37vw, 56.9cqh), 100cqw)))); transform-origin: 50% 0	2.690549850463867 0 19.415775299072266 26.62175750732422
+193.69	137.62	width: 28px; height: 59.7px; font-size: 16px; margin-left: calc(32.2px * tan(atan2(6.2em, 69cqh))); transform-origin: top left	33.640625 0 28 59.6875
+200.0	260	width: 33.8px; height: 11.4px; font-size: 24px; margin-left: calc(8.5px * tan(atan2(calc(52.49cqw * 1.4 - 100cqw), 86.6cqw))); transform-origin: top left	-2.59375 0 33.796875 11.390625
+461	127.29	width: 19px; height: 38.99px; font-size: 11.5px; transform: scale(tan(atan2(calc(366.47px * 3 - 73.96cqh), -5.83rem)), tan(atan2((2.63em + 18.4cqw), 23.11em))); transform-origin: center	-92.88091278076172 11.05260181427002 204.76182556152344 16.879173278808594
+456	145.4	width: 83.90px; height: 55.1px; font-size: 11.5px; margin-left: calc(31.9px * tan(atan2((24rem + 14rem), 95.68cqh))); transform-origin: 50% 0	139.421875 0 83.890625 55.09375
+191.04	102	width: 79.8px; height: 83.8px; font-size: 24px; transform: scaleX(tan(atan2(21.3em, 22.7cqh))) translateX(31px); transform-origin: top left	684.426025390625 0 1761.776123046875 83.796875
+546.7	319	width: 21px; height: 36.64px; font-size: 11.5px; margin-left: calc(21.0px * tan(atan2(8.3rem, 428px))); transform-origin: center	6.515625 0 21 36.625
+270	315.51	width: 34px; height: 20.1px; font-size: 24px; transform: scale(calc(tan(atan2(73.9cqh, 27.4cqw)) * 2)); transform-origin: top left	0 0 214.30799865722656 126.65444946289062
+406	225.37	width: 35px; height: 70px; font-size: 11.5px; transform: scale(calc(tan(atan2(244.49px, 39cqw)) * 1.5)); transform-origin: 50% 0	-23.032161712646484 0 81.06432342529297 162.12864685058594
+466.63	115	width: 65px; height: 38.6px; font-size: 16px; transform: scaleX(tan(atan2(0px, 100cqw))) translateX(18px); transform-origin: 50% 0	32.5 0 0 38.59375
+277.06	227.6	width: 15px; height: 32px; font-size: 24px; transform: scale(calc(tan(atan2(12cqw, 81vw)) * 2)); transform-origin: center	6.538031578063965 13.947800636291504 1.9239368438720703 4.104397773742676
+450	106.8	width: 23.73px; height: 63.73px; font-size: 16px; transform: scaleX(tan(atan2(0px, 22cqh))) translateX(34.0px); transform-origin: 50% 0	11.859375 0 0 63.71875
+341.91	343	width: 62px; height: 47.9px; font-size: 16px; transform: scale(tan(atan2(-100cqw, 100cqw)), tan(atan2(min(400px, 372.67px), 34cqh))); transform-origin: top left	-62 0 62 153.03892517089844
+400.6	79.1	width: 84px; height: 15px; font-size: 16px; transform: scale(tan(atan2(22.0em, 17.6em))); transform-origin: top left	0 0 105 18.75
+582	127.20	width: 18.86px; height: 37px; font-size: 16px; transform: scale(tan(atan2(0px, 100cqw))); transform-origin: 50% 0	9.4296875 0 0 0
+527	291.4	width: 90px; height: 32px; font-size: 16px; transform: scaleX(tan(atan2(0px, 42cqh))) translateX(18px); transform-origin: top left	0 0 0 32
+466	337.59	width: 33.36px; height: 31px; font-size: 24px; transform: scaleX(tan(atan2(0px, 17cqh))) translateX(29px); transform-origin: 50% 0	16.6796875 0 0 31
+262.64	288	width: 52.99px; height: 65px; font-size: 16px; transform: scale(calc(1 - tan(atan2(6rem, 12cqh)))); transform-origin: center	-20.60503387451172 -25.27777862548828 94.19444274902344 115.55555725097656
+286	300.8	width: 70.7px; height: 24.6px; font-size: 11.5px; transform: scale(calc(tan(atan2(20cqw, 282px)) * 3)); transform-origin: top left	0 0 43.014095306396484 14.965558052062988
+421.70	334	width: 31px; height: 29px; font-size: 11.5px; transform: scaleX(tan(atan2(calc(23.96rem * 1 - 100cqw), 5cqh))) translateX(38.67px); transform-origin: center	-108.82339477539062 0 71.14686584472656 29
+90	223	width: 37.0px; height: 25.1px; font-size: 24px; transform: scaleX(tan(atan2(74.1cqw, 151px))) translateX(9px); transform-origin: 50% 0	14.304271697998047 0 16.341259002685547 25.09375
+155	261	width: 59px; height: 72.7px; font-size: 24px; margin-left: calc(33.20px * tan(atan2(0px, -21cqw))); transform-origin: 50% 0	0 0 59 72.6875
+320.1	73	width: 82.25px; height: 18px; font-size: 16px; margin-left: calc(8px * tan(atan2(0px, 17em))); transform-origin: top left	0 0 82.25 18
+436.9	132.81	width: 81.73px; height: 76px; font-size: 16px; transform: scaleX(tan(atan2(min(57vw, 314.1px), 20rem))) translateX(24.46px); transform-origin: center	24.76236343383789 0 80.21206665039062 76
+247	161.82	width: 55.9px; height: 19.96px; font-size: 24px; transform: scale(calc(1 - tan(atan2(-100cqw, 84cqw)))); transform-origin: 50% 0	-33.26823043823242 0 122.42709350585938 43.706844329833984
+362	57.1	width: 14px; height: 44px; font-size: 16px; margin-left: calc(34.0px * tan(atan2(min(59.06cqh, 3cqh), 88.39vw))); transform-origin: top left	0.09375 0 14 44
+471.68	168.1	width: 43px; height: 35.23px; font-size: 11.5px; margin-left: calc(39px * tan(atan2(min(171.7px, 71.2cqh), 100cqw))); transform-origin: center	9.890625 0 43 35.21875
+562.89	151.4	width: 12px; height: 85.7px; font-size: 24px; transform: scale(calc(tan(atan2(0px, 89.0vw)) * 2.31)); transform-origin: center	6 42.84375 0 0
+231	232.17	width: 60px; height: 54.8px; font-size: 16px; transform: scale(tan(atan2(23.7rem, 10.90rem))); transform-origin: 50% 0	-35.22935485839844 0 130.45870971679688 119.14549255371094
+575.6	234.41	width: 25px; height: 53px; font-size: 11.5px; transform: scaleX(tan(atan2(10.15rem, 21vw))) translateX(17.19px); transform-origin: 50% 0	18.167083740234375 0 30.208335876464844 53
+345.88	201.8	width: 13.74px; height: 26px; font-size: 11.5px; transform: scale(tan(atan2(-14rem, 17cqw))); transform-origin: center	-19.294082641601562 -36.524864196777344 52.322540283203125 99.04972839355469
+441	51	width: 74px; height: 54px; font-size: 24px; margin-left: calc(25.0px * tan(atan2(70.00cqw, 100cqw))); transform-origin: 50% 0	17.5 0 74 54
+440.88	336	width: 40px; height: 53px; font-size: 11.5px; transform: scaleX(tan(atan2((100cqw + 100cqw), 100cqw))) translateX(1.9px); transform-origin: 50% 0	-16.200000762939453 0 80 53
+385.75	69	width: 77.03px; height: 86px; font-size: 24px; margin-left: calc(39px * tan(atan2(0px, 100cqw))); transform-origin: 50% 0	0 0 77.015625 86
+498.71	183	width: 34px; height: 77px; font-size: 11.5px; transform: scale(tan(atan2(-89px, 88.49px))); transform-origin: center	-0.09798049926757812 -0.22188568115234375 34.19595718383789 77.44377899169922
+236	347	width: 64.82px; height: 25px; font-size: 11.5px; margin-left: calc(27.76px * tan(atan2(2.7cqh, 73.7vw))); transform-origin: top left	0.546875 0 64.8125 25
