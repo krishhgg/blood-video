@@ -1,6 +1,7 @@
 // What we do ourselves must be what the engine's own function does, and everything else a refusal.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { CLONES } from "./fixtures/window/questions.ts";
 import { getCanonicalLocales, structuredClone as cloned } from "../src/language.ts";
 import { takeNoted } from "../src/problem.ts";
 
@@ -26,9 +27,11 @@ test("structuredClone() makes the copy that Node makes", () => {
 test("structuredClone() refuses what is not plain data, at any depth", () => {
   class Point {}
   class List extends Array {}
-  for (const value of [new Date(0), new Map(), new Set(), /a/, new Error("a"), new Uint8Array(1), new ArrayBuffer(1), new Point(), new List(), Object(1), Object.create({ a: 1 })]) {
+  for (const value of [new Date(0), /a/, new Uint8Array(1), new ArrayBuffer(1), new Point(), new List(), Object.create({ a: 1 })]) {
     for (const held of [value, { a: [value] }]) assert.equal(refusal(() => cloned(held)), "structuredClone() of an object of a class");
   }
+  assert.equal(refusal(() => cloned(new Set([new Date(0)]))), "structuredClone() of an object of a class");
+  assert.equal(refusal(() => cloned(new Error("a", { cause: 1 }))), "structuredClone() of an error with a cause");
   assert.equal(refusal(() => cloned([() => 1])), "structuredClone() of a function");
   assert.equal(refusal(() => cloned({ a: Symbol("s") })), "structuredClone() of a symbol");
 });
@@ -76,4 +79,12 @@ test("Intl.getCanonicalLocales() gives what Node gives, or refuses", () => {
 
   for (const list of [undefined, [], "EN-us", ["en", "EN", "pt-br", "en"], ["zh-hant-tw", "sr-Latn"]]) assert.deepEqual(getCanonicalLocales(list), Intl.getCanonicalLocales(list));
   for (const code of ["iw", "en-UK", "en-u-ca-buddhist", "eng", "en-419", "en_US", "", "i-klingon", "sl-rozaj", "x-own", "en-Qaai", null, 5, ["en", "tl"]]) refusal(() => getCanonicalLocales(code as string));
+});
+
+test("structuredClone() copies sets, maps, errors and wrapped values as Chrome does", () => {
+  for (const [code, expected] of CLONES) {
+    // The other engines get the same questions in text-coding.test.ts.
+    const said = new Function("structuredClone", `"use strict"; return ${code}`)(cloned) as unknown;
+    assert.deepEqual(JSON.parse(JSON.stringify(said)), expected, code);
+  }
 });

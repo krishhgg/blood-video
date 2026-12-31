@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
-import { CODING } from "./fixtures/window/questions.ts";
+import { CLONES, CODING } from "./fixtures/window/questions.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "blood-video-coding-"));
 const script = await (async () => {
@@ -26,6 +26,11 @@ const ask = (realm: { run(code: string): string }, code: string): unknown => JSO
 
 test("texts and bytes are those of Chrome", () => {
   for (const [name, realm] of Object.entries(realms)) for (const [code, answer] of CODING) assert.deepEqual(ask(realm, code), answer, `${name}: ${code}`);
+});
+
+test("copies are those of Chrome", () => {
+  // These two engines have no DOMException, which the renderer's has.
+  for (const [name, realm] of Object.entries(realms)) for (const [code, answer] of CLONES) if (!code.includes("DOMException")) assert.deepEqual(ask(realm, code), answer, `${name}: ${code}`);
 });
 
 test("random bytes and texts are read and written as in Node", () => {

@@ -1,6 +1,6 @@
 // The lists of a browser, if the time follows the video: https://webidl.spec.whatwg.org/#js-iterator and #js-iterable. All of them have the
 // iterator of an array, and it is the same function. Some packages look for it while they load, and put one in where there is none.
-import { exception } from "./abort.ts";
+import { exception } from "./exception.ts";
 import { only } from "./environment.ts";
 import { WINDOW_ITERABLE, WINDOW_LISTS } from "./window-names.ts";
 
