@@ -1,6 +1,5 @@
 Package {
     name: "bvideo.render"
-    entry: "bvideo.render.main"
     deps: [
         Dep { name: "bvideo.contract" }
         Dep { name: "bvideo.draw" }
@@ -12,5 +11,6 @@ Package {
         Dep { name: "image", source: .Blood }
         Dep { name: "timeline", source: .Blood }
     ]
-    caps: [.Env, .Fs, .Process, .Stdio, .Scheduler]
+    caps: [.Fs, .Stdio, .Scheduler]
+    test_caps: [.Env, .Fs, .Process, .Stdio, .Scheduler]
 }

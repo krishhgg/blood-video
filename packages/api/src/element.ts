@@ -3,6 +3,7 @@
 import { kindOf } from "./element-kinds.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { refuse } from "./problem.ts";
+import { layoutPart } from "./sizes.ts";
 import { NAMES_IN_TABLE, whenTaken } from "./short-forms.ts";
 import { type Content, cssName } from "./style.ts";
 import { HostElement, type HostNode, HostText, PROBLEM } from "./tree.ts";
@@ -294,13 +295,17 @@ function build(node: HostElement): object {
     tagName: () => (node.isSvg ? node.tag : node.tag.toUpperCase()),
     textContent: () => textOf(node.shownChildren),
   };
+  const other = (part: string): unknown => {
+    const found = layoutPart(node, part);
+    return found === null ? report(part) : found.value;
+  };
   const write = (part: string, value: unknown) => {
     if (part !== "textContent") report(part);
     node.writeText(value === null || value === undefined ? "" : String(value));
   };
   // An <svg> that is not in another one has none: https://svgwg.org/svg2-draft/types.html#__svg__SVGElement__ownerSVGElement
   if (node.isSvg) parts["ownerSVGElement"] = () => ownerOf(node);
-  return reporting(report, parts, (part) => report(part), write, node.isSvg ? [] : ["ownerSVGElement"], kindOf(node.isSvg).prototype);
+  return reporting(report, parts, other, write, node.isSvg ? [] : ["ownerSVGElement"], kindOf(node.isSvg).prototype);
 }
 
 /** Puts a private field on the object that it is given. So the node can be found again, and a project sees nothing of it. */
