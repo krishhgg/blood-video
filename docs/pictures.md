@@ -100,11 +100,11 @@ These are the slowest and largest files that we made, not a proven maximum. Time
 
 It matters because Chrome does not paint a background that an opaque picture covers. Painting it would show a fringe at round corners. Layout leaves such a background out of the [display list](contracts/display-list.md), and drawing paints every command it gets.
 
-The rules below hold if the pictures had been loaded before the page was painted. Each comes from one example, drawn with and without the background.
+The rules below hold if the pictures had been loaded before the page was painted. Else it can change from one run to the next whether Chrome paints the background: two runs on Linux arm64 differed in 24 of 85 small pages. Each rule comes from one example, drawn with and without the background, but for the first line about `object-fit` and `object-position`: that held in all 97 small pages with round corners where it can be seen, on Linux x86-64.
 
 | | Background left out | Background painted |
 |---|---|---|
-| `img` with a background of its own | `object-fit: fill` or `cover`, with no border or an opaque solid one | Padding; a gap from `object-position`; `contain` or `none`, even without a gap; a translucent or dashed border; a box shadow |
+| `img` with a background of its own | `object-fit: fill` or `cover` with `object-position` as every image starts with it, `50% 50%`, and with no border or an opaque solid one | Padding; every other `object-position`, even without a gap; `contain`, `none` or `scale-down`, even without a gap; a translucent or dashed border; a box shadow |
 | Box around an `img` | The box has `overflow: hidden`, and one picture covers its padding box | The box does not clip; the picture is smaller, or has a transform or an opacity of its own; two pictures cover the box only together |
 
 For the `img` itself, round corners, a transform and an opacity change nothing. Neither do an opaque border or an opacity on the box around it.

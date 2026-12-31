@@ -126,3 +126,19 @@ test("of an edge with something else in it, each part with one colour is kept", 
   assert.deepEqual(plain({ ...left, height: 5 }, { "0,9": 0 }), []);
   assert.deepEqual(plain(left, Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`${i % 2},${5 + (i >> 1)}`, i * 5]))), []);
 });
+
+test("a long edge with one other pixel is read a few times, and not once for every length", () => {
+  const width = 3840;
+  const data = Buffer.alloc(width * 2 * 4, 255);
+  data[3000 * 4] = 0;
+  let reads = 0;
+  const read = data.readUInt32LE;
+  data.readUInt32LE = function (at) {
+    reads++;
+    return read.call(this, at);
+  };
+  const picture = { width, height: 2, data };
+  const { plain } = proveLines({ characters: 0, lines: [], outside: [{ x: 0, y: 0, width, height: 2 }] }, picture, picture);
+  assert.deepEqual(plain, [{ x: 0, y: 0, width: 2998, height: 2 }, { x: 3003, y: 0, width: 837, height: 2 }]);
+  assert.ok(reads < 20 * width * 2, `${reads} reads`);
+});

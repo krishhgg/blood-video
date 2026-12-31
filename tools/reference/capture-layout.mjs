@@ -2,27 +2,29 @@
 //
 //   node tools/reference/capture-layout.mjs [--out DIR] [--only NAME]
 //
-// Writes NAME.json (boxes, lines, glyph positions) and NAME.png for each page, plus
+// --out must be new or empty. Without it, the script takes a new folder in out/. Writes NAME.json (boxes, lines, glyph positions) and NAME.png for each page, plus
 // environment.json and SHA256SUMS. The same machine must give the same bytes every time.
-import { readdirSync, rmSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { readdirSync } from "node:fs";
+import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { environment, launch } from "./lib/browser.mjs";
 import { checkFonts } from "./lib/fonts.mjs";
-import { hashList, listFiles, REPO, save, sha256 } from "./lib/files.mjs";
+import { outputFolder, REPO, save, sha256, saveHashList } from "./lib/files.mjs";
 import { measure } from "./lib/measure.mjs";
+import { checkSystem } from "./lib/system.mjs";
 import { hideUntilSettled, settle } from "./lib/settle.mjs";
 
+checkSystem();
 const { values: args } = parseArgs({ options: { out: { type: "string" }, only: { type: "string" } } });
 const source = join(REPO, "fixtures/layout");
-const out = resolve(args.out ?? join(REPO, "out/layout"));
 const names = readdirSync(source)
   .filter((f) => f.endsWith(".html"))
   .map((f) => basename(f, ".html"))
   .filter((name) => !args.only || name === args.only)
   .sort();
 if (names.length === 0) throw new Error(`No layout page named ${args.only}`);
+const out = outputFolder(args.out, join(REPO, "out/layout"));
 
 const browser = await launch();
 try {
@@ -50,6 +52,5 @@ try {
 } finally {
   await browser.close();
 }
-rmSync(join(out, "SHA256SUMS"), { force: true });
-save(join(out, "SHA256SUMS"), hashList(out, listFiles(out)));
+saveHashList(out);
 console.log(`${names.length} pages written to ${out}`);
