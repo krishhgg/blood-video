@@ -262,7 +262,9 @@ pub struct Style {
     pub fit_y: Length = HALF
     pub background: bvideo.contract.Color = CLEAR
     pub gradient: Option<Gradient> = .None
-    /// How the gradient lies behind the box.
+    /// The address in `url(…)`, if the background is a picture. There is never a gradient too.
+    pub picture: Option<str> = .None
+    /// How the gradient or the picture lies behind the box.
     pub lie: Lie = Lie {}
     /// `background-clip: text`: only the letters show the background.
     pub clips_to_text: bool = false

@@ -120,7 +120,7 @@ These are reported:
 | Property | Values |
 |---|---|
 | `display` | `none`, `block`, `inline`, `flex`, `inline-block`, `inline-flex`, and `list-item`, which is a block with a marker, see `list-style` |
-| `list-style`, `list-style-type`, `list-style-image` | `none`. With another type, or `url("…")` in quotes, the marker is reported with BV5001 at each list item. |
+| `list-style`, `list-style-type`, `list-style-image` | `none`. With another type, or `url(…)`, the marker is reported with BV5001 at each list item. |
 | `position` | `static`, `relative`, `absolute` |
 | `top`, `right`, `bottom`, `left`, `inset`, `margin` and its sides, and `inset-` and `margin-` with `block`, `inline`, `block-start` and so on | length, `%`, `auto` |
 | `padding` and its sides, and `padding-block`, `padding-inline` and their `-start` and `-end` | length, `%` |
@@ -138,7 +138,7 @@ These are reported:
 | `align-items`, `align-self` | `normal`, `stretch`, `flex-start`, `flex-end`, `center`, `baseline`, and `auto` for `align-self` |
 | `justify-items`, `justify-self` | the same words, where they change nothing, as in a flex box |
 | `place-content`, `place-items`, `place-self` | one or two of the words for `align-` and `justify-` |
-| `background-color`, `background-image`, `background` | one colour, or one [gradient](#gradients) |
+| `background-color`, `background-image`, `background` | one colour, and one layer: a [gradient](#gradients), or a picture as `url(…)`. For what is drawn, see [Painting](#painting) |
 | `background-size` | `cover`, `contain`, or one or two of length, `%` and `auto` |
 | `background-position`, `-x`, `-y` | one or two values. Chromium also takes three or four, such as `right 10px bottom 20px`. |
 | `background-repeat` | all words. For what is drawn, see [Painting](#painting) |
@@ -270,7 +270,7 @@ Chromium itself does not always give the same answer. It remembers how it set th
 
 `overflow: hidden` cuts off what is in a box, its own text too, but not its background, border and shadow. It cuts at whole pixels, but what does not reach into the box before its edges move is not drawn at all. So a box that starts at 0.6 px and is 0.2 px wide shows the second pixel of a photo in it, but no plain background that starts at the same place. A shadow, a gradient, an image and a border count with every pixel that they touch, and a single fill with the whole pixels that it fills. `Painter.is_seen` has the rule.
 
-A background is left out if something opaque in the box covers it: an image, a colour or a gradient without a size, place or repeat of its own, at most four levels deep, that is not positioned, has no round corners and does not cut off its own content. An image in a line of text counts only if no inline element is around it. It is painted if the box has a shadow. A gradient ends inside the border. In a box with round corners, a colour with a gradient or a border that is not opaque is painted with square corners into a clip with the shape of the box, and so is the background of an image. The edges of such a box are lighter if it lies between two pixels.
+A background is left out if something opaque in the box covers it: an image, a colour, a gradient without a size, place or repeat of its own, or a picture as a background, at most four levels deep, that is not positioned, has no round corners and does not cut off its own content. An image in a line of text counts only if no inline element is around it. It is painted if the box has a shadow. A gradient ends inside the border. In a box with round corners, a colour with a gradient or a border that is not opaque is painted with square corners into a clip with the shape of the box, and so is the background of an image. The edges of such a box are lighter if it lies between two pixels.
 
 A gradient with a `background-size`, `-position` or `-repeat` of its own is drawn as one copy or as many. `pkg/scene/src/tiles.blood` has the rules for its place, and [Repeated gradients](contracts/display-list.md#repeated-gradients) has those for the copies. `capture_placed_gradients.mjs` records random boxes with a linear gradient: one copy, many, sizes above 100%, over a colour, in a border, under a transform and in round corners. The limits were set before 700 of them were compared (`SEED=7301`, Linux x86-64). In 25 the gradient is refused. Of the 675 others 2 have pixels that are more than 2 steps of 255 off. One is a round corner, by 5 steps. In the other a hard edge lies exactly in the middle of a column of pixels, and all of the column has the other colour. Such an edge has a warning now, see the table below. The lowest SSIM is 0.995. Those have opaque and fully clear colours only. In 1,000 others (`SEE_THROUGH=1 SEED=7302`) 70% of the colours are translucent, also on a page without a ground and in an `opacity`. 888 are drawn, and 8 of them have pixels that are more than 2 steps off, all by 3. The lowest SSIM is 0.994. Up to 3 steps, cause unknown, were seen for translucent gradients over a translucent colour, repeated under a scale, in a group and in round corners. Most of the 112 that were refused then have `oklch()` or `color-mix()`, which are drawn now. Circles and gradients that repeat inside of a copy were recorded later: [Circles and repeats in a copy](drawing.md#circles-and-repeats-in-a-copy).
 
@@ -310,6 +310,9 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 | A gradient that repeats in an element that is turned, skewed or mirrored | Remove the turn, or let the gradient fill the element. |
 | One copy with a size between whole pixels, in an element that a transform scales or turns | Use a size in whole pixels. |
 | A gradient that repeats over a `background-color`, in a box with round corners and a border | Remove the colour or the border, or put the gradient on an element inside. |
+| A picture as a background, `url(…)`, without `background-size: cover`, with `space` or `round`, with a `background-position` that leaves a part of the element free, such as `3px 0`, under a translucent border, in a turned, skewed or mirrored element, or in one whose width or height inside of the border is not a whole number of pixels. Chromium shows a line of the opposite edge of the picture there. | Use `cover` and a whole size, or an `<img>` with `object-fit`. |
+| A picture as a background in an element with round corners, or in one that cuts it off with round corners. See [pictures.md](pictures.md#a-picture-as-a-background). | Remove the round corners, or give them to the picture itself, as a PNG that is transparent there. |
+| A picture as a background on an inline element, or with `background-clip: text` | Set `display: inline-block`, or use an `<img>`. |
 | A gradient under a translucent border | Make the border opaque, or put the gradient on an element inside. |
 | An element that is scaled so far that it reaches more than 300 million pixels, a scale of more than 10 million, and a skew of 90 degrees. Chromium draws nothing from some size on, and we do not know the exact limit. | Use smaller scales. |
 | A character that is a picture in colour, if it is mirrored to the side, stretched or skewed. 7 of 32 recorded rows were too far off, see [fonts.md](fonts.md#colour-pictures-of-glyphs). | Use an image instead of the character. |

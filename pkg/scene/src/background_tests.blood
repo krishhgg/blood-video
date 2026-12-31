@@ -13,7 +13,7 @@ test "a background has a size, a place and repeats" {
     assert styled("color: red; background: currentcolor").background == color(255, 0, 0)
     // Several of them, and what would change where they are cut or stand.
     for value in [
-        "background: linear-gradient(red, blue), red", "background-image: linear-gradient(red, blue), none", "background-size: 1px, 2px", "background-position: 0 0, 1px 1px", "background-repeat: repeat, repeat"
+        "background: linear-gradient(red, blue), red", "background: url(a.png), url(b.png)", "background: url(a.png) linear-gradient(red, blue)", "background-image: url()  url(a.png)", "background-image: image-set(\"a.png\" 1x)", "background-image: linear-gradient(red, blue), none", "background-size: 1px, 2px", "background-position: 0 0, 1px 1px", "background-repeat: repeat, repeat"
         "background: red fixed", "background-clip: padding-box", "background-clip: text, text", "background: red text text", "background: red border-box text", "background: red text border-box", "background: red padding-box", "background-size: -1px"
         "background: red / cover", "background: ", "background: red red", "background-position-x: top", "background-position: right 10px bottom 20px"
     ] { assert "$value ${refusals(value) == ["BV2002"]}" == "$value true" }
@@ -109,3 +109,319 @@ test "gradients with a size, a place and copies of their own look as in Chromium
 test "translucent ones do too, on paper, on nothing and in a group" {
     provide { std.sys.Host, std.tasks.PoolTasks } { assert judged("see_through_gradients")? == (100, 0) }
 }
+
+test "a background can be a picture" {
+    let s = styled("background: url(/public/a.png) center / cover")
+    assert s.picture == .Some("/public/a.png") && s.gradient.is_none() && s.lie == Lie { size: .Cover, x: .Percent(50.0), y: .Percent(50.0) }
+    let s = styled("background: linear-gradient(red, blue); background-image: url('b c.png')")
+    assert s.picture == .Some("b c.png") && s.gradient.is_none()
+    // Whatever else is said later takes its place.
+    for later in ["background: red", "background-image: none", "background: linear-gradient(red, blue)", "background-image: linear-gradient(red, blue)"] { assert "$later ${styled("background: url(a.png); $later").picture.is_none()}" == "$later true" }
+    let found = Findings { list: [] }
+    assert child_of("background: url(a.png)", "background-image: inherit", mut found).picture == .Some("a.png") && child_of("background: url(a.png)", "background: inherit", mut found).picture == .Some("a.png")
+    assert child_of("", "background: url(a.png); background-image: initial", mut found).picture.is_none() && found.list == []
+}
+
+priv fn picture_reports(address: str, images: Vec<ImageFacts>) -> Vec<str> fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"position: absolute; width: 90px; height: 60px; background: url($address) center / cover\"></div>"))?
+    ["${d.code} ${d.message}" for d in paint(lay_out(t, images, [], 640, 360), images, [], 640, 360).found.list]
+}
+
+test "a picture as a background that cannot be drawn is reported" {
+    provide { std.sys.Host } {
+        let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 30, height: 20, opaque: true, sha256: [7; 32] }]
+        for (style, wanted) in [
+            ("", ""), ("background-repeat: no-repeat; background-position: 10% 40%", ""), ("background-position: 3px 0", "BV5010 background-position"), ("background-repeat: no-repeat; background-position: 0 -3px", "BV5010 background-position"), ("border: 3px solid #000", ""), ("border-radius: 0", ""), ("border-radius: 0%; border: 3px solid #000", ""), ("transform: scale(1.5)", ""), ("left: 0.4px", "")
+            ("background-size: auto", "BV5010 background-image"), ("background-size: contain", "BV5010 background-image"), ("background-size: 100% 100%", "BV5010 background-image"), ("background-repeat: round", "BV5010 background-image")
+            ("border: 3px solid rgba(0, 0, 0, 0.5)", "BV5010 background-image"), ("width: 90.5px", "BV5010 background-image"), ("height: 60.25px", "BV5010 background-image"), ("transform: rotate(3deg)", "BV5010 background-image"), ("transform: scaleX(-1)", "BV5010 background-image")
+            ("background-image: url(b.png)", "BV5003 background-image: url(b.png)"), ("background-image: url(a.png?v=2#x)", ""), ("background-image: url('a.png')", ""), ("background-clip: text", "BV5010 background-clip"), ("left: 700px; background-size: auto", "")
+            ("border-radius: 9px", "BV5010 border-radius"), ("border-radius: 0 0 1px 0", "BV5010 border-radius"), ("border-radius: 9px; border: 3px solid #000", "BV5010 border-radius"), ("border-radius: 50%; background-color: #fff", "BV5010 border-radius"), ("background-clip: text", "BV5010 background-clip"), ("display: inline-block", ""), ("left: 700px; background-clip: text", ""), ("left: 700px; border-radius: 9px", "")
+        ] {
+            let t = Tree.new()
+            t.apply(operations("<div style=\"position: absolute; width: 90px; height: 60px; background: url(a.png) center / cover; $style\"></div>"))?
+            let laid = lay_out(t, images, [], 640, 360)
+            assert laid.found.list.is_empty()
+            let Painted { list, found, shown, .. } = paint(move laid, images, [], 640, 360)
+            let reports = ["${d.code} ${d.feature}" for d in found.list]
+            let expected: Vec<str> = if wanted == "" { [] } else { wanted.split(", ") }
+            assert "$style $reports" == "$style $expected"
+            if wanted == "" {
+                // With round corners outside of the page there is nothing to refuse, but it is not drawn either.
+                let drawn = if style.contains("border-radius: 9px") { "0 0" } else { "1 1" }
+                assert "$style ${shown.len()} ${list.resources.len()}" == "$style $drawn"
+             }
+        }
+        // Without room inside of the border a translucent one still shows the picture, and an opaque one hides it.
+        for (style, wanted) in [("width: 24px", "BV5010 background-image"), ("height: 24px", "BV5010 background-image"), ("width: 24px; height: 24px", "BV5010 background-image"), ("width: 24px; left: 700px", ""), ("width: 24px; border-color: #000", ""), ("width: 24px; border-color: transparent", "BV5010 background-image")] {
+            let html = "<div style=\"box-sizing: border-box; position: absolute; width: 90px; height: 60px; border: 12px solid rgba(0, 0, 0, 0.5); background: #ff0000 url(a.png) center / cover; $style\"></div>"
+            let t = Tree.new()
+            t.apply(operations(html))?
+            assert "$style ${std.text.join(["${d.code} ${d.feature}" for d in paint(lay_out(t, images, [], 640, 360), images, [], 640, 360).found.list], ", ")}" == "$style $wanted"
+        }
+        assert picture_reports("", images)? == ["BV5003 the address is empty"] && picture_reports("b.png", images)? == ["BV5003 the image is not among the loaded files"]
+        // The box around it cuts it off, or does not.
+        for (outside, wanted) in [("border-radius: 9px; overflow: hidden", "BV5010 border-radius"), ("border-radius: 9px", ""), ("overflow: hidden", ""), ("border-radius: 0; overflow: hidden", "")] {
+            let t = Tree.new()
+            t.apply(operations("<div style=\"position: absolute; width: 90px; height: 60px; $outside\"><div><div style=\"width: 90px; height: 60px; background: url(a.png) center / cover\"></div></div></div>"))?
+            let Painted { found, .. } = paint(lay_out(t, images, [], 640, 360), images, [], 640, 360)
+            let expected: Vec<str> = if wanted == "" { [] } else { wanted.split(", ") }
+            assert "$outside ${["${d.code} ${d.feature}" for d in found.list]}" == "$outside $expected"
+        }
+    }
+}
+
+test "a picture as a background on an inline element is refused, also over several lines and beside an image" { provide { std.sys.Host } {
+    let faces = faces()?
+    let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 30, height: 20, opaque: true, sha256: [7; 32] }]
+    for (place, width, wanted) in [("0", 300u64, "BV5010 background-image"), ("0", 60, "BV5010 background-image"), ("700px", 300, "")] {
+        let t = Tree.new()
+        t.apply(operations("<div style=\"position: absolute; left: $place; width: ${width}px; font-family: Poppins; font-weight: 700; font-size: 20px\">one <span style=\"background: url(a.png) center / cover\">two three</span></div>"))?
+        let Painted { list, found, .. } = paint(lay_out(t, images, faces, 640, 360), images, faces, 640, 360)
+        assert "$place $width ${std.text.join(["${d.code} ${d.feature}" for d in found.list], ", ")} ${list.commands.any({ c => c is .DrawImage { .. } })}" == "$place $width $wanted false"
+    }
+} }
+
+/// Recorded with `testdata/record_covered_colour.mjs`: the colour behind an opaque picture changes no byte in Chromium, also where the edges
+/// of the box are soft. A file that can store alpha is not opaque, even with 255 everywhere.
+test "the colour behind an opaque picture is left out" { provide { std.sys.Host } {
+    for (style, opaque, wanted) in [("", true, 0u64), ("transform: scale(1.1)", true, 0), ("border: 3px solid #123456; transform: scale(1.1)", true, 0), ("", false, 1), ("transform: scale(1.1)", false, 1)] {
+        let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 30, height: 20, opaque, sha256: [7; 32] }]
+        let t = Tree.new()
+        t.apply(operations("<div style=\"position: absolute; width: 90px; height: 60px; background: #ff0000 url(a.png) center / cover; $style\"></div>"))?
+        let Painted { list, found, .. } = paint(lay_out(t, images, [], 640, 360), images, [], 640, 360)
+        let red = styled("color: #ff0000").text.color
+        let count = 0u64
+        for command in list.commands { if command is .FillRect { color, .. } { if color == red { count += 1 } } }
+        assert "$style $opaque $count ${found.list.len()}" == "$style $opaque $wanted 0"
+    }
+    // The colour of a box around it, too.
+    for (opaque, wanted) in [(true, false), (false, true)] {
+        let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 30, height: 20, opaque, sha256: [7; 32] }]
+        let t = Tree.new()
+        t.apply(operations("<div style=\"position: absolute; width: 90px; height: 60px; background: #ff0000; transform: scale(1.1)\"><div style=\"height: 60px; background: url(a.png) center / cover\"></div></div>"))?
+        assert paint(lay_out(t, images, [], 640, 360), images, [], 640, 360).list.commands.any({ k => k is .FillRect { .. } }) == wanted
+    }
+} }
+
+/// One cell of `testdata/record_backgrounds.mjs`: where to look, and the numbers of its layout. Both sides of a pair are across
+/// and down.
+priv struct Cell { page: str, kind: str, at: (u64, u64), size: (u64, u64), radius: u64, start: (f64, f64), box: (f64, f64), border: f64, picture: (f64, f64), share: (f64, f64), scale: f64, is_alone: bool }
+
+priv fn read_cell(line: str) -> Cell {
+    let v = line.split("\t")
+    let n: Vec<f64> = [std.num.parse_f64(v[i]) ?? -1.0 for i in 2..v.len()]
+    Cell { page: v[0].clone(), kind: v[1].clone(), at: (n[0].to_u64(), n[1].to_u64()), size: (n[2].to_u64(), n[3].to_u64()), radius: n[4].to_u64(), start: (n[5], n[6]), box: (n[7], n[8]), border: n[9], picture: (n[10], n[11]), share: (n[12], n[13]), scale: n[14], is_alone: n[15] == 1.0 }
+}
+
+/// How far the place of each row or column in the picture is from a border between two weights of the filter, in weights. From
+/// the layout alone, so that nothing in a wrong picture can explain itself. The steps are those of the display list contract.
+priv struct Borders { across: Vec<f64>, down: Vec<f64> }
+
+/// The places of `count` rows or columns of the page in what is taken from the picture, in weights. That begins `first` pixels
+/// before the box shows it, and is made `smaller`.
+priv fn weights_at(start: f64, border: f64, scale: f64, count: u64, first: f64, step: f64, smaller: f64) -> Vec<f64> {
+    // A box that is scaled starts on a whole pixel, and the scale counts from there.
+    let whole = start.round()
+    let origin = whole + border * scale
+    [((first + (whole + i.to_f64() + 0.5 - origin) / scale * step) * smaller - 0.5) * 16.0 for i in 0..count]
+}
+
+priv fn borders_of(c: Cell) -> Borders {
+    let cut: fn(f64) -> f64 = { v => (v * 64.0).trunc() / 64.0 }
+    let room = (c.box.0 - 2.0 * c.border, c.box.1 - 2.0 * c.border)
+    let by_height = cut(room.1 * c.picture.0 / c.picture.1)
+    let tile = if by_height >= room.0 { (by_height, room.1) } else { (room.0, cut(room.0 * c.picture.1 / c.picture.0)) }
+    let first = (cut((room.0 - tile.0) * c.share.0 / 100.0), cut((room.1 - tile.1) * c.share.1 / 100.0))
+    // The part of the picture that shows, and how many of its pixels come to one of the page.
+    let part = [-first.0 * c.picture.0 / tile.0, -first.1 * c.picture.1 / tile.1, (room.0 - first.0) * c.picture.0 / tile.0, (room.1 - first.1) * c.picture.1 / tile.1]
+    if part.all({ v => (v - v.round()).abs() <= 1.0 / 64.0 }) { part = [part[0].round(), part[1].round(), part[2].round(), part[3].round()] }
+    let step = ((part[2] - part[0]) / room.0, (part[3] - part[1]) / room.1)
+    let taken = if c.is_alone { [0.0f64, 0.0, c.picture.0, c.picture.1] } else { [part[0].floor(), part[1].floor(), part[2].ceil(), part[3].ceil()] }
+    let sides = (taken[2] - taken[0], taken[3] - taken[1])
+    let shown = ((sides.0 * c.scale / step.0 + 0.5).floor(), (sides.1 * c.scale / step.1 + 0.5).floor())
+    let half = 1.0f64
+    while (sides.0 / (half * 2.0)).ceil() >= shown.0 && (sides.1 / (half * 2.0)).ceil() >= shown.1 { half *= 2.0 }
+    let across = weights_at(c.start.0, c.border, c.scale, c.size.0, part[0] - taken[0], step.0, (sides.0 / half).ceil() / sides.0)
+    let down = weights_at(c.start.1, c.border, c.scale, c.size.1, part[1] - taken[1], step.1, (sides.1 / half).ceil() / sides.1)
+    Borders { across: [(v - v.round()).abs() for v in across], down: [(v - v.round()).abs() for v in down] }
+}
+
+/// What is wrong in a cell. `most` is the largest difference outside of the squares around round corners, `over` how many
+/// pixels differ by more than 2 there, and `strange` how many of those lie in no row and no column whose place in the picture
+/// falls on a border between two weights, to 1/1000. There the last digit decides, as in an `<img>`.
+@derive(Copy, Show)
+priv struct Verdict { most: u8, over: u64, strange: u64, alike: f64 }
+
+/// Whether a cell breaks the second half of the line.
+priv fn Verdict.is_wrong(v: Verdict) -> bool { v.alike < 0.985 || v.most > 24 || v.strange > 0 }
+
+priv const ON_BORDER: f64 = 0.001
+
+priv fn judge(c: Cell, got: [u8], wanted: [u8]) -> Verdict {
+    let borders = borders_of(c)
+    let ((x, y), (w, h), r) = (c.at, c.size, c.radius)
+    let out = Verdict { most: 0, over: 0, strange: 0, alike: ssim(got, wanted, 480, (x - 2, y - 2, w + 4, h + 4)) }
+    for row in y - 2..y + h + 2 {
+        for column in x - 2..x + w + 2 {
+            if (column < x + r || column + r >= x + w) && (row < y + r || row + r >= y + h) { continue }
+            let i = (row * 480 + column) * 4
+            let gap = 0u8
+            for k in 0..3u64 { gap = std.num.max(gap, std.num.max(got[i + k], wanted[i + k]) - std.num.min(got[i + k], wanted[i + k])) }
+            out.most = std.num.max(out.most, gap)
+            if gap <= 2 { continue }
+            out.over += 1
+            let is_inside = column >= x && column < x + w && row >= y && row < y + h
+            if !is_inside || !(borders.across[column - x] <= ON_BORDER || borders.down[row - y] <= ON_BORDER) { out.strange += 1 }
+        }
+    }
+    out
+}
+
+/// Boxes with round corners, or in a box with some that cuts them off. They are refused.
+priv fn is_round(kind: str) -> bool { kind == "round" || kind == "roundborder" || kind == "colourround" || kind == "inside" }
+
+/// The line was set before the set on Linux x86-64 was recorded: 90 of 100 cells with square corners and an opaque picture differ by
+/// at most 2 steps, 85 of 100 of each kind, and no cell of any kind differs by more than 24 steps, in a place where the last digit
+/// does not decide, or has an SSIM below 0.985. That set missed it: four round boxes did, by up to 62 steps. So round boxes are
+/// refused. docs/pictures.md has all numbers, and the four are in `testdata/backgrounds`.
+///
+/// The line for a second set, from before its recording (SEED 10151, 420 pages with `tints`, Linux x86-64): the same two halves, the share
+/// of each kind for those with at least 50 cells, and every round box refused. Four open sets on arm64 had 496 of 547 cells of the first
+/// half right, 170 of 206 translucent ones and 99 of 110 scaled ones, and none that breaks the second half.
+/// It held: 658 of 710, at least 86 of 100 of each kind, and 560 of 560 round ones refused.
+///
+/// `groups` has how many cells are right and how many there are, by kind, with translucent pictures in a group of their own. `failed`
+/// names each cell that breaks the second half of the line, or that is round and not refused.
+priv struct Tally { groups: Vec<(str, u64, u64)>, refused: u64, failed: Vec<str> }
+
+priv fn Tally.add(mut t: Tally, c: Cell, v: Verdict) {
+    let is_translucent = c.picture.0 == 160.0 && c.picture.1 == 120.0
+    let name = if is_translucent && c.kind != "scaled" && c.kind != "near" && c.kind != "past" && c.kind != "one" { "translucent" } else { c.kind.clone() }
+    let at = t.groups.find_index({ k => k.0 == name }) ?? t.groups.len()
+    if at == t.groups.len() { t.groups.push((name, 0, 0)) }
+    if v.over == 0 { t.groups[at].1 += 1 }
+    t.groups[at].2 += 1
+    if v.is_wrong() { t.failed.push("${c.page} ${c.kind} $v") }
+}
+
+priv fn Tally.report(t: Tally) -> str {
+    let out = ""
+    for (name, good, of) in t.groups { out.push("$name $good of $of\n") }
+    out.push("refused ${t.refused}\n")
+    for line in t.failed { out.push("failed: $line\n") }
+    out
+}
+
+/// A page without its round cells, or with only one of its cells. Each cell is one line.
+priv fn without_round(html: str) -> str {
+    let out = ""
+    for line in html.lines() { if !line.contains("border-radius:") { out.push("$line\n") } }
+    out
+}
+
+priv fn only_cell(html: str, wanted: u64) -> str {
+    let out = ""
+    let k = 0u64
+    for line in html.lines() {
+        if line.starts_with("<div style") {
+            k += 1
+            if k != wanted + 1 { continue }
+        }
+        out.push("$line\n")
+    }
+    out
+}
+
+priv fn pictures_in(folder: str) -> (Vec<(str, Vec<u8>)>, Vec<ImageFacts>) needs { std.sys.Fs } fails { std.sys.IoError, bvideo.picture.Error } {
+    let (files, images): (Vec<(str, Vec<u8>)>, Vec<ImageFacts>) = ([], [])
+    for name in ["wide", "tall", "small", "odd", "glass"] {
+        let bytes = std.sys.Fs.read("$folder/$name.png")?
+        let info = bvideo.picture.image_info(bytes)?
+        images.push(ImageFacts { url: "$name.png", width: info.width, height: info.height, opaque: info.opaque, sha256: std.crypto.sha256(bytes) })
+        files.push(("$name.png", move bytes))
+    }
+    (files, images)
+}
+
+/// Draws the pages of a folder of `testdata/record_backgrounds.mjs` and judges each cell that is not round. A round one has to be
+/// refused, on a page of its own.
+priv fn compare_backgrounds(folder: str) -> Tally needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError, std.Malformed, bvideo.picture.Error, image.Error, BadScene } {
+    let (files, images) = pictures_in(folder)?
+    let out = Tally { groups: [], refused: 0, failed: [] }
+    let all = [read_cell(line) for line in std.sys.Fs.read_text("$folder/cells.tsv")?.lines()]
+    let at = 0u64
+    while at < all.len() {
+        let page = all[at].page.clone()
+        let end = at
+        while end < all.len() && all[end].page == page { end += 1 }
+        let html = std.sys.Fs.read_text("$folder/$page.html")?
+        let wanted = image.decode(std.sys.Fs.read("$folder/page$page.png")?, image.Caps.default())?.pixels
+        let got: Vec<u8> = match draw_page([], images, files, without_round(html), 480, 360, "")? { .Ok(bytes) => bytes, .Err(why) => { out.failed.push("$page $why"); [] } }
+        for i in at..end {
+            let c = all[i]
+            if !is_round(c.kind) {
+                if !got.is_empty() { out.add(c, judge(c, got, wanted)) }
+                continue
+            }
+            if draw_page([], images, files, only_cell(html, i - at), 480, 360, "")? is .Err("border-radius") { out.refused += 1 } else { out.failed.push("$page ${c.kind} is not refused") }
+        }
+        at = end
+    }
+    out
+}
+
+/// The page with the picture of one cell moved by 1/16 px, in the direction in which it is larger than its box.
+priv fn moved(html: str, c: Cell) -> str {
+    let (w, h) = c.box
+    let more = std.f64.max(h * c.picture.0 / c.picture.1 - w, w * c.picture.1 / c.picture.0 - h)
+    let share = "${50.0 - 6.25 / more}%"
+    let place = "left: ${c.start.0.to_u64()}px; top: ${c.start.1.to_u64()}px;"
+    let out = ""
+    for line in html.lines() { out.push("${if line.contains(place) { line.replace(" center / cover", " $share $share / cover") } else { line.clone() }}\n") }
+    out
+}
+
+test "a picture that is moved, or has a wrong row, is not taken for one where the last digit decides" { provide { std.sys.Host, std.tasks.PoolTasks } {
+    let folder = "pkg/scene/testdata/backgrounds"
+    let lines = std.sys.Fs.read_text("$folder/cells.tsv")?
+    let (files, images) = pictures_in(folder)?
+    let (count, on_border) = (0u64, 0u64)
+    let out: Vec<str> = []
+    for line in lines.lines() {
+        let c = read_cell(line)
+        if c.kind != "square" && c.kind != "padding" { continue }
+        let wanted = image.decode(std.sys.Fs.read("$folder/page${c.page}.png")?, image.Caps.default())?.pixels
+        // The same picture is right, and so is one with another row where the last digit decides, but with no other wrong row.
+        assert judge(c, wanted, wanted).over == 0
+        let borders = borders_of(c)
+        for row in 0..c.size.1 {
+            if row % 7 != 3 && borders.down[row] > ON_BORDER { continue }
+            let got = wanted.clone()
+            for column in 0..c.size.0 {
+                let i = ((c.at.1 + row) * 480 + c.at.0 + column) * 4
+                got[i] = if got[i] > 100 { got[i] - 9 } else { got[i] + 9 }
+            }
+            let v = judge(c, got, wanted)
+            assert v.over == c.size.0 && v.most == 9 && (v.strange == 0) == (borders.down[row] <= ON_BORDER || borders.across.all({ b => b <= ON_BORDER }))
+        }
+        let html = moved(without_round(std.sys.Fs.read_text("$folder/${c.page}.html")?), c)
+        let got = match draw_page([], images, files, html, 480, 360, "")? { .Ok(bytes) => bytes, .Err(why) => { assert "${c.page} $why" == ""; [] } }
+        count += 1
+        let v = judge(c, got, wanted)
+        // In two of the boxes each row lies on a border, because a step is 1.5 or 4 pixels of the picture. The place of a wrong pixel
+        // says nothing there. One of the two moved pictures even stays below 24 steps and above an SSIM of 0.985. It still does not
+        // count as right.
+        let is_all_border = borders.down.all({ b => b <= ON_BORDER }) || borders.across.all({ b => b <= ON_BORDER })
+        if is_all_border { on_border += 1 }
+        if v.over == 0 || (v.strange == 0 && !is_all_border) { out.push("$line $v") }
+    }
+    assert "$count $on_border $out" == "16 2 []"
+} }
+
+/// `testdata/backgrounds` are the first pages of the set on x86-64, and the four that missed the line. Those from 1000 on are from the
+/// second set: the first five with a clear or a partly transparent colour behind a picture.
+test "a picture as a background is drawn as Chromium draws it, or refused" { provide { std.sys.Host, std.tasks.PoolTasks } {
+    let report = compare_backgrounds("pkg/scene/testdata/backgrounds")?.report()
+    assert report == "square 7 of 7\npadding 7 of 8\nborder 4 of 4\ntranslucent 7 of 10\nplace 8 of 8\nnorepeat 4 of 4\nbetween 4 of 4\nscaled 2 of 4\ncolour 2 of 2\nnear 4 of 4\npast 4 of 4\none 4 of 4\ncolourtint 3 of 3\nrefused 30\n"
+} }
