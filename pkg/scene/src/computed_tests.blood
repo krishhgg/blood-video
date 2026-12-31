@@ -18,7 +18,7 @@ priv fn asked(css: str, outer: str, style: str, time: f64 = 0.0) -> Asked fails 
 
 /// The value, or `no: ` and the reason.
 fn Asked.value(a: Asked, id: u32, name: str) -> str {
-    try { a.now.computed(a.t, a.found, id, name)? } catch { NoValue { reason } => "no: $reason" }
+    try { a.now.computed(a.t, a.found, .None, id, name)? } catch { NoValue { reason } => "no: $reason" }
 }
 
 priv fn background(css: str, outer: str, style: str, time: f64 = 0.0) -> str fails { BadScene } { asked(css, outer, style, time)?.value(1, "background-color") }
@@ -68,7 +68,7 @@ test "display and animation-name are written as Chromium does" {
             if p[3] != "-" { t.apply(div(1, 3, p[3]))? }
             let (now, found) = styles_now(t, [ImageFacts { url: "a.png", width: 30, height: 20 }], fonts, 640, 360, sheets, 0.0)
             for (name, theirs) in [("display", p[4].clone()), ("animation-name", p[5].clone())] {
-                let got = try { now.computed(t, found, 1, name)? } catch { NoValue { reason } => "no: $reason" }
+                let got = try { now.computed(t, found, .None, 1, name)? } catch { NoValue { reason } => "no: $reason" }
                 if got.starts_with("no: ") {
                     refused += 1
                 } else {
@@ -214,7 +214,7 @@ priv fn running_after(outer: str, own: str, inner: str, times: [f64]) -> str fai
     let last = ""
     for time in times {
         let (now, found) = styles_now(t, [], [], 640, 360, sheets, time, before)
-        last = try { now.computed(t, found, 1, "running animations")? } catch { NoValue { reason } => "no: $reason" }
+        last = try { now.computed(t, found, before, 1, "running animations")? } catch { NoValue { reason } => "no: $reason" }
         before = .Some(move now)
     }
     last
@@ -232,5 +232,35 @@ test "the running animations are those for which Chromium sends events" {
     // One that is over stays in the list. It may have ended since the frame before, and then its events came.
     for own in ["a 50ms", "a 50ms forwards", "a 50ms infinite", "a 50ms paused", "a 0s", "a 50ms 2s"] {
         assert "$own: ${running_after("", "animation: $own", "", [0.0, 33.0, 1000.0])?}" == "$own: a"
+    }
+}
+
+/// What element 1 says after it and the one around it have changed, with or without a moment before that.
+priv fn after_change(outer: (str, str), own: (str, str), has_before: bool, name: str) -> str fails { BadScene } {
+    let sheets = Sheets.read([], false, 640, 360)
+    let t = Tree.new()
+    t.apply(div(0, 2, outer.0))?
+    t.apply(div(2, 1, own.0))?
+    let (first, _) = styles_now(t, [], [], 640, 360, sheets, 0.0)
+    for (id, style) in [(2u32, outer.1.clone()), (1, own.1.clone())] {
+        for d in declarations(style) { t.apply([.SetStyle { id, name: d.name.clone(), value: d.value.clone() }])? }
+    }
+    let (now, found) = styles_now(t, [], [], 640, 360, sheets, 0.0, .Some(first.clone()))
+    try { now.computed(t, found, if has_before { .Some(move first) } else { .None }, 1, name)? } catch { NoValue { reason } => "no: $reason" }
+}
+
+test "a colour that a transition changes is an error" {
+    let color = "background-color"
+    for own in [("transition: background-color 1s; background-color: red", "background-color: blue"), ("transition: all 1s; background-color: red", "background-color: blue"), ("transition: all 1s", "background-color: blue"), ("background-color: red", "transition: all 1s; background-color: blue")] {
+        assert after_change(("", ""), own, true, color)?.starts_with("no: a transition starts here")
+        // An element that nobody has looked at before starts none.
+        assert after_change(("", ""), own, false, color)? == "rgb(0, 0, 255)"
+        assert after_change(("", ""), own, true, "display")? == "block"
+    }
+    // The colour comes from the one around it.
+    assert after_change(("transition: all 1s; background-color: red", "background-color: blue"), ("background-color: inherit", ""), true, color)?.starts_with("no: a transition starts here")
+    // Nothing starts: no transition, one of something else, one without a time, or no change.
+    for own in [("background-color: red", "background-color: blue"), ("transition: opacity 1s; background-color: red", "background-color: blue"), ("transition: all 0s; background-color: red", "background-color: blue"), ("transition: all 1s; background-color: blue", "opacity: 0.5")] {
+        assert after_change(("", ""), own, true, color)? == "rgb(0, 0, 255)"
     }
 }

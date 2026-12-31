@@ -426,7 +426,7 @@ In a browser they run by a clock. An animation takes the time of the video inste
 
 ## Computed values for a script
 
-`styles_now` gives the styles of a frame and what was reported on the way, and `Styled.computed` the text that `getComputedStyle()` of a browser gives for one property. It knows `background-color`, `display` and `animation-name`. `running animations` is a question of our own: the names of the animations of an element and of all that is in it, which a script needs to wait for their events.
+`styles_now` gives the styles of a frame and what was reported on the way, and `Styled.computed` the text that `getComputedStyle()` of a browser gives for one property. It knows `background-color`, `display` and `animation-name`. It also takes the styles of the moment before, and refuses a background colour from which a transition starts, because a browser then gives a colour on the way. `running animations` is a question of our own: the names of the animations of an element and of all that is in it, which a script needs to wait for their events.
 
 The text of a colour keeps its form: `rgb()` or `rgba()` for the older ones, and `oklch()` for `oklch()`. Only the forms that `color-texts.tsv` has recorded are known. Everything else has no answer but a reason: another property, a page with an error, an element without a box, a colour between two keyframes, and a name that needs quotes or a backslash.
 

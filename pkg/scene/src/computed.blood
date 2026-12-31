@@ -12,8 +12,11 @@ pub struct NoValue { pub reason: str }
 /// has, or `none`. A browser sends events for these, and they bubble: CSS Animations Level 1, section 5. Those that are over count too, as
 /// long as the element names them. One of them can have started and ended between two frames, and its events must not be missed.
 ///
-/// `t` is the tree and `found` the findings that belong to these styles, see [[styles_now]].
-pub fn Styled.computed(s: Styled, t: Tree, found: Findings, id: u32, name: str) -> str fails { NoValue } {
+/// `t` is the tree and `found` the findings that belong to these styles, see [[styles_now]]. `before` are the styles of the last moment at which
+/// a browser would have looked at them: the last question, or the end of the last frame. None if there was none. A transition can start
+/// between the two, and the value is then on its way. Who asks also has to report [[Styled.transitions_from]], because the next question
+/// no longer sees that change.
+pub fn Styled.computed(s: Styled, t: Tree, found: Findings, before: Option<Styled>, id: u32, name: str) -> str fails { NoValue } {
     if !(name is "background-color" | "display" | "animation-name" | "running animations") { fail NoValue { reason: "we have no computed value for `${shortened(name)}`, only for `background-color`, `display` and `animation-name`" } }
     // What a rule or a declaration with an error would have changed is not known.
     for d in found.list { if d.severity == .Error { fail NoValue { reason: "the page has an error, so its styles could be wrong: ${d.message}" } } }
@@ -23,8 +26,22 @@ pub fn Styled.computed(s: Styled, t: Tree, found: Findings, id: u32, name: str) 
     if kept.style.lost_values { fail NoValue { reason: "it is an inline element with a block in it, and we do not keep its own values" } }
     if name == "display" { return display_text(kept.style, t.node(place).text)? }
     if name == "animation-name" { return animation_text(kept.style)? }
+    if before is .Some(old) && s.starts_background(t, old, place) { fail NoValue { reason: "a transition starts here, and a browser goes to the new colour by its own clock and not by the frame" } }
     let .Some(color) = kept.style.background_wide else { fail NoValue { reason: "we do not know how a browser writes this colour: only names, `#`, `rgb()`, `hsl()`, `hwb()` and `oklch()` with plain numbers are known" } }
     color.text() ?? fail NoValue { reason: "we do not know how a browser writes this colour: a number in it is too small" }
+}
+
+/// Whether a transition of the background colour starts at this element or at one around it, whose colour it could `inherit`.
+priv fn Styled.starts_background(s: Styled, t: Tree, before: Styled, place: u64) -> bool {
+    let at = place
+    while at != ROOT && at != NONE {
+        if before.elements.lookup(at) is .Some(old) { if s.elements.lookup(at) is .Some(new) {
+            // One that was put in another place starts none: recorded, see [[Styled.transitions_from]].
+            if old.since == new.since { if started(old.style, new.style).contains("background-color") { return true } }
+        } }
+        at = t.nodes[at].parent
+    }
+    false
 }
 
 /// Also those of a `::before` and `::after`, which stand after all places of the tree. What has no box has no animation.
