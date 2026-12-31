@@ -78,8 +78,6 @@ And these once for a style sheet:
 
 `@keyframes`, `@font-face`, `@page` and others that say nothing by themselves are not reported. What uses them is.
 
-Custom properties and `var()` are not read yet: a custom property is left out, a value keeps its `var()`, and `@property` is a note.
-
 ## Conditions
 
 `condition.blood` answers yes, no or *not known*. Rules in a condition that is false are gone, and need no support.
@@ -99,6 +97,16 @@ Custom properties and `var()` are not read yet: a custom property is left out, a
 Chromium takes two sizes for the same if they differ by 0.015 px, and not if they differ by 0.016 px. In between it is *not known*. With `<` and `>` it already is with the smallest difference.
 
 **`@supports`** says what Chromium supports, not what we do. Otherwise we would draw what a project has for old browsers. A property that Chromium does not know is a no, and a custom property a yes. For values and selectors `src/supports.blood` has recorded answers, for those that real style sheets ask about. All others are *not known*.
+
+## Custom properties
+
+`var()` works by [CSS Custom Properties Level 1](https://www.w3.org/TR/css-variables-1/), in style sheets and in inline styles: children take over the values, `!important` and words such as `inherit` and `revert` count, and a `var()` without a value takes its fallback. If there is none, the property is `unset`, and a `revert` in a fallback goes back to a weaker rule. Only what a `var()` asks for is worked out.
+
+- **Variables that use each other** have no value. A fallback that is not needed does not count for that, and neither does the one of a variable in such a circle, as recorded.
+- **A value that does not fit in the end** is reported with BV2002 and the text with all `var()` replaced. In a browser the property would be `unset`, but we cannot tell a wrong value from one that is only not supported here. A value that ends up empty is `unset`.
+- **`@property`** counts with `inherits` and `initial-value`. With a `syntax` other than `*`, only values that mean the same everywhere are known: a plain number, `px` or `%`, and colours. For `<color>` these are names, `#` with digits, `transparent`, `currentcolor`, `rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()` and `oklch()` with plain numbers, and `color-mix()` of them. What is surely no colour, such as `nocolor` or `foo(1)`, is invalid as in Chromium: the property then has its initial or inherited value, and an `@property` with such an initial value is dropped. `testdata/colors.tsv` has 1,898 values with what Chromium on arm64 says. System colours, `calc()` in a colour, `light-dark()`, relative colours and the like are reported. A length of `0` is `0px` once it is computed, so `flex: var(--l)` is `flex: 0px`. Others, such as `1em` or `calc()`, are reported if a `var()` uses them.
+- **A rule that is *not known* to apply** makes its variables *not known* too. It is reported if a winner uses them.
+- **Limits:** a value can grow to 65,536 bytes, and 128 variables can use each other in a row. Beyond that the declaration is reported.
 
 ## Limits
 

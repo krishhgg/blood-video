@@ -15,6 +15,12 @@ pub struct Styles {
     priv rules: Vec<RuleText>
     priv sheets: Vec<str>
     priv names: Names
+    /// The numbers of custom properties, and values with `var()`.
+    priv custom: CustomNames
+    priv templates: Templates
+    /// The `@property` rules that count, and all with their layers.
+    priv registered: Map<u32, Registered>
+    priv registrations: Vec<(u32, u32, Registered)>
     priv layers: Layers
     /// For `@media`.
     pub window: Window
@@ -56,10 +62,17 @@ priv struct RuleText { selector: str, sheet: u64, line: u64, condition: Option<s
 /// What the cascade has to know about a declaration.
 @derive(Copy, Eq, Ord)
 pub struct Own {
-    /// A place in `PROPERTIES`.
+    /// A place in `PROPERTIES`, or the number of a custom property.
     priv property: u32
     priv roll: Roll
+    priv is_custom: bool = false
+    priv template: u32 = NO_TEMPLATE
 }
+
+/// A value without `var()`.
+priv const NO_TEMPLATE: u32 = 0xFFFF_FFFF
+/// One with a wrong `var()`. A browser drops it, and here it is reported if it wins.
+priv const BAD_TEMPLATE: u32 = 0xFFFF_FFFE
 
 /// The words that take back declarations, section 7.3.
 @derive(Copy, Eq, Ord)
@@ -131,7 +144,7 @@ priv fn Names.new() -> Names {
 ///
 /// The size is that of the composition, which is the window of the page, whatever the scale of the output. That counts only for `resolution` in `@media`.
 pub fn Styles.new(width: u32, height: u32, scale: f64 = 1.0) -> Styles {
-    let s = Styles { selectors: Selectors.new(), index: Index.new(), blocks: [], declarations: [], rules: [], sheets: [], names: Names.new(), layers: Layers.new(), window: Window { width, height, scale }, classes: Set.new(), notes: [] }
+    let s = Styles { selectors: Selectors.new(), index: Index.new(), blocks: [], declarations: [], rules: [], sheets: [], names: Names.new(), custom: CustomNames { places: Map.new() }, templates: Templates { list: [] }, registered: Map.new(), registrations: [], layers: Layers.new(), window: Window { width, height, scale }, classes: Set.new(), notes: [] }
     s.add("page", ":where(*) { box-sizing: border-box } :where(body) { margin: 0 }")
     s
 }
@@ -142,8 +155,24 @@ pub fn Styles.names_class(s: Styles, name: str) -> bool { s.classes.contains(nam
 /// Whether there is no rule that could apply to an element.
 pub fn Styles.is_empty(s: Styles) -> bool { s.rules.len() == 2 }
 
-/// A declaration without a rule. None if Chromium does not know the property. So custom properties are not read yet.
+/// A declaration without a rule. None if Chromium does not know the property, or if it is a custom one.
 pub fn Own.of(name: str, value: str) -> Option<Own> { .Some(Own { property: place_of(name)?, roll: roll_of(value) }) }
+
+/// Whether an inline style needs its texts in [[Cascader.look]], for custom properties and `var()`.
+pub fn has_variables(name: str, value: str) -> bool { is_custom_name(name) || has_variable(value) }
+
+/// Also custom properties and `var()`.
+priv fn own_of(name: str, value: str, mut templates: Templates, mut names: CustomNames) -> Option<Own> {
+    let template = match try add_template(mut templates, value, mut names) {
+        .Ok(.Some(number)) => number.to_u32(),
+        .Ok(.None) => NO_TEMPLATE,
+        .Err(_) => BAD_TEMPLATE,
+    }
+    if is_custom_name(name) { return .Some(Own { property: number_of(mut names, name), roll: .None, is_custom: true, template }) }
+    let own = Own.of(name, value)?
+    own.template = template
+    .Some(own)
+}
 
 priv fn roll_of(value: str) -> Roll {
     // Nearly all values are not one of these.
@@ -204,6 +233,15 @@ pub fn Styles.add(mut s: Styles, name: str, css: str) {
     let around = Around { list: .None, rule: 0, sheet: at, layer: NO_LAYER }
     for rule in sheet.rules { s.rule(rule, around, .None) }
     s.layers.sort()
+    s.registered = Map.new()
+    let ranks: Map<u32, u32> = Map.new()
+    for (property, layer, one) in s.registrations {
+        // The strongest layer counts, and there the last one. Recorded.
+        let rank = s.layers.normal(layer)
+        if rank < (ranks.lookup(property) ?? 0) { continue }
+        ranks.insert(property, rank)
+        s.registered.insert(property, one.clone())
+    }
 }
 
 priv fn Styles.note(mut s: Styles, kind: NoteKind, text: str, rule: Rule, sheet: u64) {
@@ -225,7 +263,13 @@ priv fn Styles.rule(mut s: Styles, rule: Rule, around: Around, condition: Option
             s.body(rule.body, Around { layer, ..around }, condition)
         },
         .LayerOrder { names } => for name in names { if s.layer(name, rule, around, condition).is_none() { break } },
-        .Property => s.note(.Unread, "@property ${rule.prelude}", rule, around.sheet),
+        .Property => {
+            let name = name_of(std.bytes.of_str(rule.prelude))
+            if !is_custom_name(name) { return }
+            let .Some(one) = registered(rule) else { return }
+            if condition.is_some() { return s.note(.Unread, "@property $name", rule, around.sheet) }
+            s.registrations.push((number_of(mut s.custom, name), around.layer, one))
+        },
         .FontFace => for item in rule.body { if item is .Declaration(d) && d.name == "font-family" { s.note(.FontFace, d.value, rule, around.sheet) } },
         .Keyframes { .. } => {},
         .Import => s.note(.Import, "@import ${rule.prelude}", rule, around.sheet),
@@ -334,7 +378,7 @@ priv fn Styles.body(mut s: Styles, items: Vec<Item>, around: Around, condition: 
                     place.rule = s.rules.len() - 1
                 }
                 let value = without_comments_in(d.value)
-                let .Some(own) = Own.of(d.name, value) else { continue }
+                let .Some(own) = own_of(d.name, value, mut s.templates, mut s.custom) else { continue }
                 s.declarations.push(Stated { name: d.name.clone(), value, important: d.important, own, rule: place.rule })
             },
             .Rule(rule) => {
@@ -365,6 +409,9 @@ pub struct Win {
     pub from: From
     /// What it says too, but is taken from a weaker declaration, or from none. This needs `revert-layer` or the like.
     pub kept: Vec<u64>
+    /// The value, if it had a `var()`. If a browser cannot work it out, this is `unset`, by section 3 of the standard
+    /// for custom properties. If we cannot, there is none, and the declaration still has its `var()`.
+    pub value: Option<str>
 }
 
 /// A declaration of a style sheet that would win if its rule applies, which is not known.
@@ -412,6 +459,7 @@ pub struct Cascader {
     priv turn: u64
     /// Properties and the layers that they skip.
     priv skips: Vec<(u32, Skip)>
+    priv variables: Variables
     /// Kept only so that not every element needs new memory.
     priv candidates: Vec<Candidate>
     priv open: Vec<u32>
@@ -421,12 +469,13 @@ pub struct Cascader {
 priv enum Skip { Project, Layer(u32), Rule(u64) }
 
 pub fn Cascader.new() -> Cascader {
-    Cascader { matcher: Matcher.new(), winners: Vec.filled(PROPERTIES.len(), 0), turns: Vec.filled(PROPERTIES.len(), 0), turn: 0, skips: [], candidates: [], open: [] }
+    Cascader { matcher: Matcher.new(), winners: Vec.filled(PROPERTIES.len(), 0), turns: Vec.filled(PROPERTIES.len(), 0), turn: 0, skips: [], variables: no_variables(), candidates: [], open: [] }
 }
 
 /// `browser` and `inline` are the declarations of the browser for this tag and those of the `style` attribute.
-/// None stands for one that has no property.
-pub fn Cascader.look(mut c: Cascader, s: Styles, page: Page, at: u64, browser: [Option<Own>], inline: [Option<Own>]) -> Winners fails { TooMuchWork } {
+/// None stands for one that has no property. `texts` are the names and values of `inline`. They can be empty if
+/// [[has_variables]] is false for all. Elements have to come after their parents, because of what these pass on.
+pub fn Cascader.look(mut c: Cascader, s: Styles, page: Page, at: u64, browser: [Option<Own>], inline: [Option<Own>], texts: [(str, str)]) -> Winners fails { TooMuchWork } {
     let all = std.mem.take(mut c.candidates)
     all.clear()
     let doubts: Vec<Doubt> = []
@@ -438,12 +487,18 @@ pub fn Cascader.look(mut c: Cascader, s: Styles, page: Page, at: u64, browser: [
     for i in 0..inline.len() {
         if inline[i] is .Some(own) { all.push(Candidate { key: key_of(inline_level, NO_WEIGHT, i), from: .Inline(i), own, layer: inline_level, is_sure: true }) }
     }
+    c.add_texts(s, texts, mut all)
     all.sort()
+    let custom = [one for one in all if one.own.is_custom]
+    if !custom.is_empty() { all.retain({ one => !one.own.is_custom }) }
+    for _ in c.variables.scopes.len()..at + 1 { c.variables.scopes.push(Scope { parent: NONE, list: [] }) }
+    c.variables.scopes[at] = Scope { parent: page.elements[at].parent, list: move custom }
+    let values: Vec<Option<str>> = []
     c.turn += 1
     c.skips.clear()
     for back in 0..all.len() {
         let i = all.len() - 1 - back
-        c.claim(s, all, i, mut doubts)
+        values.push(c.claim(s, at, all, i, mut doubts)?)
     }
     let wins: Vec<Win> = []
     for i in 0..all.len() {
@@ -453,14 +508,42 @@ pub fn Cascader.look(mut c: Cascader, s: Styles, page: Page, at: u64, browser: [
             let is_won = c.turns[p.to_u64()] == c.turn
             if is_won && c.winners[p.to_u64()] == i { has_won = true } else if !is_won || c.winners[p.to_u64()] < i { kept.push(p.to_u64()) }
         }
-        if has_won { wins.push(Win { from: all[i].from, kept }) }
+        if has_won { wins.push(Win { from: all[i].from, kept, value: std.mem.take(mut values[all.len() - 1 - i]) }) }
     }
     c.candidates = move all
     Winners { wins, doubts }
 }
 
-/// Takes the properties of a candidate that no stronger one has.
-priv fn Cascader.claim(mut c: Cascader, s: Styles, all: Vec<Candidate>, i: u64, mut doubts: Vec<Doubt>) {
+/// What the `style` attribute says with custom properties or `var()`, by its place there.
+priv fn own_texts(mut v: Variables, s: Styles, texts: [(str, str)]) -> Vec<(u64, Own)> {
+    if v.names.places.len() == 0 { v.names.places = s.custom.places.clone() }
+    let templates = s.templates.list.len().to_u32()
+    let out: Vec<(u64, Own)> = []
+    for i in 0..texts.len() {
+        let (name, value) = texts[i]
+        if !has_variables(name, value) { continue }
+        let own = own_of(name, value, mut v.templates, mut v.names) ?? continue
+        if own.template < BAD_TEMPLATE { own.template += templates }
+        out.push((i, own))
+    }
+    out
+}
+
+priv fn Cascader.add_texts(mut c: Cascader, s: Styles, texts: [(str, str)], mut all: Vec<Candidate>) {
+    if texts.is_empty() { return }
+    let inline_level = s.layers.inline()
+    for (i, own) in own_texts(mut c.variables, s, texts) {
+        if own.is_custom {
+            all.push(Candidate { key: key_of(inline_level, NO_WEIGHT, i), from: .Inline(c.variables.texts.len()), own, layer: inline_level, is_sure: true })
+            c.variables.texts.push(texts[i].1.trim())
+        } else {
+            for k in 0..all.len() { if all[k].from == .Inline(i) && !all[k].own.is_custom { all[k].own = own } }
+        }
+    }
+}
+
+/// Takes the properties of a candidate that no stronger one has. Gives its value, if that had a `var()`.
+priv fn Cascader.claim(mut c: Cascader, s: Styles, at: u64, all: Vec<Candidate>, i: u64, mut doubts: Vec<Doubt>) -> Option<str> fails { TooMuchWork } {
     let one = all[i]
     let open = std.mem.take(mut c.open)
     open.clear()
@@ -470,10 +553,28 @@ priv fn Cascader.claim(mut c: Cascader, s: Styles, all: Vec<Candidate>, i: u64, 
     if open.is_empty() || !one.is_sure {
         if !open.is_empty() && one.from is .Sheet(declaration) { doubts.push(doubt_of(s, declaration)) }
         c.open = move open
-        return
+        return .None
+    }
+    let roll = one.own.roll
+    let text: Option<str> = .None
+    if one.own.template != NO_TEMPLATE {
+        let (value, _) = c.value_of(s, at, one)?
+        match value {
+            // No property takes nothing as its value.
+            .Known(known) => {
+                roll = roll_of(known)
+                text = .Some(if known.is_empty() { "unset" } else { known.clone() })
+            },
+            .Invalid => text = .Some("unset"),
+            .Doubted(doubt) => {
+                doubts.push(doubt)
+                text = .Some("unset")
+            },
+            .Unsupported => {},
+        }
     }
     for p in open {
-        match one.own.roll {
+        match roll {
             .None => {
                 c.turns[p.to_u64()] = c.turn
                 c.winners[p.to_u64()] = i
@@ -484,6 +585,7 @@ priv fn Cascader.claim(mut c: Cascader, s: Styles, all: Vec<Candidate>, i: u64, 
         }
     }
     c.open = move open
+    text
 }
 
 priv fn doubt_of(s: Styles, declaration: u64) -> Doubt {
@@ -567,6 +669,7 @@ priv fn pseudo_element(s: Styles, list: u64, name: str, weight: Specificity, is_
     add_blocks(s, list, weight, is_sure, mut all)
     for one in all {
         let .Sheet(declaration) = one.from else { continue }
+        if one.own.is_custom { continue }
         if !is_box { doubts.push(Doubt { declaration, why: .PseudoElement }) } else if s.declarations[declaration].name == "content" { if name == "before" { contents.0.push(one) } else { contents.1.push(one) } }
     }
 }
