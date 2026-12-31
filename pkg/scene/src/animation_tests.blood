@@ -310,6 +310,70 @@ test "an animation that was over from the start lifts its element only by its va
     }
 }
 
+test "a warning says where a moving box can have other edges in Chromium" {
+    let bounce = "@keyframes a { 0%, 100% { transform: translateY(-25%); animation-timing-function: cubic-bezier(0.8, 0, 1, 1) } 50% { transform: none; animation-timing-function: cubic-bezier(0, 0, 0.2, 1) } }"
+    let look: fn(str, str, str, f64) -> str = { css, style, inner, time =>
+        let sheets = Sheets.read([("1.css", css.clone())], false, 160, 120)
+        let t = Tree.new()
+        if (try { t.apply(operations("<div style=\"width: 60px; height: 40px; background: #00c; $style\">$inner</div>"))? }) is .Err(_) { return "error" }
+        let before = lay_out(t, [], [], 160, 120, sheets, true, .Some(0.0)).styled(t)
+        let laid = lay_out(t, [], [], 160, 120, sheets, true, .Some(time), .Some(before))
+        let list = ["${d.code} ${d.feature}" for d in laid.found.list]
+        for d in paint(move laid, [], [], 160, 120).found.list { list.push("${d.code} ${d.feature}") }
+        std.text.join(list, ", ")
+    }
+    let child: fn(str) -> str = { style => "<div style=\"height: 24px; $style\"></div>" }
+    let warned = "BV5013 transform"
+    // The padding keeps the edges of the children away from those of the box.
+    let at_part = "margin-top: 40px; padding-top: 5px; box-sizing: border-box; animation: a 1s infinite"
+    // Measured in Chromium: the edges are soft with 160 px, and sharp with 161 px, also if the child paints nothing.
+    for (inner, is_sharp) in [("width: 160px; background: #c00", false), ("width: 161px; background: #c00", true), ("width: 161px", true), ("margin-left: -1px", true), ("", false)] {
+        assert "$inner: ${look(bounce, at_part, child(inner), 100.0)}" == "$inner: ${if is_sharp { warned } else { "" }}"
+    }
+    // Only the box itself, or one that is cut off.
+    assert look(bounce, "$at_part; width: 300px", "", 100.0) == ""
+    assert look(bounce, "$at_part; overflow: hidden", child("width: 300px"), 100.0) == ""
+    assert look(bounce, at_part, "<div style=\"position: relative; overflow: hidden\">${child("width: 300px")}</div>", 100.0) == ""
+    // What is in it can be deeper, moved, or cut off by a box that does not hold it.
+    assert look(bounce, at_part, "<div>${child("width: 161px")}</div>", 100.0) == warned
+    assert look(bounce, at_part, child("width: 20px; transform: translateX(150px)"), 100.0) == warned
+    assert look(bounce, at_part, "<div style=\"overflow: hidden; width: 20px\"><div style=\"position: absolute; width: 200px; height: 3px\"></div></div>", 100.0) == warned
+    // The same place without an animation, and one that has arrived at a whole pixel.
+    assert look("", "margin-top: 40px; transform: translateY(-6.4px)", child("width: 300px"), 100.0) == ""
+    assert look(bounce, at_part, child("width: 300px"), 500.0) == ""
+    // Usual ones: a box that slides in and stays inside, and a row that runs to the side in whole pixels.
+    let slide = "@keyframes a { from { transform: translateX(-20px) } to { transform: translateX(0) } }"
+    assert look(slide, "margin-left: 40px; animation: a 1s", child("width: 50px; margin-left: 5px; background: #c00"), 333.0) == ""
+    let run = "@keyframes a { to { translate: -100px } }"
+    assert look(run, "width: 300px; animation: a 1s linear infinite", child("width: 300px; background: #c00"), 500.0) == ""
+    assert look(run, "width: 300px; animation: a 1s linear infinite", child("width: 300px; background: #c00"), 503.0) == warned
+    // Two painted edges on the same line, across the way of the fraction. Measured in Chromium with the first one.
+    let down = "@keyframes a { from { transform: translateY(20px) } to { transform: translateY(0) } }"
+    let side = "@keyframes a { from { transform: translateX(20px) } to { transform: translateX(0) } }"
+    for (style, inner, is_level, is_upright) in [
+        ("", child("width: 50px; background: #c00"), true, true)
+        ("", child("width: 50px; margin-left: 5px; background: #c00"), true, false)
+        ("padding-top: 5px", child("width: 50px; background: #c00"), false, true)
+        ("padding-top: 5px", child("width: 50px; margin-left: 5px; background: #c00"), false, false)
+        ("padding-top: 5px", child("width: 50px"), false, false)
+        ("border: 2px solid red", "", true, true)
+        ("background: none", "<div style=\"display: flex\"><div style=\"width: 20px; height: 9px; background: red\"></div><div style=\"width: 20px; height: 9px; background: lime\"></div></div>", false, true)
+        // Side by side in the direction of the movement they only meet at their corners.
+        ("background: none", "${child("background: red")}${child("background: lime")}", true, false)
+        // The same colour counts too: Chromium has one even area there, and we have a thin seam.
+        ("background: none", "<div style=\"display: flex\"><div style=\"width: 20px; height: 9px; background: red\"></div><div style=\"width: 20px; height: 9px; background: red\"></div></div>", false, true)
+        ("background: none", "${child("background: red")}${child("margin-top: 3px; background: lime")}", false, false)
+        // The same in a box that is moved in it.
+        ("background: none", "<div style=\"transform: translate(3px, 4px); border: 1px solid red; background: blue\">x</div>", true, true)
+        ("", "", false, false)
+    ] {
+        let text = inner.replace(">x<", "><")
+        assert "$style $inner level: ${look(down, "$style; animation: a 1s linear", text, 333.0)}" == "$style $inner level: ${if is_level { warned } else { "" }}"
+        assert "$style $inner upright: ${look(side, "$style; animation: a 1s linear", text, 333.0)}" == "$style $inner upright: ${if is_upright { warned } else { "" }}"
+        assert look(down, "$style; animation: a 1s linear", text, 500.0) == "" && look("", "$style; transform: translate(0.3px, 0.3px)", text, 333.0) == ""
+    }
+}
+
 test "what an animation moves starts no transition" {
     let sheets = Sheets.read([("1.css", "@keyframes op { from { opacity: 0 } to { opacity: 1 } }")], false, 640, 360)
     let t = Tree.new()
