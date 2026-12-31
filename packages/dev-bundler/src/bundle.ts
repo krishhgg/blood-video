@@ -9,6 +9,7 @@ import { Script } from "node:vm";
 import * as esbuild from "esbuild";
 import { type ApiPackage, readApiPackage } from "./api-package.ts";
 import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLocation, toPosix, walk } from "./assets.ts";
+import { browserChecks, type Question } from "./browser-checks.ts";
 import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, customJsx, fromEsbuild, locate, problem, type SourcePosition } from "./diagnostics.ts";
 import { readConfig } from "./bundler-settings.ts";
 import { type LockedFamily, missingLicenses, readFontLock } from "./font-lock.ts";
@@ -26,8 +27,8 @@ import { packageLines } from "./package-lines.ts";
 import { isPartOfReactDom, pageProblems, reactDomText } from "./react-dom.ts";
 import { realPath } from "./real-path.ts";
 import { joinMaps, sourcePath } from "./source-map.ts";
+import { definesFor, PAGE_WINDOW, PAGE_WINDOW_NAME } from "./page-window.ts";
 import { FRAME, isLoose, LOOSE_ENTRY, type Place, Sides } from "./strict-mode.ts";
-import { windowChecks } from "./window-checks.ts";
 
 export type { Asset } from "./assets.ts";
 export type { ApiManifest } from "./api-package.ts";
@@ -89,6 +90,9 @@ const CSS = /\.css$/;
 const CSS_URL = /^data:text\/css[;,]/;
 
 const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+
+/** Variables around the whole bundle. */
+const SHARED_NAMES = `${KEYED_JSX_NAME}, ${PAGE_WINDOW_NAME}`;
 
 const failure = (detail: Explanation): { errors: esbuild.PartialMessage[] } => ({ errors: [{ text: detail.message, detail }] });
 
@@ -229,6 +233,7 @@ function redirects(context: Context): esbuild.Plugin {
         return { ...useOwn(found.path), sideEffects: found.sideEffects };
       });
       build.onLoad({ filter: /^keyed-jsx$/, namespace: OWN }, () => ({ contents: KEYED_JSX, resolveDir: api.folder }));
+      build.onLoad({ filter: /^page-window$/, namespace: OWN }, () => ({ contents: PAGE_WINDOW(`${OWN}:window`) }));
       // Under the name of the package, so that a message about a missing name can say which package it is.
       build.onLoad({ filter: /^react-dom(\/|$)/, namespace: OWN }, ({ path }) => ({ contents: reactDomText(path, api), resolveDir: api.folder }));
       build.onLoad({ filter: /^google-font\//, namespace: OWN }, ({ path }) => ({ contents: googleFontModule(path, fonts, api.googleFont!, (file) => useAsset(join(root, file))), resolveDir: api.folder }));
@@ -306,7 +311,7 @@ function redirects(context: Context): esbuild.Plugin {
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Files that esbuild or this bundler made up, such as one that a package's "browser" field turns off, are not on disk. */
-const isOnDisk = (input: string) => !/^(\(disabled\):|data:|<|blood-video:((entry|keyed-jsx)$|react-dom(\/|$)|google-font\/))/.test(input);
+const isOnDisk = (input: string) => !/^(\(disabled\):|data:|<|blood-video:((entry|keyed-jsx|page-window)$|react-dom(\/|$)|google-font\/))/.test(input);
 
 const isOwn = (input: string) => input.startsWith(`${OWN}:`);
 const realFileOf = ({ root, own }: Context, input: string) => realPath(isOwn(input) ? own.file(input.slice(OWN.length + 1)) : resolve(root, input));
@@ -454,14 +459,22 @@ async function silentProblems(root: string, inputs: esbuild.Metafile["inputs"]):
 /** A dependency is made for pages without a window too, and mostly does the right thing there. */
 const inDependency = (input: string) => /(^|\/)node_modules\/|^blood-video:/.test(input);
 
-/** The project's own files that are in the output and look for a `window`. */
-async function windowProblems(root: string, inputs: readonly string[], { sizes }: Output): Promise<Diagnostic[]> {
+const ASKED: Record<Question["form"], (name: string) => [feature: string, answer: string]> = {
+  typeof: (name) => [`typeof ${name}`, 'this gives "undefined" and the code for a browser does not run'],
+  in: (name) => [`"${name}" in globalThis`, "this gives false and the code for a browser does not run"],
+  read: (name) => [`globalThis.${name}`, "this gives undefined, and the code for a browser does not run or stops with an error"],
+};
+/** The project's own files that are in the output and ask for something that only a browser has. One warning for each file and name. */
+async function browserProblems(root: string, inputs: readonly string[], { sizes }: Output): Promise<Diagnostic[]> {
   const files = inputs.filter((input) => (sizes.get(input) ?? 0) > 0 && isOnDisk(input) && !inDependency(input) && /\.[cm]?[jt]sx?$/.test(input));
-  const checks = await Promise.all(files.map((input) => windowChecks(input, readable(readFileSync(resolve(root, input), "utf8")))));
-  return checks.flat().map((at) => ({
-    ...problem("windowCheck", "typeof window", "there is no window here, so this gives \"undefined\" and the code for a browser does not run", "Remove the check and keep the code that the video needs. FontFace and document.fonts.add() work without a window.", at),
-    severity: "warning" as const,
-  }));
+  const checks = await Promise.all(files.map((input) => browserChecks(input, readable(readFileSync(resolve(root, input), "utf8")))));
+  // The project may bring its own.
+  const own = new Set(checks.flatMap(({ sets }) => sets));
+  return checks.flatMap(({ asks }) => asks).filter(({ name }) => !own.has(name)).map(({ name, form, at }) => {
+    const [feature, answer] = ASKED[form](name);
+    const fix = `Remove the check and keep the code that the video needs${name === "window" ? ". FontFace and document.fonts.add() work without a window." : ", or pass the value in as a prop."}`;
+    return { ...problem("browserCheck", feature, `there is no ${name} here, so ${answer}`, fix, at), severity: "warning" as const };
+  });
 }
 
 function installedReact(root: string): string | null {
@@ -721,7 +734,7 @@ const inputNamesOf = ({ root, own }: Context) => ({
 async function bundleApart(context: Context, inputs: esbuild.Metafile["inputs"], { styles }: Output, loose: ReadonlySet<string>, entry: { contents: string; sourcefile: string }, build: Build): Promise<Output | Diagnostic[]> {
   const { nameOf, placeOf } = inputNamesOf(context);
   const sides = new Sides(inputs, loose, nameOf, placeOf);
-  const buildLoose = (refused: Map<string, Explanation>) => build({ contents: sides.looseEntry(), sourcefile: LOOSE_ENTRY }, FRAME.loose(KEYED_JSX_NAME), [sides.loosePlugin(refused)]);
+  const buildLoose = (refused: Map<string, Explanation>) => build({ contents: sides.looseEntry(), sourcefile: LOOSE_ENTRY }, FRAME.loose(SHARED_NAMES), [sides.loosePlugin(refused)]);
   try {
     const [looseBuilt, strictBuilt] = await Promise.all([buildLoose(new Map()), build(entry, FRAME.strict, [sides.strictPlugin()])]);
     const refused = sides.unusable(looseBuilt.metafile.inputs);
@@ -945,7 +958,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
         jsxDev: true,
         tsconfig: join(temp, "tsconfig.json"),
         loader: { ".js": "jsx" },
-        define: { "process.env.NODE_ENV": '"production"' },
+        define: { "process.env.NODE_ENV": '"production"', ...definesFor(api.window.names) },
         banner: { js: `${BANNER}${banner}` },
         footer: { js: footer },
         logLevel: "silent",
@@ -966,9 +979,11 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
             name: "blood-video-setup",
             setup(build) {
               build.onResolve({ filter: new RegExp(`^${OWN}:keyed-jsx$`) }, () => ({ path: "keyed-jsx", namespace: OWN }));
+              build.onResolve({ filter: new RegExp(`^${OWN}:page-window$`) }, () => ({ path: "page-window", namespace: OWN }));
               build.onResolve({ filter: new RegExp(`^${OWN}:setup$`) }, () => ({ path: context.own.name(api.setup), namespace: OWN }));
               // The entry always runs. "sideEffects" in the project's package.json would drop it, because our start uses nothing from it.
               build.onResolve({ filter: new RegExp(`^${OWN}:project$`) }, async ({ kind, resolveDir }) => ({ ...(await build.resolve(`./${entryPath}`, { kind, resolveDir })), sideEffects: true }));
+              build.onResolve({ filter: new RegExp(`^${OWN}:window$`) }, () => ({ path: context.own.name(api.window.file), namespace: OWN }));
             },
           },
           redirects(context),
@@ -982,7 +997,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   };
 
   const start = {
-    contents: [`${OWN}:setup`, `${OWN}:keyed-jsx`, `${OWN}:project`].map((path) => `import ${JSON.stringify(path)};\n`).join(""),
+    contents: [`${OWN}:setup`, `${OWN}:keyed-jsx`, `${OWN}:page-window`, `${OWN}:project`].map((path) => `import ${JSON.stringify(path)};\n`).join(""),
     sourcefile: `${OWN}:entry`,
   };
   let built: Built;
@@ -990,7 +1005,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   let first: Output;
   let always: esbuild.Plugin[] = [];
   try {
-    built = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), [addressNotes]);
+    built = await build(start, FRAME.onlyStrict(SHARED_NAMES), [addressNotes]);
     first = outputOf(built);
     const { nameOf, placeOf } = inputNamesOf(context);
     const inputs = withNodeImports(built.metafile.inputs, placeOf);
@@ -998,7 +1013,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     const kept = new Set([...leading].filter(isOnDisk));
     always = [nodeImports(inputs, nameOf), keepFiles(kept, inputs, nameOf, placeOf)];
     if (leading.size > 0) {
-      const second = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), always);
+      const second = await build(start, FRAME.onlyStrict(SHARED_NAMES), always);
       const unknown = Object.keys(second.metafile.inputs).filter((input) => !isNodeImport(input) && !Object.hasOwn(built.metafile.inputs, input));
       if (unknown.length > 0) return fail(fault(`the builds have different files: ${unknown.join(", ")}`));
       first = outputOf(second);
@@ -1040,10 +1055,10 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     ...envWarnings(envPlaces.values()),
     ...(await silentProblems(root, built.metafile.inputs)),
     ...(await pageProblems(root, OWN, { inputs: built.metafile.inputs, sizes: first.sizes }, async (plugin) => {
-      const apart = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), [plugin, ...always]);
+      const apart = await build(start, FRAME.onlyStrict(SHARED_NAMES), [plugin, ...always]);
       return { inputs: apart.metafile.inputs, sizes: outputOf(apart).sizes };
     })),
-    ...(await windowProblems(root, inputNames, first)),
+    ...(await browserProblems(root, inputNames, first)),
     ...oldReactIs(root, built.metafile.inputs, first.sizes),
     ...settings,
   ];
@@ -1060,7 +1075,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const loose = await looseFiles(context, built.metafile.inputs, first, await isAlwaysStrict(tsconfig));
   const cleaner = readableFiles(context, built.metafile.inputs);
   const again: Build = (stdin, frame, plugins) => build(stdin, frame, [...plugins, ...always, ...(cleaner === null ? [] : [cleaner])]);
-  const once = async () => (cleaner === null ? first : again(start, FRAME.onlyStrict(KEYED_JSX_NAME), []).then(outputOf, (error: unknown) => failures(context, error)));
+  const once = async () => (cleaner === null ? first : again(start, FRAME.onlyStrict(SHARED_NAMES), []).then(outputOf, (error: unknown) => failures(context, error)));
   const output = loose.size === 0 ? await once() : await bundleApart(context, built.metafile.inputs, first, loose, start, again);
   if (Array.isArray(output)) return fail(...diagnostics, ...output);
   const { script: code, styles, starts, sizes } = output;
@@ -1073,8 +1088,10 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   // Our own files and React are in a namespace.
   const fileOf = (path: string) => (path.startsWith(`${OWN}:`) ? null : isOnDisk(path) && Object.hasOwn(built.metafile.inputs, path) ? resolve(root, path) : undefined);
   const table = packageLines(JSON.parse(map) as SourceMapPayload, starts, fileOf, entry);
-  // Last, so that no other line moves. Unlike an assignment, this always throws if the project has frozen the object.
-  const script = Buffer.from(`${addKeyedPositions(code, map)}Object.defineProperty(globalThis, "__bloodVideoLines", { value: ${JSON.stringify(table)}, configurable: true });\n//# sourceMappingURL=bundle.js.map\n`);
+  // Last, so that no other line moves. Unlike an assignment, this always throws if the project has frozen the object. The name is from FRAME.
+  const lines = `bloodVideoDefine(globalThis, "__bloodVideoLines", { value: ${JSON.stringify(table)}, configurable: true });`;
+  // The writing API can say more about an error in a module if it has the table, so the table is also set then.
+  const script = Buffer.from(`${addKeyedPositions(code, map)}} finally {\n${lines}\n} } catch (error) { globalThis.__bloodVideoLoadFailed?.(error); throw error; } })(Object.defineProperty);\n//# sourceMappingURL=bundle.js.map\n`);
   const invalid = syntaxProblem(script.toString(), map);
   if (invalid) return fail(...diagnostics, invalid);
   const inputOf = (source: string) => inputPath(source, built.metafile.inputs);

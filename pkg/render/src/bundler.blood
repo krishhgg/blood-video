@@ -1,0 +1,56 @@
+/// Starts the temporary development bundler. A bundler in Blood replaces this.
+namespace bvideo.render
+
+priv const TOOL: str = "packages/dev-bundler/src/cli.ts"
+
+@derive(std.Json)
+priv struct Said { ok: bool, diagnostics: bvideo.contract.Report, command: Option<ForCommand> = .None }
+
+/// What remotion.config.ts sets for this command: https://www.remotion.dev/docs/config#setoverwriteoutput.
+@derive(Copy, std.Json)
+priv struct ForCommand { overwrite: Option<bool> = .None }
+
+/// The warnings, and what the config sets for this command. Without `command`, nobody has read that.
+priv struct Bundled { found: Vec<Found> = [], command: Option<ForCommand> = .None }
+
+/// The folder above this one that has the bundler.
+priv fn find_tool(folder: str) -> Option<str> needs { std.sys.Fs } {
+    let at = folder.clone()
+    while true {
+        let path = std.path.join(at, TOOL)
+        if std.sys.Fs.exists(path) catch { std.sys.IoError { .. } => false } { return .Some(path) }
+        let above = std.path.parent(at) catch { std.NotFound { .. } => return .None }
+        if above == at { return .None }
+        at = above
+    }
+    .None
+}
+
+priv fn no_result(stderr: str) -> Stopped {
+    let why = if stderr.trim().is_empty() { "" } else { ": ${stderr.trim()}" }
+    // Node says this if a package is not installed. Any other reason has nothing to do with the packages.
+    let fix = if stderr.contains("Cannot find package") || stderr.contains("Cannot find module") { Option<str>.Some("Run `npm ci --ignore-scripts` in the checkout.") } else { Option<str>.None }
+    stopped(problem("BV1031", "bundler", "it stopped without a result$why", fix))
+}
+
+/// Bundles `entry` into `folder`.
+priv fn bundle(entry: str, folder: str, ignore_settings: bool) -> Bundled needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { Stopped } {
+    let given = std.sys.Env.var("BLOOD_VIDEO_BUNDLER")
+    let here = std.sys.Fs.resolve(".") catch { std.sys.IoError { .. } => "." }
+    let .Some(tool) = (if given.is_some() { given } else { find_tool(here) }) else {
+        fail stopped(problem("BV1031", "bundler", "the development bundler was not found", .Some("Run this command inside a checkout of Blood Video, or give it a folder with a bundle.json.")))
+    }
+    let command = std.sys.command("node")
+    command.args = [tool, "--out", folder.clone(), "--json"]
+    if ignore_settings { command.args.push("--ignore-bundler-settings") }
+    // After this, a name with a dash in front is no option.
+    command.args.push("--")
+    command.args.push(entry.clone())
+    let out = std.sys.Process.run_status(command) catch { std.sys.IoError { kind, .. } => fail stopped(problem("BV1031", "node", "the development bundler cannot be started: ${kind.message()}", .Some("Install Node 22.18 or newer."))) }
+    let said = std.json.decode<Said>(out.stdout) catch { std.json.Bad { .. } => fail no_result(out.stderr) }
+    let list = [Found { frame: .None, diagnostic: d.clone() } for d in said.diagnostics.diagnostics]
+    if !said.ok && errors_in(list) > 0 { fail Stopped { list } }
+    // An answer that names no error, or that does not fit to how the program ended, is no answer.
+    if !said.ok || out.status != (.Code { code: 0 }) { fail no_result(out.stderr) }
+    Bundled { found: list, command: said.command }
+}

@@ -321,6 +321,12 @@ test "a frame that was not made is not looked at, and the next one is as if noth
     }
 }
 
+test "the memory for pictures is rounded up to whole MiB" {
+    for (bytes, mib) in [(1025u64 * 1048576, "1025"), (1024 * 1048576 + 4, "1025"), (1025 * 1048576 + 4, "1026"), (std.u64.MAX, "17592186044416")] {
+        assert cannot_draw(bvideo.draw.Error.TooManyPictures { bytes }).message == "the pictures of one frame need $mib MiB of memory, and at most 1024 are possible"
+    }
+}
+
 test "a bundle that does not say whether it made a frame is from another version" {
     provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
         for (from, to, want) in [("made: true, ", "", "BV1030 bundle.js 0/6"), ("made: true", "made: false", "BV9004 frame 0/6")] {
