@@ -352,7 +352,22 @@ test "a picture from the web that was not given is named as lacking, without wha
     // A file of the project, and other kinds of addresses.
     for src in ["river@2x.png", "https.png", "https:/a.png", "//a.b/c.png", "file:///a.png", "é", "httpsé://a"] { assert lacks(src) == "<img src=\"$src\"> | " }
     // Also here nothing shows what can be a key.
-    for (src, feature) in [("river.png?v=1", "river.png?…"), ("//a.b/c.png?key=1", "//a.b/c.png?…"), ("https:/a.b/c.png?key=1", "https:/a.b/c.png?…"), ("//me:word@a.b/c.png", "…")] { assert lacks(src) == "<img src=\"$feature\"> | " }
+    for (src, feature) in [("river.png?v=1", "river.png?…"), ("//a.b/c.png?key=1", "//a.b/c.png?…"), ("https:/a.b/c.png?key=1", "https:/a.b/c.png?…"), ("//me:word@a.b/c.png", "…"), ("https:/me:word@a.b/c.png", "…"), ("https:me:word@a.b/c.png", "…"), ("https:/\t/me:word@a.b/c.png", "…")] { assert lacks(src) == "<img src=\"$feature\"> | " }
+}
+
+test "no message shows the key or the password of an address in a style" {
+    let said: fn(str) -> str = { style => match try lay_out_page([], "<div style=\"$style\"></div>", 9, 9) {
+        .Err(_) => "no page",
+        .Ok((_, laid)) => std.text.join(["${d.code} ${d.feature}" for d in laid.found.list], " "),
+    } }
+    for (style, feature) in [
+        ("background-image: url(https://a.b/c.png?key=1)", "BV2002 background-image: url(https://a.b/c.png?…")
+        ("background: red url('/c.png?key=1') no-repeat", "BV2002 background: red url('/c.png?…")
+        ("list-style-image: url(https://me:word@a.b/c.png)", "BV2002 list-style-image: …")
+        ("mask-image: url(//me:word@a.b/c.png?key=1)", "BV2002 mask-image: …")
+        ("mask: url('/c.png?key=1')", "BV2001 mask: url('/c.png?…")
+        ("display: grid", "BV2002 display: grid")
+    ] { assert said(style) == feature }
 }
 
 test "the deepest tree fits on the stack of a thread" {

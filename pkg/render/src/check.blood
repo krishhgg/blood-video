@@ -148,7 +148,7 @@ priv fn Worker.load_lacks(mut w: Worker, job: Job, lacks: Vec<bvideo.scene.Lack>
 /// Layout knows only that a picture from the web is lacking. This says why.
 priv fn Worker.name_lacks(w: Worker, mut found: bvideo.scene.Findings) {
     if found.lacks.is_empty() { return }
-    let list = [d.clone() for d in found.list if !(d.code == "BV5003" && found.lacks.any({ l => l.feature == d.feature }))]
+    let list = [d.clone() for d in found.list if !(d.code == "BV5003" && found.lacks.any({ l => l.feature == d.feature && l.source == d.source }))]
     for l in found.lacks { if w.refused.lookup(l.url) is .Some(why) { list.push(bvideo.contract.Diagnostic { source: l.source.clone(), ..why }) } }
     found.list = move list
 }

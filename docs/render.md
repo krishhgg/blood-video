@@ -108,12 +108,12 @@ Remotion's page about [shared-memory capture](https://www.remotion.dev/docs/shar
 - **Each address is loaded once in a render,** also if it first shows up in a late frame. All frames and all workers read the same bytes. Drawing loads nothing.
 - **Only `https://`, and never your own network,** also not through a redirect. `--allow-host localhost:3000` makes an exception for one host and port. `--no-network` switches the web off.
 - **One line names every host** that was asked, on standard error, also if the render stops: `network: 18 requests, 3.4 MB from fastly.picsum.photos, picsum.photos`. With `--json` it is the field `network` of the [report](contracts/diagnostics.md#json) instead.
-- **A picture that does not come stops the render** before anything is drawn: no answer, more than 50 MB, or something that is no picture for us. A picture is drawn whatever its status is, also with 404. Chromium does that too: we recorded it with Chrome Headless Shell 161 on Linux arm64 ([statuses.txt](../pkg/render/testdata/statuses.txt)). The error names the element, and leaves out what follows a `?` in the address, because that can be a key. A failure that can pass is tried three times. Remotion does the same for `<Img>`. For a plain `<img>` it draws a broken picture, and we stop.
+- **A picture that does not come stops the render** before anything is drawn: no answer, more than 50 MB, or something that is no picture for us. A picture is drawn whatever its status is, also with 404. Chromium does that too: we recorded it with Chrome Headless Shell 161 on Linux arm64 ([statuses.txt](../pkg/render/testdata/statuses.txt)). The error names the element, and leaves out what follows a `?` in the address, because that can be a key, and the whole address if a password can be in it. A failure that can pass is tried three times. Remotion does the same for `<Img>`. For a plain `<img>` it draws a broken picture, and we stop.
 - **Nothing about you or the project is sent:** no `Referer`, no cookies, and `blood-video` as the name of the program. The server sees the address and your IP address.
 - We ask for PNG and JPEG first, and Chromium for AVIF and WebP, which we cannot read. A server that chooses the kind of file by that sends us another file than Remotion gets, and its pixels can differ a little.
 - An address must not change by itself, for example with the clock. If a frame shows another one while it is drawn than it did in the check, the render stops.
 
-An `onError` of an element is not called. An element with `display: none` loads nothing. `background-image: url(https://…)` is still an error, and sounds, videos and `fetch()` do not come from the web yet.
+An `onError` of an element is not called. An element with `display: none` loads nothing. `background-image: url(https://…)` is still an error, which shows no key either, and sounds, videos and `fetch()` do not come from the web yet.
 
 ## Problems
 

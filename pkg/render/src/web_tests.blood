@@ -185,7 +185,9 @@ test "each failure names the element and the host, and no text has what follows 
         let plain = web_image(21, "http://127.0.0.1:3/a.png#secret")
         // A browser drops the space, and takes the scheme of the page for the other one.
         let odd = "${web_image(22, " https://127.0.0.1:4/a.png?token=secret")}${web_image(23, "//127.0.0.1:5/a.png?token=secret")}"
-        let p = web_project(dir.join("bundle")?, port, "$build$other$plain$odd", "", web)?
+        // Named like `other`, because nothing of either address may be shown. Both have to be there.
+        let twin = web_image(24, "//user:secret@127.0.0.1:6/a.png")
+        let p = web_project(dir.join("bundle")?, port, "$build$other$plain$odd$twin", "", web)?
         defer Project.close(move p)
         let found = looked(p, small_film(9)?, 0, 8, 4)?
         let at = "<img src=\"http://127.0.0.1:$port"
@@ -196,6 +198,7 @@ test "each failure names the element and the host, and no text has what follows 
             "BV5003 $at/inside.png?…\">: 127.0.0.1 is in a private network. If you trust the project, allow it with --allow-host 127.0.0.1:1 9"
             "BV5003 <img src=\"https://127.0.0.1:4/a.png?…\">: 127.0.0.1 is in a private network. If you trust the project, allow it with --allow-host 127.0.0.1:4 9"
             "BV5003 <img src=\"//127.0.0.1:5/a.png?…\">: an address that starts with // has no page here from which it could take https: 9"
+            "BV5003 <img src=\"…\">: an address that starts with // has no page here from which it could take https: 9"
             "BV5012 $at/damaged.png?…\">: the file is damaged or cut off 9"
             "BV5003 $at/large.png?…\">: the file is larger than 50 MB 9"
         ] { assert said.contains(line) }
@@ -203,7 +206,7 @@ test "each failure names the element and the host, and no text has what follows 
         for path in ["page", "empty"] { assert said.any({ s => s.starts_with("BV5012 $at/$path.png?…\">: ") }) }
         // It fails once, and is there at the second try.
         assert !said.any({ s => s.contains("late.png") || s.contains("stand-in.png") })
-        assert found.len() == 11 && found.all({ f => f.diagnostic.source.is_some() && !f.diagnostic.fix.is_empty() })
+        assert found.len() == 12 && found.all({ f => f.diagnostic.source.is_some() && !f.diagnostic.fix.is_empty() })
         assert !all_text(found).contains("secret") && !"${web.asked()}".contains("secret")
         let heads = server.asked()
         // Only what can be right a second later is asked for again, and the closed door of another port is no request.
