@@ -1,0 +1,165 @@
+/// These need the libraries, which only Linux uses. `bash pkg/codecs/build.sh` makes them.
+/// `pkg/encode_frames/check.py` decodes the sound and compares it.
+namespace bvideo.codecs
+
+priv fn tone(count: u64, channels: u64) -> Vec<f32> {
+    let out: Vec<f32> = []
+    for i in 0..count {
+        // A triangle of 100 samples.
+        let v = ((i % 100).to_f32() - 50.0).abs() / 50.0 - 0.5
+        for c in 0..channels { out.push(if c == 0 { v } else { -v * 0.5 }) }
+    }
+    out
+}
+
+/// Encodes samples that arrive in parts of `part` for each channel.
+priv fn encode_sound(channels: u16, count: u64, part: u64) -> (Vec<bvideo.contract.Packet>, bvideo.contract.Track) needs { OpusLib } fails { bvideo.contract.MediaError } {
+    let e = OpusEncoder.open(OpusConfig.of(channels))?
+    defer e.close()
+    let out: Vec<bvideo.contract.Packet> = []
+    let all = tone(count, channels.to_u64())
+    let at: u64 = 0
+    while at < all.len() {
+        let end = std.num.min(all.len(), at + part * channels.to_u64())
+        e.write(all.view_of()[at..end], mut out)?
+        at = end
+    }
+    e.finish(mut out)?
+    let track = e.track()
+    (out, track)
+}
+
+priv fn sound_error(channels: u16, samples: [f32]) -> str needs { OpusLib } {
+    try {
+        let e = OpusEncoder.open(OpusConfig.of(channels))?
+        defer e.close()
+        let out: Vec<bvideo.contract.Packet> = []
+        e.write(samples, mut out)?
+        e.finish(mut out)?
+        ""
+    } catch { e => why(e) }
+}
+
+@target(os: "linux")
+test "the packets start before zero, follow each other and end with the last sample" {
+    provide { OpusLib } {
+        // The decoder drops 312 samples. 648 more fill the first packet exactly.
+        for (count, packets) in [(1u64, 1u64), (648, 1), (649, 2), (960, 2), (48000, 51)] {
+            for channels in [1u16, 2] {
+                let (got, track) = encode_sound(channels, count, 333)?
+                assert got.len() == packets
+                for i in 0..got.len() {
+                    assert got[i].pts == i.to_i64() * 960 - 312 && got[i].dts == got[i].pts && got[i].key
+                    // 20 ms in one frame, by the first byte: RFC 6716, section 3.1.
+                    assert got[i].data[0] >> 3 & 3 == 3 && got[i].data[0] & 3 == 0
+                    if i + 1 < got.len() { assert got[i].duration == 960 }
+                }
+                let last = got[got.len() - 1]
+                assert last.pts + last.duration.to_i64() == count.to_i64()
+                let config: Vec<u8> = []
+                config.push_str("OpusHead")
+                config.push_bytes([1u8, channels.to_u8(), 0x38, 1, 0x80, 0xBB, 0, 0, 0, 0, 0])
+                assert track == bvideo.contract.Track { timescale: 48000, format: .Opus { channels, config } }
+            }
+        }
+    }
+}
+
+@target(os: "linux")
+test "it does not matter in which parts the sound arrives" {
+    provide { OpusLib } {
+        let (want, _) = encode_sound(2, 5000, 5000)?
+        for part in [1u64, 959, 960, 961, 1920, 3000] {
+            let (got, _) = encode_sound(2, 5000, part)?
+            assert got == want
+        }
+    }
+}
+
+@target(os: "linux")
+test "a packet holds 960 new samples, and silence fills the last one" {
+    provide { OpusLib } {
+        for channels in [1u16, 2] {
+            let e = OpusEncoder.open(OpusConfig.of(channels))?
+            defer e.close()
+            let got: Vec<bvideo.contract.Packet> = []
+            for i in 1..4 {
+                e.write(tone(959, channels.to_u64()), mut got)?
+                assert got.len() == i - 1
+                e.write(tone(1, channels.to_u64()), mut got)?
+                assert got.len() == i
+            }
+            e.write(tone(100, channels.to_u64()), mut got)?
+            e.finish(mut got)?
+
+            let own = OpusEncoder.open(OpusConfig.of(channels))?
+            defer own.close()
+            let want: Vec<bvideo.contract.Packet> = []
+            for _ in 0..3 {
+                own.write(tone(959, channels.to_u64()), mut want)?
+                own.write(tone(1, channels.to_u64()), mut want)?
+            }
+            own.write(tone(100, channels.to_u64()), mut want)?
+            own.write(Vec.filled<f32>(860 * channels.to_u64(), 0.0), mut want)?
+            assert got.len() == 4 && want.len() == 4
+            for i in 0..4 { assert got[i].data == want[i].data }
+        }
+    }
+}
+
+@target(os: "linux")
+test "the bit rate reaches libopus" {
+    provide { OpusLib } {
+        let sizes: Vec<u64> = []
+        for bitrate in [6000u32, 64000, 510000] {
+            let e = OpusEncoder.open(OpusConfig { channels: 2, bitrate })?
+            defer e.close()
+            assert e.name() == "libopus 1.6.1"
+            let out: Vec<bvideo.contract.Packet> = []
+            e.write(tone(48000, 2), mut out)?
+            let size: u64 = 0
+            for p in out { size += p.data.len() }
+            sizes.push(size)
+        }
+        assert sizes[0] * 2 < sizes[1] && sizes[1] * 2 < sizes[2]
+    }
+}
+
+@target(os: "linux")
+test "wrong sound and wrong settings are refused" {
+    provide { OpusLib } {
+        let good = [0.5f32, -0.5]
+        assert sound_error(2, good) == "" && sound_error(1, [2.0f32]) == ""
+        assert sound_error(0, good) == "unsupported: the Opus encoder takes one or two channels"
+        assert sound_error(3, good) == "unsupported: the Opus encoder takes one or two channels"
+        assert sound_error(2, [0.5f32]) == "invalid: the sound ends between two channels"
+        assert sound_error(2, []) == "invalid: the sound has no samples"
+        for bad in [std.f32.NAN, std.f32.INFINITY, -std.f32.INFINITY] { assert sound_error(1, [0.0f32, bad]) == "invalid: a sound sample is not a number" }
+        for (bitrate, fits) in [(5999u32, false), (6000, true), (510000, true), (510001, false)] {
+            let said = try {
+                let e = OpusEncoder.open(OpusConfig { channels: 1, bitrate })?
+                e.close()
+                ""
+            } catch { e => why(e) }
+            assert said == (if fits { "" } else { "invalid: the Opus bit rate is not from 6000 to 510000" })
+        }
+    }
+}
+
+@target(os: "linux")
+test "nothing follows the end or an error" {
+    provide { OpusLib } {
+        let stopped = "invalid: the sound encoder has failed or finished"
+        for broken in [false, true] {
+            let e = OpusEncoder.open(OpusConfig.of(1))?
+            defer e.close()
+            let out: Vec<bvideo.contract.Packet> = []
+            let first = try { if broken { e.write([std.f32.NAN], mut out)? } else { e.write([0.5f32], mut out)?; e.finish(mut out)? }; "" } catch { e => why(e) }
+            assert first.is_empty() != broken
+            let count = out.len()
+            let more = try { e.write([0.5f32], mut out)?; "" } catch { e => why(e) }
+            let again = try { e.finish(mut out)?; "" } catch { e => why(e) }
+            assert more == stopped && again == stopped && out.len() == count
+        }
+    }
+}
