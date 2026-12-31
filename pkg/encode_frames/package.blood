@@ -1,0 +1,12 @@
+Package {
+    name: "bvideo.encode_frames"
+    entry: "bvideo.encode_frames.main"
+    deps: [
+        Dep { name: "bvideo.codecs", allow_ffi: true }
+        Dep { name: "bvideo.contract" }
+        Dep { name: "bvideo.file", caps: [.Fs] }
+        Dep { name: "bvideo.webm" }
+        Dep { name: "timeline", source: .Blood }
+    ]
+    caps: [.Clock, .Env, .Fs, .Stdio]
+}
