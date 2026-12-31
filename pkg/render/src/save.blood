@@ -3,25 +3,35 @@ namespace bvideo.render
 
 /// Asks a render to stop. Each worker looks at it before every frame. Use a new one for each render, because a render
 /// that fails can ask its own workers. End it with [[Stop.close]].
-pub linear struct Stop { priv asked: std.sync.Shared<std.sync.Atomic<bool>> }
+pub linear struct Stop { priv asked: std.sync.Shared<std.sync.Atomic<bool>>, priv count: std.sync.Shared<std.sync.Atomic<u64>> }
 
-pub fn Stop.new() -> Stop { Stop { asked: std.sync.Shared.new_atomic(false) } }
+pub fn Stop.new() -> Stop { Stop { asked: std.sync.Shared.new_atomic(false), count: std.sync.Shared.new_atomic(0) } }
 
 pub fn Stop.ask(s: Stop) { s.asked.with({ a => a.store(true, .SeqCst) }) }
 
 pub fn Stop.is_asked(s: Stop) -> bool { s.asked.with({ a => a.load(.SeqCst) }) }
 
 /// The same one for another thread. End each of them.
-fn Stop.share(s: Stop) -> Stop { Stop { asked: s.asked.share() } }
+fn Stop.share(s: Stop) -> Stop { Stop { asked: s.asked.share(), count: s.count.share() } }
 
 /// For a `fork`, which can share only this type: `Stop.of(flag.share())`. Release it.
 pub fn Stop.flag(s: Stop) -> std.sync.Shared<std.sync.Atomic<bool>> { s.asked.share() }
 
-pub fn Stop.of(move flag: std.sync.Shared<std.sync.Atomic<bool>>) -> Stop { Stop { asked: move flag } }
+pub fn Stop.of(move flag: std.sync.Shared<std.sync.Atomic<bool>>) -> Stop { Stop { asked: move flag, count: std.sync.Shared.new_atomic(0) } }
+
+/// How far the render is, for somebody who shows it: read it with [[Progress.of]]. Release it.
+pub fn Stop.counter(s: Stop) -> std.sync.Shared<std.sync.Atomic<u64>> { s.count.share() }
+
+/// A new round over this many frames starts.
+fn Stop.start_round(s: Stop, is_check: bool, frames: u64) { s.count.with({ c => c.store(Progress { is_check, done: 0, frames }.packed(), .SeqCst) }) }
+
+/// One frame more is done. A worker only counts here and never waits for whoever shows it.
+fn Stop.count_frame(s: Stop) { let _ = s.count.with({ c => c.fetch_add(1, .SeqCst) }) }
 
 pub fn Stop.close(move s: Stop) {
-    let Stop { asked } = move s
+    let Stop { asked, count } = move s
     std.sync.Shared.release_atomic(move asked)
+    std.sync.Shared.release_atomic(move count)
 }
 
 pub fn interrupted() -> Stopped { stopped(problem("BV6021", "render", "stopped by the user", .None)) }
@@ -82,6 +92,7 @@ priv fn save_part(job: Job, k: u64, folder: str, failed: std.sync.Atomic<u64>) -
         while at is .Some(n) {
             if job.stop.is_asked() || n.to_u64() > failed.load(.SeqCst) { break }
             buffer = w.save(mut rt, job, n, folder, move buffer)?
+            job.stop.count_frame()
             at = next_of(job, n)
         }
     }
@@ -99,6 +110,7 @@ priv fn save_part(job: Job, k: u64, folder: str, failed: std.sync.Atomic<u64>) -
 /// Stores all frames in `folder`. If several fail, the first one counts, whichever worker is faster.
 fn Job.save(job: Job, folder: str) -> () needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
     std.sys.Fs.make_dir_all(folder) catch { e => fail disk(folder, e) }
+    job.stop.start_round(false, job.last.to_u64() - job.first.to_u64() + 1)
     let parts = job.on_threads(folder, { move seat, options => std.sys.Thread.spawn(move seat, options, { move s => {
         let failure = s.failed.with({ failed => save_part(s.job(), s.k, s.folder, failed) })
         Seat.close(move s)

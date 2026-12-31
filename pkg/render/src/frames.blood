@@ -57,6 +57,7 @@ fn Job.start(job: Job) -> Frames needs { bvideo.js.Engine, std.sys.Fs, std.sys.T
     let failed = std.sync.Shared.new_atomic(std.u64.MAX)
     defer std.sync.Shared.release_atomic(move failed)
     // With the first one after the last one there is nothing to draw.
+    job.stop.start_round(false, if job.first > job.last { 0 } else { job.last.to_u64() - job.first.to_u64() + 1 })
     let workers = if job.first > job.last { 0 } else { job.workers }
     for k in 0..workers {
         let queue: std.sync.Channel<Result<bvideo.contract.CpuFrame, Stopped>> = std.sync.Channel.new(WAITING)
@@ -92,6 +93,7 @@ pub fn Frames.next(mut f: Frames) -> Option<bvideo.contract.CpuFrame> fails { St
     } }
     let frame = sent?
     f.taken += 1
+    f.stop.count_frame()
     f.is_over = false
     .Some(move frame)
 }

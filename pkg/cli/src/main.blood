@@ -45,8 +45,41 @@ priv fn close_signals(move signals: std.sys.SignalWatcher) needs { std.sys.Signa
     std.sys.Signals.close(move signals) catch { std.sys.IoError { kind, .. } => std.sys.Stdio.eprintln("Ctrl-C is still watched: ${kind.message()}") }
 }
 
-/// Asks for a stop at the first signal. `ready` hears whether signals can be read.
-priv fn watch(stop: bvideo.render.Stop, over: std.sync.Atomic<bool>, ready: std.sync.Channel<bool>) needs { std.sys.Signals, std.sys.Stdio } {
+/// How many ticks are between two looks at the progress: a tenth of a second.
+priv const TICKS_SHOWN: u64 = 5
+
+/// The line about the progress, written over the last one. Only this thread writes while a render runs.
+priv struct Line { is_on: bool, text: str = "", ticks: u64 = 0 }
+
+/// What to write for this text, or nothing if it stands there already.
+priv fn Line.change(mut l: Line, text: str) -> str {
+    if !l.is_on || text == l.text { return "" }
+    l.text = text.clone()
+    // To the start of the line, the text, then clear the rest.
+    "\r$text\u{1b}[K"
+}
+
+priv fn Line.show(mut l: Line, text: str) needs { std.sys.Stdio } {
+    let change = l.change(text)
+    if !change.is_empty() { std.sys.Stdio.write_err_bytes(std.bytes.of_str(change)) catch { std.sys.IoError { .. } => l.is_on = false } }
+}
+
+/// Only for a person who looks at it: not in a file, a pipe or a log.
+priv fn shows_progress(o: Options) -> bool needs { std.sys.Env, std.sys.Stdio } {
+    !o.json && std.sys.Stdio.is_tty(2) && (std.sys.Env.var("CI") ?? "").is_empty() && std.sys.Env.var("TERM") != .Some("dumb")
+}
+
+test "the line is written over, only if it changes, and is clear at the end" {
+    let l = Line { is_on: true }
+    assert l.change("") == ""
+    assert l.change("frame 9 of 10") == "\rframe 9 of 10\u{1b}[K" && l.change("frame 9 of 10") == ""
+    assert l.change("") == "\r\u{1b}[K"
+    let off = Line { is_on: false }
+    assert off.change("frame 9 of 10") == ""
+}
+
+/// Asks for a stop at the first signal, and shows how far the render is. `ready` hears whether signals can be read.
+priv fn watch(stop: bvideo.render.Stop, count: std.sync.Atomic<u64>, shows: bool, over: std.sync.Atomic<bool>, ready: std.sync.Channel<bool>) needs { std.sys.Signals, std.sys.Stdio } {
     let signals = std.sys.Signals.open([.Int, .Term]) catch { std.sys.IoError { kind, .. } => {
         std.sys.Stdio.eprintln("Ctrl-C cannot be watched: ${kind.message()}")
         let _ = ready.send(false)
@@ -54,9 +87,14 @@ priv fn watch(stop: bvideo.render.Stop, over: std.sync.Atomic<bool>, ready: std.
     } }
     defer close_signals(move signals)
     let _ = ready.send(true)
+    let line = Line { is_on: shows }
+    // Whatever comes next starts in a clear line, also after Ctrl-C.
+    defer line.show("")
     while !over.load(.SeqCst) {
         let signal = std.sys.Signals.wait(signals, .Some(TICK_NS)) catch { std.sys.IoError { .. } => Option<std.sys.Signal>.None }
         if signal.is_some() { stop.ask() }
+        line.ticks += 1
+        if line.ticks % TICKS_SHOWN == 0 && !stop.is_asked() { line.show(bvideo.render.Progress.of(count.load(.SeqCst)).to_text()) }
     }
 }
 
@@ -103,8 +141,25 @@ priv fn may_replace(kind: Kind, output: str, entry: str, argument: Option<bool>,
     false
 }
 
-/// Bundles the project if it is not a bundle, and renders it. Returns the warnings.
-priv fn render(o: Options, folder: str, stop: bvideo.render.Stop) -> Vec<bvideo.render.Found> needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
+/// What a render has made, and its warnings.
+priv struct Made { found: Vec<bvideo.render.Found>, frames: u64, rate: timeline.Timebase }
+
+/// The last line of a render that worked.
+priv fn Made.to_text(m: Made, output: str) -> str {
+    let hundredths = (m.frames * 100 * m.rate.den() + m.rate.num() / 2) / m.rate.num()
+    let part = "${hundredths % 100 + 100}"[1..3].clone()
+    let seconds = if part == "00" { "${hundredths / 100}" } else { "${hundredths / 100}.${part.strip_suffix("0") ?? part}" }
+    "Wrote $output: ${m.frames} frame${if m.frames == 1 { "" } else { "s" }}, $seconds s"
+}
+
+test "the last line has the path, the frames and the duration" {
+    for (frames, num, den, text) in [(60u64, 30u64, 1u64, "60 frames, 2 s"), (1, 30, 1, "1 frame, 0.03 s"), (75, 30, 1, "75 frames, 2.5 s"), (900, 30000, 1001, "900 frames, 30.03 s"), (107892, 30000, 1001, "107892 frames, 3600 s")] {
+        assert Made { found: [], frames, rate: timeline.Timebase.new(num, den)? }.to_text("out/a.webm") == "Wrote out/a.webm: $text"
+    }
+}
+
+/// Bundles the project if it is not a bundle, and renders it.
+priv fn render(o: Options, folder: str, stop: bvideo.render.Stop) -> Made needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
     if !can_write(o.kind) { fail no_video(o) }
     let entry = o.entry ?? ""
     look_at(o, o.overwrite ?? true)?
@@ -120,22 +175,23 @@ priv fn render(o: Options, folder: str, stop: bvideo.render.Stop) -> Vec<bvideo.
     let more = try render_bundle(o, ready ?? folder, props, overwrite, stop)
     if stop.is_asked() && more.is_err() { return more? }
     match move more {
-        .Ok(list) => { bvideo.render.collect(mut all, move list); all }
+        .Ok(made) => { bvideo.render.collect(mut all, made.found.clone()); Made { found: move all, ..made } }
         .Err(s) => { bvideo.render.collect(mut all, s.list.clone()); fail bvideo.render.Stopped { list: move all } }
     }
 }
 
-priv fn render_bundle(o: Options, folder: str, props: str, overwrite: bool, stop: bvideo.render.Stop) -> Vec<bvideo.render.Found> needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
+priv fn render_bundle(o: Options, folder: str, props: str, overwrite: bool, stop: bvideo.render.Stop) -> Made needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
     let project = bvideo.render.open_project(folder)?
     defer bvideo.render.Project.close(move project)
     let video = project.composition(props, o.composition)?
     let (first, end) = o.frames ?? (0, .None)
     let last = end ?? video.duration - 1
     if last >= video.duration || first > last { fail bvideo.render.stopped(bvideo.render.problem("BV3010", "--frames", "the composition ends at frame ${video.duration - 1}", .Some("Give frames that it has."))) }
+    let (frames, rate) = (last.to_u64() - first.to_u64() + 1, video.rate)
     let workers = o.workers.threads(std.tasks.Tasks.width())
     // Only Linux has the codecs. This form keeps their names out of the program for a Mac, where they could not be linked.
-    if std.os.target() is .Linux { if o.kind == .Webm { return save_webm(project, video, props, first, last, workers, stop, o.output, overwrite)? } }
-    project.save_pngs(video, props, first, last, workers, stop, o.output, overwrite)?
+    if std.os.target() is .Linux { if o.kind == .Webm { return Made { found: save_webm(project, video, props, first, last, workers, stop, o.output, overwrite)?, frames, rate } } }
+    Made { found: project.save_pngs(video, props, first, last, workers, stop, o.output, overwrite)?, frames, rate }
 }
 
 /// What the encoder or its file says.
@@ -177,7 +233,7 @@ priv fn save_webm(p: bvideo.render.Project, video: bvideo.render.Composition, pr
     found
 }
 
-priv fn run(o: Options) -> Vec<bvideo.render.Found> needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Signals, std.sys.Stdio, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
+priv fn run(o: Options) -> Made needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Signals, std.sys.Stdio, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
     // A signal ends the process if one thread does not hold it back. Threads take that over from the one that starts
     // them, so this comes before the first task. Only the thread that opened a watcher can read it, so `watch` has its own.
     let held = std.sys.Signals.open([.Int, .Term]) catch { std.sys.IoError { kind, .. } => fail bvideo.render.stopped(bvideo.render.problem("BV9004", "signals", "Ctrl-C cannot be watched: ${kind.message()}", .None)) }
@@ -188,14 +244,17 @@ priv fn run(o: Options) -> Vec<bvideo.render.Found> needs { bvideo.codecs.OpusLi
     defer stop.close()
     let flag = stop.flag()
     defer std.sync.Shared.release_atomic(move flag)
+    let counter = stop.counter()
+    defer std.sync.Shared.release_atomic(move counter)
+    let shows = shows_progress(o)
     let over: std.sync.Atomic<bool> = std.sync.Atomic.new(false)
     let ready: std.sync.Channel<bool> = std.sync.Channel.new(1)
     defer std.sync.Channel.release(move ready)
-    let result: Result<Vec<bvideo.render.Found>, bvideo.render.Stopped> = scope {
+    let result: Result<Made, bvideo.render.Stopped> = scope {
         let watching = fork {
             let asked = bvideo.render.Stop.of(flag.share())
             defer asked.close()
-            watch(asked, over, ready)
+            counter.with({ count => watch(asked, count, shows, over, ready) })
         }
         // Without a watcher, Ctrl-C would leave temporary files.
         let is_watched = ready.recv() catch { std.sync.ChannelClosed { .. } => false }
@@ -210,28 +269,61 @@ priv fn run(o: Options) -> Vec<bvideo.render.Found> needs { bvideo.codecs.OpusLi
     result?
 }
 
+/// What our texts call this program.
+priv const OWN_NAME: str = "blood-video"
+
+/// What the user typed before `render`, if a starter such as the one of the npm package says it.
+priv fn typed_command() -> str needs { std.sys.Env } {
+    let given = std.sys.Env.var("BLOOD_VIDEO_COMMAND") ?? ""
+    if given.trim().is_empty() { OWN_NAME.clone() } else { given }
+}
+
+/// A text of ours, with that command.
+priv fn as_typed(text: str, command: str) -> str { text.replace("$OWN_NAME render", "$command render") }
+
+/// The same for a command with the user's own arguments, which stay as they are.
+priv fn start_as_typed(line: str, command: str) -> str { if line.starts_with("$OWN_NAME ") { "$command${line[OWN_NAME.len()..]}" } else { line.clone() } }
+
+test "messages name the command that the user can type" {
+    assert as_typed("`blood-video render --help` shows it.", "npx film") == "`npx film render --help` shows it."
+    assert start_as_typed("blood-video render 'blood-video render' a.webm", "npx film") == "npx film render 'blood-video render' a.webm"
+    provide { std.sys.Env.Test } {
+        assert typed_command() == "blood-video"
+        for (given, command) in [("npx film", "npx film"), ("", "blood-video"), (" ", "blood-video")] {
+            std.sys.Env.TestControl.set("BLOOD_VIDEO_COMMAND", given)
+            assert typed_command() == command
+        }
+    }
+}
+
 pub fn main() -> u8 {
     provide { std.sys.Host, std.tasks.PoolTasks, std.sys.Threads.Live, bvideo.js.Engine, bvideo.codecs.OpusLib, bvideo.codecs.Vpx } {
         let args = std.os.args()
-        if args.is_empty() { std.sys.Stdio.eprintln(USAGE); return 2 }
+        let command = typed_command()
+        if args.is_empty() { std.sys.Stdio.eprintln(as_typed(USAGE, command)); return 2 }
         if args.contains("--help") || args[0] == "help" || args[0] == "-h" {
-            std.sys.Stdio.write_out(USAGE) catch { std.sys.IoError { .. } => return 1 }
+            std.sys.Stdio.write_out(as_typed(USAGE, command)) catch { std.sys.IoError { .. } => return 1 }
             return 0
         }
         let options = try {
             if args[0] != "render" { fail BadUsage { wrong: [bad(shown(args[0]), "this command is not known", "Only `render` is supported.")] } }
-            with_entry(parse(args.slice(1, args.len()))?)?
+            let o = with_entry(parse(args.slice(1, args.len()))?)?
+            Options { with_webm: start_as_typed(o.with_webm, command), with_pictures: start_as_typed(o.with_pictures, command), ..o }
         } catch {
             BadUsage { wrong } => {
                 bvideo.render.print(wrong, wants_json(args))
-                std.sys.Stdio.eprintln("Nothing was rendered. `blood-video render --help` shows the arguments.")
+                std.sys.Stdio.eprintln(as_typed("Nothing was rendered. `blood-video render --help` shows the arguments.", command))
                 return 2
             }
         }
         try {
-            let warnings = run(options)?
-            bvideo.render.in_order(mut warnings)
-            bvideo.render.print(warnings, options.json)
+            let made = run(options)?
+            bvideo.render.in_order(mut made.found)
+            bvideo.render.print(made.found, options.json)
+            if !options.json {
+                let line = made.to_text("${options.output}${if options.kind == .Png { "/" } else { "" }}")
+                std.sys.Stdio.write_out("$line\n") catch { std.sys.IoError { kind, .. } => std.sys.Stdio.eprintln("$line (standard output cannot be written: ${kind.message()})") }
+            }
             0
         } catch {
             bvideo.render.Stopped { list } => {

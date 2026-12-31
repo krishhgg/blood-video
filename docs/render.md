@@ -125,6 +125,12 @@ With `--overwrite=false` the command looks at the name of a video before the wor
 
 **Ctrl-C** sets a flag that the workers read between frames. Then the temporary files are deleted. A worker inside JavaScript ends at the latest after the runtime's limit of 60 seconds, except in one long built-in call, which can run past it. If the process is killed, temporary files can stay, but never the final name. Their names are the output's name with `.part` or `.bundle` at the end.
 
+**While it works**, a terminal shows one line that is written over: `checking frame 120 of 900`, and then `frame 120 of 900`. Every frame is checked before the first one is drawn. The line is on standard error and changes at most ten times a second. The workers only count, and never wait for the terminal. It is cleared before anything else is printed, also after Ctrl-C. There is no such line with `--json`, if standard error is not a terminal, if `CI` is set, or with `TERM=dumb`.
+
+A render that worked ends with a line on standard output, except with `--json`: `Wrote out/film.webm: 900 frames, 30 s`.
+
+A program that starts this command can set `BLOOD_VIDEO_COMMAND` to what its user typed before `render`, such as `npx film`. The help and the advice in messages then name that. Without it they say `blood-video`.
+
 ## Only for projects that you trust
 
 The JavaScript engine is not a security border. Its code runs inside our process, and a mistake in it could give a project everything that the process can reach. Whoever renders projects from strangers must start the command in a closed-off process, with a limit of time and memory from outside.

@@ -1,0 +1,28 @@
+/// How far a render is.
+namespace bvideo.render
+
+/// Every frame is checked first, and then drawn.
+@derive(Copy, Eq, Show)
+pub struct Progress { pub is_check: bool, pub done: u64, pub frames: u64 }
+
+priv const PART_BITS: u64 = 31
+priv const PART: u64 = (1 << 31) - 1
+
+/// In one number, so that a reader never sees the parts of two rounds. The frames that are done are at the end, where a worker adds 1.
+fn Progress.packed(p: Progress) -> u64 { ((if p.is_check { 1u64 } else { 0 }) << (2 * PART_BITS)) | (std.num.min(p.frames, PART) << PART_BITS) | std.num.min(p.done, PART) }
+
+pub fn Progress.of(packed: u64) -> Progress { Progress { is_check: (packed >> (2 * PART_BITS)) & 1 == 1, done: packed & PART, frames: (packed >> PART_BITS) & PART } }
+
+/// One line, or nothing before the first frame.
+pub fn Progress.to_text(p: Progress) -> str {
+    if p.done == 0 || p.frames == 0 { return "" }
+    "${if p.is_check { "checking frame" } else { "frame" }} ${std.num.min(p.done, p.frames)} of ${p.frames}"
+}
+
+test "progress is one number for the workers and one line for a person" {
+    for p in [Progress { is_check: true, done: 0, frames: 900 }, Progress { is_check: false, done: 120, frames: 900 }, Progress { is_check: true, done: PART, frames: PART }] { assert Progress.of(p.packed()) == p }
+    assert Progress.of(Progress { is_check: true, done: 119, frames: 900 }.packed() + 1).to_text() == "checking frame 120 of 900"
+    assert Progress { is_check: false, done: 120, frames: 900 }.to_text() == "frame 120 of 900"
+    assert Progress.of(0).to_text() == "" && Progress { is_check: true, done: 0, frames: 9 }.to_text() == ""
+    assert Progress { is_check: false, done: 10, frames: 9 }.to_text() == "frame 9 of 9"
+}
