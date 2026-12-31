@@ -88,7 +88,7 @@ priv fn blend_layer(mut rows: [u8], start: u64, mut colors: Vec<u8>, weight: u32
     for x in span.from..span.to {
         if coverage[x] == 0 { continue }
         let left = 256 - colors[x * 4 + 3].to_u32() * weight / 255
-        for c in x * 4..x * 4 + 4 { rows[start + c] = ((colors[c].to_u32() * weight + rows[start + c].to_u32() * left) >> 8).to_u8() }
+        for c in x * 4..x * 4 + 4 { rows[start + c] = capped((colors[c].to_u32() * weight + rows[start + c].to_u32() * left) >> 8) }
     }
 }
 

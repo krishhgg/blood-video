@@ -1,0 +1,75 @@
+namespace bvideo.scene
+
+/// Judges a file of `record_bright_colors.mjs`: for each kind of cell how many there are and the largest difference to our picture,
+/// then how many are refused or have a warning, and how many would also be right with the pixel of the cell after them.
+///
+/// The rule, written down before the recording: Chromium multiplies each channel by alpha, cuts it to 0 to 1, adds what is left of the
+/// ground, and cuts at 1 again. So a channel can be brighter than alpha allows. The opacity of an element around a background or a
+/// border counts before the first cut. Letters and shadows are cut first there, because they get a layer of their own. On Linux arm64
+/// the last sum of such a layer was seen to start again at 0 instead of the cut. We do not copy that. The limits, also from before: no
+/// cell has a warning or an error, none is more than 2 of 255 off, and less than a twentieth would also be right with the next cell.
+priv fn judged_colors(path: str) -> str needs { std.sys.Fs, std.tasks.Tasks } fails { BadValue, BadScene, std.sys.IoError, std.Malformed, std.NotFound, std.Overflow, bvideo.draw.Error, font.Malformed, font.Unsupported } {
+    let fonts = faces()?
+    let bold = std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Bold.ttf")?
+    let lines = std.sys.Fs.read_text(path)?.lines()
+    let kinds = ["background", "letter", "border", "shadow", "faded background", "faded letter", "faded border", "faded shadow"]
+    let (many, most) = ([0u64; 8], [0i64; 8])
+    let (told, shifted) = (0u64, 0u64)
+    for i in 0..lines.len() {
+        let p = lines[i].split("\t")
+        let is_faded = p[0].starts_with("faded ")
+        let kind = if is_faded { p[0][6..p[0].len()] } else { p[0] }
+        let what = match kind {
+            "background" => "background-color: ${p[1]}"
+            "letter" => "overflow: hidden; text-align: center; font-family: 'Poppins'; font-weight: 700; font-size: 60px; line-height: 24px; color: ${p[1]}"
+            "border" => "box-sizing: border-box; border-top: 24px solid ${p[1]}"
+            "shadow" => "margin-top: -24px; box-shadow: 0 24px ${p[1]}"
+            _ => fail BadValue {}
+        }
+        let inner = "<div style=\"width: 24px; height: 24px; $what\">${if kind == "letter" { "l" } else { "" }}</div>"
+        let t = Tree.new()
+        t.apply(operations("<div style=\"position: absolute; left: 0px; top: 0px; width: 24px; height: 24px; overflow: hidden; background-color: ${p[2]}\"><div style=\"display: flex\">${if is_faded { "<div style=\"opacity: 0.5\">$inner</div>" } else { inner }}</div></div>"))?
+        let laid = lay_out_in_block(t, [], fonts, 24, 24)
+        if !laid.found.list.is_empty() { told += 1; continue }
+        let Painted { list, found, .. } = paint(move laid, [], fonts, 24, 24)
+        if !found.list.is_empty() { told += 1; continue }
+        list.commands.insert(0, .FillRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: 24.0, height: 24.0 }, color: color(0, 0, 0) })?
+        let drawer = bvideo.draw.Drawer.new(1_000_000, 100_000_000)
+        drawer.add_font([0u8; 32], 0, font.parse(bold.clone())?)
+        let frame = drawer.draw(list, [])?
+        let at = (12 * 24 + 12) * 4
+        let at_kind = 0u64
+        while kinds[at_kind] != p[0] { at_kind += 1 }
+        many[at_kind] += 1
+        most[at_kind] = std.num.max(most[at_kind], off_at(frame.bytes, at, pixel_of(p[3])?))
+        if off_at(frame.bytes, at, pixel_of(lines[(i + 1) % lines.len()].split("\t")[3])?) <= 4 { shifted += 1 }
+    }
+    "${std.text.join(["${kinds[k]} ${many[k]} up to ${most[k]}" for k in 0..8u64], ", ")}; $told told, $shifted shifted".clone()
+}
+
+/// The largest difference between the pixel that begins at `at` and another one.
+priv fn off_at(bytes: [u8], at: u64, other: [u8; 3]) -> i64 {
+    let most = 0i64
+    for k in 0u64..3 { most = std.num.max(most, (bytes[at + k].to_i64() - other[k].to_i64()).abs()) }
+    most
+}
+
+priv fn pixel_of(hex: str) -> [u8; 3] fails { BadValue } {
+    let n = hex_color(hex)?.numbers()
+    [(n[0] * 255.0).round().to_u8(), (n[1] * 255.0).round().to_u8(), (n[2] * 255.0).round().to_u8()]
+}
+
+test "a channel of a colour outside of sRGB can be above its alpha" {
+    // `violet-500` and `blue-500` of Tailwind 4 with the alphas that people give them.
+    for text in ["color-mix(in oklab, oklch(60.6% 0.25 292.717) 20%, transparent)", "color-mix(in oklab, oklch(62.3% 0.214 259.815) 50%, transparent)", "oklch(60.6% 0.25 292.717 / 95%)", "color(srgb 1.5 0 0 / 50%)"] {
+        let .Some(c) = color_of(text) else { return assert false }
+        assert std.f32.max(c.r, c.b) > c.a
+        for own in ["color", "background-color", "background", "border-top-color", "box-shadow"] {
+            assert refusals("$own: ${if own == "box-shadow" { "0 1px " } else { "" }}$text") == []
+        }
+    }
+    // Not cut at 1 yet, but at 0.
+    let .Some(c) = color_of("color(srgb 1.5 -0.2 0.5 / 80%)") else { return assert false }
+    assert (c.r - 1.2).abs() < 0.00001 && c.g == 0.0 && (c.b - 0.4).abs() < 0.00001 && (c.a - 0.8).abs() < 0.00001
+    assert color_of("color(srgb 1.5 0 0 / 0%)") == .Some(CLEAR)
+}

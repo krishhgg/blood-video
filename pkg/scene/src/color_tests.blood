@@ -39,7 +39,7 @@ priv fn off_by(c: bvideo.contract.Color, on_white: str, on_black: str) -> i64 fa
     for (ground, pixel) in [(1.0f32, on_white.clone()), (0.0f32, on_black.clone())] {
         let found = hex_color(pixel)?.numbers()
         for (part, i) in [(c.r, 0u64), (c.g, 1u64), (c.b, 2u64)] {
-            let ours = ((part + ground * (1.0 - c.a)) * 255.0).round().to_i64()
+            let ours = (std.f32.min(std.f32.min(part, 1.0) + ground * (1.0 - c.a), 1.0) * 255.0).round().to_i64()
             worst = std.num.max(worst, (ours - (found[i] * 255.0).round().to_i64()).abs())
         }
     }
@@ -130,23 +130,12 @@ test "new colours are those of Chromium" {
             } else {
                 // Only for one of the reasons in docs/css.md.
                 refused += 1
-                let .Some(wide) = wide_of(p[1], current) else {
-                    assert p[1].contains("hsl") || p[1].contains("hwb") || p[1].contains("a98") || p[1].contains("hue") || p[1].contains("lch")
-                    continue
-                }
-                assert is_above_alpha(wide)
+                assert p[1].contains("hsl") || p[1].contains("hwb") || p[1].contains("a98") || p[1].contains("hue") || p[1].contains("lch")
             }
         }
         assert far == []
         assert "$checked $refused" == "1472 78"
     }
-}
-
-/// Whether a channel is above alpha once it is multiplied by it, which a display list cannot say.
-priv fn is_above_alpha(w: Wide) -> bool {
-    let c = converted(w.space, .Srgb, w.numbers())
-    let alpha = w.alpha ?? 0.0
-    ends(c).0 * alpha > alpha + 1.0 / 255.0 && alpha < 1.0 - 1.0 / 255.0
 }
 
 test "the curves that differ from the text give exactly the recorded greys" {

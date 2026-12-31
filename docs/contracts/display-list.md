@@ -49,7 +49,16 @@ A `Path` is a `Segment[]`. A `Paint` is a `u8` kind and its fields:
 
 A `PlainStop` is `offset: f32`, `x: f32`, `y: f32`, `z: f32`, `a: f32`. `mix` says what `x`, `y` and `z` are. They are **not** multiplied by alpha, unlike a `Color`. [Gradients](#gradients) has the rules.
 
-Colour channels are sRGB-encoded and already multiplied by alpha, so each is between 0 and `a`. All blending is source-over on these encoded values, as browsers do it. The surface starts fully transparent.
+Colour channels are sRGB-encoded and already multiplied by alpha. A colour inside of sRGB has each of them between 0 and `a`.
+
+**Channels above alpha.** A colour outside of sRGB can have a channel that is larger than `a`, also larger than 1, but none below 0. FillRect, FillRoundedRect, FillRing, BoxShadow, DrawGlyphs and `Solid` in any Paint may carry one. A `Stop` may not. A backend cuts at two places, and at no other:
+
+1. **Where the colour is drawn.** The opacity of a layer that holds only this drawing counts first. Then the channel is cut to 1, the coverage counts, what is left of the ground is added, and the sum is cut to 1 again. Without the second cut a light ground would overflow.
+2. **At the edge of a layer.** What is in a layer is a picture with channels from 0 to 1. The opacity of the layer counts after that. Its channels can still be above its alpha, so the sum with the ground is cut here too.
+
+The one exception is a StrokePath thinner than a pixel. Its channels are cut to `a`, because its coverage holds the alpha.
+
+All blending is source-over on these encoded values, as browsers do it. The surface starts fully transparent.
 
 ## Commands
 

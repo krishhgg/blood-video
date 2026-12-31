@@ -499,20 +499,14 @@ fn Wide.pixels(w: Wide) -> [f64; 3] fails { BadValue } {
     c
 }
 
-/// The colour that is painted. The old forms have 8 bits. The others are not rounded, and each channel is cut to
-/// what sRGB has.
+/// The colour that is painted. The old forms have 8 bits. The others are not rounded. A colour outside of
+/// sRGB can have a channel above its alpha. As in Chromium, it is cut at 1 only where it is drawn, after alpha and an opacity around it.
 fn Wide.painted(w: Wide) -> bvideo.contract.Color fails { BadValue } {
     let alpha = w.alpha ?? 0.0
     let c = converted(w.space, .Srgb, w.numbers())
     if w.is_old { return bvideo.contract.Color.from_srgb8(channel(c[0] * 255.0), channel(c[1] * 255.0), channel(c[2] * 255.0), alpha.to_f32()) }
     let out: [f64; 3] = [0.0, 0.0, 0.0]
-    for i in 0..3 {
-        if !(c[i].abs() <= MAX_CHANNEL) { fail BadValue {} }
-        let part = std.f64.clamp(c[i] * alpha, 0.0, 1.0)
-        // Chromium multiplies by alpha and cuts at 1 after that, so that a channel can be above alpha. A display
-        // list cannot say this.
-        if part > alpha + 1.0 / 255.0 { fail BadValue {} }
-        out[i] = std.f64.min(part, alpha)
-    }
+    for n in c { if !(n.abs() <= MAX_CHANNEL) { fail BadValue {} } }
+    for i in 0..3 { out[i] = std.f64.max(c[i] * alpha, 0.0) }
     bvideo.contract.Color { r: out[0].to_f32(), g: out[1].to_f32(), b: out[2].to_f32(), a: alpha.to_f32() }
 }

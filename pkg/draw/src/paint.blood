@@ -7,7 +7,7 @@ priv fn mul255(a: u32, b: u32) -> u32 {
     (t + (t >> 8)) >> 8
 }
 
-/// Red, green, blue and alpha as bytes, multiplied by alpha.
+/// Red, green, blue and alpha as bytes, multiplied by alpha. A channel can be above alpha, as in a `Color`.
 @derive(Copy, Eq, Show)
 priv struct Rgba { r: u8, g: u8, b: u8, a: u8 }
 
@@ -105,6 +105,10 @@ priv fn blend_paint(mut rows: [u8], start: u64, y: u64, paint: Paint, coverage: 
     blend_row(mut rows, start, colors, coverage, span)
 }
 
+/// A colour outside of sRGB can have a channel above its alpha, and then a sum can be too bright. As in Chromium, 255 is all there is.
+@inline
+priv fn capped(v: u32) -> u8 { std.num.min(v, 255).to_u8() }
+
 /// Draws one colour over the pixels of the row that begins at `start`, each weighted by its coverage.
 priv fn blend_solid(mut rows: [u8], start: u64, color: Rgba, coverage: Vec<u8>, span: Span) {
     for x in span.from..span.to {
@@ -118,9 +122,9 @@ priv fn blend_solid(mut rows: [u8], start: u64, color: Rgba, coverage: Vec<u8>, 
             // Chromium rounds down here, unlike for gradients. In a stack of translucent colours that adds up.
             let part = coverage[x].to_u32() + 1
             let left = 256 - (color.a.to_u32() * part >> 8)
-            rows[at] = ((color.r.to_u32() * part >> 8) + (rows[at].to_u32() * left >> 8)).to_u8()
-            rows[at + 1] = ((color.g.to_u32() * part >> 8) + (rows[at + 1].to_u32() * left >> 8)).to_u8()
-            rows[at + 2] = ((color.b.to_u32() * part >> 8) + (rows[at + 2].to_u32() * left >> 8)).to_u8()
+            rows[at] = capped((color.r.to_u32() * part >> 8) + (rows[at].to_u32() * left >> 8))
+            rows[at + 1] = capped((color.g.to_u32() * part >> 8) + (rows[at + 1].to_u32() * left >> 8))
+            rows[at + 2] = capped((color.b.to_u32() * part >> 8) + (rows[at + 2].to_u32() * left >> 8))
             rows[at + 3] = ((color.a.to_u32() * part >> 8) + (rows[at + 3].to_u32() * left >> 8)).to_u8()
         }
     }

@@ -315,3 +315,61 @@ test "an image is shown as it is only at its own size on whole pixels" {
     assert as_is(1.0, 1.0, -3.0, 5.0)
     assert !as_is(0.5, 1.0, 0.0, 0.0) && !as_is(1.0, -1.0, 0.0, 0.0) && !as_is(1.0, 1.0, 0.5, 0.0) && !as_is(1.0, 1.0, 0.0, 0.5)
 }
+
+/// Twice as much red as alpha allows, as `color(srgb 2.4 0 0.2 / 0.5)` has it.
+priv const BRIGHT: bvideo.contract.Color = bvideo.contract.Color { r: 1.2, g: 0.0, b: 0.1, a: 0.5 }
+
+priv fn one_pixel(move commands: Vec<bvideo.contract.Command>) -> [u8; 4] needs { std.tasks.Tasks } fails { Error } { pixel(draw_once(small(1, 1, commands), [])?, 0, 0) }
+
+test "a channel above alpha is cut where it is drawn, and at the edge of a layer" {
+    provide { std.tasks.PoolTasks } {
+        let unit = box(0.0, 0.0, 1.0, 1.0)
+        let (white, black) = (fill(unit, 0xffffff), fill(unit, 0x000000))
+        let bright: bvideo.contract.Command = .FillRect { rect: unit, color: BRIGHT }
+        assert one_pixel([bright.clone()])? == [255u8, 0, 26, 128]
+        assert one_pixel([black.clone(), bright.clone()])? == [255u8, 0, 26, 255]
+        assert one_pixel([white.clone(), bright.clone()])? == [255u8, 127, 153, 255]
+        // The opacity of a layer with one drawing counts before the cut.
+        for (opacity, red) in [(0.5f32, 153u8), (0.2, 61), (0.9, 255)] {
+            assert one_pixel([black.clone(), .PushLayer { opacity }, bright.clone(), .PopLayer])?[0] == red
+        }
+        // Two drawings are put together first, and that picture has no channel above 255.
+        let two = one_pixel([black.clone(), .PushLayer { opacity: 0.5 }, bright.clone(), .FillRect { rect: unit, color: bvideo.contract.Color { r: 0.0, g: 0.0, b: 0.0, a: 0.004 } }, .PopLayer])?
+        assert two[0] == 127 || two[0] == 128
+        // The sum over a bright ground does not start again at 0.
+        for opacity in [0.2f32, 0.5, 0.9] {
+            for commands in [[bright.clone(), bright.clone()].to_vec(), [bright.clone(), .FillLinearGradient { shape: rounded(unit, 0.0, 0.0, 0.0, 0.0), start: at(0.0, 0.0), end: at(1.0, 0.0), stops: [stop(0.0, 0xff0000, 0.3), stop(1.0, 0xff0000, 0.6)] }].to_vec()] {
+                let all: Vec<bvideo.contract.Command> = [white.clone(), .PushLayer { opacity }]
+                for c in commands { all.push(c.clone()) }
+                all.push(.PopLayer)
+                let p = one_pixel(all)?
+                assert p[0] == 255 && p[1] < 230 && p[3] == 255
+            }
+        }
+    }
+}
+
+test "channels above alpha have the same bytes with any number of workers" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let s = sheet()
+        add(mut s, fill(box(0.0, 0.0, 640.0, 360.0), 0xf0e0ff))
+        for (opacity, x) in [(1.0f32, 0.0f32), (0.5, 210.0), (0.3, 420.0)] {
+            let shape = rounded(box(x + 10.0, 10.3, 90.0, 300.0), 12.0, 12.0, 12.0, 12.0)
+            let hole = rounded(box(x + 20.0, 20.0, 70.0, 280.0), 6.0, 6.0, 6.0, 6.0)
+            for is_alone in [true, false] {
+                if is_alone { add(mut s, .PushLayer { opacity }) }
+                add(mut s, .BoxShadow { shape, offset: at(4.0, 6.0), blur: 17.0, spread: 2.0, color: BRIGHT, opaque_box: false })
+                add(mut s, .FillRing { outer: shape, inner: hole, color: BRIGHT })
+                add(mut s, .PushTransform { matrix: bvideo.contract.Transform { a: 0.9781476, b: 0.20791169, c: -0.20791169, d: 0.9781476, e: x + 90.0, f: 20.0 }, pure_scale: false })
+                add(mut s, .FillPaint { shape, paint: .Solid { color: BRIGHT } })
+                write(mut s, .Poppins, 44.0, BRIGHT, 0.0, 80.0, "EHTZ")?
+                add(mut s, .PopTransform)
+                if is_alone { add(mut s, .PopLayer) }
+            }
+        }
+        let want = s.drawer.draw(s.list, [])?.bytes.clone()
+        for workers in [1u64, 4, 8] {
+            provide { std.tasks.Tasks.Workers(workers) } { assert s.drawer.draw(s.list, [])?.bytes == want }
+        }
+    }
+}
