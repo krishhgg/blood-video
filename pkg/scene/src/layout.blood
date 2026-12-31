@@ -185,7 +185,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
         least: if space.is_natural { 0 } else { least }
         most: if space.is_natural { Option<i64>.None } else { most }
         room: .None
-        is_late: (space.height.is_some() && set_height.is_none() && s.position != .Absolute) || (space.is_late && s.height.is_share())
+        is_late: (space.height.is_some() && set_height.is_none() && !s.position.is_out()) || (space.is_late && s.height.is_share())
         outer: if passes_height(boxes[at]) && boxes[at].content != .Flex { Option.Some(space.base_height) } else { .None }
     }
     inside.room = if space.is_natural || space.is_same { wrap_height(s, space, frame.down()) } else if inside.height.is_some() { inside.height } else { most.map({ move m => std.num.max(m, least) }) }
@@ -346,7 +346,7 @@ priv fn stack(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
     for child in boxes[at].children {
         let s = boxes[child].style
         let pending = is_first && !holds
-        if s.position == .Absolute {
+        if s.position.is_out() {
             // Where it would be in the flow. It matters if no inset is set.
             if write {
                 l.placed[child].x = inside.x + if boxes[child].was_inline { align_by(boxes[at].style.text.align, inside.width) } else { 0 }
@@ -437,7 +437,8 @@ priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u3
     let h = limited(height.to_i64() * PX)
     let done = try {
         let _ = flow(boxes, faces, 0, Space { width: .Some(w), height: .Some(h), base: w, base_height: .Some(h) }, true, mut l)?
-        finish(boxes, faces, 0, 0, 0, Area { x: 0, y: 0, width: w, height: h }, mut l)?
+        let frame = Area { x: 0, y: 0, width: w, height: h }
+        finish(boxes, faces, 0, 0, 0, frame, frame, mut l)?
         true
     } catch {
         TooComplex { .. } => false,

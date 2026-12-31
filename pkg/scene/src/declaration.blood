@@ -195,7 +195,7 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
             c.style.display = if c.style.is_list_item { Display.Block } else { pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex), ("inline-block", .InlineBlock), ("inline-flex", .InlineFlex)])? }
         },
         "vertical-align" => c.style.vertical_align = read_alignment(mut v, em)?,
-        "position" => c.style.position = pick(mut v, [("static", Position.Static), ("relative", .Relative), ("absolute", .Absolute)])?,
+        "position" => c.style.position = pick(mut v, [("static", Position.Static), ("relative", .Relative), ("absolute", .Absolute), ("fixed", .Fixed)])?,
         "z-index" => c.style.layer = read_layer(mut v)?,
         "box-sizing" => c.style.border_box = pick(mut v, [("content-box", false), ("border-box", true)])?,
         "width" => c.style.width = read_own_size(mut v, em)?,

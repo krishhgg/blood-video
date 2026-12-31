@@ -38,7 +38,7 @@ priv fn flex(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, w
     let column = s.direction.column
     let items: Vec<Item> = []
     for child in boxes[at].children {
-        if boxes[child].style.position == .Absolute {
+        if boxes[child].style.position.is_out() {
             if write {
                 l.placed[child].x = inside.x
                 l.placed[child].y = inside.y
@@ -417,7 +417,7 @@ priv fn has_image_share(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) -> bool f
     spend(mut l, 1)?
     for child in boxes[at].children {
         let c = boxes[child].style
-        if c.position == .Absolute { continue }
+        if c.position.is_out() { continue }
         if boxes[child].content is .Image { .. } {
             if c.height.is_share() || c.min_height.is_share() || c.max_height.is_share() { return true }
         } else if has_image_share(boxes, child, mut l)? { return true }
@@ -433,7 +433,7 @@ priv fn has_plain_columns(boxes: Vec<LayoutBox>, at: u64, columns: u64, mut l: L
     let count = 0u64
     for child in boxes[at].children {
         let c = boxes[child].style
-        if c.position == .Absolute { continue }
+        if c.position.is_out() { continue }
         count += 1
         if (c.align_self ?? s.align_items) == .Baseline || boxes[child].content is .Image { .. } { return false }
         for size in [c.width, c.min_width, c.max_width, c.height, c.min_height, c.max_height, c.margin.a, c.margin.b, c.margin.c, c.margin.d] {
@@ -452,7 +452,7 @@ priv fn shares_width(boxes: Vec<LayoutBox>, at: u64) -> bool {
     if boxes[at].style.column_gap.is_share() { return true }
     for child in boxes[at].children {
         let c = boxes[child].style
-        if c.position == .Absolute { continue }
+        if c.position.is_out() { continue }
         for size in [c.width, c.min_width, c.max_width, c.margin.b, c.margin.d] {
             if size.is_share() { return true }
         }
@@ -467,7 +467,7 @@ priv fn has_share_down(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) -> bool fa
     spend(mut l, 1)?
     for child in boxes[at].children {
         let c = boxes[child].style
-        let only_moves = if c.position == .Absolute { c.inset.a == .Auto || c.inset.c == .Auto || c.height != .Auto } else { boxes[at].content == .Blocks }
+        let only_moves = if c.position.is_out() { c.inset.a == .Auto || c.inset.c == .Auto || c.height != .Auto } else { boxes[at].content == .Blocks }
         if !only_moves && (c.margin.a.is_share() || c.margin.c.is_share()) { return true }
         if boxes[child].content is .Image { .. } && (c.padding.a.is_share() || c.padding.c.is_share()) { return true }
         if has_share_down(boxes, child, mut l)? { return true }
@@ -523,7 +523,7 @@ priv fn flex_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, height: Op
     let wanted: Vec<i64> = []
     let count = 0u64
     for child in boxes[at].children {
-        if boxes[child].style.position == .Absolute { continue }
+        if boxes[child].style.position.is_out() { continue }
         let (a, b) = outer_widths(boxes, faces, at, child, height, mut l)?
         let between = if count > 0 { gap } else { 0 }
         count += 1
@@ -580,7 +580,7 @@ priv fn as_item(s: Style, wrap: Wrap, least: i64, most: i64, set: Option<i64>, h
 
 /// The height of the content box of an item that is stretched to a known height.
 priv fn stretched_height(s: Style, parent: Style, base_height: Option<i64>, base: i64) -> Option<i64> {
-    if parent.direction.column || parent.wrap != .NoWrap || s.height != .Auto || s.position == .Absolute { return .None }
+    if parent.direction.column || parent.wrap != .NoWrap || s.height != .Auto || s.position.is_out() { return .None }
     if (s.align_self ?? parent.align_items) != .Stretch || s.margin.a == .Auto || s.margin.c == .Auto { return .None }
     let down = borders(s).down() + paddings(s, base).down()
     base_height.map({ move h => fit_height(s, h - margins(s, base).down(), base_height, down) - down })

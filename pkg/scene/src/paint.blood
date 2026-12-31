@@ -33,6 +33,7 @@ priv struct Site {
 pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Painted {
     let Laid { boxes, placed, lines, found } = move laid
     let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], numbers: Map.new(), shown: [], is_shown: Set.new(), cut_by: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
+    p.has_nested_fixed = p.nests_fixed(0, false)
     p.context(images, faces, 0)
     if !fits_a_message(p.commands, p.resources.len()) { p.refuse(0, "page", "there is too much on it for one frame", "Draw fewer elements or less text at the same time.") }
     let Painter { commands, resources, shown, cut_by, found, work, .. } = move p
@@ -81,6 +82,16 @@ priv struct Painter {
     layers: u64 = 0
     /// Parts, texts and pieces of lines that were looked at.
     work: u64 = 0
+    /// What the boxes cover that were painted so far and are fixed to the frame.
+    fixed: Vec<Extent> = []
+    /// How many of these the box is in that is being painted.
+    in_fixed: u64 = 0
+    /// Whether a box with `position: fixed` is in another one, anywhere on the page.
+    has_nested_fixed: bool = false
+    /// Whether the box that is being painted is in one with a warning of `note_beside_fixed`.
+    is_beside_fixed: bool = false
+    /// How many boxes around it are mirrored or turned by 90, 180 or 270 degrees.
+    flips: u64 = 0
 }
 
 /// The largest scale at which we saw Chromium draw a box, of 30 px. At ten times that it draws nothing.
@@ -135,22 +146,27 @@ priv fn part_of(l: Length, size: f64) -> f64 { l.of(size) }
 /// Whether absolute boxes inside refer to this box.
 priv fn holds_absolutes(s: Style) -> bool { s.position != .Static || !s.transform.is_empty() }
 
+/// Whether boxes with `position: fixed` inside refer to this box, and not to the frame. An inline element never holds
+/// them. `testdata/fixed-holders.tsv` has what Chromium does for each property.
+priv fn holds_fixed(s: Style) -> bool { !s.transform.is_empty() }
+
 /// Whether a box and all that is in it are painted as one group.
 priv fn is_group(s: Style) -> bool { s.opacity < 1.0 || !s.transform.is_empty() }
 
 priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
     let out = [Site { x: 0, y: 0, clips: [], is_turned: false } for _ in boxes]
-    // A box, and the clips for the absolute boxes in it.
-    let next: Vec<(u64, Vec<u64>)> = [(0u64, [])]
-    while (try next.pop()).ok() is .Some((at, around)) {
+    // A box, and the clips for the absolute and the fixed boxes in it.
+    let next: Vec<(u64, Vec<u64>, Vec<u64>)> = [(0u64, [], [])]
+    while (try next.pop()).ok() is .Some((at, around, held)) {
         let s = boxes[at].style
         let within = out[at].clips.clone()
         if s.clips { within.push(at) }
         let around = if at == 0 || holds_absolutes(s) { within.clone() } else { around }
+        let held = if at == 0 || holds_fixed(s) { within.clone() } else { held }
         for child in boxes[at].children {
             // An inline element with `position: relative` has no clip of its own.
             let around = if boxes[child].holder == 0 { around } else { within }
-            let clips = if boxes[child].style.position == .Absolute { around.clone() } else { within.clone() }
+            let clips = match boxes[child].style.position { .Absolute => around.clone(), .Fixed => held.clone(), _ => within.clone() }
             let (x, y) = (out[at].x + placed[child].x, out[at].y + placed[child].y)
             let transform = boxes[child].style.transform
             if transform.is_empty() {
@@ -163,14 +179,14 @@ priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
                 let (left, top) = (snap(x), snap(y))
                 out[child] = Site { x: if keeps_x { x - left * PX } else { 0 }, y: if keeps_y { y - top * PX } else { 0 }, start_x: left, start_y: top, clips, is_turned: out[at].is_turned || !(keeps_x && keeps_y) }
             }
-            next.push((child, around.clone()))
+            next.push((child, around.clone(), held.clone()))
         }
     }
     out
 }
 
 /// CSS 2.2, appendix E.
-fn Painter.is_context(p: Painter, at: u64) -> bool { at == 0 || is_group(p.boxes[at].style) || p.layer(at).is_some() }
+fn Painter.is_context(p: Painter, at: u64) -> bool { at == 0 || p.boxes[at].style.position == .Fixed || is_group(p.boxes[at].style) || p.layer(at).is_some() }
 
 /// `z-index`, if it has an effect on this box.
 fn Painter.layer(p: Painter, at: u64) -> Option<i64> {
@@ -256,7 +272,13 @@ fn Painter.own_parts(mut p: Painter, at: u64, element: Option<u64>) -> Vec<u64> 
 /// A stacking context.
 fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
     // Nothing of it can be seen.
-    if p.boxes[at].style.opacity == 0.0 { return }
+    if p.boxes[at].style.opacity == 0.0 { return p.add_unseen(at) }
+    let is_fixed = p.boxes[at].style.position == .Fixed && p.maps.len() == 1
+    let was_beside = p.is_beside_fixed
+    if p.note_beside_fixed(at) { p.is_beside_fixed = true }
+    let flips = p.flips
+    if !p.boxes[at].style.transform.is_empty() && is_flip(p.matrix(at)) { p.flips += 1 }
+    if is_fixed { p.in_fixed += 1 }
     let outer = p.enter(at)
     p.decorate(images, at)
     let raised: Vec<(i64, Raised)> = []
@@ -267,6 +289,103 @@ fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
     p.contents(images, faces, at)
     for (z, child) in raised { if z >= 0 { p.raise(images, faces, child) } }
     p.leave(at, outer)
+    p.is_beside_fixed = was_beside
+    p.flips = flips
+    if is_fixed {
+        p.in_fixed -= 1
+        p.fixed.push(p.covers(at))
+    }
+}
+
+/// Remembers the fixed boxes in one that shows nothing. One that is empty counts in Chromium too.
+fn Painter.add_unseen(mut p: Painter, at: u64) {
+    let s = p.boxes[at].style
+    if p.maps.len() > 1 || (!s.transform.is_empty() && s.position != .Fixed) { return }
+    if s.position == .Fixed { p.fixed.push(p.covers(at)) }
+    for child in p.boxes[at].children.clone() { p.add_unseen(child) }
+}
+
+/// Chromium draws a fixed box with a scale or a turn of its own softer than an absolute one, and also a box with one that is
+/// painted over a fixed box. Recorded in `testdata/fixed-scales.jsonl`. There it was not so with another positioned box around
+/// only one of the two, but we do not know why, so it is reported then too. With a fixed box in another one it can happen to any
+/// box of the page. We do not know when, so all of them are reported. To call before the transform is open.
+fn Painter.note_beside_fixed(mut p: Painter, at: u64) -> bool {
+    let s = p.boxes[at].style
+    if !s.transform.is_empty() && (p.has_nested_fixed || p.is_beside_fixed) && p.flips > 0 && p.moves_text(at) {
+        p.refuse(at, "position: fixed", "there is a box with `position: fixed` under or around this text, and the text is in a box with a transform in another one that is mirrored or turned by 90, 180 or 270 degrees. Chromium can draw it one pixel further to a side then", "Use `position: absolute` for the fixed box. In a video both are usually at the same place, because nothing scrolls. Or put both transforms on one element.")
+        return false
+    }
+    if s.transform.is_empty() || (!p.has_nested_fixed && (p.maps.len() > 1 || p.in_fixed > 0)) { return false }
+    let is_own = s.position == .Fixed
+    if !is_own && !p.has_nested_fixed && p.fixed.is_empty() { return false }
+    let m = p.matrix(at)
+    let is_near: fn(f32, f64) -> bool = { v, to => (v.to_f64().abs() - to).abs() < 0.000001 }
+    let is_level = is_near(m.a, 1.0) && is_near(m.d, 1.0) && is_near(m.b, 0.0) && is_near(m.c, 0.0)
+    let is_quarter = is_near(m.a, 0.0) && is_near(m.d, 0.0) && is_near(m.b, 1.0) && is_near(m.c, 1.0)
+    let is_moved = is_level && m.a > 0.0 && m.d > 0.0
+    if is_moved && !is_part(m.e.to_f64()) && !is_part(m.f.to_f64()) { return false }
+    if p.has_nested_fixed {
+        p.found.warning("BV5013", "position: fixed", "a box with `position: fixed` is in another one on this page, and this element has a scale, a turn or another transform. Chromium can draw the edges of boxes and letters softer then, so the picture may differ", p.boxes[at].source.clone(), "Use `position: absolute` for the inner fixed box: a browser then has the picture that is drawn here. In a video both are usually at the same place, because nothing scrolls.")
+        return true
+    }
+    // In its own size and with level edges, a single box of one colour is the same.
+    if (is_level || is_quarter) && p.is_plain(at) { return false }
+    let own = both(outward(p.covers(at)), p.page)
+    let meets: fn(Extent, Extent) -> bool = { a, b => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom }
+    if !meets(own, p.page) { return false }
+    let is_over = false
+    for one in p.fixed { if meets(own, outward(one)) { is_over = true } }
+    if !is_own && !is_over { return false }
+    let (feature, what) = if is_own { ("position: fixed", "this fixed box has a scale, a turn or another transform of its own") } else { ("transform", "this element has a scale, a turn or another transform, and lies over a box with `position: fixed`") }
+    p.found.warning("BV5013", feature, "$what. Chromium draws the edges of boxes and letters softer then, so the picture may differ", p.boxes[at].source.clone(), "Use `position: absolute` for the fixed box: a browser then has the picture that is drawn here. In a video both are usually at the same place, because nothing scrolls.")
+    true
+}
+
+/// Whether Chromium could move the text in this box by a pixel, if it is in a flipped box beside a fixed one. That was so if the own
+/// transform has level edges, but not if it only moves by whole pixels. In 1,536 pairs of transforms 54 were like that.
+fn Painter.moves_text(p: Painter, at: u64) -> bool {
+    let m = p.matrix(at)
+    let is_moved = m.a == 1.0 && m.d == 1.0 && m.b == 0.0 && m.c == 0.0
+    if is_moved && !is_part(m.e.to_f64()) && !is_part(m.f.to_f64()) { return false }
+    ((is_zero_part(m.b) && is_zero_part(m.c)) || (is_zero_part(m.a) && is_zero_part(m.d))) && p.has_text(at)
+}
+
+fn Painter.has_text(p: Painter, at: u64) -> bool { !p.lines[at].pieces.is_empty() || p.boxes[at].children.any({ child => p.has_text(child) }) }
+
+priv fn is_zero_part(v: f32) -> bool { v.to_f64().abs() < 0.000001 }
+
+/// Whether a transform mirrors or turns by 90, 180 or 270 degrees, in any size.
+priv fn is_flip(m: bvideo.contract.Transform) -> bool { (is_zero_part(m.a) && is_zero_part(m.d)) || (is_zero_part(m.b) && is_zero_part(m.c) && (m.a < 0.0 || m.d < 0.0)) }
+
+/// Whether a box with `position: fixed` is in another one, in this box or as this box.
+fn Painter.nests_fixed(p: Painter, at: u64, is_inside: bool) -> bool {
+    let is_fixed = p.boxes[at].style.position == .Fixed
+    if is_fixed && is_inside { return true }
+    p.boxes[at].children.any({ child => p.nests_fixed(child, is_inside || is_fixed) })
+}
+
+/// What a box and everything in it covers, after its own transform. What is cut off counts too.
+fn Painter.covers(p: Painter, at: u64) -> Extent {
+    let all = p.reach(at)
+    let join: fn(Extent, Extent) -> Extent = { a, b => Extent { left: std.f64.min(a.left, b.left), top: std.f64.min(a.top, b.top), right: std.f64.max(a.right, b.right), bottom: std.f64.max(a.bottom, b.bottom) } }
+    let (x, y) = (p.sites[at].x, p.sites[at].y)
+    for one in p.lines[at].pieces {
+        let (left, top, bottom) = ((x + one.x).to_f64() / 64.0, (y + one.baseline - one.ascent).to_f64() / 64.0, (y + one.baseline + one.descent).to_f64() / 64.0)
+        all = join(all, Extent { left, top, right: left + one.width.to_f64() / 64.0, bottom })
+    }
+    for child in p.boxes[at].children { all = join(all, p.covers(child)) }
+    if p.boxes[at].style.transform.is_empty() { return all }
+    let m = p.matrix(at)
+    mapped([m.a.to_f64(), m.b.to_f64(), m.c.to_f64(), m.d.to_f64(), m.e.to_f64(), m.f.to_f64()], all)
+}
+
+/// Whether a box shows nothing but its background of one colour: no text, image, gradient, border, shadow or round corner, no
+/// other box, and nothing that is cut off. Images were not recorded, so they count like text.
+fn Painter.is_plain(p: Painter, at: u64) -> bool {
+    let s = p.boxes[at].style
+    let has_details = s.gradient.is_some() || s.border != NO_BORDERS || !s.shadows.is_empty() || s.corners != SQUARE || s.clips
+    if has_details || p.boxes[at].content is .Image { .. } || !p.lines[at].pieces.is_empty() || !p.lines[at].fragments.is_empty() { return false }
+    p.boxes[at].children.all({ child => p.boxes[child].style.background.a == 0.0 && p.is_plain(child) })
 }
 
 fn Painter.raise(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, what: Raised) {
@@ -409,7 +528,9 @@ fn Painter.clip_to(mut p: Painter, wanted: Vec<u64>, at: u64) {
     let same = 0u64
     while same < wanted.len() && same < p.open.len() && wanted[same] == p.open[same] { same += 1 }
     if same < p.base {
-        p.refuse(at, "position: absolute", "this box reaches out of a box with `overflow: hidden`, from inside a box with opacity", "Give the box with `overflow: hidden` a `position: relative`.")
+        // `relative` does not hold a fixed box.
+        let (name, fix) = if p.boxes[at].style.position == .Fixed { ("position: fixed", "Remove `overflow: hidden` or the opacity.") } else { ("position: absolute", "Give the box with `overflow: hidden` a `position: relative`.") }
+        p.refuse(at, name, "this box reaches out of a box with `overflow: hidden`, from inside a box with opacity", fix)
         return
     }
     while p.open.len() > same { p.close_clip() }

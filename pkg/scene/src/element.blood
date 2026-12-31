@@ -106,7 +106,7 @@ priv fn style_of(n: Node, place: u64, m: Matches, parent: Style, allows_classes:
         if s.display != .None { s.display = .Inline }
     }
     // Reset sheets make every picture a block, and then its place in a line does nothing.
-    let is_in_line = s.display.is_in_line() && s.position != .Absolute && (parent.display.out_of_line() != .Flex || n.text == "br")
+    let is_in_line = s.display.is_in_line() && !s.position.is_out() && (parent.display.out_of_line() != .Flex || n.text == "br")
     if is_in_line { for one in lines.list { found.list.push(one.clone()) } }
     s
 }

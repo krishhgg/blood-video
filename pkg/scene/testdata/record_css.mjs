@@ -132,6 +132,7 @@ for (const [name, make] of [["object-fit", word("fill", "contain", "cover", "non
   }
 }
 for (const value of ["right 10px bottom 20px", "top 3px left 10%", "left 1em center"]) cases.set(`object-position\t${value}`, ["object-position", value]);
+cases.set("position\tfixed", ["position", "fixed"]);
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage();
 await page.setContent("<!doctype html><body></body>");

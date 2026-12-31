@@ -77,7 +77,7 @@ priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, 
         let style = style_outside(n, w, parent, mut m, mut found)
         if at == 0 { m.units.rem = style.text.size }
         // The root is always a block, and so is what is absolute or in a flex box. Children can take that over.
-        if style.display == .Inline && (at == 0 || style.position == .Absolute || parent.display == .Flex) { style.display = .Block }
+        if style.display == .Inline && (at == 0 || style.position.is_out() || parent.display == .Flex) { style.display = .Block }
         if at == 1 { body = style.clone() }
         // The last four change only an image.
         let plain = Style { text: TextStyle {}, sides: NO_SIDES, is_placed_in_line: false, vertical_align: .Baseline, shows_overflow: false, fit: .Fill, fit_x: HALF, fit_y: HALF, ..style.clone() }
@@ -93,7 +93,7 @@ priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, 
         if !is_hidden(w, m) { report_rules(w, m, { name => name == "display" }, "this rule also applies to the scripts and styles of the page, and a browser would write them into the video as text", mut found) }
     }
     // The last one is there with `position: fixed`.
-    let away_node = Node { style: [Named { name: "position", value: "absolute" }, Named { name: "top", value: "-999999px" }], ..new_node(0, .Element, "div", .None) }
+    let away_node = Node { style: [Named { name: "position", value: "fixed" }, Named { name: "top", value: "-999999px" }], ..new_node(0, .Element, "div", .None) }
     for (n, is_away) in [(outside_node(2, width, height), false), (away_node, true)] {
         let w = look_at(n, false, o.beside, styles, page, mut c)?
         keep_texts(styles, w, mut m.texts)
@@ -128,17 +128,16 @@ priv fn is_seen(s: Style) -> bool { is_decorated(s) || s.opacity < 1.0 || !s.tra
 /// Whether an empty element has a size, or keeps others away.
 priv fn takes_room(s: Style) -> bool {
     let is_none: fn(Size) -> bool = { x => x == .Auto || x == ZERO_SIZE }
-    s.display != .None && s.position != .Absolute && !(s.margin == ZERO_SIZES && s.padding == ZERO_LENGTHS && s.border == NO_BORDERS && is_none(s.height) && is_none(s.min_height))
+    s.display != .None && !s.position.is_out() && !(s.margin == ZERO_SIZES && s.padding == ZERO_LENGTHS && s.border == NO_BORDERS && is_none(s.height) && is_none(s.min_height))
 }
 
 /// Whether an empty element can be seen.
-priv fn shows(s: Style) -> bool { s.display != .None && is_decorated(s) && (takes_room(s) || s.position == .Absolute || !s.shadows.is_empty()) }
+priv fn shows(s: Style) -> bool { s.display != .None && is_decorated(s) && (takes_room(s) || s.position.is_out() || !s.shadows.is_empty()) }
 
-/// The page has one more empty `div`, with `position: fixed` and `top: -999999px`. Whether that is in the picture. An
-/// absolute box is the same there, as long as it has a `top`.
+/// The page has one more empty `div`, with `position: fixed` and `top: -999999px`. Whether that is in the picture.
 priv fn comes_back(s: Style) -> bool {
     let is_away = s.inset.a == .Set(.Px(-999999.0)) && (s.inset.c == .Auto || s.height != .Auto)
-    s.display != .None && s.position == .Absolute && is_decorated(s) && !is_away
+    s.display != .None && s.position.is_out() && is_decorated(s) && !is_away
 }
 
 priv const ONLY_VIDEO: str = "Use a selector that matches only elements of the video, such as a class."

@@ -48,7 +48,10 @@ pub fn Display.is_in_line(d: Display) -> bool { d == .Inline || d == .InlineBloc
 pub fn Display.out_of_line(d: Display) -> Display { match d { .Inline | .InlineBlock => .Block, .InlineFlex => .Flex, _ => d } }
 
 @derive(Copy, Eq, Show)
-pub enum Position { Static, Relative, Absolute }
+pub enum Position { Static, Relative, Absolute, Fixed }
+
+/// Whether it takes a box out of the flow.
+pub fn Position.is_out(p: Position) -> bool { p == .Absolute || p == .Fixed }
 
 /// `flex-direction`. The two flags are independent.
 @derive(Copy, Eq, Show)
