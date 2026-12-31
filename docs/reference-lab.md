@@ -9,7 +9,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
 | `fixtures/harbour-notes/` | Wrapped text, an image, a shadow, opacity, movement and a late `Sequence`, in three sizes and rates. `Wide`, `Tall` and `Small` leave out what is listed as a [known difference](drawing.md#known-differences) of more than 2 of 255. `WideRich`, `TallRich` and `SmallRich` have round corners, a gradient, scales and turns too. 60 frames each |
-| `fixtures/layout/*.html` | 79 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/*.html` | 80 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
@@ -89,7 +89,7 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 
 `letter-case.html` has 12 cells with `text-transform`, over several lines, elements and flex items. The same 64 of 255 hold.
 
-`boxes-in-moved-text.html` has six such elements without visible text, each moved by five different parts of a pixel, and six with a shadow on one line. Round corners may be 72 of 255 off, and at most 200 bytes more than 16. A border whose edge is counted once too often or too seldom makes far more.
+`boxes-in-moved-text.html` has six such elements without visible text, each moved by five different parts of a pixel, and six with a shadow on one line. Round corners may be 72 of 255 off, and at most 200 bytes more than 16. One pixel may be 76 off, the one at 112,97: a round corner that is cut at the clip, see "Round corners cut by a clip" in [drawing.md](drawing.md#known-differences). A border whose edge is counted once too often or too seldom makes far more.
 
 ### Thin boxes and their shadows
 
@@ -120,6 +120,8 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 `scaled-clips.html` has 200 boxes with a border and four transforms, under five kinds of `overflow: hidden`, on whole pixels and between them. No pixel may differ by more than 1 of 255. It was 62 when each layer of a scaled box was cut on its own.
 
 `border-widths.html` and `border-widths-2.html` have 60 boxes each with a border of one colour, whose sides have several widths or are missing. They are scaled, moved by a part of a pixel, or turned. No pixel may differ by more than 2 steps, and by 15 in the two columns with turned ones.
+
+`image-fit.html` has 60 images with every `object-fit` and several `object-position`, also with padding, borders, clips and scales. Single pixels may differ by up to 15 steps there, where a place falls between two weights, see [the drawing](drawing.md#known-differences).
 
 `pure-scales.html` has 16 transforms in columns: seven that only scale and a half turn, then no transform, two that do nothing, two that also move, a quarter turn, a small turn and a skew. In the rows are a border over a background, a box in a box, the same with an opacity, and a shadow, all cut between two pixels. The browser puts the first eight together before it cuts them, and not the others. The last two columns are up to 43 of 255 off at their edges, all others at most 1.
 

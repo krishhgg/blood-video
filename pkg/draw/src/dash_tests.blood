@@ -1,0 +1,148 @@
+namespace bvideo.draw
+
+/// The dashes of a path in the words of capture_dashes.mjs, as text.
+priv fn cut_up(words: [str], dashes: Vec<f32>, offset: f32, thin: bool) -> str fails { Error } {
+    let out = ""
+    for s in dashes_of(segments_of(words), dashes, offset, 1.0, thin, 0, 3)? {
+        let p = end_of(s)
+        let name = match s { .Move { .. } => "M", .Line { .. } => "L", .Quad { .. } => "Q", .Conic { .. } => "W", .Cubic { .. } => "C", .Close => "Z" }
+        out = if s is .Close { "${out}Z" } else { "${out}${name}${p.x},${p.y} " }
+    }
+    out.replace(".0", "")
+}
+
+test "a dash begins and ends at its length along the path" {
+    let line = ["M0,0", "L10,0", "L10,20"]
+    assert cut_up(line, [4.0, 3.0], 0.0, false)? == "M0,0 L4,0 M7,0 L10,0 L10,1 M10,4 L10,8 M10,11 L10,15 M10,18 L10,20 "
+    assert cut_up(line, [4.0, 3.0], 5.0, false)? == "M2,0 L6,0 M9,0 L10,0 L10,3 M10,6 L10,10 M10,13 L10,17 "
+    // One that ends at a corner does not go on, and one that begins there has nothing of the side before.
+    assert cut_up(line, [10.0, 5.0], 0.0, false)? == "M0,0 L10,0 M10,5 L10,15 "
+    assert cut_up(line, [5.0, 5.0], 0.0, false)? == "M0,0 L5,0 M10,0 L10,5 M10,10 L10,15 "
+    // Each subpath begins again.
+    assert cut_up(["M0,0", "L9,0", "M0,5", "L9,5"], [6.0, 4.0], 0.0, false)? == "M0,0 L6,0 M0,5 L6,5 "
+}
+
+test "an offset at the end of a dash begins with the next one, and a dash without a length is a dot" {
+    let line = ["M0,0", "L20,0"]
+    assert cut_up(line, [8.0, 4.0], 8.0, false)? == "M4,0 L12,0 M16,0 L20,0 "
+    assert cut_up(line, [8.0, 0.0, 2.0, 30.0], 8.0, false)? == "M0,0 L2,0 "
+    assert cut_up(line, [3.0, 5.0, 0.0, 5.0], 8.0, false)? == "M0,0 L0,0 M5,0 L8,0 M13,0 L13,0 M18,0 L20,0 "
+    // None at the very end of the line.
+    assert cut_up(line, [5.0, 15.0], 0.0, false)? == "M0,0 L5,0 "
+    assert cut_up(line, [5.0, 15.0, 0.0, 1.0], 0.0, false)? == "M0,0 L5,0 "
+    // A line without a length is there, or it is in a gap.
+    assert cut_up(["M3,3", "L3,3"], [5.0, 5.0], 4.0, false)? == "M3,3 L3,3 "
+    assert cut_up(["M3,3", "L3,3"], [5.0, 5.0], 5.0, false)? == ""
+}
+
+test "dashes of a closed path go on over its start" {
+    let square = ["M0,0", "L10,0", "L10,10", "L0,10", "Z"]
+    assert cut_up(square, [12.0, 10.0], 8.0, false)? == "M10,4 L10,10 L4,10 M0,4 L0,0 L4,0 "
+    // Also if a dash ends just there.
+    assert cut_up(square, [5.0, 5.0, 10.0, 15.0, 5.0, 5.0], 0.0, false)? == "M10,0 L10,10 M0,5 L0,0 L5,0 "
+    // In one dash, a box stays closed.
+    assert cut_up(square, [45.0, 5.0], 5.0, false)? == "M0,0 L10,0 L10,10 L0,10 Z"
+    assert cut_up(square, [39.5, 5.0], 0.0, false)? == "M0,0 L10,0 L10,10 L0,10 L0,0.5 "
+    // A thin line has no join there.
+    assert cut_up(square, [12.0, 10.0], 8.0, true)? == "M0,0 L4,0 M10,4 L10,10 L4,10 M0,4 L0,0 "
+    assert cut_up(square, [45.0, 5.0], 5.0, true)? == "M0,0 L10,0 L10,10 L0,10 L0,0 "
+}
+
+test "of closed paths in one dash only a box alone stays closed" {
+    let whole: Vec<f32> = [500.0, 5.0]
+    // Its sides may have more points, it may begin on a side, and go around the other way.
+    for box in ["M0,0 L4,0 L4,0 L10,0 L10,10 L0,10 Z", "M4,0 L10,0 L10,10 L0,10 L0,0 Z", "M0,0 L0,10 L10,10 L10,0 L0,0 Z"] {
+        assert cut_up(box.split(" "), whole, 5.0, false)?.ends_with("Z")
+    }
+    assert cut_up(["M0,0", "L10,0", "L10,10", "Z"], whole, 5.0, false)? == "M0,0 L10,0 L10,10 L0,0 "
+    for other in [
+        // Along other lines, two boxes, and a box with a line.
+        "M0,0 L10,0.5 L10,10 L0,10 Z", "M0,0 L10,0 L10,10 L0,10 Z M20,0 L30,0 L30,10 L20,10 Z", "M0,0 L10,0 L10,10 L0,10 Z M2,5 L8,5"
+        // A side that goes back, a corner to the inside, a curve, and a line there and back.
+        "M0,0 L10,0 L5,0 L10,0 L10,10 L0,10 Z", "M0,0 L10,0 L10,10 L5,10 L5,5 L0,5 Z", "M0,0 Q5,0,10,0 L10,10 L0,10 Z", "M0,0 L10,0 Z"
+    ] { assert !cut_up(other.split(" "), whole, 5.0, false)?.contains("Z") }
+}
+
+test "a line that draws itself begins without a dot at its end" {
+    // The bend is 60 px long at least, and what a project gives for its length is a little too small.
+    let bend = ["M8,48", "Q30,-10,56,40"]
+    let line: Vec<Stretch> = [measure(Spot { x: 8.0, y: 48.0 }, segments_of(bend)[1], 0.0)]
+    let whole = line[0].ends[PARTS - 1]
+    assert whole > 75.0 && whole < 77.0
+    for less in [0.0f64, 0.00001, 0.001, 0.04] {
+        let given = (whole - less).to_f32()
+        assert cut_up(bend, [given, given], given, false)? == ""
+    }
+    let given = (whole - 0.1).to_f32()
+    assert cut_up(bend, [given, given], given, false)? != ""
+    // Along straight lines only a rounded length is taken for the whole one.
+    let straight = ["M8,20", "L56,44"]
+    let length = std.f64.sqrt(2880.0)
+    assert cut_up(straight, [length.to_f32(), length.to_f32()], length.to_f32(), false)? == ""
+    let short = (length - 0.0001).to_f32()
+    assert cut_up(straight, [short, short], short, false)? != ""
+}
+
+test "the pieces of a curve lie on it, and have their lengths" {
+    // A quarter of a circle with a radius of 100, as a conic: its angle grows with the length.
+    let quarter: bvideo.contract.Segment = .Conic { control: at(100.0, 100.0), to: at(0.0, 100.0), weight: 0.70710677 }
+    let cut = dashes_of([.Move { to: at(100.0, 0.0) }, quarter], [31.0, 17.0], 9.0, 1.0, false, 0, 0)?
+    let wanted = [0.0f64, 22.0, 39.0, 70.0, 87.0, 118.0, 135.0, 157.0796]
+    assert cut.len() == 8
+    for i in 0..8u64 {
+        let p = end_of(cut[i])
+        assert (p.x.to_f64() - 100.0 * std.f64.cos(wanted[i] / 100.0)).abs() < 0.0002
+        assert (p.y.to_f64() - 100.0 * std.f64.sin(wanted[i] / 100.0)).abs() < 0.0002
+    }
+    // The pieces are arcs of the same circle, so their middle is on it too, and they have the lengths of the dashes.
+    for i in 0..4u64 {
+        let piece = cut[2 * i + 1]
+        assert piece is .Conic { .. }
+        let .Conic { control, to, weight } = piece else { return }
+        let from = spot_of(end_of(cut[2 * i]))
+        let (c, b, w) = (spot_of(control), spot_of(to), weight.to_f64())
+        let middle = Spot { x: (from.x + 2.0 * w * c.x + b.x) / (2.0 + 2.0 * w), y: (from.y + 2.0 * w * c.y + b.y) / (2.0 + 2.0 * w) }
+        assert (size_of(middle) - 100.0).abs() < 0.0002
+        assert (measure(from, piece, 0.0).ends[PARTS - 1] - (wanted[2 * i + 1] - wanted[2 * i])).abs() < 0.0005
+    }
+    // The length of the other curves is that of many short lines along them.
+    for (words, on) in [(["M8,48", "Q30,-10,56,40"], [(8.0f64, 48.0f64), (22.666666666666668, 9.333333333333334), (38.666666666666664, 6.666666666666667), (56.0, 40.0)]), (["M6,40", "C20,-20,40,90,58,20"], [(6.0, 40.0), (20.0, -20.0), (40.0, 90.0), (58.0, 20.0)])] {
+        let p = [Spot { x: v.0, y: v.1 } for v in on]
+        let (sum, last) = (0.0f64, p[0])
+        for i in 1..4001u64 {
+            let next = on_cubic([p[0], p[1], p[2], p[3]], i.to_f64() / 4000.0, i.to_f64() / 4000.0, i.to_f64() / 4000.0)
+            sum += size_of(less(next, last))
+            last = next
+        }
+        assert (measure(p[0], segments_of(words)[1], 0.0).ends[PARTS - 1] - sum).abs() < 0.0005
+    }
+    // The others: each piece has the length of its dash again.
+    for words in [["M8,48", "Q30,-10,56,40"], ["M6,40", "C20,-20,40,90,58,20"], ["M6,40", "C60,60,0,60,54,20"]] {
+        let cut = dashes_of(segments_of(words), [13.0, 6.0], 0.0, 1.0, false, 0, 0)?
+        assert cut.len() >= 6
+        for i in 0..cut.len() / 2 - 1 {
+            let piece = measure(spot_of(end_of(cut[2 * i])), cut[2 * i + 1], 0.0)
+            assert (piece.ends[PARTS - 1] - 13.0).abs() < 0.001
+        }
+    }
+}
+
+test "very many dashes are refused" {
+    let refused: Option<Error> = .Some(Error.TooManyEdges { command: 3 })
+    assert (try dashes_of(segments_of(["M0,0", "L1000000,0"]), [0.5, 0.5], 0.0, 1.0, false, 0, 3)).err() == refused
+    // Also those that are too short to move the place along the line.
+    assert (try dashes_of(segments_of(["M0,0", "L1000,0"]), [1.0e-30, 1.0e-30], 0.0, 1.0, false, 0, 3)).err() == refused
+    assert dashes_of(segments_of(["M0,0", "L1000,0"]), [0.5, 0.5], 0.0, 1.0, false, MAX_PIECES - 2000, 3)?.len() == 2000
+    assert (try dashes_of(segments_of(["M0,0", "L1000,0"]), [0.5, 0.5], 0.0, 1.0, false, MAX_PIECES - 1999, 3)).err() == refused
+}
+
+test "dashed lines differ from Chromium as far as the docs say" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (totals, count, hash) = compare_recording("dashes")?
+        for (kind, cases, equal, pixels, largest) in [
+            ("draws", 126u64, 25u64, 9381u64, 193u32), ("dots", 24, 9, 216, 6), ("ends", 18, 6, 323, 6), ("parts", 18, 9, 214, 6), ("closed", 24, 11, 71, 9), ("whole", 24, 8, 2010, 35), ("corners", 6, 0, 1114, 29)
+        ] { assert totals.get(kind)? == Total { cases, equal, pixels, largest } }
+        assert count == 240
+        assert hash == "6fac4b52ef8e243704dfe39326b86f2b68b30261ffc8430bbbe319c6acdfe356"
+    }
+}

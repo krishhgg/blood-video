@@ -352,3 +352,61 @@ test "a file that already has the temporary name is not touched" {
         assert std.sys.Fs.read(part)? == [1, 2, 3] && !std.sys.Fs.exists(PATH)?
     }
 }
+
+/// Like `save` with 40 pictures, but with `finish_new`. Something may take the name during the render.
+priv fn save_new(taken: Option<Vec<u8>>) -> () needs { std.sys.Fs } fails { bvideo.contract.MediaError } {
+    let w = open()?
+    defer w.close()
+    for i in 0i64..40i64 { w.write(0, picture(i))? }
+    if taken is .Some(bytes) { std.sys.Fs.write(PATH, bytes) catch { std.sys.IoError { .. } => fail bvideo.contract.MediaError.Failed { why: "the test could not take the name" } } }
+    w.finish_new()?
+}
+
+test "finish_new gives a name that is free, and never replaces what has it" {
+    let whole = whole_file()?
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/out")?
+        save_new(.None)?
+        assert names()? == ["a.mp4"] && std.sys.Fs.read(PATH)? == whole
+
+        let again = try save_new(.Some([1, 2, 3]))
+        match move again {
+            .Err(bvideo.contract.MediaError.Failed { why }) => { assert why == "cannot finish \"/out/a.mp4\": ${std.sys.IoKind.Exists.message()}" },
+            _ => { assert false },
+        }
+        assert names()? == ["a.mp4"] && std.sys.Fs.read(PATH)? == [1, 2, 3]
+
+        // A link that leads nowhere has the name too.
+        std.sys.Fs.remove(PATH)?
+        std.sys.Fs.symlink("/out/nowhere", PATH)?
+        assert (try save_new(.None)).is_err()
+        assert names()? == ["a.mp4"] && std.sys.Fs.stat(PATH)?.kind == .Symlink
+    }
+}
+
+/// How many of the first 40 changes of names on the disk spoil a video if they fail.
+priv fn spoiled(is_new: bool, taken: bool, whole: Vec<u8>) -> u64 fails { std.sys.IoError } {
+    let failures: u64 = 0
+    for at in 1u64..40u64 {
+        provide { std.sim.SimDisk() } {
+            provide { std.sys.SimFs } {
+                std.sys.Fs.make_dir_all("/out")?
+                if taken { std.sys.Fs.write(PATH, [1, 2, 3])? }
+                std.sim.Disk.faults(std.sim.SimFsFaults { eio_at: 0, space: 0, meta_eio_at: at })
+                let failed = if is_new { (try save_new(.None)).is_err() } else { !save_error([i for i in 0i64..40i64]).is_empty() }
+                std.sim.Disk.faults(std.sim.SimFsFaults { eio_at: 0, space: 0 })
+                if failed { failures += 1 }
+                if is_new && taken { assert failed && std.sys.Fs.read(PATH)? == [1, 2, 3] }
+                if is_new && !taken { assert if failed { !std.sys.Fs.exists(PATH)? } else { std.sys.Fs.read(PATH)? == whole } }
+            }
+        }
+    }
+    failures
+}
+
+test "a disk without second names still gets a finished video" {
+    let whole = whole_file()?
+    // The same steps can fail in both, but if the second name fails, the rename is left.
+    assert spoiled(true, false, whole)? + 1 == spoiled(false, false, whole)?
+    assert spoiled(true, true, whole)? == 39
+}

@@ -6,11 +6,11 @@ namespace bvideo.scene
 pub enum Length { Px(f64), Percent(f64) }
 
 @derive(Copy, Eq, Show)
-pub enum Size { Auto, Set(Length), Content(Fit) }
+pub enum Size { Auto, Set(Length), Content(ContentSize) }
 
 /// A size that follows from the contents, from CSS Box Sizing: `min-content`, `max-content` and `fit-content`.
 @derive(Copy, Eq, Show)
-pub enum Fit { Least, Most, Room }
+pub enum ContentSize { Least, Most, Room }
 
 /// One value for each side or each corner, clockwise from the top or the top left.
 @derive(Copy, Eq, Show)
@@ -34,6 +34,10 @@ pub struct Direction { pub column: bool = false, pub reverse: bool = false }
 
 @derive(Copy, Eq, Show)
 pub enum Wrap { NoWrap, Wrap, Reverse }
+
+/// `object-fit`
+@derive(Copy, Eq, Show)
+pub enum Fit { Fill, Contain, Cover, None, ScaleDown }
 
 /// `justify-content`, and `align-content` with `Stretch` as its initial value.
 @derive(Copy, Eq, Show)
@@ -172,6 +176,13 @@ pub struct Style {
 
     /// `overflow: hidden`
     pub clips: bool = false
+    /// Whether `overflow: visible` is declared. Only an image differs then from one without it: what `object-fit`
+    /// moves out of its box is shown.
+    pub shows_overflow: bool = false
+    pub fit: Fit = .Fill
+    /// `object-position`
+    pub fit_x: Length = HALF
+    pub fit_y: Length = HALF
     pub background: bvideo.contract.Color = CLEAR
     pub gradient: Option<Gradient> = .None
     pub border: Four<Border> = NO_BORDERS
@@ -186,7 +197,7 @@ pub struct Style {
 }
 
 priv const ZERO: Length = Length.Px(0.0)
-priv const HALF: Length = Length.Percent(50.0)
+const HALF: Length = Length.Percent(50.0)
 priv const ZERO_SIZE: Size = Size.Set(Length.Px(0.0))
 priv const ZERO_LENGTHS: Four<Length> = Four { a: ZERO, b: ZERO, c: ZERO, d: ZERO }
 priv const ZERO_SIZES: Four<Size> = Four { a: ZERO_SIZE, b: ZERO_SIZE, c: ZERO_SIZE, d: ZERO_SIZE }
