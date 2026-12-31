@@ -9,6 +9,7 @@ import { Script } from "node:vm";
 import * as esbuild from "esbuild";
 import { type ApiPackage, readApiPackage } from "./api-package.ts";
 import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLocation, toPosix, walk } from "./assets.ts";
+import { browserChecks, type Question } from "./browser-checks.ts";
 import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, customJsx, fromEsbuild, locate, problem, type SourcePosition } from "./diagnostics.ts";
 import { readConfig } from "./bundler-settings.ts";
 import { type LockedFamily, missingLicenses, readFontLock } from "./font-lock.ts";
@@ -28,7 +29,6 @@ import { realPath } from "./real-path.ts";
 import { joinMaps, sourcePath } from "./source-map.ts";
 import { FRAME, isLoose, LOOSE_ENTRY, type Place, Sides } from "./strict-mode.ts";
 import { Tailwind, type UsedTailwind } from "./tailwind.ts";
-import { windowChecks } from "./window-checks.ts";
 
 export type { Asset } from "./assets.ts";
 export type { ApiManifest } from "./api-package.ts";
@@ -244,6 +244,19 @@ function redirects(context: Context): esbuild.Plugin {
         return { contents: readable(readFileSync(file, "utf8")), loader: "default", resolveDir: dirname(file) };
       });
 
+      // Its build for browsers reads each character from an element of the page. The default one has a table.
+      build.onResolve({ filter: /^decode-named-character-reference$/ }, async ({ path, kind, importer, namespace, resolveDir, pluginData }) => {
+        if (pluginData === RESOLVING) return undefined;
+        const found = await build.resolve(path, { kind, importer, namespace, resolveDir, pluginData: RESOLVING });
+        if (found.errors.length > 0) return { errors: found.errors };
+        try {
+          // Node takes neither the build for browsers nor the one for workers.
+          return { path: realPath(createRequire(join(resolveDir, "index.js")).resolve(path)), sideEffects: found.sideEffects };
+        } catch {
+          return undefined;
+        }
+      });
+
       // Tailwind 4 starts with an import. Its reset is plain CSS.
       build.onResolve({ filter: /^tailwindcss(\/|$)/ }, ({ path, kind }) =>
         // Tailwind 4 never gets here, because its sheets are compiled whole.
@@ -451,14 +464,22 @@ async function silentProblems(context: Context, inputs: esbuild.Metafile["inputs
 /** A dependency is made for pages without a window too, and mostly does the right thing there. */
 const inDependency = (input: string) => /(^|\/)node_modules\/|^blood-video:/.test(input);
 
-/** The project's own files that are in the output and look for a `window`. */
-async function windowProblems(root: string, inputs: readonly string[], { sizes }: Output): Promise<Diagnostic[]> {
+const ASKED: Record<Question["form"], (name: string) => [feature: string, answer: string]> = {
+  typeof: (name) => [`typeof ${name}`, 'this gives "undefined" and the code for a browser does not run'],
+  in: (name) => [`"${name}" in globalThis`, "this gives false and the code for a browser does not run"],
+  read: (name) => [`globalThis.${name}`, "this gives undefined, and the code for a browser does not run or stops with an error"],
+};
+/** The project's own files that are in the output and ask for something that only a browser has. One warning for each file and name. */
+async function browserProblems(root: string, inputs: readonly string[], { sizes }: Output): Promise<Diagnostic[]> {
   const files = inputs.filter((input) => (sizes.get(input) ?? 0) > 0 && isOnDisk(input) && !inDependency(input) && /\.[cm]?[jt]sx?$/.test(input));
-  const checks = await Promise.all(files.map((input) => windowChecks(input, readable(readFileSync(resolve(root, input), "utf8")))));
-  return checks.flat().map((at) => ({
-    ...problem("windowCheck", "typeof window", "there is no window here, so this gives \"undefined\" and the code for a browser does not run", "Remove the check and keep the code that the video needs. FontFace and document.fonts.add() work without a window.", at),
-    severity: "warning" as const,
-  }));
+  const checks = await Promise.all(files.map((input) => browserChecks(input, readable(readFileSync(resolve(root, input), "utf8")))));
+  // The project may bring its own.
+  const own = new Set(checks.flatMap(({ sets }) => sets));
+  return checks.flatMap(({ asks }) => asks).filter(({ name }) => !own.has(name)).map(({ name, form, at }) => {
+    const [feature, answer] = ASKED[form](name);
+    const fix = `Remove the check and keep the code that the video needs${name === "window" ? ". FontFace and document.fonts.add() work without a window." : ", or pass the value in as a prop."}`;
+    return { ...problem("browserCheck", feature, `there is no ${name} here, so ${answer}`, fix, at), severity: "warning" as const };
+  });
 }
 
 function installedReact(root: string): string | null {
@@ -940,9 +961,11 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
         sourcemap: "external",
         format: "iife",
         platform: "browser",
-        // Like a video, a worker has no page. In a package that lists several builds, the first that fits is used.
+        // In a package that lists several builds, the first that fits is used. Not the one for "worker": in a package that
+        // makes styles this is often the one for servers, which gives each rule only once, so later frames would lose it
+        // without an error. The one for browsers may ask for a page that is not there, but that is reported.
         // "module" is esbuild's own default, which a list replaces. "browser" comes from the platform.
-        conditions: ["worker", "module"],
+        conditions: ["module"],
         target: "es2023",
         jsx: "automatic",
         jsxDev: true,
@@ -1051,7 +1074,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
       const apart = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), [plugin, ...always]);
       return { inputs: apart.metafile.inputs, sizes: outputOf(apart).sizes };
     })),
-    ...(await windowProblems(root, inputNames, first)),
+    ...(await browserProblems(root, inputNames, first)),
     ...oldReactIs(root, built.metafile.inputs, first.sizes),
     ...settings,
   ];
@@ -1081,8 +1104,10 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   // Our own files and React are in a namespace.
   const fileOf = (path: string) => (path.startsWith(`${OWN}:`) ? null : isOnDisk(path) && Object.hasOwn(built.metafile.inputs, path) ? resolve(root, path) : undefined);
   const table = packageLines(JSON.parse(map) as SourceMapPayload, starts, fileOf, entry);
-  // Last, so that no other line moves. Unlike an assignment, this always throws if the project has frozen the object.
-  const script = Buffer.from(`${addKeyedPositions(code, map)}Object.defineProperty(globalThis, "__bloodVideoLines", { value: ${JSON.stringify(table)}, configurable: true });\n//# sourceMappingURL=bundle.js.map\n`);
+  // Last, so that no other line moves. Unlike an assignment, this always throws if the project has frozen the object. The name is from FRAME.
+  const lines = `bloodVideoDefine(globalThis, "__bloodVideoLines", { value: ${JSON.stringify(table)}, configurable: true });`;
+  // The writing API can say more about an error in a module if it has the table, so the table is also set then.
+  const script = Buffer.from(`${addKeyedPositions(code, map)}} finally {\n${lines}\n} } catch (error) { globalThis.__bloodVideoLoadFailed?.(error); throw error; } })(Object.defineProperty);\n//# sourceMappingURL=bundle.js.map\n`);
   const invalid = syntaxProblem(script.toString(), map);
   if (invalid) return fail(...diagnostics, invalid);
   const inputOf = (source: string) => inputPath(source, built.metafile.inputs);

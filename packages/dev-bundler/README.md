@@ -37,12 +37,14 @@ The same project gives the same bytes in any folder. Files from this repository 
 
 ### Which package a line comes from
 
-The last statement of `bundle.js` defines `globalThis.__bloodVideoLines` as `[[first, last, name], …]`. The property can be deleted and is not enumerable. If it cannot be defined, for example because the project has frozen `globalThis`, loading fails. The table says which lines of `bundle.js`, counted from 1, come from an installed package, with the name in its `package.json`. The ranges are sorted and do not overlap. The writing API uses it to tell a package's use of a clock or of random numbers from the project's own.
+After all modules, `bundle.js` defines `globalThis.__bloodVideoLines` as `[[first, last, name], …]`. The property can be deleted and is not enumerable. If it cannot be defined, for example because the project has frozen `globalThis`, loading fails. The table says which lines of `bundle.js`, counted from 1, come from an installed package, with the name in its `package.json`. The ranges are sorted and do not overlap. The writing API uses it to tell a package's use of a clock or of random numbers from the project's own.
 
 - **A line that is not listed is the project's own.** So a gap can only be too strict. A few lines that esbuild adds around a file are not listed.
 - The name is `null` for our API, `react`, `react-reconciler` and `scheduler`, wherever they are installed, and for esbuild's helpers. They run functions of others.
 - For a caller in `eval` or `new Function`, some engines give no line of `bundle.js`. QuickJS is one. Such a caller counts as the project's own, and so does a stack in which every line has the name `null`.
 - The real place of the file decides. A workspace package that is only linked into `node_modules` is the project's own. A file in `node_modules` belongs to its package, also through an alias.
+
+If a module throws, the table is still set. Then `bundle.js` calls `globalThis.__bloodVideoLoadFailed(error)`, if the writing API has defined it, and throws the same error again. So loading still fails. The API may write a better message into the error.
 
 ## Packages without side effects
 
@@ -85,7 +87,7 @@ The API package, `packages/api` by default, describes itself in its `package.jso
 
 The API connects to the host, through `bloodVideo.connect`, when the project calls `registerRoot()`. The bundler adds no code for that.
 
-A package can have several builds, listed under `exports` in its `package.json`. The bundler accepts the ones for `worker`, `browser`, `module`, `import` or `require`, and `default`, and takes the first in the package's own order. Most packages with a `worker` build list it before the one for browsers. A worker has no `document`, as here.
+A package can have several builds, listed under `exports` in its `package.json`. The bundler accepts the ones for `browser`, `module`, `import` or `require`, and `default`, and takes the first in the package's own order. It does not take the one for `worker`, although a worker has no `document`, as here: in a package that makes styles, this is often the build for servers, which gives each rule only once, so that later frames could lose it without an error. A build for browsers that calls a part of the page that is missing stops with an error instead. One package is an exception by name: `decode-named-character-reference`, which `react-markdown` needs, gets its `default` build, because the one for browsers reads `&amp;` and the like through an element of the page.
 
 `react-dom` and `react-dom/client` also come from the API package. They can be imported in every way, because many packages import more than they use, and a part that needs a page is BV1006 only when it is called, or for `createPortal` when its result is in the tree. At bundle time these are BV1006, in dependencies too: a name that this version of React does not have, such as `findDOMNode`, any other entry point, such as `react-dom/server`, and the npm package behind an alias or a file path.
 
@@ -158,7 +160,7 @@ The public folder is `public/`, or the one that the config sets with `setPublicD
 - A file of the npm package is recognised by its folder, its manifests and links. A dependency that has copied the code into its own files, with neither, is not recognised.
 - The npm package `react-dom` is recognised by the name in its `package.json`. A copy of its code without that file is not recognised.
 - If a package is turned off for browsers by one importer and used by another, a source map in it is still followed. Its lines then can have the name of another package, or count as the project's own. What the map names is not in `bundle.js.map` unless it is a file of the bundle with its real text: such a source is `null`, and errors in its code have no place. That is about scripts. A source map in a stylesheet is never followed.
-- `typeof window` and `typeof globalThis.window` in the project's own files give a warning, because the code behind them is left out in silence. Other ways to ask, such as `"window" in globalThis` or `globalThis.window?.innerWidth`, are not detected, and dependencies are not checked. Any other use of `document` or `window` fails when the code runs.
+- If the project's own files ask for something that only a browser has, there is a warning, one for each file and name, because the code behind it is left out in silence. It finds `typeof navigator`, `"fetch" in globalThis` and `globalThis.matchMedia`, for the names in `packages/api/src/browser-names.ts` that are not here, unless one of the project's own files gives the name a value on `globalThis`. That counts for all files, also if the value comes later than the question or only under a condition. It does not find a name that is in a variable, `const { fetch } = globalThis`, `Object.assign(globalThis, …)` or `try { localStorage } catch {}`, and it does not know what a package puts on `globalThis`. Dependencies are not checked. Any other use of such a name fails when the code runs.
 - An import for its effect alone, such as `import "./setup"`, follows `sideEffects` in the `package.json` that the file belongs to, as in other bundlers. esbuild can drop it.
 - A remote `@import` in CSS stays in `styles.css`. The renderer has to load or refuse it.
 - `.env` files are not read. `process.env` holds what the API's setup puts there.

@@ -9,6 +9,7 @@
     "blood-video-dev-bundle": "./src/cli.ts"
   },
   "dependencies": {
+    "@blood-video/api": "0.0.0",
     "esbuild": "0.28.2",
     "tailwindcss": "4.3.5"
   },

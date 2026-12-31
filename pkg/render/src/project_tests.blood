@@ -130,6 +130,18 @@ test "a project opens, and its script runs with the props" {
     }
 }
 
+test "a script of up to 16 MiB opens and runs" {
+    provide { std.sys.MemFs, bvideo.js.Engine } {
+        let script = project_with(r#"[{ id: "A", width: 8, height: 6, fps: 30, durationInFrames: 5, diagnostics: [] }]"#)
+        write_bundle("/b", std.bytes.of_str("$script${" ".repeat(MAX_SCRIPT - script.len())}"), [])?
+        let p = open_project("/b")?
+        defer Project.close(move p)
+        assert p.composition("{}", "A")?.width == 8
+        write_bundle("/c", std.bytes.of_str("$script${" ".repeat(MAX_SCRIPT + 1 - script.len())}"), [])?
+        assert opened("/c").contains("16777217 bytes, more than the limit of 16777216")
+    }
+}
+
 test "a bundle that changed is refused, with the name of the file" {
     provide { std.sys.MemFs, bvideo.js.Engine } {
         let script = std.bytes.of_str(project_with("[]"))
