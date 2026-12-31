@@ -132,7 +132,7 @@ test "polygons look like in Chromium" {
             if d.largest > limit || d.ssim < 0.99 { wrong.push("$name: ${d.pixels} px, ${d.largest}, ${d.ssim}\n") }
         }
         assert wrong == ""
-        assert "$cases $near $pixels ${std.enc.hex_str(std.crypto.sha256(all))}" == "230 107 12077 10c93369244330e7afc7a0776d44782f4b019bef29f8588120e6e392bb6500fc"
+        assert "$cases $near $pixels ${std.enc.hex_str(std.crypto.sha256(all))}" == "230 107 12077 7badaf540a295e41a5d239a097d3f4a64ea33af3e53c420c22148a87e900ab94"
     }
 }
 

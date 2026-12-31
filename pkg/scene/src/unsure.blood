@@ -22,18 +22,20 @@ priv fn warn_of_clips(list: bvideo.contract.DisplayList, cut_by: Vec<CutBy>, mut
             .PushTransform { matrix, .. } => open.push(matrix),
             .PopTransform => open.truncate(open.len() - 1),
             .PushLayer { opacity } => fades.push(opacity > 0.0),
+            .PushGroup => fades.push(true),
             .PopLayer => fades.truncate(fades.len() - 1),
             .PushClip { .. } | .PushClipPath { .. } | .PushClipOutline { .. } => {
                 let by = cut_by[next]
                 next += 1
                 if fades.any({ shows => !shows }) { continue }
-                // The box around a path cuts too.
+                // The box around a path cuts too. It is rounded outwards, but not if the path is an upright box, so both are asked.
                 let shape = match command {
                     .PushClip { shape } | .PushClipPath { shape } => shape,
                     .PushClipOutline { path, .. } => box_around(path),
                     _ => continue,
                 }
                 let steps = bvideo.draw.unsure_clip_steps(shape, open, list.width, list.height)
+                if command is .PushClipOutline { .. } { steps = std.num.max(steps, bvideo.draw.unsure_clip_steps(rounded_out(shape), open, list.width, list.height)) }
                 if steps <= ALLOWED_STEPS || !named.insert((by.feature.clone(), steps == 255)) { continue }
                 let why = if steps == 255 {
                     "rounding can add up over the transforms around this element, and we cannot tell how far, so the picture may differ. Look at each edge where it is cut off: a browser can cut somewhere else, so the pixels there can be lighter or darker"
@@ -45,6 +47,13 @@ priv fn warn_of_clips(list: bvideo.contract.DisplayList, cut_by: Vec<CutBy>, mut
             _ => {},
         }
     }
+}
+
+/// The box with its sides on whole pixels further out: `PushClipOutline` in docs/contracts/display-list.md.
+priv fn rounded_out(shape: bvideo.contract.RoundedRect) -> bvideo.contract.RoundedRect {
+    let r = shape.rect
+    let (left, top) = (r.x.floor(), r.y.floor())
+    bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: left, y: top, width: (r.x + r.width).ceil() - left, height: (r.y + r.height).ceil() - top }, radii: shape.radii }
 }
 
 /// The box around the points of a polygon.
