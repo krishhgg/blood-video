@@ -54,7 +54,7 @@ fn Installed.warning(i: Installed) -> Option<bvideo.contract.Diagnostic> {
 priv fn listed(family: str) -> bvideo.sysfont.Listed {
     if family.len() > 2 && family.starts_with("\"") { return .Name { name: family[1..family.len() - 1].clone() } }
     match family.lower() {
-        "serif" | "sans-serif" | "monospace" | "cursive" | "fantasy" | "system-ui" | "math" | "emoji" | "-webkit-body" => .Generic { name: family.lower() },
+        "serif" | "sans-serif" | "monospace" | "cursive" | "fantasy" | "system-ui" | "math" | "emoji" | "-webkit-body" => .Generic { name: family.clone() },
         _ => .Name { name: family.clone() },
     }
 }

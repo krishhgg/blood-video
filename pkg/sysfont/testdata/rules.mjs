@@ -11,6 +11,13 @@ const TWINS = [
 const GENERIC = ["serif", "sans-serif", "monospace", "system-ui", "emoji"];
 /** Names that fontconfig itself gives a meaning to, and that Chromium lets it answer. `sans-serif` in quotes is not one of them. */
 const OF_FONTCONFIG = ["monospace", "sans", "serif"];
+/** Words for which Chromium has a font of its own, in quotes or not. We have no rule for it. */
+const WITHOUT_RULE = ["cursive", "fantasy", "math"];
+/** Recorded: with a capital letter, `sans-serif` without quotes and `system-ui` in quotes are not what they are in small letters. */
+const hasNoRule = (name, generic) => {
+  const lower = name.toLowerCase();
+  return WITHOUT_RULE.includes(lower) || (name !== lower && lower === (generic ? "sans-serif" : "system-ui"));
+};
 
 /** fontconfig's weights for those of CSS, from the names that both have (fontconfig's user manual, CSS Fonts 4), and straight lines between them. */
 const WEIGHTS = [[100, 0], [200, 40], [300, 50], [350, 55], [380, 75], [400, 80], [500, 100], [600, 180], [700, 200], [800, 205], [900, 210], [1000, 215]];
@@ -21,11 +28,11 @@ export function weightOf(css) {
   return x + ((css - a) * (y - x)) / (b - a);
 }
 
-/** The names in a `font-family`. A generic one without quotes is a word in small letters. */
+/** The names in a `font-family`, as they are written. A generic one has no quotes. */
 export function families(list) {
   return list.split(",").map((part) => part.trim()).filter((part) => part !== "").map((part) => {
     if (part.startsWith("'")) return { name: part.slice(1, -1), generic: false };
-    return GENERIC.includes(part.toLowerCase()) ? { name: part.toLowerCase(), generic: true } : { name: part, generic: false };
+    return { name: part, generic: GENERIC.includes(part.toLowerCase()) };
   });
 }
 
@@ -35,6 +42,8 @@ const look = (q) => `:weight=${Math.floor(weightOf(q.weight))}:slant=${q.style =
 const REGULAR = `:weight=80:slant=0:scalable=true`;
 /** The answer of `choose` where the rules make no claim. */
 export const UNSURE = Symbol("unsure");
+/** Stands in a list for the font of a word without a rule. */
+const NO_RULE = { families: [] };
 /**
  * What Unicode makes a character of, by its canonical decomposition, one string for each way: `Ỗ` is `Ô` and a tilde, or `O` and two marks.
  * Chromium can write it with these. It also takes the hyphen for the one that does not break.
@@ -104,8 +113,14 @@ export function choose(q, project, { match, sorted, emoji, fonts: all }, has) {
     return font !== null && font.color ? font : null;
   };
   const list = families(q.family), fonts = [];
-  for (const { name, generic } of list) {
+  for (const { name: written, generic } of list) {
+    const name = generic ? written.toLowerCase() : written;
     const own = generic ? undefined : project[name.toLowerCase()];
+    if (own === undefined && hasNoRule(written, generic)) {
+      // Any font tells that there is one.
+      if (match(escaped(name) + look(q)) !== null) fonts.push(NO_RULE);
+      continue;
+    }
     const font = own ?? (!generic || name === "system-ui" ? named(name)
       : name === "emoji" ? colour()
       : name === "sans-serif" ? named("Arial") ?? system.match(escaped("sans-serif") + look(q))
@@ -113,12 +128,12 @@ export function choose(q, project, { match, sorted, emoji, fonts: all }, has) {
       : system.match(name + look(q)));
     if (font !== null) fonts.push(font);
   }
-  const standard = named("Times New Roman") ?? (list.some((f) => f.generic && f.name !== "emoji") ? null : system.match("sans" + look(q)));
+  const standard = named("Times New Roman") ?? (list.some((f) => f.generic && f.name.toLowerCase() !== "emoji") ? null : system.match("sans" + look(q)));
   if (standard !== null) fonts.push(standard);
   if (fonts.some((font) => font.file !== undefined && isMixed(font))) return UNSURE;
-  const listed = fonts.find((font) => has(font, character));
+  const listed = fonts.find((font) => font === NO_RULE || has(font, character));
   if (fonts.slice(0, listed === undefined ? fonts.length : fonts.indexOf(listed)).some((font) => canMake(font, character, has))) return UNSURE;
-  if (listed !== undefined) return listed;
+  if (listed !== undefined) return listed === NO_RULE ? UNSURE : listed;
   const bold = q.weight >= 600, slanted = q.style === "italic";
   // For bold or slanted text, the first name of the list again, as it is without both. A generic name counts like one in quotes here.
   if ((bold || slanted) && !isEmoji(character) && list.length > 0 && project[list[0].name.toLowerCase()] === undefined) {

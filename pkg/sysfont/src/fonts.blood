@@ -41,6 +41,9 @@ pub enum Error {
     BadFile { path: str }
 }
 
+/// Such a font can have the name that is asked for among those that were not read.
+const TOO_MANY: str = "it has too many family names"
+
 /// All installed fonts, read once. End it with [[Fonts.close]].
 pub linear struct Fonts {
     priv handle: u64
@@ -103,6 +106,7 @@ priv fn read_font(handle: u64, i: u32) -> Font needs { Library } fails { Error }
         NO_FILE => .Some("it has no file"),
         NO_FAMILY => .Some("it has no family name"),
         LONG_TEXT => .Some("a name or its path is too long"),
+        MANY_FAMILIES => .Some(TOO_MANY.clone()),
         _ => .Some("fontconfig describes it wrongly"),
     }
     if raw.index < 0 { problem = .Some("its number in the file is negative") }

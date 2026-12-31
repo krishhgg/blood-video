@@ -171,7 +171,7 @@ test "the rules for a list choose the fonts that Chromium chose on the reference
             }
         }
         assert std.text.join(wrong, "\n") == ""
-        assert (right, unsure, lacking) == (2774u64, 7u64, 1479u64)
+        assert (right, unsure, lacking) == (2745u64, 59u64, 1456u64)
     }
 }
 

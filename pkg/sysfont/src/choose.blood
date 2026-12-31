@@ -8,9 +8,9 @@ pub enum Listed {
     /// A family that the project has loaded: whether its font has the character, and whether it has all parts of one of
     /// `Question.made_of`.
     Project { has: bool, has_parts: bool }
-    /// A name, in quotes or not.
+    /// A name, in quotes or not, as it is written.
     Name { name: str }
-    /// A generic name, without quotes.
+    /// A generic name without quotes, as it is written.
     Generic { name: str }
 }
 
@@ -21,8 +21,9 @@ pub struct Question {
     /// `italic` or `oblique`.
     pub is_slanted: bool
     pub character: u32
-    /// What Unicode makes the character of: each entry has all the characters that can stand for it together. Empty for most.
-    /// U+2011 can be made of U+2010.
+    /// What Unicode makes the character of: each entry has all the characters that can stand for it together. U+2011 can be made of
+    /// U+2010. Empty means that nothing can stand for it. The caller has to know that: nothing here fills or checks this list, and
+    /// a wrong empty one can lead to a wrong font.
     pub made_of: Vec<Vec<u32>>
 }
 
@@ -90,10 +91,10 @@ pub struct Link {
 pub fn Fonts.chain(f: Fonts, families: Vec<Listed>, weight: f64, is_slanted: bool) -> Vec<Link> needs { Library } fails { Error } {
     let places = provide { Source.Live(f.handle) } { places_of(families, weight_of(weight), if is_slanted { 100 } else { 0 }, f.fonts)? }
     let out: Vec<Link> = []
-    for (nth, place) in places {
+    for (nth, place, no_rule) in places {
         let .Computer { font } = place else { continue }
         let one = f.fonts[font.to_u64()]
-        out.push(Link { nth, font, doubt: if one.problem is .Some(why) { .Some(why.clone()) } else { doubt(one, f.fonts) } })
+        out.push(Link { nth, font, doubt: if no_rule is .Some(why) { .Some(why.clone()) } else if one.problem is .Some(why) { .Some(why.clone()) } else { doubt(one, f.fonts) } })
     }
     out
 }
@@ -195,6 +196,8 @@ priv fn named(all: [Font], name: str, weight: i32, slant: i32) -> Option<u32> ne
     for twins in TWINS {
         if twins.any({ t => std.text.eq_fold(t, name) }) && twins.any({ t => t != "" && is_of(f, t) }) { return .Some(n) }
     }
+    // It can be of this family after all. `choose` is unsure about a font with a problem.
+    if f.problem is .Some(why) && why == TOO_MANY { return .Some(n) }
     .None
 }
 
@@ -204,8 +207,20 @@ priv fn colour_font(all: [Font]) -> Option<u32> needs { Source } fails { Error }
     if f.is_coloured && is_usable(f) { .Some(n) } else { .None }
 }
 
+/// Why there is no rule for a word, if so. Chromium has fonts of its own for three of them. Recorded: with a capital letter,
+/// `sans-serif` without quotes and `system-ui` in quotes are not what they are in small letters.
+priv fn missing_rule(entry: Listed) -> Option<str> {
+    let (name, small) = match entry {
+        .Name { name } => (name.clone(), "system-ui"),
+        .Generic { name } => (name.clone(), "sans-serif"),
+        .Project { .. } => return .None,
+    }
+    let has_none = ["cursive", "fantasy", "math"].any({ word => std.text.eq_fold(word, name) }) || (name != small && std.text.eq_fold(name, small))
+    if has_none { .Some("the list names `$name`, and we have no rule for that word") } else { .None }
+}
+
 priv fn generic(all: [Font], name: str, weight: i32, slant: i32) -> Option<u32> needs { Source } fails { Error } {
-    match name {
+    match name.lower() {
         "sans-serif" => if named(all, "Arial", weight, slant)? is .Some(n) { .Some(n) } else { best(all, "sans-serif", weight, slant)? },
         "serif" => if named(all, "Times New Roman", weight, slant)? is .Some(n) { .Some(n) } else { best(all, "serif", weight, slant)? },
         "monospace" => best(all, "monospace", weight, slant)?,
@@ -217,8 +232,17 @@ priv fn generic(all: [Font], name: str, weight: i32, slant: i32) -> Option<u32> 
 
 priv fn is_known_generic(entry: Listed) -> bool {
     match entry {
-        .Generic { name } => name == "sans-serif" || name == "serif" || name == "monospace" || name == "system-ui",
+        .Generic { name } => ["sans-serif", "serif", "monospace", "system-ui"].any({ known => std.text.eq_fold(known, name) }),
         _ => false,
+    }
+}
+
+/// Fontconfig's best font for a word, without regard to whether a browser takes it.
+priv fn word_font(entry: Listed, weight: i32, slant: i32) -> Option<u32> needs { Source } fails { Error } {
+    match entry {
+        .Project { .. } => .None,
+        .Name { name } => Source.best(name, weight, slant)?,
+        .Generic { name } => Source.best(name.lower(), weight, slant)?,
     }
 }
 
@@ -232,32 +256,39 @@ priv fn has_parts(q: Question, n: u32) -> bool needs { Source } {
     false
 }
 
-/// The fonts of a list and the browser's standard font after it, each with its place in the list.
-priv fn places_of(families: Vec<Listed>, weight: i32, slant: i32, all: [Font]) -> Vec<(u64, Place)> needs { Source } fails { Error } {
-    let places = Vec.new<(u64, Place)>()
+/// The fonts of a list and the browser's standard font after it, each with its place in the list, and with the
+/// reason why there is no rule for it, if so.
+priv fn places_of(families: Vec<Listed>, weight: i32, slant: i32, all: [Font]) -> Vec<(u64, Place, Option<str>)> needs { Source } fails { Error } {
+    let places = Vec.new<(u64, Place, Option<str>)>()
     for i in 0..families.len() {
+        if missing_rule(families[i]) is .Some(why) {
+            // Any font tells that there is one.
+            if word_font(families[i], weight, slant)? is .Some(font) { places.push((i, .Computer { font }, .Some(why))) }
+            continue
+        }
         let found = match families[i] {
-            .Project { .. } => { places.push((i, .Project { listed: i })); continue },
+            .Project { .. } => { places.push((i, .Project { listed: i }, .None)); continue },
             .Name { name } => named(all, name, weight, slant)?,
             .Generic { name } => generic(all, name, weight, slant)?,
         }
-        if found is .Some(font) { places.push((i, .Computer { font })) }
+        if found is .Some(font) { places.push((i, .Computer { font }, .None)) }
     }
     let standard = named(all, "Times New Roman", weight, slant)?
     if standard is .None && !families.any({ entry => is_known_generic(entry) }) { standard = best(all, "sans", weight, slant)? }
-    if standard is .Some(font) { places.push((families.len(), .Computer { font })) }
+    if standard is .Some(font) { places.push((families.len(), .Computer { font }, .None)) }
     places
 }
 
 fn choose(q: Question, all: [Font]) -> Choice needs { Source } fails { Error } {
     let c = q.character
     let (weight, slant) = (weight_of(q.weight), if q.is_slanted { 100i32 } else { 0i32 })
-    let places = [place for (_, place) in places_of(q.families, weight, slant, all)?]
+    let places = places_of(q.families, weight, slant, all)?
 
-    for place in places {
-        if place is .Computer { font } && doubt(all[font.to_u64()], all) is .Some(why) { return .Unsure { font: place, why } }
+    for (_, place, no_rule) in places {
+        if no_rule is .None && place is .Computer { font } && doubt(all[font.to_u64()], all) is .Some(why) { return .Unsure { font: place, why } }
     }
-    for place in places {
+    for (_, place, no_rule) in places {
+        if no_rule is .Some(why) { return .Unsure { font: place, why: why.clone() } }
         if place is .Computer { font } && has(font, all) is .Unsure { font, why } { return .Unsure { font, why } }
         let (has, makes) = match place {
             .Project { listed } => match q.families[listed] {

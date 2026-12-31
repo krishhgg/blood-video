@@ -57,6 +57,13 @@ test "what the computer cannot give is an error with a reason" {
         if !missing.any({ m => m.starts_with("BV4006 Severity.Error") }) { assert std.text.join(missing, "\n") == "BV4006" }
         let none = told_with(dir, "none", text_film("['Poppins']", "a"), .Computer { settings: dir.join("no.conf")? }, 2)?
         assert none.any { m => m.starts_with("BV4011 Severity.Error font-family: Poppins: the fonts of this computer cannot be used: fontconfig cannot read its settings") }
+        // A word without a rule, but only if the list comes to it.
+        for word in ["cursive", "Sans-Serif"] {
+            let told = told_with(dir, "word-$word", text_film("['Menlo, $word']", "a"), fonts, 2)?
+            if !told.any({ m => m.starts_with("BV4011 Severity.Error font-family: Menlo, $word: ") && m.contains("the list names `$word`, and we have no rule for that word") }) { assert std.text.join(told, "\n") == word }
+            let fine = told_with(dir, "after-$word", text_film("['Poppins, $word']", "a"), fonts, 2)?
+            assert fine.len() == 1 && fine[0].starts_with("BV4011 Severity.Warning")
+        }
     }
 }
 
