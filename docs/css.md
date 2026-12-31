@@ -5,6 +5,16 @@
 - **BV2001:** the property is not supported.
 - **BV2002:** the property is, but not with this value. Values that a browser would ignore are reported too.
 - **BV2003:** an element has a class. Style sheets are not applied.
+- **BV2004:** a warning, once for a whole video. It has classes, but nothing that could have a rule for them, so BV2003 is not reported.
+
+The caller decides between the last two with `Sheets.of`. A class stays BV2003 in three cases:
+
+- A style sheet of the project has a rule. Comments and `@font-face` are none.
+- The script has something with which a package in it can make or change style sheets. Some packages leave their rules out without an error when they find no browser.
+  - **Found:** the names of the [CSS Object Model](https://www.w3.org/TR/cssom-1/) that lead to a rule, such as `styleSheets`, `.sheet`, `insertRule`, `addRule`, `cssRules`, `replaceSync` and `adoptedStyleSheets`. HTML in a text: `<style`, `<link`, `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` and the like. A search such as `querySelector("style")`. And each `createElement` that is not of React, also with a tag from a variable, as in `createElement(tag)`, and code that hands the function on. Only `createElement("div")` and the like do not count, with another tag than `style` and `link` written out in the call. A name counts as React only if the bundler gave it to React and nothing else in the script has it or sets it.
+  - **Does not count:** `replace`, `rules`, `CSSStyleSheet` and `cssText`. The first three do nothing to a page without one of the names above, and a `cssText` without them is that of an element.
+  - **Not found:** names and tags that are put together from pieces, and a `<style>` of the page that is found without its name, as in `document.head.firstChild` or `querySelector(name)`. A text that has all of the bundler's code around React, in a script without React, would give its name to something else.
+- The frame has a `<style>` or a `<link>`.
 
 There is one exception. These have no effect, so they are allowed: custom properties such as `--accent`, and properties such as `filter: none` or `visibility: visible`, where the value is what every element has anyway. `WITHOUT_EFFECT` in `declaration.blood` lists them.
 
@@ -24,7 +34,8 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 
 | Property | Values |
 |---|---|
-| `display` | `none`, `block`, `inline`, `flex` |
+| `display` | `none`, `block`, `inline`, `flex`, and `list-item`, which is a block with a marker, see `list-style` |
+| `list-style`, `list-style-type`, `list-style-image` | `none`. With another type, or `url("…")` in quotes, the marker is reported with BV5001 at each list item. |
 | `position` | `static`, `relative`, `absolute` |
 | `top`, `right`, `bottom`, `left`, `inset`, `margin` and its sides | length, `%`, `auto` |
 | `padding` and its sides | length, `%` |
@@ -43,11 +54,12 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 | `box-shadow` | any number of outer shadows |
 | `opacity` | number, `%` |
 | `transform` | `none`, `translate`, `scale`, `rotate`, `skew` with their X, Y and `rotateZ` forms, `matrix` |
-| `transform-origin` | one or two values |
+| `transform-origin` | one or two values, and a third one that is 0, such as `50% 50% 0`. Another depth is reported. |
 | `color` | colour |
 | `font-family` | list of names. `inherit`, `initial`, `unset`, `revert` and the like need quotes to be a name. |
-| `font-size` | length, `%` |
-| `font-weight` | `normal`, `bold`, whole numbers from 1 to 1000 |
+| `font-size` | length, `%`, `smaller`, `larger` |
+| `font-style` | `normal`, `italic` |
+| `font-weight` | `normal`, `bold`, `bolder`, `lighter`, whole numbers from 1 to 1000 |
 | `font-kerning` | `auto`, `normal`, `none` |
 | `line-height` | `normal`, number, length, `%` |
 | `letter-spacing` | `normal`, length |
@@ -61,6 +73,8 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 - **BV5001:** a kind of layout that is not supported, as the table below and the part about text list.
 - **BV5002:** flex boxes inside each other, so deep that measuring them takes too long, or far too much text. 100 levels are fine.
 - **BV5003:** an image that is missing.
+
+What is outermost in a composition is an item of a flex column as large as the frame, because that is what the page of a Remotion video has around it. So margins there do not collapse, `margin: auto` also centres from top to bottom, two boxes that are together higher than the frame shrink, and an image without a width gets the width of the frame. An `AbsoluteFill` is not affected.
 
 These layouts are refused with BV5001, because Chromium's result depends on the order in which it measures things:
 
@@ -78,31 +92,44 @@ Two results differ from what one may expect, and follow Chromium:
 - An absolute image between `top` and `bottom` keeps its shape with `align-self: normal`, and `stretch` stretches it. For all other boxes the two words are the same.
 - `flex: 1 1 0px` does not always give equal widths. With `border-box`, an item with 40 px of padding and one without get 120 and 80 px of 200. By the specification each would get 100.
 
-In random layouts all others are at most 1/32 px off, except for a few flex layouts that are 3/64 px off, because Chromium rounds a share of the free space another way. We have not found the rule. The recorded layouts have none of these.
+Items of a flex box that share too much or too little space get whole units. The specification leaves the rounding open. In Chromium the last item takes its part first, rounded to 1/64 px with halves away from zero, then the one before it takes its part of what is left, and so on. The factors are numbers of 32 bits. This was found from recordings only: with it, all of 3,000 random rows and columns are exact, 900 shares on half a unit among them.
+
+In random layouts all others are at most 1/64 px off. We have not found the reason for these. In 6,013 layouts up to 4 levels deep it was 133, and 863 were refused.
 
 ## Text
 
 Text goes into lines as in Chromium: breaks, kerning, line height, letter spacing and alignment, over any number of inline elements inside each other. The font must be loaded. The browser's own fonts are never used, because they differ between computers.
 
-- **BV4004:** the first name in `font-family` is not a loaded font, or the text has no `font-family`. A browser takes such a font from the computer if it is there, so the same video could look different elsewhere. This also holds for names such as `serif` and `system-ui`. Names after a loaded font do not matter.
-- **BV4005:** the bold file is missing, or two loaded files have the same family, weight and style. Artificial bold is not supported.
-- **BV4006:** the font has no glyph for a character, or needs a font feature that is not supported.
+- **BV4004:** the first name in `font-family` is not a loaded font, or the text has no `font-family`. A browser takes such a font from the computer if it is there, so the same video could look different elsewhere. This also holds for names such as `serif` and `system-ui`. Names after it matter only for characters that it does not have. It is also reported if no loaded file is for the space, which gives lines their height.
+- **BV4005:** the bold or the italic file is missing. Artificial bold and slanted text are not supported.
+- **BV4006:** no font that is certain has a character, or the text needs a font feature that is not supported.
+
+A family can have several files with a `unicode-range`, as Google Fonts makes them. The file is chosen for each character, in this order. [CSS Fonts 4](https://www.w3.org/TR/css-fonts-4/#font-style-matching), 4.5 and 5.2, says so, and Chromium 161 does the same in our recordings:
+
+1. The files of the family with the right style, `normal` or `italic`, and of these the ones with the nearest weight. A character that the bold or the italic files do not have never comes from the others.
+2. Of these, the file declared last whose range has the character. If it has no glyph for it, the one declared before it. This also holds for two files with the same range, or with none, so loading a font twice does no harm.
+3. The same in the next family of `font-family`, if that is loaded. If it is not, or there is none, the character is refused.
+
+Declared means the order of `document.fonts.add()`. If a project adds each font only when its file has arrived, as with `font.load().then(...)`, a browser's order can change from run to run, and ours is always the order in which the files were requested. This matters only if two such files have the same character.
+
+The file with the space gives the element its height (CSS Fonts 4, 5.2, "first available font"). The rest is recorded in Chromium 161 on Linux x86-64 (`pkg/scene/testdata/ranges-own.txt`): kerning does not reach from one file into another, and with `line-height: normal` a line gets higher if a file in it needs more room. With other values it does not.
+
+Chromium can also make a character from others of a file, such as a no-break space, "ā" from "a" and U+0304, or U+1F71 from U+03AC, for which it stands in Unicode. It does this in a file that comes before the right one, if the file has these others and its range does too. `pkg/scene/testdata/singles.txt` has all such characters that we can set. We cannot place marks yet, so such text is refused with BV4006. This concerns real projects: the latin files of Google Fonts are for U+0304 and U+0308. If the family has glyphs for them, a word with "ā", "ē", "ī", "ō" or "ū" is refused, as in Latvian or in Japanese names.
 
 These are refused with BV5001:
 
 | Refused | What to do |
 |---|---|
 | Images, blocks and flex boxes in a line of text | Put the text next to them into an element of its own, for example as flex items. |
-| Margin, padding, border, or a position other than `static`, on an inline element | Make it a flex item, or remove the style. |
+| Margin, padding, border, or `position: relative`, on an inline element | Make it a flex item, or remove the style. |
 | An absolute box among text without `top` and `bottom`, or without `left` and `right`, because its place depends on the text | Set one of each. |
-| An absolute box between two pieces of text or inside an inline element, if the text needs more than one line | Put the box before or after the text, and not into an inline element. |
+| An absolute box between a word and the space after it, if the line has no room for that space. At the end of the text and before a `<br>` it is fine. | Put the box before the word, or after the space. |
 | `letter-spacing` so far below 0 that a letter would end before it starts, or so large that a letter would be 32,768 px wide or more. Chromium has limits of its own there, and then breaks lines in other places. Values that headings use, such as -0.05em, are fine. | Use a value nearer to 0. |
 | `white-space` on an inline element that differs from the text around it | Set it on the element around the whole text. |
 | A character for which we have not measured where Chromium breaks lines, for example Hebrew, Chinese and emoji. Known are Latin, Greek and Cyrillic letters, and the usual punctuation, currency signs, arrows and symbols. | Remove the character. |
 
-Two differences from Chromium are known, and both come without a report:
+One difference from Chromium is known, and it comes without a report:
 
-- **Text that is not all Latin.** Digits, punctuation and spaces in another element, or behind a line break, can get the kerning of the wrong script. That happens in Cyrillic text too, such as `а <span>00</span>`. It moved text by up to 5 px in 48 of 1,200 random layouts in Latin and Cyrillic. Text in Latin alone is not affected.
 - **Lines wider than 1,024 px.** Their width can be off by 1/64 px if its exact value lies in the middle between two 32-bit numbers. We chose 69,502 pieces of large text, most of them close to a rounding step, and 3 were off.
 
 On 29 December 2026 we had compared about 90,000 layouts with Chrome Headless Shell 161.0.8219.4, most of them random. We know of no other in which text lies elsewhere. Many of them have lines that fit their box to 1/64 px. That does not prove that there is none.
@@ -117,7 +144,7 @@ Chromium itself does not always give the same answer. It remembers how it set th
 
 A background is left out if something opaque in the box covers it: an image, a colour or a gradient, at most four levels deep, that is not positioned, has no round corners and does not cut off its own content. It is painted if the box has a shadow. A gradient ends inside the border. In a box with round corners, a colour with a gradient or a border that is not opaque is painted with square corners into a clip with the shape of the box, and so is the background of an image. The edges of such a box are lighter if it lies between two pixels.
 
-An element with a transform has coordinates of its own, from the whole pixel on which it starts. A baseline moves to a whole pixel there, before the transform. After a scale or a move it is rounded again, in the drawing. Near half a pixel the 32-bit steps of Chromium decide to which side, and `Painter.matrix` repeats them.
+An element with a transform has coordinates of its own, from the whole pixel on which it starts. If the transform only moves it, the fraction of a pixel counts too. If it scales in one direction, the fraction counts in the other one, but after a turn or a skew in none. A baseline moves to a whole pixel there, before the transform. After a scale or a move it is rounded again, in the drawing. Near half a pixel the 32-bit steps of Chromium decide to which side, and `Painter.matrix` repeats them.
 
 **Known miss.** Near half a pixel, a scaled line can still be 1 px off for a frame, see "Lines between two rows" in [drawing.md](drawing.md#known-differences).
 
@@ -144,7 +171,6 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 | A gradient under a translucent border | Make the border opaque, or put the gradient on an element inside. |
 | A gradient, a radius with a background, a shadow, an opacity or a `z-index` on an inline element. The opacity also if only an absolute box is in the element. | Make the element a flex item. |
 | An element that is scaled so far that it reaches more than 300 million pixels, a scale of more than 10 million, and a skew of 90 degrees. Chromium draws nothing from some size on, and we do not know the exact limit. | Use smaller scales. |
-| About 340 elements inside each other that each have a transform, an opacity and `overflow: hidden`. All of these together may be 1,024. | Remove some. |
 | An absolute box that reaches out of a box with `overflow: hidden`, from inside an element with an opacity between the two | Give the box with `overflow: hidden` a `position: relative`. |
 
 Drawn with the warning BV5013:
@@ -152,8 +178,45 @@ Drawn with the warning BV5013:
 | What | How far it can be off |
 |---|---|
 | A blurred shadow whose element is stretched by more than 4 to 1, with all transforms around it | In 121 shadows with stretches of 4.2 to 50 to 1, single pixels were up to 78 of 255 off, on Linux arm64. That was at 50 to 1, where the shadow ended in another place. |
+| A shadow without a blur, if the element lies between two pixels and is stretched, or is turned and in an element with an opacity | A browser can leave out the last row or column of the shadow. We cut it by the rule for elements that are upright and scaled the same in both directions, see [drawing.md](drawing.md#known-differences). These cases are not recorded. |
+| A border with a side that a scale makes thinner than one pixel, with all transforms around it | In 100 boxes with a scale between 0.1 and 0.8, 68 had pixels more than 2 steps of 255 off, and single ones were up to 198 off. That is 40 boxes on Linux arm64 and 60 on Linux x86-64. None of them was turned as well. In the 60 boxes of `one-way-borders.html`, whose sides have one width and all stay at least one pixel wide, the difference is at most 2. The warning also covers borders whose sides have different widths: 17 boxes on the two `border-widths` pages have it although their pixels stay within the limits. A side that is less than a millionth of a pixel too thin has no warning, because that can come from rounding. |
+| An upright clip whose edge rounding may move: `overflow: hidden`, or a background, border or image that is cut off. Each transform around it adds to what rounding can change, so it is mostly for several transforms inside each other, also if they change nothing. One possible reason is an edge half way between two quarters of a pixel. | A straight edge can be up to a quarter of a pixel elsewhere. That changes what it covers of a pixel by up to 64 of 255. Drawings over each other, or two edges in one pixel, can make the difference larger. The curve of a round corner is not looked at. With very many transforms, or with sizes that an `f32` cannot hold, we cannot tell how far. This is a bound, so many clips with the warning are right. Of 3,601 edges in made-up cases that lay exactly half way between two quarters, 265 were wrong. See [the last digit of a clip](drawing.md#known-differences). |
 
 The tests draw every page of `fixtures/layout` and compare it with the picture of Chromium: SSIM of at least 0.985 for the page and 0.95 for each line of text, and at most 2 of 255 in flat areas.
+
+## Tags
+
+These have the styles that a browser gives them, from the [HTML standard, "Rendering"](https://html.spec.whatwg.org/multipage/rendering.html#non-replaced-elements). `own_styles` in `tags.blood` has the values.
+
+| Tag | Starts with |
+|---|---|
+| `div`, `section`, `article`, `aside`, `header`, `footer`, `main`, `nav`, `search`, `hgroup`, `figcaption` | `display: block` |
+| `h1` to `h6` | also bold, with a size of 2, 1.5, 1.17, 1, 0.83 and 0.67 em, and margins above and below |
+| `p` | also margins of 1em above and below |
+| `blockquote`, `figure` | also margins of 1em above and below, and 40 px at the sides |
+| `strong`, `b` | `font-weight: bolder` |
+| `em`, `i`, `cite`, `dfn`, `var` | `font-style: italic` |
+| `address` | `display: block` and `font-style: italic` |
+| `small`, `big` | the size divided by 1.2, or 1.2 times as large |
+| `ul`, `ol`, `menu`, `dir` | `display: block`, 40 px of padding at the left, a marker for each item, and margins of 1em above and below. In another list, at any depth, they have no margins. |
+| `li` | `display: list-item` |
+| `dl`, `dt`, `dd` | `display: block`. `dl` has the margins of the other lists, `dd` one of 40 px at the left. |
+| `a` with `href` | blue and underlined, see below |
+| `u`, `ins`, `s`, `del`, `strike`, `abbr` with `title` | a line under or through the text, see below |
+| `code`, `kbd`, `samp`, `tt`, `pre` | `font-family: monospace`, see below |
+| `mark` | black on yellow |
+| `span`, `time`, `data`, `label`, `a` without `href`, `abbr` | nothing |
+| `img`, `br` | see [Layout](#layout) and [Text](#text) |
+
+- **The project's own styles win,** for example `margin: 0` or `fontWeight: 400`. The `em` of a margin counts from the element's own size, and the `em` of a size from that of its parent.
+- **A bold font file is needed** for headings, `strong` and `b`. Without it there is BV4005.
+- **An italic font file is needed** for `em`, `i` and the like. Without it there is BV4005. `font-style: normal` needs none.
+- **Bullets and numbers** are not drawn. A list needs `list-style: none`, as the reset sheets of Tailwind and others have it. A list in a list starts with a marker again.
+- **Lines under and through text** are not drawn. They are reported with BV2001, unless there is `text-decoration: none`.
+- **`monospace`** is a font of the computer, so text in `code` or `pre` needs a `font-family` of its own. `pre` also needs another `white-space`.
+- **`href`** may not be empty, or only spaces: such a link leads to the page itself. Chromium paints `href=""` as visited, in another colour. All other links are painted as not visited, also `#` and the page's own address.
+- **An `h1` is as large in a `section`** as anywhere else. Chromium 161 does the same.
+- **All other tags** are reported with BV3020 and their name. Tables and forms have a layout of their own, and `sub` and `sup` move text up and down.
 
 ## What elements start with
 
@@ -163,11 +226,17 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `pkg/scene/testdata/record_css.mjs` puts values together from pieces, with a fixed seed, and records what Chrome Headless Shell 161.0.8219.4 does with them: whether it takes the value, and the computed colour. The tests compare all of them. Whatever we read, Chromium must take, and each value that Chromium takes and we refuse belongs to a gap named on this page.
 
-`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 63 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
+`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/64 px in a few of them, because Chromium rounds some places the other way. `flex-rounding.txt` has 300 rows and columns whose items share space, and all must be exact. All 69 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
 
-`record_breaks.mjs` records where the browser breaks lines in 9,732 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, signs before brackets and low quotes, and random ones. In 4,436 of them the first characters fit on the line, because a hyphen at the start of a line keeps what follows it. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them. `edges.txt` has 150 with elements that start and end with spaces, in boxes that are as wide as a part of their text or a few 1/64 px more or less. `spacing.txt` has 296 with letter spacing on texts such as "1 000" with a narrow space, over line breaks and elements. `fits.txt` has layouts where 1/64 px decides whether a line fits. `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
+`record_breaks.mjs` records where the browser breaks lines in 9,732 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, signs before brackets and low quotes, and random ones. In 4,436 of them the first characters fit on the line, because a hyphen at the start of a line keeps what follows it. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them. `edges.txt` has 150 with elements that start and end with spaces, in boxes that are as wide as a part of their text or a few 1/64 px more or less. `spacing.txt` has 296 with letter spacing on texts such as "1 000" with a narrow space, over line breaks and elements. `fits.txt` has layouts where 1/64 px decides whether a line fits. `inside.txt` has absolute boxes among text that wraps. `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
 
-`words.txt` comes from the same script. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border.
+`page.txt` has 454 layouts of what can be outermost in a composition, inside elements with the styles that we recorded from the page of a video. It was recorded on Linux x86-64, and the same script gave the same file on arm64. Twelve more boxes in the tests come from that page itself.
+
+`record_tags.mjs` records every computed value of about 110 tags that differs from that of a `<span>`, also in parents of 25 different weights, with styles of their own, with attributes such as `href`, and lists in each other. Each tag must have exactly these values or be refused. `tags.txt` has 360 layouts with the tags above: chosen ones, such as headings in two sections, margins that touch and flex items, and random ones. All of them match. `lists.txt` has 400 with lists without markers, links and italic and small text. Its italic font is another one, so that a wrong choice shows. Eleven of them use `font`, which is not supported yet.
+
+`record_lists.mjs` records what `list-style` and its parts mean with every pair of 30 words and other pieces, and with random longer values. `record_links.mjs` records which of 48 values of `href` are painted as visited, on five page addresses. `record_kerning.mjs` records whether two letters are kerned where the font size changes between them: only if both sizes are the same 32-bit number. All three were recorded on Linux x86-64, and the same scripts gave the same files on arm64.
+
+`words.txt` comes from the same script as `text.txt`. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border.
 
 `reduced.txt` holds small layouts that once differed. Each has to match now, or be refused.
 
@@ -179,4 +248,4 @@ blood test -k "random flex"
 git checkout pkg/scene/testdata/flex.txt
 ```
 
-The test stops at the first layout that is off by more than 1/32 px, and shows its HTML. If there is none, only the expected numbers of refused and rounded layouts differ.
+The test stops at the first layout that is off by more than 1/64 px, and shows its HTML. If there is none, only the expected numbers of refused and rounded layouts differ.

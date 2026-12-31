@@ -150,17 +150,17 @@ priv fn chain(n: u32, inwards: bool) -> Option<BadScene> {
 
 test "nesting has a limit" {
     for inwards in [true, false] {
-        assert chain(512, inwards) == .None
-        assert chain(513, inwards).map({ move b => b.problem }) == .Some(.TooDeep)
+        assert chain(256, inwards) == .None
+        assert chain(257, inwards).map({ move b => b.problem }) == .Some(.TooDeep)
     }
 }
 
 test "a branch cannot go below the limit" {
     let t = Tree.new()
-    let ops: Vec<bvideo.contract.Op> = [make(i) for i in 1..513u32]
-    for i in 1..513u32 { ops.push(put(i - 1, i, 0)) }
+    let ops: Vec<bvideo.contract.Op> = [make(i) for i in 1..257u32]
+    for i in 1..257u32 { ops.push(put(i - 1, i, 0)) }
     t.apply(ops)?
-    assert (try t.apply([make(600), make(601), put(600, 601, 0), put(512, 600, 0)])).err() == .Some(BadScene { op: 3, problem: .TooDeep })
+    assert (try t.apply([make(600), make(601), put(600, 601, 0), put(256, 600, 0)])).err() == .Some(BadScene { op: 3, problem: .TooDeep })
 }
 
 test "names have a limit" {

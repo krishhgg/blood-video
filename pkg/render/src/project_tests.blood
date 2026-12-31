@@ -1,0 +1,206 @@
+namespace bvideo.render
+
+/// A bundle in a folder that exists only in memory.
+priv fn write_bundle(folder: str, script: Vec<u8>, assets: Vec<(str, Vec<u8>)>, sheets: Vec<Vec<u8>> = []) needs { std.sys.Fs } fails { bvideo.contract.Error, std.sys.IoError } {
+    let bundle = bvideo.contract.Bundle {
+        version: 0
+        script: bvideo.contract.BundleFile.describe("bundle.js", script)
+        source_map: bvideo.contract.BundleFile.describe("bundle.js.map", [])
+        stylesheets: []
+        assets: []
+    }
+    std.sys.Fs.make_dir_all("$folder/assets")?
+    std.sys.Fs.write("$folder/bundle.js", script)?
+    std.sys.Fs.write("$folder/bundle.js.map", [])?
+    for i in 0..assets.len() {
+        let (url, bytes) = assets[i]
+        bundle.assets.push(bvideo.contract.Asset { url: url.clone(), file: bvideo.contract.BundleFile.describe("assets/$i", bytes) })
+        std.sys.Fs.write("$folder/assets/$i", bytes)?
+    }
+    std.sys.Fs.make_dir_all("$folder/styles")?
+    for i in 0..sheets.len() {
+        bundle.stylesheets.push(bvideo.contract.Stylesheet { file: bvideo.contract.BundleFile.describe("styles/$i.css", sheets[i]), source_map: bvideo.contract.BundleFile.describe("styles/$i.css.map", []) })
+        std.sys.Fs.write("$folder/styles/$i.css", sheets[i])?
+        std.sys.Fs.write("$folder/styles/$i.css.map", [])?
+    }
+    std.sys.Fs.write("$folder/bundle.json", std.bytes.of_str(bundle.to_json()?))?
+}
+
+/// The script of a project with these compositions, as JavaScript.
+priv fn project_with(compositions: str) -> str { "bloodVideo.connect({ compositions: ({ props }) => $compositions, evaluate() {}, waitingFor() { return [] } })" }
+
+/// `ok`, or code, feature and message of each report.
+priv fn opened(folder: str) -> str needs { bvideo.js.Engine, std.sys.Fs } {
+    match move try open_project(folder) {
+        .Ok(p) => { Project.close(move p); "ok" }
+        .Err(s) => reports(s)
+    }
+}
+
+priv fn reports(s: Stopped) -> str { std.text.join(["${f.diagnostic.code} ${f.diagnostic.feature}: ${f.diagnostic.message}" for f in s.list], "\n") }
+
+priv fn chosen(list: str, id: str) -> str {
+    match try choose(list, id) {
+        .Ok(c) => "${c.id} ${c.width}x${c.height}, ${c.duration} at ${c.rate.num()}/${c.rate.den()}"
+        .Err(s) => reports(s)
+    }
+}
+
+test "frame rates become exact fractions" {
+    for (fps, num, den) in [
+        (30.0f64, 30u64, 1u64), (29.97f64, 30000, 1001), (23.976f64, 24000, 1001), (30000.0f64 / 1001.0f64, 30000, 1001), (59.94f64, 60000, 1001), (119.88f64, 120000, 1001)
+        // As written, because they are not a rounded n * 1000 / 1001.
+        (12.5f64, 25, 2), (23.98f64, 1199, 50), (29.975f64, 1199, 40), (0.1f64, 1, 10), (1.1f64, 11, 10)
+    ] {
+        let .Some(rate) = rate_of(fps) else { fail std.NotFound {} }
+        assert rate.num() == num && rate.den() == den
+    }
+    for fps in [0.0f64, -1.0f64, 3.14159265f64, std.f64.NAN, 1001.0f64] { assert rate_of(fps).is_none() }
+}
+
+test "a composition is found by its id, whatever is wrong with the others" {
+    let good = r#""width":8,"height":6,"fps":29.97,"durationInFrames":5,"defaultProps":{},"diagnostics":[]"#
+    let bad = r#""width":null,"height":1.5,"fps":"x","diagnostics":[{"code":"BV3010","severity":"error","feature":"width","message":"is NaN","source":null,"fix":"Correct width."},{"code":"BV3004","severity":"warning","feature":"schema","message":"no","source":null,"fix":""}]"#
+    let list = "[{\"id\":7,$bad},{\"id\":\"Bad\",$bad},{\"id\":\"A\",$good}]"
+    assert chosen(list, "A") == "A 8x6, 5 at 30000/1001"
+    assert chosen(list, "Bad") == "BV3010 width: is NaN\nBV3004 schema: no"
+    assert chosen(list, "a") == "BV3010 a: the project has no composition with this id"
+    let fix_of: fn(str) -> str = { text => match try choose(text, "a") { .Ok(_) => "", .Err(s) => s.list[0].diagnostic.fix.clone() } }
+    assert fix_of(list) == "Use one of: Bad, A." && fix_of("[]") == "Add a <Composition>."
+    for (from, to, want) in [
+        ("\"width\":8", "\"width\":32768", "A 32768x6, 5 at 30000/1001"), ("\"width\":8", "\"width\":32769", "BV3010 width={32769}: this is too large")
+        ("\"height\":6", "\"height\":1e21", "BV3010 height={"), ("29.97", "1001", "BV3010 fps={1001}: "), ("29.97", "3.14159265", "BV3010 fps={3.14159265}: this frame rate is not a fraction that a video can hold")
+        // The writing API refuses these by itself, but another list may have them.
+        ("\"width\":8", "\"width\":0", "BV3010 width={0}: this must be a whole number above 0"), ("\"height\":6", "\"height\":1.5", "BV3010 height={1.5}: ")
+        ("\"durationInFrames\":5", "\"durationInFrames\":0", "BV3010 durationInFrames={0}: this must be a whole number above 0"), ("\"durationInFrames\":5", "\"durationInFrames\":-1", "BV3010 durationInFrames={-1")
+        ("\"durationInFrames\":5", "\"durationInFrames\":4294967296", "BV3010 durationInFrames={4294967296}: this is too large")
+        ("\"width\":8,", "", "BV9004 compositions"), ("[{", "{", "BV9004 compositions")
+    ] {
+        let said = chosen("[{\"id\":\"A\",$good}]".replace(from, to), "A")
+        assert "$to: ${said.contains(want)}" == "$to: true"
+    }
+}
+
+/// What packages/api/test/list.test.ts records with the real writing API, one line for each project.
+@derive(std.Json)
+priv struct ListCase { name: str, list: str }
+
+test "what is wrong with a whole project keeps its code, source, fix and stack" {
+    let told: Vec<(str, Vec<Found>)> = []
+    for line in provide { std.sys.Host } { std.sys.Fs.read_text("pkg/render/testdata/lists.jsonl")? }.lines() {
+        let c = std.json.decode<ListCase>(line)?
+        told.push((c.name.clone(), match try choose(c.list, "A") { .Ok(_) => [], .Err(s) => s.list }))
+    }
+    let said = [(name.clone(), std.text.join(["${f.diagnostic.code} ${f.diagnostic.feature}: ${f.diagnostic.message} | ${f.diagnostic.fix} | ${if f.diagnostic.source is .Some(p) { "${p.file}:${p.line}:${p.column}" } else { f.stack.clone() }}" for f in list], "\n")) for (name, list) in told]
+    assert said == [
+        ("twice", "BV3010 composition \"A\": more than one composition has this id | Give each one its own id. | ")
+        ("throws", "BV3001 component: it threw an error: Error: no |  | Error: no")
+        ("waits", "BV3009 data: the frame waits for this, and nothing is left that could finish it within 30 seconds or 2000 timers | Call continueRender() with the handle, also after an error. | ")
+        ("wrong", "BV3010 <Composition id=\"A\">: width must be a whole number above 0, but is 0 | Correct width. | src/Root.tsx:7:3")
+    ]
+}
+
+test "an id that is there twice is an error in any list" {
+    let one = r#"{"id":"A","width":8,"height":6,"fps":30,"durationInFrames":5,"diagnostics":[]}"#
+    assert chosen("[$one,$one]", "A") == "BV3010 composition \"A\": more than one composition has this id"
+    let other = one.replace("\"A\"", "\"B\"")
+    assert chosen("[$one,$other,$other]", "A") == "A 8x6, 5 at 30/1"
+    // Warnings about the project as a whole do not stop it, and an entry without an id is nothing to ask for.
+    let warned = r#"{"diagnostics":[{"code":"BV3008","severity":"warning","feature":"a","message":"b","source":null,"fix":""}],"stack":null}"#
+    assert chosen("[$warned,{\"diagnostics\":[]},$one]", "A") == "A 8x6, 5 at 30/1"
+}
+
+test "a project opens, and its script runs with the props" {
+    provide { std.sys.MemFs, bvideo.js.Engine } {
+        let picture = image.png_encode(image.Image { w: 3, h: 2, pixels: Vec.filled<u8>(24, 128) })?
+        let opaque = image.png_encode(image.Image { w: 2, h: 5, pixels: Vec.filled<u8>(40, 255) })?
+        // The kind of pixels: 6 has alpha, and 2 has none.
+        assert picture[25] == 6 && opaque[25] == 2
+        let script = project_with(r#"[{ id: "A", width: props.width ?? 8, height: 6, fps: 30, durationInFrames: 5, diagnostics: [] }]"#)
+        write_bundle("/b", std.bytes.of_str(script), [("a.png", picture.clone()), ("b.ttf", b"no picture".to_vec()), ("cut.png", picture[0..20].to_vec()), ("d.png", opaque.clone())])?
+        let p = open_project("/b")?
+        defer Project.close(move p)
+        assert p.content.images == [
+            bvideo.scene.ImageFacts { url: "a.png", width: 3, height: 2, opaque: false, sha256: std.crypto.sha256(picture) }
+            bvideo.scene.ImageFacts { url: "d.png", width: 2, height: 5, opaque: true, sha256: std.crypto.sha256(opaque) }
+        ]
+        assert ["${u.url}: ${u.why}" for u in p.content.unreadable] == ["b.ttf: not supported: this kind of file", "cut.png: the file is damaged or cut off"]
+        for (props, width) in [("{}", 8u32), ("{\"width\":20}", 20)] { assert p.composition(props, "A")?.width == width }
+        assert match try p.composition("{}", "B") { .Ok(_) => "", .Err(s) => reports(s) }.starts_with("BV3010 B")
+    }
+}
+
+test "a script of up to 16 MiB opens and runs" {
+    provide { std.sys.MemFs, bvideo.js.Engine } {
+        let script = project_with(r#"[{ id: "A", width: 8, height: 6, fps: 30, durationInFrames: 5, diagnostics: [] }]"#)
+        write_bundle("/b", std.bytes.of_str("$script${" ".repeat(MAX_SCRIPT - script.len())}"), [])?
+        let p = open_project("/b")?
+        defer Project.close(move p)
+        assert p.composition("{}", "A")?.width == 8
+        write_bundle("/c", std.bytes.of_str("$script${" ".repeat(MAX_SCRIPT + 1 - script.len())}"), [])?
+        assert opened("/c").contains("16777217 bytes, more than the limit of 16777216")
+    }
+}
+
+test "a bundle that changed is refused, with the name of the file" {
+    provide { std.sys.MemFs, bvideo.js.Engine } {
+        let script = std.bytes.of_str(project_with("[]"))
+        let one: Vec<(str, Vec<u8>)> = [("a.png", b"a".to_vec())]
+        // A blank one, because every other one is refused anyway.
+        let sheets: Vec<Vec<u8>> = [b"\n".to_vec()]
+        assert opened("/b") == "BV1030 bundle.json: the bundle's list of files cannot be read"
+        write_bundle("/b", script, one, sheets)?
+        assert opened("/b") == "ok"
+        for path in ["bundle.js", "bundle.js.map", "styles/0.css", "styles/0.css.map", "assets/0"] {
+            std.sys.Fs.write("/b/$path", std.bytes.of_str("other"))?
+            assert opened("/b") == "BV1030 $path: this file of the bundle has changed since it was made"
+            std.sys.Fs.remove_tree("/b/$path")?
+            assert opened("/b").starts_with("BV1030 $path: this file of the bundle cannot be read")
+            write_bundle("/b", script, one, sheets)?
+        }
+        std.sys.Fs.write("/b/bundle.json", std.bytes.of_str("{}"))?
+        assert opened("/b") == "BV1030 bundle.json: the bundle's list of files is damaged"
+        write_bundle("/b", b"\"\xff\"".to_vec(), [])?
+        assert opened("/b") == "BV1030 bundle.js: the script is not UTF-8"
+    }
+}
+
+test "a style sheet is refused, also if no element has a class" {
+    provide { std.sys.MemFs, bvideo.js.Engine } {
+        let script = std.bytes.of_str(project_with("[]"))
+        let said: fn(str) -> str = { path => "BV2005 $path: style sheets are not applied yet" }
+        let (empty, rule) = (b" \n\t\r\n".to_vec(), b"* { color: red }".to_vec())
+        let font = b"@font-face { font-family: A; src: url(a.woff2) }".to_vec()
+        for (sheets, answer) in [
+            ([empty.clone(), Vec.new()].to_vec(), "ok"),
+            ([rule.clone()].to_vec(), said("styles/0.css")),
+            ([empty.clone(), font, b"\xff".to_vec()].to_vec(), "${said("styles/1.css")}\n${said("styles/2.css")}"),
+        ] {
+            write_bundle("/b", script, [], sheets)?
+            assert opened("/b") == answer
+        }
+        std.sys.Fs.write("/b/styles/1.css", rule)?
+        assert opened("/b") == "BV1030 styles/1.css: this file of the bundle has changed since it was made"
+    }
+}
+
+test "errors of the script are reports, with their stack" {
+    provide { std.sys.MemFs, bvideo.js.Engine } {
+        write_bundle("/b", std.bytes.of_str("let a = ;"), [])?
+        assert opened("/b").starts_with("BV3030 JavaScript: SyntaxError")
+        for (script, want) in [
+            ("function broken() { throw new Error('no') }\nbroken()", "BV3030 JavaScript: Error: no")
+            ("1", "BV3030 JavaScript: the bundle does not use the writing API")
+            (project_with("{ throw new Error('list') }"), "BV3030 JavaScript: Error: list")
+            ("function deep() { return deep() + 1 }\ndeep()", "BV3030 JavaScript: RangeError: Maximum call stack size exceeded")
+        ] {
+            write_bundle("/b", std.bytes.of_str(script), [])?
+            let p = open_project("/b")?
+            defer Project.close(move p)
+            let list = match try p.composition("{}", "A") { .Ok(_) => [], .Err(s) => s.list }
+            assert reports(Stopped { list: list.clone() }) == want
+            assert list[0].stack.contains("bundle.js:") == (script.contains("throw") || script.contains("deep"))
+            if script.contains("deep") { assert list[0].diagnostic.fix == "Correct the project's code: components are nested too deep, or one calls itself without end." }
+        }
+    }
+}

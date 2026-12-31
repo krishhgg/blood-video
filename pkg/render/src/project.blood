@@ -1,0 +1,263 @@
+/// Opens a bundle, checks its files, and finds the composition.
+namespace bvideo.render
+
+/// In stack traces.
+priv const SCRIPT_NAME: str = "bundle.js"
+
+/// What one JavaScript runtime may use. A first choice, not a measured one.
+priv const ENGINE: bvideo.js.Config = bvideo.js.Config { memory_limit_bytes: 1073741824 }
+
+/// The script of a bundle can be this large. Workers load it compiled, and need no limit of this size for `eval`.
+priv const MAX_SCRIPT: u64 = 16_777_216
+
+/// An opened bundle. End it with [[Project.close]].
+pub linear struct Project {
+    /// The script, compiled by this process. It never comes from a file, because the engine trusts it.
+    priv compiled: bvideo.js.Cache
+    priv content: Content
+}
+
+/// What each worker has of a project. Nothing in it changes during a render.
+struct Content {
+    folder: str
+    script: bvideo.js.CacheKey
+    assets: Vec<bvideo.contract.Asset>
+    images: Vec<bvideo.scene.ImageFacts>
+    unreadable: Vec<Unreadable>
+}
+
+/// A file that is no picture for us, and what to say if a frame shows it.
+@derive(Eq, Show)
+priv struct Unreadable { url: str, why: str, fix: str }
+
+/// A composition as the project lists it. A list that does not come from our writing API can have any numbers.
+@derive(Copy, std.Json)
+priv struct Listed {
+    width: f64
+    height: f64
+    fps: f64
+    @std.Json(rename: "durationInFrames") duration: f64
+}
+
+@derive(Eq, Show)
+pub struct Composition {
+    pub id: str
+    pub width: u32
+    pub height: u32
+    pub duration: u32
+    /// As the project wrote it, for the time that its code sees.
+    pub fps: f64
+    pub rate: timeline.Timebase
+}
+
+priv fn unreadable(path: str, why: str) -> Stopped { stopped(problem("BV1030", path, why, .Some("Bundle the project again."))) }
+
+/// A file of the bundle, if it still has the content that the bundle lists.
+priv fn read_listed(folder: str, file: bvideo.contract.BundleFile) -> Vec<u8> needs { std.sys.Fs } fails { Stopped } {
+    let bytes = std.sys.Fs.read(std.path.join(folder, file.path)) catch { std.sys.IoError { kind, .. } => fail unreadable(file.path, "this file of the bundle cannot be read: ${kind.message()}") }
+    if !file.matches(bytes) { fail unreadable(file.path, "this file of the bundle has changed since it was made") }
+    bytes
+}
+
+priv fn unreadable_picture(url: str, e: bvideo.picture.Error) -> Unreadable {
+    let (why, fix) = match e {
+        .Unsupported { feature, fix } => ("not supported: $feature", fix.clone()),
+        .Damaged => ("the file is damaged or cut off", "Replace the file."),
+        .TooLarge { width, height } => ("$width by $height pixels are too many", "Use a smaller picture."),
+    }
+    Unreadable { url: url.clone(), why, fix }
+}
+
+priv fn as_problem(u: Unreadable) -> bvideo.contract.Diagnostic { problem("BV5012", feature_of(u.url), u.why, .Some(u.fix.clone())) }
+
+/// How reports name an image.
+fn feature_of(url: str) -> str { "<img src=\"$url\">" }
+
+/// Layout knows only that a picture is missing. This says why, if its file is there.
+priv fn say_why(p: Content, d: bvideo.contract.Diagnostic) -> bvideo.contract.Diagnostic {
+    if d.code == "BV5003" {
+        for u in p.unreadable {
+            let better = as_problem(u)
+            if better.feature == d.feature { return bvideo.contract.Diagnostic { source: d.source.clone(), ..better } }
+        }
+    }
+    d.clone()
+}
+
+/// What went wrong in JavaScript. The first line is the message, and the others are the stack.
+priv fn explain(e: bvideo.js.Error) -> Found {
+    let (message, stack) = match e {
+        .Exception { message } => (message.clone(), ""),
+        .RunLimit { message } => ("it ran for too long", message.clone()),
+        .Stalled { reason } => ("a frame waits for something that never comes: $reason", ""),
+        .WaitLimit { reason } => ("a frame waited for too long: $reason", ""),
+        .BadInput { reason } => (reason.clone(), ""),
+        .BadFrameResult { reason } => (reason.clone(), ""),
+        .OutOfMemory => ("there is not enough memory", ""),
+        .OtherVersion => return Found { frame: .None, diagnostic: problem("BV1030", "bundle.js", "it was made by another version of Blood Video", .Some("Bundle the project again with this version.")) },
+        .NotConnected => ("the bundle does not use the writing API", ""),
+        other => return Found { frame: .None, diagnostic: problem("BV9004", "JavaScript", "the engine answered with $other", .None) },
+    }
+    if stack.is_empty() && message.contains("\n") {
+        let end = message.find("\n") ?? message.len()
+        stack = message[end + 1..message.len()].clone()
+        message = message[0..end].clone()
+    }
+    if message.trim().is_empty() { message = "it threw an error without a text" }
+    let fix = if message.starts_with("RangeError: Maximum call stack size exceeded") { "Correct the project's code: components are nested too deep, or one calls itself without end." } else { "Correct the project's code." }
+    Found { frame: .None, diagnostic: problem("BV3030", "JavaScript", message, .Some(fix)), stack }
+}
+
+/// Every file that the bundle lists is checked here, so that nothing can be missing later.
+pub fn open_project(folder: str) -> Project needs { bvideo.js.Engine, std.sys.Fs } fails { Stopped } {
+    let (script, assets) = read_bundle(folder)?
+    let (images, unreadable) = read_facts(folder, assets)?
+    let compiled = compile(script) catch { e => fail Stopped { list: [explain(e)] } }
+    let content = Content { folder: folder.clone(), script: compiled.key(), assets, images, unreadable }
+    Project { compiled, content }
+}
+
+pub fn Project.close(move p: Project) needs { bvideo.js.Engine } {
+    let Project { compiled, .. } = move p
+    bvideo.js.Cache.close(move compiled)
+}
+
+priv fn compile(script: str) -> bvideo.js.Cache needs { bvideo.js.Engine } fails { bvideo.js.Error } {
+    let rt = bvideo.js.Runtime.open(bvideo.js.Config { max_source_bytes: MAX_SCRIPT, ..ENGINE })?
+    defer bvideo.js.Runtime.close(move rt)
+    rt.compile(SCRIPT_NAME, script)?
+}
+
+/// A runtime in which the project has been loaded.
+fn Content.open_runtime(p: Content, engine: bvideo.js.Config) -> bvideo.js.Runtime needs { bvideo.js.Engine } fails { bvideo.js.Error } {
+    let rt = bvideo.js.Runtime.open(engine)?
+    try { rt.load_key(p.script)? } catch { e => { bvideo.js.Runtime.close(move rt); fail e } }
+    rt
+}
+
+/// The composition with this id. `props` is JSON.
+pub fn Project.composition(p: Project, props: str, id: str) -> Composition needs { bvideo.js.Engine } fails { Stopped } {
+    let list = try {
+        let rt = p.content.open_runtime(ENGINE)?
+        defer bvideo.js.Runtime.close(move rt)
+        rt.compositions(props)?
+    } catch { e => fail Stopped { list: [explain(e)] } }
+    choose(list, id)?
+}
+
+priv fn read_bundle(folder: str) -> (str, Vec<bvideo.contract.Asset>) needs { std.sys.Fs } fails { Stopped } {
+    let text = std.sys.Fs.read_text(std.path.join(folder, "bundle.json")) catch { _ => fail unreadable("bundle.json", "the bundle's list of files cannot be read") }
+    let bundle = bvideo.contract.Bundle.from_json(text) catch { _ => fail unreadable("bundle.json", "the bundle's list of files is damaged") }
+    let source = read_listed(folder, bundle.script)?
+    let script = std.text.from_utf8(source) catch { std.Malformed { .. } => fail unreadable(bundle.script.path, "the script is not UTF-8") }
+    // Nothing reads the source maps yet, but a bundle with a wrong one is not the bundle that was made.
+    let _ = read_listed(folder, bundle.source_map)?
+    refuse_sheets(folder, bundle.stylesheets)?
+    (script, bundle.assets.clone())
+}
+
+/// A rule for `*` changes a page in which no element has a class, so layout cannot see that a sheet is missing. Only one
+/// without any text is of no interest.
+priv fn refuse_sheets(folder: str, sheets: Vec<bvideo.contract.Stylesheet>) -> () needs { std.sys.Fs } fails { Stopped } {
+    let list: Vec<Found> = []
+    for sheet in sheets {
+        let bytes = read_listed(folder, sheet.file)?
+        let _ = read_listed(folder, sheet.source_map)?
+        if bytes.all({ b => b == ' ' || (b >= 9 && b <= 13) }) { continue }
+        list.push(Found { frame: .None, diagnostic: problem("BV2005", sheet.file.path, "style sheets are not applied yet", .Some("Remove the import of the CSS file. Write the styles on the elements, and add font files in the code.")) })
+    }
+    if !list.is_empty() { fail Stopped { list: move list } }
+}
+
+/// What layout has to know about the pictures. Any file can be one, whatever its name. Files that are
+/// none, such as fonts, matter only if a frame shows them.
+priv fn read_facts(folder: str, assets: Vec<bvideo.contract.Asset>) -> (Vec<bvideo.scene.ImageFacts>, Vec<Unreadable>) needs { std.sys.Fs } fails { Stopped } {
+    let images: Vec<bvideo.scene.ImageFacts> = []
+    let unreadable: Vec<Unreadable> = []
+    for a in assets {
+        let bytes = read_listed(folder, a.file)?
+        match try bvideo.picture.image_info(bytes) {
+            .Ok(i) => images.push(bvideo.scene.ImageFacts { url: a.url.clone(), width: i.width, height: i.height, opaque: i.opaque, sha256: std.crypto.sha256(bytes) }),
+            .Err(e) => unreadable.push(unreadable_picture(a.url, e)),
+        }
+    }
+    (images, unreadable)
+}
+
+/// The exact fraction for a rate. A rate with three or fewer digits after the point can stand for n * 1000 / 1001,
+/// such as 29.97 or 23.976. Every other one is the fraction that it says: 23.98 is 1199 / 50.
+priv fn rate_of(fps: f64) -> Option<timeline.Timebase> {
+    if !(fps > 0.0 && fps <= 1000.0) { return .None }
+    let made: fn(f64, u64) -> Option<timeline.Timebase> = { num, den => (try timeline.Timebase.new(num.to_u64(), den)).ok() }
+    if fps == fps.floor() { return made(fps, 1) }
+    let nominal = fps.ceil()
+    if (nominal * 1000.0 / 1001.0 - fps).abs() < 0.0005 { return made(nominal * 1000.0, 1001) }
+    for den in 2..1001u64 {
+        let num = (fps * den.to_f64()).round()
+        if num / den.to_f64() == fps { return made(num, den) }
+    }
+    .None
+}
+
+/// A number as in JavaScript, without `.0`.
+priv fn plain(x: f64) -> str { if x == x.floor() && x >= 0.0 && x < 1e15 { "${x.to_u64()}" } else { "$x" } }
+
+/// Finds a composition in the project's list. What is wrong with another one does not matter.
+priv fn choose(list: str, id: str) -> Composition fails { Stopped } {
+    let names: Vec<str> = []
+    let found = try { find(list, id, mut names)? } catch {
+        std.json.Bad { .. } => fail stopped(problem("BV9004", "compositions", "the project's list of compositions has a form that is not known", .None)),
+        Stopped { list: known } => fail Stopped { list: known },
+    }
+    found ?? fail stopped(problem("BV3010", id, "the project has no composition with this id", .Some(if names.is_empty() { "Add a <Composition>." } else { "Use one of: ${std.text.join(names, ", ")}." })))
+}
+
+/// The problems of an entry, as they are.
+priv fn problems_of(c: std.json.Cursor, stack: str) -> Vec<Found> fails { std.json.Bad } {
+    [Found { frame: .None, diagnostic: d.clone(), stack: stack.clone() } for d in c.field("diagnostics")?.decode<Vec<bvideo.contract.Diagnostic>>()?]
+}
+
+/// The field of an entry, or nothing if it has none.
+priv fn field_of(c: std.json.Cursor, name: str) -> Option<std.json.Cursor> { (try c.field(name)).ok() }
+
+/// A number of the list that has to be whole and above 0.
+priv fn whole(name: str, x: f64, most: u32, fix: str) -> u32 fails { Stopped } {
+    if !(x >= 1.0 && x == x.floor()) { fail stopped(problem("BV3010", "$name={${plain(x)}}", "this must be a whole number above 0", .Some("Correct $name."))) }
+    if x > most.to_f64() { fail stopped(problem("BV3010", "$name={${plain(x)}}", "this is too large", .Some(fix.clone()))) }
+    x.to_u32()
+}
+
+/// Reads the whole list, because the project can be wrong as a whole, and an id can be there twice.
+priv fn find(list: str, id: str, mut names: Vec<str>) -> Option<Composition> fails { Stopped, std.json.Bad } {
+    let all = std.json.Cursor.new(std.bytes.of_str(list))
+    let found: Vec<Vec<u8>> = []
+    while all.next_elem()? is .Some(c) {
+        // Not a composition, but what is wrong with the project: ProjectProblems in packages/api/src/connect.ts.
+        if field_of(c, "stack") is .Some(stack) {
+            let text = if stack.kind()? == .Str { stack.as_str()? } else { "" }
+            let known = problems_of(c, text)?
+            if errors_in(known) > 0 { fail Stopped { list: known } }
+            continue
+        }
+        // An id that is not text is a mistake of that composition, and nobody can ask for it.
+        let .Some(name) = field_of(c, "id") else { continue }
+        if name.kind()? != .Str { continue }
+        if name.as_str()? != id {
+            names.push(name.as_str()?)
+            continue
+        }
+        found.push(c.raw()?.to_vec())
+    }
+    if found.is_empty() { return .None }
+    let c = std.json.Cursor.new(found[0])
+    // Its numbers may be anything if it has an error.
+    let known = problems_of(c, "")?
+    if errors_in(known) > 0 { fail Stopped { list: known } }
+    if found.len() > 1 { fail stopped(problem("BV3010", "composition \"$id\"", "more than one composition has this id", .Some("Give each one its own id."))) }
+    let listed = c.decode<Listed>()?
+    let side = "Use at most ${bvideo.contract.MAX_SIDE} pixels."
+    let (width, height) = (whole("width", listed.width, bvideo.contract.MAX_SIDE, side)?, whole("height", listed.height, bvideo.contract.MAX_SIDE, side)?)
+    let duration = whole("durationInFrames", listed.duration, std.u32.MAX, "Use fewer frames.")?
+    let .Some(rate) = rate_of(listed.fps) else { fail stopped(problem("BV3010", "fps={${plain(listed.fps)}}", "this frame rate is not a fraction that a video can hold", .Some("Use a whole number, or a rate such as 29.97."))) }
+    .Some(Composition { id: id.clone(), width, height, duration, fps: listed.fps, rate })
+}

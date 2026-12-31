@@ -1,0 +1,240 @@
+http://video.test/film/index.html	""	visited
+http://video.test/film/index.html	" "	link
+http://video.test/film/index.html	"   "	link
+http://video.test/film/index.html	"\t"	link
+http://video.test/film/index.html	"\n"	link
+http://video.test/film/index.html	"\r\n"	link
+http://video.test/film/index.html	"\u0000"	link
+http://video.test/film/index.html	"\u001f "	link
+http://video.test/film/index.html	" "	link
+http://video.test/film/index.html	"#"	link
+http://video.test/film/index.html	" # "	link
+http://video.test/film/index.html	"#a"	link
+http://video.test/film/index.html	"#b"	link
+http://video.test/film/index.html	"?"	link
+http://video.test/film/index.html	"?a=1"	link
+http://video.test/film/index.html	"?a=1#a"	link
+http://video.test/film/index.html	"?b=2"	link
+http://video.test/film/index.html	"/"	link
+http://video.test/film/index.html	"."	link
+http://video.test/film/index.html	"./"	link
+http://video.test/film/index.html	".."	link
+http://video.test/film/index.html	"index.html"	link
+http://video.test/film/index.html	"page/"	link
+http://video.test/film/index.html	"/film/index.html"	link
+http://video.test/film/index.html	"/film/index.html?a=1"	link
+http://video.test/film/index.html	"/film/"	link
+http://video.test/film/index.html	"INDEX.html"	link
+http://video.test/film/index.html	"%69ndex.html"	link
+http://video.test/film/index.html	"other"	link
+http://video.test/film/index.html	"/other"	link
+http://video.test/film/index.html	"http://video.test/film/index.html"	link
+http://video.test/film/index.html	"http://video.test/film/index.html?a=1"	link
+http://video.test/film/index.html	" HTTP://VIDEO.test:80/film/./index.html?a=1 "	link
+http://video.test/film/index.html	"h\nttp://video.test/film/\tindex.html?a=1"	link
+http://video.test/film/index.html	"//video.test/film/index.html?a=1"	link
+http://video.test/film/index.html	"http:index.html?a=1"	link
+http://video.test/film/index.html	"http:/film/index.html?a=1"	link
+http://video.test/film/index.html	"https://video.test/film/index.html?a=1"	link
+http://video.test/film/index.html	"http://video.test/film/index.html?a=1#a"	link
+http://video.test/film/index.html	"https://example.com/"	link
+http://video.test/film/index.html	"//example.com"	link
+http://video.test/film/index.html	"mailto:a@b.c"	link
+http://video.test/film/index.html	"tel:1"	link
+http://video.test/film/index.html	"javascript:void(0)"	link
+http://video.test/film/index.html	"about:blank"	link
+http://video.test/film/index.html	"data:,a"	link
+http://video.test/film/index.html	"http://"	link
+http://video.test/film/index.html	"http://["	link
+http://video.test/film/index.html?a=1	""	visited
+http://video.test/film/index.html?a=1	" "	link
+http://video.test/film/index.html?a=1	"   "	link
+http://video.test/film/index.html?a=1	"\t"	link
+http://video.test/film/index.html?a=1	"\n"	link
+http://video.test/film/index.html?a=1	"\r\n"	link
+http://video.test/film/index.html?a=1	"\u0000"	link
+http://video.test/film/index.html?a=1	"\u001f "	link
+http://video.test/film/index.html?a=1	" "	link
+http://video.test/film/index.html?a=1	"#"	link
+http://video.test/film/index.html?a=1	" # "	link
+http://video.test/film/index.html?a=1	"#a"	link
+http://video.test/film/index.html?a=1	"#b"	link
+http://video.test/film/index.html?a=1	"?"	link
+http://video.test/film/index.html?a=1	"?a=1"	link
+http://video.test/film/index.html?a=1	"?a=1#a"	link
+http://video.test/film/index.html?a=1	"?b=2"	link
+http://video.test/film/index.html?a=1	"/"	link
+http://video.test/film/index.html?a=1	"."	link
+http://video.test/film/index.html?a=1	"./"	link
+http://video.test/film/index.html?a=1	".."	link
+http://video.test/film/index.html?a=1	"index.html"	link
+http://video.test/film/index.html?a=1	"page/"	link
+http://video.test/film/index.html?a=1	"/film/index.html"	link
+http://video.test/film/index.html?a=1	"/film/index.html?a=1"	link
+http://video.test/film/index.html?a=1	"/film/"	link
+http://video.test/film/index.html?a=1	"INDEX.html"	link
+http://video.test/film/index.html?a=1	"%69ndex.html"	link
+http://video.test/film/index.html?a=1	"other"	link
+http://video.test/film/index.html?a=1	"/other"	link
+http://video.test/film/index.html?a=1	"http://video.test/film/index.html"	link
+http://video.test/film/index.html?a=1	"http://video.test/film/index.html?a=1"	link
+http://video.test/film/index.html?a=1	" HTTP://VIDEO.test:80/film/./index.html?a=1 "	link
+http://video.test/film/index.html?a=1	"h\nttp://video.test/film/\tindex.html?a=1"	link
+http://video.test/film/index.html?a=1	"//video.test/film/index.html?a=1"	link
+http://video.test/film/index.html?a=1	"http:index.html?a=1"	link
+http://video.test/film/index.html?a=1	"http:/film/index.html?a=1"	link
+http://video.test/film/index.html?a=1	"https://video.test/film/index.html?a=1"	link
+http://video.test/film/index.html?a=1	"http://video.test/film/index.html?a=1#a"	link
+http://video.test/film/index.html?a=1	"https://example.com/"	link
+http://video.test/film/index.html?a=1	"//example.com"	link
+http://video.test/film/index.html?a=1	"mailto:a@b.c"	link
+http://video.test/film/index.html?a=1	"tel:1"	link
+http://video.test/film/index.html?a=1	"javascript:void(0)"	link
+http://video.test/film/index.html?a=1	"about:blank"	link
+http://video.test/film/index.html?a=1	"data:,a"	link
+http://video.test/film/index.html?a=1	"http://"	link
+http://video.test/film/index.html?a=1	"http://["	link
+http://video.test/film/index.html?a=1#a	""	visited
+http://video.test/film/index.html?a=1#a	" "	link
+http://video.test/film/index.html?a=1#a	"   "	link
+http://video.test/film/index.html?a=1#a	"\t"	link
+http://video.test/film/index.html?a=1#a	"\n"	link
+http://video.test/film/index.html?a=1#a	"\r\n"	link
+http://video.test/film/index.html?a=1#a	"\u0000"	link
+http://video.test/film/index.html?a=1#a	"\u001f "	link
+http://video.test/film/index.html?a=1#a	" "	link
+http://video.test/film/index.html?a=1#a	"#"	link
+http://video.test/film/index.html?a=1#a	" # "	link
+http://video.test/film/index.html?a=1#a	"#a"	link
+http://video.test/film/index.html?a=1#a	"#b"	link
+http://video.test/film/index.html?a=1#a	"?"	link
+http://video.test/film/index.html?a=1#a	"?a=1"	link
+http://video.test/film/index.html?a=1#a	"?a=1#a"	link
+http://video.test/film/index.html?a=1#a	"?b=2"	link
+http://video.test/film/index.html?a=1#a	"/"	link
+http://video.test/film/index.html?a=1#a	"."	link
+http://video.test/film/index.html?a=1#a	"./"	link
+http://video.test/film/index.html?a=1#a	".."	link
+http://video.test/film/index.html?a=1#a	"index.html"	link
+http://video.test/film/index.html?a=1#a	"page/"	link
+http://video.test/film/index.html?a=1#a	"/film/index.html"	link
+http://video.test/film/index.html?a=1#a	"/film/index.html?a=1"	link
+http://video.test/film/index.html?a=1#a	"/film/"	link
+http://video.test/film/index.html?a=1#a	"INDEX.html"	link
+http://video.test/film/index.html?a=1#a	"%69ndex.html"	link
+http://video.test/film/index.html?a=1#a	"other"	link
+http://video.test/film/index.html?a=1#a	"/other"	link
+http://video.test/film/index.html?a=1#a	"http://video.test/film/index.html"	link
+http://video.test/film/index.html?a=1#a	"http://video.test/film/index.html?a=1"	link
+http://video.test/film/index.html?a=1#a	" HTTP://VIDEO.test:80/film/./index.html?a=1 "	link
+http://video.test/film/index.html?a=1#a	"h\nttp://video.test/film/\tindex.html?a=1"	link
+http://video.test/film/index.html?a=1#a	"//video.test/film/index.html?a=1"	link
+http://video.test/film/index.html?a=1#a	"http:index.html?a=1"	link
+http://video.test/film/index.html?a=1#a	"http:/film/index.html?a=1"	link
+http://video.test/film/index.html?a=1#a	"https://video.test/film/index.html?a=1"	link
+http://video.test/film/index.html?a=1#a	"http://video.test/film/index.html?a=1#a"	link
+http://video.test/film/index.html?a=1#a	"https://example.com/"	link
+http://video.test/film/index.html?a=1#a	"//example.com"	link
+http://video.test/film/index.html?a=1#a	"mailto:a@b.c"	link
+http://video.test/film/index.html?a=1#a	"tel:1"	link
+http://video.test/film/index.html?a=1#a	"javascript:void(0)"	link
+http://video.test/film/index.html?a=1#a	"about:blank"	link
+http://video.test/film/index.html?a=1#a	"data:,a"	link
+http://video.test/film/index.html?a=1#a	"http://"	link
+http://video.test/film/index.html?a=1#a	"http://["	link
+http://video.test/film/index.html#	""	visited
+http://video.test/film/index.html#	" "	link
+http://video.test/film/index.html#	"   "	link
+http://video.test/film/index.html#	"\t"	link
+http://video.test/film/index.html#	"\n"	link
+http://video.test/film/index.html#	"\r\n"	link
+http://video.test/film/index.html#	"\u0000"	link
+http://video.test/film/index.html#	"\u001f "	link
+http://video.test/film/index.html#	" "	link
+http://video.test/film/index.html#	"#"	link
+http://video.test/film/index.html#	" # "	link
+http://video.test/film/index.html#	"#a"	link
+http://video.test/film/index.html#	"#b"	link
+http://video.test/film/index.html#	"?"	link
+http://video.test/film/index.html#	"?a=1"	link
+http://video.test/film/index.html#	"?a=1#a"	link
+http://video.test/film/index.html#	"?b=2"	link
+http://video.test/film/index.html#	"/"	link
+http://video.test/film/index.html#	"."	link
+http://video.test/film/index.html#	"./"	link
+http://video.test/film/index.html#	".."	link
+http://video.test/film/index.html#	"index.html"	link
+http://video.test/film/index.html#	"page/"	link
+http://video.test/film/index.html#	"/film/index.html"	link
+http://video.test/film/index.html#	"/film/index.html?a=1"	link
+http://video.test/film/index.html#	"/film/"	link
+http://video.test/film/index.html#	"INDEX.html"	link
+http://video.test/film/index.html#	"%69ndex.html"	link
+http://video.test/film/index.html#	"other"	link
+http://video.test/film/index.html#	"/other"	link
+http://video.test/film/index.html#	"http://video.test/film/index.html"	link
+http://video.test/film/index.html#	"http://video.test/film/index.html?a=1"	link
+http://video.test/film/index.html#	" HTTP://VIDEO.test:80/film/./index.html?a=1 "	link
+http://video.test/film/index.html#	"h\nttp://video.test/film/\tindex.html?a=1"	link
+http://video.test/film/index.html#	"//video.test/film/index.html?a=1"	link
+http://video.test/film/index.html#	"http:index.html?a=1"	link
+http://video.test/film/index.html#	"http:/film/index.html?a=1"	link
+http://video.test/film/index.html#	"https://video.test/film/index.html?a=1"	link
+http://video.test/film/index.html#	"http://video.test/film/index.html?a=1#a"	link
+http://video.test/film/index.html#	"https://example.com/"	link
+http://video.test/film/index.html#	"//example.com"	link
+http://video.test/film/index.html#	"mailto:a@b.c"	link
+http://video.test/film/index.html#	"tel:1"	link
+http://video.test/film/index.html#	"javascript:void(0)"	link
+http://video.test/film/index.html#	"about:blank"	link
+http://video.test/film/index.html#	"data:,a"	link
+http://video.test/film/index.html#	"http://"	link
+http://video.test/film/index.html#	"http://["	link
+http://video.test/	""	visited
+http://video.test/	" "	link
+http://video.test/	"   "	link
+http://video.test/	"\t"	link
+http://video.test/	"\n"	link
+http://video.test/	"\r\n"	link
+http://video.test/	"\u0000"	link
+http://video.test/	"\u001f "	link
+http://video.test/	" "	link
+http://video.test/	"#"	link
+http://video.test/	" # "	link
+http://video.test/	"#a"	link
+http://video.test/	"#b"	link
+http://video.test/	"?"	link
+http://video.test/	"?a=1"	link
+http://video.test/	"?a=1#a"	link
+http://video.test/	"?b=2"	link
+http://video.test/	"/"	link
+http://video.test/	"."	link
+http://video.test/	"./"	link
+http://video.test/	".."	link
+http://video.test/	"index.html"	link
+http://video.test/	"page/"	link
+http://video.test/	"/film/index.html"	link
+http://video.test/	"/film/index.html?a=1"	link
+http://video.test/	"/film/"	link
+http://video.test/	"INDEX.html"	link
+http://video.test/	"%69ndex.html"	link
+http://video.test/	"other"	link
+http://video.test/	"/other"	link
+http://video.test/	"http://video.test/film/index.html"	link
+http://video.test/	"http://video.test/film/index.html?a=1"	link
+http://video.test/	" HTTP://VIDEO.test:80/film/./index.html?a=1 "	link
+http://video.test/	"h\nttp://video.test/film/\tindex.html?a=1"	link
+http://video.test/	"//video.test/film/index.html?a=1"	link
+http://video.test/	"http:index.html?a=1"	link
+http://video.test/	"http:/film/index.html?a=1"	link
+http://video.test/	"https://video.test/film/index.html?a=1"	link
+http://video.test/	"http://video.test/film/index.html?a=1#a"	link
+http://video.test/	"https://example.com/"	link
+http://video.test/	"//example.com"	link
+http://video.test/	"mailto:a@b.c"	link
+http://video.test/	"tel:1"	link
+http://video.test/	"javascript:void(0)"	link
+http://video.test/	"about:blank"	link
+http://video.test/	"data:,a"	link
+http://video.test/	"http://"	link
+http://video.test/	"http://["	link

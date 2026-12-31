@@ -54,8 +54,8 @@ def scene():
         u16(4) + u32(4),
     ]
     audio = [
-        text("music") + text("public/music.wav") + u32(30) + f64(0.8) + f64(1.0) + u8(0) + u8(1) + u32(15) + u8(1) + u32(315),
-        text("click") + text("public/click.wav") + u32(0) + f64(1.0) + f64(1.5) + u8(1) + u8(0) + u32(0) + u8(0),
+        u8(1) + text("src/Title.tsx") + u32(12) + u32(7) + text("public/music.wav") + u32(40) + f64(0.8) + f64(0.7071) + f64(1.0) + u8(1) + f64(15.5) + u8(1) + f64(315.0),
+        u8(0) + text("public/click.wav") + u32(0) + f64(1.0) + f64(1.0) + f64(1.5) + u8(0) + f64(0.0) + u8(0),
     ]
     return message(b"BVSO", u32(30) + records(ops) + records(audio))
 
@@ -72,6 +72,13 @@ def display():
     ]
     stops = [f32(0) + color(30, 41, 59), f32(1) + color(15, 23, 42)]
     glyphs = [u32(43) + f32(0, 0), u32(72) + f32(46.25, 0)]
+    # A square with a hole, then every kind of segment, and one that is not closed.
+    badge = [
+        u8(1) + f32(864, 212), u8(2) + f32(928, 212), u8(2) + f32(928, 276), u8(2) + f32(864, 276), u8(6),
+        u8(1) + f32(880, 228), u8(3) + f32(896, 220, 912, 228), u8(4) + f32(920, 240, 920, 248, 912, 260),
+        u8(5) + f32(880, 260, 880, 244, 0.75),
+    ]
+    solid = u8(1) + color(56, 189, 248)
     card = shape(320, 180, 640, 360, 24)
     commands = [
         u16(32) + f32(0, 0, 1280, 720) + color(15, 23, 42),
@@ -82,9 +89,13 @@ def display():
         u16(3) + card,
         u16(7),
         u16(64) + u32(0) + f32(0, 0, 256, 256) + f32(352, 212, 64, 64),
+        u16(65) + u32(0) + f32(340, 460, 24, 24) + f32(352, 460, 576, 24) + u8(1) + u8(0),
         u16(4),
         u16(33) + shape(352, 500, 576, 8, 4) + color(56, 189, 248),
         u16(36) + card + shape(322, 182, 636, 356, 22) + color(56, 189, 248, 0.5),
+        u16(37) + records(badge) + u8(2) + u8(1) + solid,
+        u16(38) + records([u8(1) + f32(352, 300), u8(2) + f32(400, 300)]) + f32(4) + u8(2) + u8(1) + f32(10)
+        + records([f32(8), f32(4.5)]) + f32(2) + u8(0) + solid,
         u16(1) + f32(1.25, 0, 0, 1.25, 352, 400) + u8(1),
         u16(96) + u32(1) + f32(64) + color(255, 255, 255) + records(glyphs),
         u16(2),
@@ -136,7 +147,7 @@ def bundle():
         "version": 0,
         "script": file("bundle.js", b"script"),
         "source_map": file("bundle.js.map", b"map"),
-        "stylesheets": [file("styles/0.css", b"css")],
+        "stylesheets": [{"file": file("styles/0.css", b"css"), "source_map": file("styles/0.css.map", b"css map")}],
         "assets": [
             {"url": "public/logo.png", "file": file("assets/logo.png", b"logo")},
             {"url": "public/t\u00eftle.woff2", "file": file("assets/title.woff2", b"font")},

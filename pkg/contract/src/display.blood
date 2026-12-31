@@ -86,19 +86,39 @@ pub enum Command {
     /// Fills what is inside `outer` and outside `inner`, such as a rounded border. `inner` lies inside
     /// `outer`, and may be empty.
     FillRing { outer: RoundedRect, inner: RoundedRect, color: Color },
+    /// Fills a path. Open subpaths are closed for this. `smooth` is false for hard edges.
+    FillPath { path: Vec<Segment>, rule: FillRule, smooth: bool, paint: Paint },
+    /// Draws a line along a path. `width` is measured before the transforms. `dashes` are the lengths of a dash, a
+    /// gap, and so on, and the line begins `dash_offset` into them. Without dashes it is one line.
+    StrokePath { path: Vec<Segment>, width: f32, cap: Cap, join: Join, miter_limit: f32, dashes: Vec<f32>, dash_offset: f32, smooth: bool, paint: Paint },
     /// Scales the part `from` of the image, in image pixels, to `to`.
     DrawImage { image: u32, from: Rect, to: Rect },
+    /// Fills `to` with copies of the whole image. `tile` is the place and size of one of them.
+    TileImage { image: u32, tile: Rect, to: Rect, repeat_x: bool, repeat_y: bool },
     DrawGlyphs { font: u32, size: f32, color: Color, glyphs: Vec<Glyph> },
 }
 
 /// Deepest nesting of pushes.
 pub const MAX_DEPTH: u64 = 1024
 
+/// Most copies of a repeated image between the start of `tile` and either side of `to`, in each direction.
+pub const MAX_TILES: f64 = 1048576.0
+
 priv const DISPLAY_MAGIC: [u8; 4] = b"BVDL"
 
 /// Multiplies ordinary 8-bit sRGB channels by `alpha`.
 pub fn Color.from_srgb8(r: u8, g: u8, b: u8, alpha: f32) -> Color {
     Color { r: r.to_f32() / 255.0 * alpha, g: g.to_f32() / 255.0 * alpha, b: b.to_f32() / 255.0 * alpha, a: alpha }
+}
+
+/// A SHA-256 as the key of a map. An array has no hash, so it cannot be one.
+@derive(Copy, Eq, Hash)
+pub struct DigestKey { a: u64, b: u64, c: u64, d: u64 }
+
+pub fn DigestKey.of(sha256: [u8; 32]) -> DigestKey {
+    let parts: [u64; 4] = [0; 4]
+    for i in 0..32u64 { parts[i / 8] = parts[i / 8] * 256 + sha256[i].to_u64() }
+    DigestKey { a: parts[0], b: parts[1], c: parts[2], d: parts[3] }
 }
 
 /// The identity of an encoded list: SHA-256 of all its bytes.
@@ -206,8 +226,25 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
             if !is_inside(inner.rect, outer.rect) { fail invalid(at, "the inside of a ring reaches out of it") }
             check_color(color, at)?
         },
+        .FillPath { path, paint, .. } => {
+            check_path(path, at)?
+            check_paint(paint, at)?
+        },
+        .StrokePath { path, width, join, miter_limit, dashes, dash_offset, paint, .. } => {
+            check_path(path, at)?
+            check_stroke(width, join, miter_limit, dashes, dash_offset, at)?
+            check_paint(paint, at)?
+        },
         .DrawImage { image, from, to } => {
             if !rect_is_valid(from) || !rect_is_valid(to) { fail invalid(at, "size is negative, or radii are negative or overlap") }
+            s.use_resource(image, .Image, resources, at)?
+        },
+        .TileImage { image, tile, to, repeat_x, repeat_y } => {
+            if !rect_is_valid(tile) || !rect_is_valid(to) { fail invalid(at, "size is negative, or radii are negative or overlap") }
+            if !(tile.width > 0.0 && tile.height > 0.0) { fail invalid(at, "a repeated image has no size") }
+            if !repeat_x && !repeat_y { fail invalid(at, "a repeated image does not repeat") }
+            check_tiles(tile.x, tile.width, to.x, to.width, repeat_x, at)?
+            check_tiles(tile.y, tile.height, to.y, to.height, repeat_y, at)?
             s.use_resource(image, .Image, resources, at)?
         },
         .DrawGlyphs { font, size, color, .. } => {
@@ -240,6 +277,16 @@ priv fn Rules.use_resource(mut s: Rules, index: u32, kind: ResourceKind, resourc
 priv fn Rules.finish(s: Rules, resources: Vec<Resource>, at: u64) -> () fails { Error } {
     if s.open.len() > 0 { fail invalid(at, "a push has no pop") }
     if s.used != resources.len() { fail invalid(at, "a resource is never used") }
+}
+
+/// Checks one direction of a repeated image.
+priv fn check_tiles(tile: f32, size: f32, to: f32, length: f32, repeats: bool, at: u64) -> () fails { Error } {
+    let before = to.to_f64() - tile.to_f64()
+    let after = before + length.to_f64()
+    if repeats {
+        let most = MAX_TILES * size.to_f64()
+        if before.abs() > most || after.abs() > most { fail invalid(at, "a repeated image has too many copies") }
+    } else if before < -0.015625 || after > size.to_f64() + 0.015625 { fail invalid(at, "a repeated image reaches out of its row or column") }
 }
 
 priv fn rect_is_valid(r: Rect) -> bool { r.width >= 0.0 && r.height >= 0.0 }
@@ -490,11 +537,39 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
             put_shape(mut out, inner)?
             put_color(mut out, color)?
         },
+        .FillPath { path, rule, smooth, paint } => {
+            out.push_u16_le(37)
+            put_path(mut out, path)?
+            out.push_byte(rule_code(rule))
+            put_bool(mut out, smooth)
+            put_paint(mut out, paint)?
+        },
+        .StrokePath { path, width, cap, join, miter_limit, dashes, dash_offset, smooth, paint } => {
+            out.push_u16_le(38)
+            put_path(mut out, path)?
+            put_f32(mut out, width)?
+            out.push_byte(cap_code(cap))
+            out.push_byte(join_code(join))
+            put_f32(mut out, miter_limit)?
+            put_count(mut out, dashes.len())?
+            for length in dashes { put_f32(mut out, length)? }
+            put_f32(mut out, dash_offset)?
+            put_bool(mut out, smooth)
+            put_paint(mut out, paint)?
+        },
         .DrawImage { image, from, to } => {
             out.push_u16_le(64)
             out.push_u32_le(image)
             put_rect(mut out, from)?
             put_rect(mut out, to)?
+        },
+        .TileImage { image, tile, to, repeat_x, repeat_y } => {
+            out.push_u16_le(65)
+            out.push_u32_le(image)
+            put_rect(mut out, tile)?
+            put_rect(mut out, to)?
+            put_bool(mut out, repeat_x)
+            put_bool(mut out, repeat_y)
         },
         .DrawGlyphs { font, size, color, glyphs } => {
             out.push_u16_le(96)
@@ -568,11 +643,38 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
             let color = get_color(mut r)?
             Command.FillRing { outer, inner, color }
         },
+        37 => {
+            let path = get_path(mut r)?
+            let rule = get_rule(mut r)?
+            let smooth = get_bool(mut r)?
+            let paint = get_paint(mut r)?
+            Command.FillPath { path, rule, smooth, paint }
+        },
+        38 => {
+            let path = get_path(mut r)?
+            let width = get_f32(mut r)?
+            let cap = get_cap(mut r)?
+            let join = get_join(mut r)?
+            let miter_limit = get_f32(mut r)?
+            let dashes = get_dashes(mut r)?
+            let dash_offset = get_f32(mut r)?
+            let smooth = get_bool(mut r)?
+            let paint = get_paint(mut r)?
+            Command.StrokePath { path, width, cap, join, miter_limit, dashes, dash_offset, smooth, paint }
+        },
         64 => {
             let image = get_u32(mut r)?
             let from = get_rect(mut r)?
             let to = get_rect(mut r)?
             Command.DrawImage { image, from, to }
+        },
+        65 => {
+            let image = get_u32(mut r)?
+            let tile = get_rect(mut r)?
+            let to = get_rect(mut r)?
+            let repeat_x = get_bool(mut r)?
+            let repeat_y = get_bool(mut r)?
+            Command.TileImage { image, tile, to, repeat_x, repeat_y }
         },
         96 => {
             let font = get_u32(mut r)?

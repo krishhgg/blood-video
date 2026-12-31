@@ -11,7 +11,7 @@ priv fn project(change: str) -> str {
             compositions: ({ props }) => (props.change && change(1), []), waitingFor: () => [],
             evaluate({ frame }) {
                 if (frame === 1) change(frame);
-                return { ops: new Uint8Array(1), diagnostics: [{ code: "BV7001" }], fonts: [], stack: null };
+                return { made: true, ops: new Uint8Array(1), diagnostics: [{ code: "BV7001" }], fonts: [], stack: null };
             },
         })"#.replace("CHANGE", change)
 }
@@ -65,9 +65,10 @@ test "a function from a cache is not taken for one of the engine" {
         let compiler = Runtime.open(Config {})?
         defer Runtime.close(move compiler)
         let cache = compiler.compile("test.js", source)?
+        defer Cache.close(move cache)
         let rt = Runtime.open(Config {})?
         defer Runtime.close(move rt)
-        rt.load("test.js", source, .Some(cache))?
+        rt.load(cache)?
         assert rt.evaluate("Title", "{}", 0, 0.0)?.diagnostics == OWN
         assert rt.evaluate("Title", "{}", 1, 0.0)?.diagnostics.contains(report("Array.fromAsync", "it was changed"))
     }
@@ -130,7 +131,7 @@ test "using built-in objects is no change, and neither is a polyfill at the top 
                     const list = [await Array.fromAsync([frame]), [...Iterator.zip([[1], [2]])], [1].last(), JSON.stringify(/a(?<b>c)/.exec("ac").groups), new Date().toISOString(), 5n ** 70n];
                     try { null.x } catch (e) { list.push(e.stack) }
                     globalThis.added = frame;
-                    return { ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: String(seen.size > 500 && list.length === 7) };
+                    return { made: true, ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: String(seen.size > 500 && list.length === 7) };
                 },
             })"#
         let rt = open_with(source)?
@@ -162,7 +163,7 @@ test "what changes before bloodVideo.loaded() is no change, and what changes aft
                 evaluate({ frame }) {
                     if (frame === 0) { Array.prototype.last = 1; Array.from = 2; loaded(); }
                     if (frame === 2) Array.prototype.last = 3;
-                    return { ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null };
+                    return { made: true, ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null };
                 },
             })"#
         let rt = open_with(source)?
@@ -175,6 +176,51 @@ test "what changes before bloodVideo.loaded() is no change, and what changes aft
     }
 }
 
+/// packages/api/src/motion.ts puts its own function there while the bundle loads. If that file changes, change this too.
+test "the function that the writing API puts in the place of Symbol.for is no change, and another one in a frame is" {
+    provide { Engine } {
+        let source = r#"
+            const symbolFor = Symbol.for;
+            let isLoaded = false;
+            Symbol.for = {
+                for(name) {
+                    const symbol = symbolFor(name);
+                    if (symbol === symbolFor("motionComponentSymbol")) isLoaded = true;
+                    return symbol;
+                },
+            }.for;
+            bloodVideo.connect({
+                compositions: () => [], waitingFor: () => [],
+                evaluate({ frame }) {
+                    Symbol.for("a" + frame);
+                    if (frame === 1) Symbol.for({ toString: () => "motionComponentSymbol" });
+                    if (frame === 3) Symbol.for = symbolFor;
+                    return { made: true, ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: String(isLoaded === (frame > 0)) };
+                },
+            })"#
+        let rt = open_with(source)?
+        defer Runtime.close(move rt)
+        for frame in 0u32..3u32 {
+            let result = rt.evaluate("Title", "{}", frame, 0.0)?
+            assert result.diagnostics == "[]"
+            assert result.stack == .Some("true")
+        }
+        assert rt.evaluate("Title", "{}", 3, 0.0)?.diagnostics == "[${report("Symbol.for", "it was changed")}]"
+    }
+}
+
+/// The bundler warns when a project asks for a name of this list that is not here.
+/// If this changes, change HERE in packages/api/src/browser-names.ts too.
+test "of the names of a browser in packages/api/src/browser-names.ts this engine has three" {
+    provide { std.sys.Host, Engine } {
+        let names = std.sys.Fs.read_text("packages/api/src/browser-names.ts")?.split("`")
+        assert names.len() > 2 && names[1].contains("localStorage")
+        let rt = open_with("const names = `${names[1]}`.trim().split(/\\s+/); const there = names.filter((name) => name in globalThis).join(); bloodVideo.onFrame(() => Uint8Array.from((names.length > 300) + ' ' + there, (c) => c.charCodeAt(0)))")?
+        defer Runtime.close(move rt)
+        assert rt.render(0, 0.0)? == std.bytes.of_str("true atob,btoa,DOMException")
+    }
+}
+
 /// Raises the memory limit until loading `source` and frame 0 work. Returns every outcome on the way, once each.
 priv fn outcomes(source: str) -> str needs { Engine } fails { Error } {
     let seen = ""
@@ -184,7 +230,7 @@ priv fn outcomes(source: str) -> str needs { Engine } fails { Error } {
             .Err(_) => continue,
         }
         defer Runtime.close(move rt)
-        let now = match try { rt.load("test.js", source)?; let _ = rt.evaluate("Title", "{}", 0, 0.0)?; "ok" } {
+        let now = match try { rt.load_source("test.js", source)?; let _ = rt.evaluate("Title", "{}", 0, 0.0)?; "ok" } {
             .Ok(_) => "ok",
             .Err(Error.OutOfMemory) => "OutOfMemory",
             .Err(_) => "other",
@@ -212,7 +258,7 @@ test "without memory for the check of built-in objects, the call says so and the
                 BEFORE;
                 bloodVideo.connect({
                     compositions: () => [], waitingFor: () => [],
-                    evaluate() { INSIDE; return { ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null } },
+                    evaluate() { INSIDE; return { made: true, ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null } },
                 })"#.replace("BEFORE", before).replace("INSIDE", inside))?
             assert seen.contains("OutOfMemory")
             assert seen.contains("ok")

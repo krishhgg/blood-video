@@ -5,6 +5,9 @@ import type { ScriptWriter } from "./wire.ts";
 interface Offered {
   connect?: (project: object) => void;
   loaded?: () => void;
+  onFailedLoad?: (explain: (error: unknown) => object) => void;
+  /** `more` is true if there were too many names for the list. */
+  takeUndefinedNames?: () => string[] & { more?: boolean };
   SceneWriter?: typeof ScriptWriter;
 }
 const globals = globalThis as { bloodVideo?: Offered };
@@ -13,6 +16,10 @@ const offered = globals.bloodVideo;
 export const connect = typeof offered?.connect === "function" ? offered.connect.bind(offered) : null;
 /** To be called once, when nothing of the project's loading is left. From then on, the host reports changed built-in objects. */
 export const tellLoaded = typeof offered?.loaded === "function" ? offered.loaded.bind(offered) : null;
+/** Takes a function that the host calls if the bundle throws while it loads. */
+export const onFailedLoad = typeof offered?.onFailedLoad === "function" ? offered.onFailedLoad.bind(offered) : null;
+/** The names for which "x is not defined" was thrown since the last call, caught or not. Null for a host that does not know them. */
+export const takeUndefinedNames = typeof offered?.takeUndefinedNames === "function" ? offered.takeUndefinedNames.bind(offered) : null;
 /** Must write the same bytes as the one in wire.ts. It is faster in an interpreter. */
 export const NativeWriter = offered?.SceneWriter;
 delete globals.bloodVideo;

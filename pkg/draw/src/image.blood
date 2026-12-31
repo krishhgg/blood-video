@@ -11,18 +11,19 @@ priv struct Cut { x: u64, y: u64, width: u64, height: u64 }
 /// RGBA pixels, multiplied by alpha, without padding.
 priv struct Raster { width: u64, height: u64, pixels: Vec<u8> }
 
-priv struct Loaded { sha256: [u8; 32], raster: Raster }
+/// `used` is the last frame that named it. Its pixels can be dropped, but its size and its number stay.
+priv struct Loaded { sha256: [u8; 32], raster: Raster, used: u64 = 0 }
 
 /// `cut` of a picture, with sides `level` times halved.
 @derive(Copy, Eq, Hash)
 priv struct CopyKey { picture: u64, cut: Cut, level: u64 }
 
-/// `used` is the last frame that needed it.
+/// `used` is the last frame that needed it. The raster has its size, but no pixels before `make_copies`.
 priv struct Smaller { key: CopyKey, raster: Raster, used: u64 }
 
-/// The pictures of a drawer, and smaller copies of them. `limit` is for what is kept between frames,
+/// The pictures of a drawer, and smaller copies of them. `numbers` finds a picture by its digest. `limit` is for what is kept between frames,
 /// and `most` for the copies of one frame, which have `in_use` bytes so far.
-priv struct Album { pictures: Vec<Loaded>, copies: Vec<Smaller>, places: Map<CopyKey, u64>, limit: u64, most: u64, in_use: u64, frame: u64 }
+priv struct Album { pictures: Vec<Loaded>, numbers: Map<bvideo.contract.DigestKey, u64>, copies: Vec<Smaller>, places: Map<CopyKey, u64>, limit: u64, most: u64, in_use: u64, frame: u64 }
 
 /// The copies for one frame take more than `most`.
 @derive(Copy)
@@ -31,30 +32,99 @@ priv struct AlbumFull {}
 /// Most memory for the smaller copies that one list needs. That of a picture of 8192 by 8192 has 64 MiB.
 pub const MAX_COPY_BYTES: u64 = 268435456
 
-/// Where the pixels of a drawn picture come from. `map` leads from the surface to the raster, of which
-/// only `part` may be read.
-priv struct View { picture: u64, copy: Option<u64>, map: Matrix, part: Cut }
+/// Most memory for the pictures that one list names, before they are made smaller: 129 of 1920 by 1080, or 4 of 8192 by
+/// 8192. It does not depend on the number of workers, so that a project does not pass on one computer and fail on another.
+pub const MAX_PICTURE_BYTES: u64 = 1073741824
 
-priv fn new_album(limit: u64) -> Album { Album { pictures: [], copies: [], places: Map.new(), limit, most: MAX_COPY_BYTES, in_use: 0, frame: 0 } }
+/// Where the pixels of a drawn picture come from. `map` leads from the surface to the raster, of which
+/// only `part` may be read. If it repeats across or down, the pixel after the last one is the first one. With `exact`
+/// the weights do not go in steps.
+priv struct View { picture: u64, copy: Option<u64>, map: Matrix, part: Cut, across: bool, down: bool, exact: bool }
+
+/// A seam between two copies counts if it lies further inside of the box than this, because its place comes from `f32`.
+/// It is the least of so many px of the list, so many px of the surface, and this part of the box.
+priv const SEAM: f64 = 0.001
+
+/// A place in a repeated picture this near below a sixteenth is on it, in sixteenths. Our own choice.
+priv const STEP_SLACK: f64 = 0.0001
+
+priv fn new_album(limit: u64) -> Album { Album { pictures: [], numbers: Map.new(), copies: [], places: Map.new(), limit, most: MAX_COPY_BYTES, in_use: 0, frame: 0 } }
 
 priv fn put_picture(mut a: Album, sha256: [u8; 32], move picture: bvideo.picture.Picture) {
     let (width, height) = (picture.info.width.to_u64(), picture.info.height.to_u64())
-    a.pictures.push(Loaded { sha256, raster: Raster { width, height, pixels: move picture.pixels } })
+    put(mut a, sha256, Raster { width, height, pixels: move picture.pixels })
 }
 
-priv fn find_picture(a: Album, sha256: [u8; 32]) -> Option<u64> { a.pictures.find_index { p => p.sha256 == sha256 } }
+/// In the place of the same picture, if it was there before.
+priv fn put(mut a: Album, sha256: [u8; 32], move raster: Raster) {
+    if find_picture(a, sha256) is .Some(i) { a.pictures[i].raster = move raster; return }
+    a.numbers.insert(bvideo.contract.DigestKey.of(sha256), a.pictures.len())
+    a.pictures.push(Loaded { sha256, raster })
+}
 
-/// Starts a frame, and forgets the copies that are over the limit, those used last at the end.
-priv fn trim(mut a: Album) {
-    a.frame += 1
-    a.in_use = 0
+/// Whether only the size is known.
+priv fn is_dropped(p: Loaded) -> bool { p.raster.pixels.is_empty() }
+
+priv fn find_picture(a: Album, sha256: [u8; 32]) -> Option<u64> { a.numbers.lookup(bvideo.contract.DigestKey.of(sha256)) }
+
+priv fn bytes_of(a: Album) -> u64 {
     let bytes = 0u64
     for p in a.pictures { bytes += p.raster.pixels.len() }
     for c in a.copies { bytes += c.raster.pixels.len() }
-    if bytes <= a.limit { return }
-    let frame = a.frame
-    a.copies.sort_by_key { c => frame - c.used }
-    while bytes > a.limit && (try a.copies.pop()) is .Ok(c) { bytes -= c.raster.pixels.len() }
+    bytes
+}
+
+/// `bytes` and those of a picture of this size, or the largest number if they are more. The sides come from `u32`, so their
+/// product fits.
+priv fn with_picture(bytes: u64, width: u64, height: u64) -> u64 {
+    let pixels = width * height
+    if pixels > (std.u64.MAX - bytes) / 4 { std.u64.MAX } else { bytes + pixels * 4 }
+}
+
+/// Starts a frame with these resources, and returns how many bytes their pictures have, as [[with_picture]] counts.
+priv fn start(mut a: Album, resources: Vec<bvideo.contract.Resource>) -> u64 {
+    a.frame += 1
+    a.in_use = 0
+    let bytes = 0u64
+    for r in resources {
+        if r.kind != .Image { continue }
+        let .Some(i) = find_picture(a, r.sha256) else { continue }
+        // The same picture can be there twice.
+        if a.pictures[i].used == a.frame { continue }
+        a.pictures[i].used = a.frame
+        bytes = with_picture(bytes, a.pictures[i].raster.width, a.pictures[i].raster.height)
+    }
+    trim(mut a)
+    bytes
+}
+
+/// Drops pixels until the limit is met, but never those of a picture that this frame names. What was not used for the
+/// longest time goes first. Then come copies before pictures, because a copy needs no file, and then the smaller number.
+priv fn trim(mut a: Album) {
+    let bytes = bytes_of(a)
+    let old: Vec<(u64, bool, u64)> = []
+    if bytes > a.limit {
+        for i in 0..a.copies.len() { old.push((a.copies[i].used, false, i)) }
+        for i in 0..a.pictures.len() { if a.pictures[i].used != a.frame && !is_dropped(a.pictures[i]) { old.push((a.pictures[i].used, true, i)) } }
+        old.sort()
+    }
+    for (_, is_picture, i) in old {
+        if bytes <= a.limit { break }
+        if is_picture {
+            bytes -= a.pictures[i].raster.pixels.len()
+            a.pictures[i].raster.pixels = []
+        } else {
+            bytes -= a.copies[i].raster.pixels.len()
+            a.copies[i].raster.pixels = []
+        }
+    }
+    // Those without pixels are of no use to a later frame. `check` makes only such ones.
+    let at = 0u64
+    let had = a.copies.len()
+    while at < a.copies.len() {
+        if a.copies[at].raster.pixels.is_empty() { let _ = a.copies.swap_remove(at) catch { std.NotFound { .. } => break } } else { at += 1 }
+    }
+    if a.copies.len() == had { return }
     a.places = Map.new()
     for i in 0..a.copies.len() { a.places.insert(a.copies[i].key, i) }
 }
@@ -68,9 +138,54 @@ priv fn holds(a: Album, number: u64, from: bvideo.contract.Rect) -> bool {
 
 /// Finds or makes the pixels for drawing the part `from` on `to`. None if nothing can be seen of it.
 priv fn view_of(mut a: Album, number: u64, from: bvideo.contract.Rect, to: bvideo.contract.Rect, m: Matrix) -> Option<View> fails { AlbumFull } {
-    let (width, height) = (a.pictures[number].raster.width, a.pictures[number].raster.height)
     let (x, y) = (round32(to.width.to_f64() / from.width.to_f64()), round32(to.height.to_f64() / from.height.to_f64()))
-    let (e, f) = (to.x.to_f64() - from.x.to_f64() * x, to.y.to_f64() - from.y.to_f64() * y)
+    view_at(mut a, number, from, x, y, to.x.to_f64() - from.x.to_f64() * x, to.y.to_f64() - from.y.to_f64() * y, .None, m)?
+}
+
+/// The same for copies of the whole picture that fill `to`. `tile` is one of them.
+priv fn view_of_tiles(mut a: Album, number: u64, tile: bvideo.contract.Rect, to: bvideo.contract.Rect, across: bool, down: bool, m: Matrix, w: u32, h: u32) -> Option<View> fails { AlbumFull } {
+    let (width, height) = (a.pictures[number].raster.width.to_f32(), a.pictures[number].raster.height.to_f32())
+    let (x, y) = (round32(tile.width.to_f64() / width.to_f64()), round32(tile.height.to_f64() / height.to_f64()))
+    let (column, row) = corner_in_view(m, w.to_f64(), h.to_f64())
+    let (e, crosses) = first_tile(tile.x, tile.width, to.x, to.width, (m.a * m.a + m.b * m.b).sqrt(), column, across)
+    let (f, stacks) = first_tile(tile.y, tile.height, to.y, to.height, (m.c * m.c + m.d * m.d).sqrt(), row, down)
+    let view = view_at(mut a, number, bvideo.contract.Rect { x: 0.0, y: 0.0, width, height }, x, y, e, f, .Some((tile.width.to_f64(), tile.height.to_f64())), m)?
+    if view is .Some(v) { .Some(View { across: crosses, down: stacks, exact: v.exact || crosses != stacks, ..v }) } else { .None }
+}
+
+/// The least `x` and `y` that a surface of `w` by `h` pixels can show.
+priv fn corner_in_view(m: Matrix, w: f64, h: f64) -> (f64, f64) {
+    let i = inverse(m)
+    (i.e + (i.a * w).min(0.0) + (i.c * h).min(0.0), i.f + (i.b * w).min(0.0) + (i.d * h).min(0.0))
+}
+
+/// Where the copy begins in which `to` begins, and whether a seam between two copies can be seen in `to`. Without a seam
+/// this copy fills `to`. With one the remainder finds the place from any copy. If the surface shows nothing before `seen`,
+/// it is then the copy at `seen`: offsets are `f32`, and stay exact only near the surface. 1 px has `scale` px there.
+priv fn first_tile(tile: f32, whole_size: f32, to: f32, length: f32, scale: f64, seen: f64, repeats: bool) -> (f64, bool) {
+    if !repeats { return (tile.to_f64(), false) }
+    let (size, from, long) = (whole_size.to_f64(), to.to_f64(), length.to_f64())
+    let slack = SEAM * std.f64.min(long, std.f64.min(1.0, 1.0 / scale))
+    // From the start of `to` back to the last seam, and on to the next one. The parts of a tile come before the difference,
+    // so that every copy gives the same numbers, also one that is millions of px away.
+    let apart = part_of_tile(from, size) - part_of_tile(tile.to_f64(), size)
+    let (before, after) = if apart < 0.0 { (apart + size, -apart) } else { (apart, size - apart) }
+    let (first, reach) = if after <= slack { (from + after, after + size) } else { (from - before, after) }
+    if reach >= long - slack { return (first, false) }
+    (if seen > from && seen < from + long { first + ((seen - first) / size).floor() * size } else { first }, true)
+}
+
+/// How far `v` is from the nearest multiple of `size`, at most half of it. Exact: a remainder is, and so is the difference
+/// of two numbers of which one is at most twice the other.
+priv fn part_of_tile(v: f64, size: f64) -> f64 {
+    let rest = v % size
+    if rest > size / 2.0 { rest - size } else if rest <= size / -2.0 { rest + size } else { rest }
+}
+
+/// `x`, `y`, `e` and `f` lead from the picture to the space of `m`. `size` is its size there, if it is known better than
+/// from the factors: 5 px times the `f32` 0.7 are less than 3.5 px.
+priv fn view_at(mut a: Album, number: u64, from: bvideo.contract.Rect, x: f64, y: f64, e: f64, f: f64, size: Option<(f64, f64)>, m: Matrix) -> Option<View> fails { AlbumFull } {
+    let (width, height) = (a.pictures[number].raster.width, a.pictures[number].raster.height)
     let forward = Matrix { a: m.a * x, b: m.b * x, c: m.c * y, d: m.d * y, e: m.a * e + m.c * f + m.e, f: m.b * e + m.d * f + m.f }
     let back = short_inverse(forward)
     for v in [back.a, back.b, back.c, back.d, back.e, back.f] {
@@ -81,7 +196,11 @@ priv fn view_of(mut a: Album, number: u64, from: bvideo.contract.Rect, to: bvide
     let cut = Cut { x: left, y: top, width: right - left, height: bottom - top }
     // The length of a pixel's sides on the surface.
     let (wide, high) = ((forward.a * forward.a + forward.b * forward.b).sqrt(), (forward.c * forward.c + forward.d * forward.d).sqrt())
-    let (wide, high) = (pixels_of(wide * cut.width.to_f64()), pixels_of(high * cut.height.to_f64()))
+    let (wide, high) = match size {
+        .Some((w, h)) => (w * (m.a * m.a + m.b * m.b).sqrt(), h * (m.c * m.c + m.d * m.d).sqrt()),
+        .None => (wide * cut.width.to_f64(), high * cut.height.to_f64()),
+    }
+    let (wide, high) = (pixels_of(wide), pixels_of(high))
     // Chromium shows nothing of a picture that is less than half a pixel wide or high.
     if wide < 1.0 || high < 1.0 { return .None }
     let level = level_for(cut, wide, high)
@@ -92,7 +211,7 @@ priv fn view_of(mut a: Album, number: u64, from: bvideo.contract.Rect, to: bvide
     }
     let (sx, sy) = (part.width.to_f64() / cut.width.to_f64(), part.height.to_f64() / cut.height.to_f64())
     let map = short(Matrix { a: back.a * sx, b: back.b * sy, c: back.c * sx, d: back.d * sy, e: (back.e - dx) * sx, f: (back.f - dy) * sy })
-    .Some(View { picture: number, copy, map, part })
+    .Some(View { picture: number, copy, map, part, across: false, down: false, exact: !is_upright(map) })
 }
 
 /// The inverse in f32. Its offsets come from the factors as they are after that.
@@ -129,7 +248,7 @@ priv fn level_for(cut: Cut, w: f64, h: f64) -> u64 {
 /// `side / 2^level`, rounded up.
 priv fn halved(side: u64, level: u64) -> u64 { (side + (1u64 << level) - 1) >> level }
 
-/// The copy with these sides. What a frame may use does not depend on what was kept from others.
+/// The copy with these sides, still without pixels if it is new. What a frame may use does not depend on what was kept from others.
 priv fn copy_of(mut a: Album, key: CopyKey) -> u64 fails { AlbumFull } {
     let kept = a.places.lookup(key)
     if kept is .Some(i) && a.copies[i].used == a.frame { return i }
@@ -141,10 +260,18 @@ priv fn copy_of(mut a: Album, key: CopyKey) -> u64 fails { AlbumFull } {
         a.copies[i].used = a.frame
         return i
     }
-    let raster = shrink(a.pictures[key.picture].raster, key.cut, width, height)
-    a.copies.push(Smaller { key, raster, used: a.frame })
+    a.copies.push(Smaller { key, raster: Raster { width, height, pixels: [] }, used: a.frame })
     a.places.insert(key, a.copies.len() - 1)
     a.copies.len() - 1
+}
+
+/// Makes the pixels of the copies that this frame needs and that have none.
+priv fn make_copies(mut a: Album) {
+    for i in 0..a.copies.len() {
+        let c = a.copies[i]
+        if c.used != a.frame || !c.raster.pixels.is_empty() { continue }
+        a.copies[i].raster = shrink(a.pictures[c.key.picture].raster, c.key.cut, c.raster.width, c.raster.height)
+    }
 }
 
 /// `cut` of a raster in a new size, which is not larger. It is halved as often as its area is at least
@@ -244,6 +371,15 @@ priv fn is_whole(a: Album, number: u64, from: bvideo.contract.Rect) -> bool {
 /// Whether the transform only moves.
 priv fn is_move(m: Matrix) -> bool { is_upright(m) && m.a.to_f32() == 1.0 && m.d.to_f32() == 1.0 }
 
+/// `at` in a picture that repeats: the remainder of the division by its side, which is never negative.
+priv fn place_in_tile(at: f64, pixels: u64, steps: bool) -> f64 {
+    let side = pixels.to_f64()
+    let rest = (if steps { (at * 16.0 + STEP_SLACK).floor() / 16.0 } else { at }) % side
+    let rest = if rest < 0.0 { rest + side } else { rest }
+    // A remainder just below 0 can become the side itself.
+    if rest >= side { 0.0 } else { rest }
+}
+
 priv fn read_row(r: Raster, view: View, y: u64, first: u64, from: u64, to: u64, mut out: Vec<u8>) {
     let m = view.map
     let (left, top) = (view.part.x.to_f64(), view.part.y.to_f64())
@@ -259,23 +395,26 @@ priv fn read_row(r: Raster, view: View, y: u64, first: u64, from: u64, to: u64, 
             let column = x.to_f64() + 0.5
             (m.a * column + m.c * row + m.e, m.b * column + m.d * row + m.f)
         }
-        let (u, v) = (std.f64.clamp(across - 0.5, left, right), std.f64.clamp(down - 0.5, top, bottom))
+        let u = if view.across { place_in_tile(across - 0.5, r.width, !view.exact) } else { std.f64.clamp(across - 0.5, left, right) }
+        let v = if view.down { place_in_tile(down - 0.5, r.height, !view.exact) } else { std.f64.clamp(down - 0.5, top, bottom) }
         let (x0, y0) = (u.to_u64(), v.to_u64())
-        let upper = (y0 * r.width + x0) * 4
-        let next = if x0 + 1 < r.width { 4u64 } else { 0 }
-        let lower = if y0 + 1 < r.height { upper + r.width * 4 } else { upper }
-        if upright {
+        let row_at = y0 * r.width * 4
+        let upper = row_at + x0 * 4
+        let after = if x0 + 1 < r.width { upper + 4 } else if view.across { row_at } else { upper }
+        let below = if y0 + 1 < r.height { r.width * 4 } else { 0 }
+        let (lower, lower_after) = if y0 + 1 == r.height && view.down { (upper - row_at, after - row_at) } else { (upper + below, after + below) }
+        if !view.exact {
             let (across, down) = (((u * 16.0).to_u64() & 15).to_u32(), ((v * 16.0).to_u64() & 15).to_u32())
             for c in 0..4u64 {
-                let a = r.pixels[upper + c].to_u32() * (16 - across) + r.pixels[upper + next + c].to_u32() * across
-                let b = r.pixels[lower + c].to_u32() * (16 - across) + r.pixels[lower + next + c].to_u32() * across
+                let a = r.pixels[upper + c].to_u32() * (16 - across) + r.pixels[after + c].to_u32() * across
+                let b = r.pixels[lower + c].to_u32() * (16 - across) + r.pixels[lower_after + c].to_u32() * across
                 out[x * 4 + c] = ((a * (16 - down) + b * down) >> 8).to_u8()
             }
         } else {
             let (across, down) = (u - x0.to_f64(), v - y0.to_f64())
             for c in 0..4u64 {
-                let a = r.pixels[upper + c].to_f64() * (1.0 - across) + r.pixels[upper + next + c].to_f64() * across
-                let b = r.pixels[lower + c].to_f64() * (1.0 - across) + r.pixels[lower + next + c].to_f64() * across
+                let a = r.pixels[upper + c].to_f64() * (1.0 - across) + r.pixels[after + c].to_f64() * across
+                let b = r.pixels[lower + c].to_f64() * (1.0 - across) + r.pixels[lower_after + c].to_f64() * across
                 out[x * 4 + c] = (a * (1.0 - down) + b * down + 0.5).to_u8()
             }
         }

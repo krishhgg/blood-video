@@ -1,0 +1,89 @@
+/// The warning about clips, beside pages that differ only a little and must not have it.
+namespace bvideo.scene
+
+/// Boxes around each other with these styles, and in the innermost one a box that is cut off, or `last` in its place.
+priv fn nested(around: [str], last: str) -> str {
+    let place = "position: absolute; left: 0; top: 0; width: 200px; height: 150px; transform-origin: 0 0"
+    let opens = ["<div style=\"$place; $style\">" for style in around]
+    "${std.text.join(opens, "")}$last${std.text.repeat("</div>", around.len())}"
+}
+
+/// Cuts off a black box. The upper edge is at 1 px.
+priv fn cut(more: str) -> str { "<div style=\"position: absolute; left: 8px; top: 1px; width: 40px; height: 8px; overflow: hidden; $more\"><div style=\"width: 90px; height: 90px; background-color: #000\"></div></div>" }
+
+/// The features of the warnings, and the painted commands in words.
+priv fn doubts(html: str) -> (str, str) fails { BadScene } { (std.text.join(painted_reports([], html)?, ", "), painted_words([], html)?) }
+
+test "a clip in nested scales that ends half way between two quarters of a pixel is drawn with a warning" {
+    for (around, more, wanted) in [
+        // The upper edge is at 1.625 px. Each scale of its own is rounded, and one alone is not.
+        (["transform: scale(1.25)", "transform: scale(1.3)"].to_vec(), "", true), (["transform: scale(1.625)"].to_vec(), "", false)
+        // The same scale with more transforms.
+        (["transform: scale(1.25)", "transform: scale(1.3)", "transform: scale(0.5)", "transform: scale(2)"].to_vec(), "", true)
+        (["transform: scale(1.25)", "transform: scale(1.3)", "transform: scale(0.5)", "transform: scale(2)", "transform: scaleX(0.7)"].to_vec(), "", true)
+        // Another place, a turn, and round corners, whose upper edge counts too.
+        (["transform: scale(1.25)", "transform: scale(1.3)"].to_vec(), "top: 2px", false), (["transform: scale(1.25)", "transform: scale(1.3) rotate(5deg)"].to_vec(), "", false)
+        (["transform: scale(1.25)", "transform: scale(1.3)"].to_vec(), "border-radius: 3px", true)
+        // Nobody can see these.
+        (["transform: scale(1.25)", "transform: scale(1.3)"].to_vec(), "left: 900px", false), (["opacity: 0", "transform: scale(1.25)", "transform: scale(1.3)"].to_vec(), "", false)
+    ] {
+        let html = nested(around, cut(more))
+        assert "$html: ${doubts(html)?.0}" == "$html: ${if wanted { "BV5013 overflow" } else { "" }}"
+    }
+}
+
+test "the warning about a clip does not change what is drawn" {
+    let (sure, unsure) = (doubts(nested(["transform: scale(1.25)", "transform: scale(1.3)"], cut("top: 2px")))?, doubts(nested(["transform: scale(1.25)", "transform: scale(1.3)"], cut("")))?)
+    assert sure.0 == "" && unsure.0 == "BV5013 overflow"
+    assert sure.1 == unsure.1 && sure.1.contains("[ fill ]")
+}
+
+/// What painting a page of this size reports.
+priv fn warned(html: str, width: u32, height: u32) -> Vec<bvideo.contract.Diagnostic> fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations(html))?
+    paint(lay_out(t, [], [], width, height), [], [], width, height).found.list
+}
+
+test "the warning names no cause that is not there" {
+    // All these edges are on whole pixels, and the transforms do nothing.
+    let full: fn(u64, str) -> str = { levels, radius => nested(Vec.filled(levels, "transform: scale(1)"), "<div style=\"position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; border-radius: $radius\"><div style=\"width: 90px; height: 90px; background-color: #000\"></div></div>") }
+    for (levels, radius, wanted) in [(136u64, "0", ""), (137, "0", "we cannot tell how far"), (4, "8px", ""), (5, "8px", "up to a quarter of a pixel elsewhere")] {
+        let found = warned(full(levels, radius), 1920, 1080)?
+        assert "$levels $radius ${found.len()}" == "$levels $radius ${if wanted == "" { 0u64 } else { 1u64 }}"
+        for d in found {
+            assert d.code == "BV5013" && d.message.contains("rounding can add up") && d.message.contains(wanted) && d.fix.contains("fewer transforms inside each other")
+            assert !d.message.contains("so large") && !d.message.contains("half way") && !d.message.contains("of 255")
+        }
+    }
+}
+
+test "transforms that no number can hold have the warning too" {
+    // The sizes cancel each other out, and the last digits do not.
+    let html = nested(["transform: translateY(9000000px)", "transform: translateY(0.1px)", "transform: translateY(-9000000px)"], cut(""))
+    let found = warned(html, 640, 360)?
+    assert found.len() == 1 && found[0].code == "BV5013" && found[0].severity == .Warning && found[0].message.contains("we cannot tell how far")
+}
+
+/// An element in line `id` of the project.
+priv fn add_box(mut ops: Vec<bvideo.contract.Op>, id: u32, parent: u32, styles: [(str, str)]) {
+    ops.push(.Create { id, tag: "div", source: .Some(bvideo.contract.SourcePos { file: "a.tsx", line: id, column: 1 }) })
+    for (name, value) in styles { ops.push(.SetStyle { id, name: name.clone(), value: value.clone() }) }
+    ops.push(.Insert { parent, id, before: 0 })
+}
+
+test "the first element with an unsure clip is named, once for each feature" {
+    let t = Tree.new()
+    let ops: Vec<bvideo.contract.Op> = []
+    for (id, scale) in [(1u32, "1.25"), (2, "1.3")] { add_box(mut ops, id, id - 1, [("position", "absolute"), ("left", "0"), ("top", "0"), ("width", "200px"), ("height", "150px"), ("transform-origin", "0 0"), ("transform", "scale($scale)")]) }
+    // The first ends at another place, and the last has round corners between a border and a background.
+    for (id, top) in [(3u32, "2px"), (4, "1px"), (5, "9px")] {
+        add_box(mut ops, id, 2, [("position", "absolute"), ("left", "${id * 9}px"), ("top", top.clone()), ("width", "8px"), ("height", "8px"), ("overflow", "hidden")])
+        add_box(mut ops, id + 10, id, [("height", "90px"), ("background-color", "#000")])
+    }
+    add_box(mut ops, 6, 2, [("position", "absolute"), ("left", "90px"), ("top", "1px"), ("width", "20px"), ("height", "20px"), ("border-radius", "4px"), ("background-image", "linear-gradient(#000, #fff)"), ("background-color", "#f00")])
+    t.apply(ops)?
+    let found = paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).found.list
+    assert ["${d.feature} ${if d.source is .Some(s) { s.line } else { 0 }}" for d in found] == ["overflow 4", "background 6"]
+    assert found.all { d => d.severity == .Warning && d.message.contains("the picture may differ") && d.message.contains("up to a quarter of a pixel elsewhere") }
+}

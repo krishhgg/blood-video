@@ -25,7 +25,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "22.23.5" # As in environment.json of the references. test/system.test.mjs compares them.
       - run: npm --prefix fixtures ci
       - run: npm --prefix fixtures run typecheck
       - run: npm --prefix tools/reference ci
@@ -39,6 +39,13 @@ jobs:
           name: layout-linux-x64
           path: out/layout/run-1
           if-no-files-found: error
+      # If the two runs differ, only both together show where.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: layout-linux-x64-run-2
+          path: out/layout/run-2
+          if-no-files-found: ignore
       # After the upload, because these tests need references for new pages, and the upload provides them.
       - run: npm --prefix fixtures test
         if: ${{ !cancelled() }}

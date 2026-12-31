@@ -138,6 +138,10 @@ A sink that hands its frames to an encoder leaves these calls to the encoder.
 
 A time is a whole number of ticks. The timescale is the ticks per second, a whole number from 1 to 2^31 − 1, as in MP4 and `CMTime`. At 29.97 fps the timescale is 30000 and each frame lasts 1001 ticks. `FrameTime.of` computes this from a frame rate and frame number, and refuses a duration that a packet cannot have. An audio track's timescale is its sample rate. Sinks and encoders use the timescale they were opened with.
 
+A composition gives its rate as a decimal number. One that is less than 0.0005 away from n × 1000/1001 stands for it, such as 29.97, 23.976, 59.94 and 119.88. Every other rate stays as written, because the project's code computes its times with that number: 23.98 is 1199/50. A rate is above 0 and at most 1000. Its fraction has a denominator of at most 1000, or of 1001 if it stands for n × 1000/1001. All others are refused with BV3010, such as 24.0001, which is 240001/10000.
+
+A composition has at most 4,294,967,295 frames, because a frame is counted in 32 bits. The writing API takes one more, and the render command refuses it with BV3010.
+
 - `pts` is when to show a picture. `dts` is when to decode its packet. Both are signed, and a `dts` may be negative.
 - An encoder whose decode times start at zero may report a `dts` later than the `pts`. The encoder, not the muxer, corrects this: it subtracts one fixed amount from every `dts`, large enough that `dts` is never later than `pts`.
 - Frames reach a sink or encoder in `pts` order. Packets leave an encoder in `dts` order, which differs when the encoder reorders pictures. A picture and its packet have the same `pts`, which matches them up.
@@ -174,6 +178,12 @@ In the order in which they are shown, the packets of a track may have a gap or a
 |---|---|---|
 | H.264 | AVCDecoderConfigurationRecord | NAL units, each after its 4-byte big-endian length |
 | AAC | AudioSpecificConfig | one raw AAC frame, without an ADTS header |
+| VP9 | the "VP9 Codec Feature Metadata" of the [WebM container guidelines](https://www.webmproject.org/docs/container/): profile, level, bit depth and chroma | what libvpx gives for one shown picture. It may hold hidden pictures before that one |
+| Opus | the identification header of [RFC 7845](https://www.rfc-editor.org/rfc/rfc7845#section-5.1), section 5.1 | one Opus packet |
+
+- **VP9:** a picture is shown when it is decoded, so `dts` is the same as `pts`. The first show time does not have to be 0.
+- **Opus:** the timescale is always 48,000, whatever rate the sound had before. The decoder drops the first samples, whose number is the "pre-skip" in the header. They come before time zero, like the start-up samples of AAC.
+- A muxer refuses a track that its format cannot hold with `Unsupported`. The MP4 muxer takes H.264 and AAC. VP9 and Opus are for WebM, whose writer does not exist yet.
 
 ## Not decided
 
