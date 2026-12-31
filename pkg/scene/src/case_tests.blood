@@ -75,7 +75,7 @@ test "letters change as in Chromium" {
         }
         wrong.truncate(12)
         assert std.text.join(wrong, "\n") == ""
-        assert (texts, pages) == (1978, 6034)
+        assert (texts, pages) == (1978, 6162)
     }
 }
 

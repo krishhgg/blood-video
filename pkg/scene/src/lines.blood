@@ -75,14 +75,17 @@ pub fn Lines.pieces_of(l: Lines, node: u64) -> Vec<u64> {
 }
 
 /// Where the parts of an inline element are in `fragments`, in rising order. Empty if it has none.
-pub fn Lines.fragments_of(l: Lines, look: u64) -> Vec<u64> {
+pub fn Lines.fragments_of(l: Lines, look: u64) -> Vec<u64> { l.first_fragments(look, l.by_look.len()) }
+
+/// Not more than `most` of them.
+fn Lines.first_fragments(l: Lines, look: u64, most: u64) -> Vec<u64> {
     let (first, end) = (0u64, l.by_look.len())
     while first < end {
         let middle = (first + end) / 2
         if l.fragments[l.by_look[middle]].look < look { first = middle + 1 } else { end = middle }
     }
     let out: Vec<u64> = []
-    while first < l.by_look.len() && l.fragments[l.by_look[first]].look == look {
+    while out.len() < most && first < l.by_look.len() && l.fragments[l.by_look[first]].look == look {
         out.push(l.by_look[first])
         first += 1
     }
@@ -94,8 +97,8 @@ pub fn Lines.fragments_of(l: Lines, look: u64) -> Vec<u64> {
 @derive(Copy)
 priv struct InlineImage { box: u64, x: i64, y: i64, baseline: i64 }
 
-/// What takes room in the lines of a paragraph besides its text, at one width of its box: images, and what is
-/// around inline elements.
+/// What takes room in the lines of a paragraph besides its text, at one width of its box: images, inline blocks,
+/// and what is around inline elements.
 priv struct Images {
     /// In the order of the text.
     sizes: Vec<ImageSize> = []
@@ -112,7 +115,7 @@ priv struct Frame { inner: Edges = Edges {}, margin: Edges = Edges {} }
 fn Images.frame(m: Images, look: u64) -> Frame { if m.frames.is_empty() { Frame {} } else { m.frames[look] } }
 
 /// The size with margins, and the margins at the left and the top. `raise` is the distance that
-/// `vertical-align` has, if it has one.
+/// `vertical-align` has, if it has one, less what an inline block has below its own baseline.
 @derive(Copy)
 priv struct ImageSize { width: i64, height: i64 = 0, left: i64 = 0, top: i64 = 0, align: Alignment = .Baseline, raise: i64 = 0 }
 
@@ -122,10 +125,9 @@ fn ImageSize.up(m: ImageSize, k: Look) -> Option<i64> {
     // To the nearest unit, unlike most lengths.
     let size = units(rounded(k.style.text.size))
     .Some(match m.align {
-        .Baseline => m.height,
-        .Raised(_) => m.height + m.raise,
-        .Super => m.height + size / 3 + PX,
-        .Sub => m.height - size / 5 - PX,
+        .Baseline | .Raised(_) => m.height + m.raise,
+        .Super => m.height + m.raise + size / 3 + PX,
+        .Sub => m.height + m.raise - size / 5 - PX,
         .Middle => (k.middle ?? 0) - (-m.height).div_floor(2),
         .TextTop => k.ascent,
         .TextBottom => m.height - k.descent,
@@ -197,14 +199,27 @@ fn Images.between(m: Images, from: u64, to: u64) -> i64 {
     m.before[std.num.min(to, last)] - m.before[std.num.min(from, last)]
 }
 
+/// The border box of an inline block, from CSS 2.2 section 10.3.9.
+priv fn width_in_line(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64, inside: Inside, mut l: Layout) -> i64 fails { TooComplex } {
+    let s = boxes[at].style
+    let base = Option.Some(inside.width)
+    let frame = borders(s).across() + paddings(s, inside.width).across()
+    if outer(s.width, base, s.border_box, frame) is .Some(w) { return fit_width(s, w, base, frame) }
+    let height = height_for(boxes, parent, at, base_height(inside), inside.width)
+    let widths = child_widths(boxes, faces, at, height, base_height(inside), base, mut l)?
+    fit_width(s, shrink_to_fit(widths, inside.width - margins(s, inside.width).across()), base, frame)
+}
+
 priv fn images_in(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, write: bool, mut l: Layout) -> Images fails { TooComplex } {
     let out = Images { frames: frames_of(boxes[at].paragraph, inside.width) }
     for part in boxes[at].paragraph.parts {
         let .Image { box, .. } = part else { continue }
-        let done = flow(boxes, faces, box, Space { base: inside.width, base_height: base_height(inside), is_late: inside.is_late }, write, mut l)?
         let s = boxes[box].style
         let margin = margins(s, inside.width)
-        out.sizes.push(ImageSize { width: done.width + margin.across(), height: done.height + margin.down(), left: margin.left, top: margin.top, align: s.vertical_align, raise: raise_of(s) })
+        let width = if boxes[box].content is .Image { .. } { Option<i64>.None } else { Option.Some(width_in_line(boxes, faces, at, box, inside, mut l)?) }
+        let done = flow(boxes, faces, box, Space { width, base: inside.width, base_height: base_height(inside), is_late: inside.is_late }, write, mut l)?
+        let below = if done.last is .Some(b) { done.height - b + margin.bottom } else { 0 }
+        out.sizes.push(ImageSize { width: done.width + margin.across(), height: done.height + margin.down(), left: margin.left, top: margin.top, align: s.vertical_align, raise: raise_of(s) - below })
     }
     out.add_up(boxes[at].paragraph)
     out
@@ -318,7 +333,7 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
     if write && s.wraps {
         for part in p.parts {
             if part is .Image { nth, box, .. } && images.sizes[nth].width < 0 {
-                l.found.error("BV5001", "margin", "an image whose margins make it narrower than nothing is not supported in text that wraps", boxes[box].source, "Use larger margins, or `position: relative` to move the image.")
+                l.found.error("BV5001", "margin", "an image or inline block whose margins make it narrower than nothing is not supported in text that wraps", boxes[box].source, "Use larger margins, or `position: relative` to move it.")
             }
         }
     }
@@ -333,6 +348,7 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
     }
     let y = 0i64
     let baseline: Option<i64> = .None
+    let last: Option<i64> = .None
     let out = Lines {}
     let line = Cursor { filled: Vec.filled(p.looks.len(), 0) }
     while line.start < p.text.len() {
@@ -373,6 +389,7 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
             }
         }
         if baseline.is_none() { baseline = .Some(base) }
+        last = .Some(base)
         y += row.up + row.down
         if write { check_reach(boxes, at, inside.y.abs() + y, mut l) }
     }
@@ -391,7 +408,7 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
         out.sort_places()
         l.lines[at] = move out
     }
-    Filled { height: y, baseline, is_through: p.text.is_empty() }
+    Filled { height: y, baseline, last, is_through: p.text.is_empty() }
 }
 
 /// Widths of the longest line: when every possible break is taken, and when none is.

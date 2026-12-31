@@ -51,6 +51,10 @@ priv struct Outcome {
     is_through: bool
     /// Distance from the top to the baseline of the first line.
     baseline: Option<i64>
+    /// The baseline that the box has in a line of text: that of its last line, or of a flex box the first. Of a box
+    /// that clips, it is the lower margin edge, from CSS 2.2 section 10.8.1. Recorded in
+    /// `testdata/inline-blocks.txt`, also for boxes inside of it.
+    last: Option<i64>
 }
 
 priv struct Layout {
@@ -215,7 +219,10 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     }
     // Of a box that clips, the baseline stays inside.
     let baseline = if s.clips { filled.baseline.map({ move b => std.num.clamp(b, 0, height) }) } else { filled.baseline }
-    let outcome = Outcome { width, height, top, bottom, is_through: is_flat, baseline }
+    // A picture has none, also if it clips: `testdata/clipped-pictures.txt`.
+    let is_picture = boxes[at].content is .Image { .. }
+    let last = if boxes[at].content == .Flex { baseline } else if s.clips && !is_picture { Option.Some(height + margin.bottom) } else { filled.last }
+    let outcome = Outcome { width, height, top, bottom, is_through: is_flat, baseline, last }
     if !write { l.measured[at].push((space, outcome.clone())) }
     outcome
 }
@@ -264,6 +271,7 @@ priv struct Filled {
     /// There is nothing but margins, all of them in both `top` and `bottom`.
     is_through: bool = false
     baseline: Option<i64> = .None
+    last: Option<i64> = .None
 }
 
 priv fn scaled(length: i64, from: i64, to: i64) -> i64 { if from == 0 { 0 } else { limit(length.to_f64() * to.to_f64() / from.to_f64()) } }
@@ -318,6 +326,7 @@ priv fn stack(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
     let strut = Strut {}
     let is_first = true
     let baseline: Option<i64> = .None
+    let last: Option<i64> = .None
     for child in boxes[at].children {
         let s = boxes[child].style
         let pending = is_first && !holds
@@ -342,6 +351,7 @@ priv fn stack(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
             l.placed[child].y = inside.y + place
         }
         if baseline.is_none() { baseline = done.baseline.map({ move b => inside.y + place + b }) }
+        if done.last is .Some(b) { last = .Some(inside.y + place + b) }
         if done.is_through {
             strut = strut.join(done.bottom)
             continue
@@ -352,7 +362,7 @@ priv fn stack(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
         strut = done.bottom
     }
     if write { check_reach(boxes, at, reach, mut l) }
-    Filled { height: y, top: if is_first { strut } else { top }, bottom: strut, is_through: is_first, baseline }
+    Filled { height: y, top: if is_first { strut } else { top }, bottom: strut, is_through: is_first, baseline, last }
 }
 
 /// The boxes of a frame and where they are.

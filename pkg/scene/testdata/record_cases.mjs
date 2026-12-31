@@ -68,7 +68,7 @@ for (const a of pieces) for (const b of pieces) for (const c of pieces) pages.pu
 for (let n = 0; n < count; n++) pages.push(Array.from({ length: 4 + Math.floor(next() * 4) }, () => pick(pieces)).join(""));
 // The other values, each with words in two texts, all that can be between those, and random elements.
 const others = [];
-const between = ["", "<!---->", '<span style=""></span>', `<div style="${absolute}"></div>`, `<div style="${absolute}">Α</div>`, '<img src="lantern.png" style="width: 9px; height: 9px" />', "<br />", '<span style="text-transform: none">Α</span>', "<span style=\"\">'</span>"];
+const between = ["", "<!---->", '<span style=""></span>', `<div style="${absolute}"></div>`, `<div style="${absolute}">Α</div>`, '<img src="lantern.png" style="width: 9px; height: 9px" />', "<br />", '<span style="text-transform: none">Α</span>', "<span style=\"\">'</span>", '<div style="display: inline-block"></div>', '<div style="display: inline-flex"></div>'];
 const words = [["Ο", "Σ"], ["ΟΣ", "Α"], ["ΟΣ", ""], ["", "Σ"], ["Ο", "ΣΑ"], ["ΟΣ'", "Α"], ["Ο'", "Σ"], ["ΟΣ", "'Α"], ["Ο", "'Σ"], ["ΟΣ", " Α"], ["Ο ", "Σ"], ["ß", "a"], ["a", "ß"], ["ß", "ß"], ["ŉ", "é"], ["É", "ά"]];
 for (const value of ["lowercase", "uppercase"]) {
   for (const middle of between) for (const [a, b] of words) others.push([value, `${a}${middle}<span style="">${b}</span>`], [value, `<span style="">${a}</span>${middle}${b}`]);
