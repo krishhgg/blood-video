@@ -166,6 +166,10 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
             fit_free_width(s, limited(space.base - margin.left - margin.right), .Some(space.base), space.base_height, frame.across(), frame.down())
         }
     }
+    // Recorded: a contained row places its items in the height that it gets without them. Everything else in a contained box
+    // is placed as if it had the height of its contents.
+    let is_flat_row = s.contained == .Size && known_height.is_none() && boxes[at].content == .Flex && !s.direction.column
+    if is_flat_row { known_height = .Some(if space.is_natural { frame.down() } else { fit_height(s, frame.down(), space.base_height, frame.down()) }) }
     let least = std.num.max((least_outer(s.min_height, space.base_height, s.border_box, frame.down()) ?? 0) - frame.down(), 0)
     let most = outer(s.max_height, space.base_height, s.border_box, frame.down()).map({ move h => std.num.max(h - frame.down(), 0) })
     let inside = Inside {
@@ -173,7 +177,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
         y: frame.top
         width: std.num.max(width - frame.across(), 0)
         height: known_height.map({ move h => std.num.max(h - frame.down(), 0) })
-        is_definite: space.height.is_none() || space.is_definite
+        is_definite: !is_flat_row && (space.height.is_none() || space.is_definite)
         least: if space.is_natural { 0 } else { least }
         most: if space.is_natural { Option<i64>.None } else { most }
         room: .None
@@ -211,14 +215,14 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     let is_flat = open_top && frame.bottom == 0 && filled.is_through && (known_height ?? 0) == 0 && inside.least == 0
     let top = Strut.of(margin.top)
     let bottom = Strut.of(margin.bottom)
-    let content = filled.height
+    let content = if s.contained == .Size { 0 } else { filled.height }
     if write && space.is_late && s.height.is_share() && !holds && frame.bottom == 0 && !(open_top && filled.is_through) && filled.bottom.sum() != 0 && known_height == .Some(content + frame.down()) {
         // Chromium keeps the measured box if the height is the same, and then the margin moves out.
         l.found.error("BV5001", "height in %", "the margin of the last child may move out of this box, because its height is a share of one that follows from the contents", boxes[at].source, "Remove the height, or the bottom margin of the last child.")
     }
     if open_top { top = top.join(filled.top) }
     if !(open_top && filled.is_through) {
-        if open_bottom { bottom = bottom.join(filled.bottom) } else { content += filled.bottom.sum() }
+        if open_bottom { bottom = bottom.join(filled.bottom) } else if s.contained != .Size { content += filled.bottom.sum() }
     }
     let natural = limited(std.num.max(content, 0) + frame.down())
     let height = known_height ?? if space.is_natural { natural } else { fit_height(s, natural, space.base_height, frame.down()) }

@@ -157,6 +157,12 @@ for (const name of source.match(/NAMED: str = "(.*)"/)[1].split(" ").filter((_, 
 for (const value of ["auto", "1", "16/9", "16 / 9", "0.4", "1.5/2.5", "0", "0/1", "1/0", "-1", "1/-1", "1/", "/1", "1 1", "1/2/3", "1px", "50%", "none", "auto 1", "1 auto", "auto 2/3", "2/3 auto", "auto auto", "1 / auto", "calc(1 + 1)", "calc(16 / 9)", "calc(2 * 8)/calc(3 * 3)", "calc(-1)", "calc(-1)/2", "max(1, 2)/3", "1e3/1e-3", "calc(1px)", "calc(10px / 2px)", "+2/3", ".5", "2/3 1"]) {
   cases.set(`aspect-ratio\t${value}`, ["aspect-ratio", value]);
 }
+// Containers.
+const types = ["normal", "inline-size", "size", "INLINE-SIZE", "block-size", "none", "auto", "scroll-state", "size scroll-state", "inline-size scroll-state", "size inline-size", "inline-size, size", ""];
+const known = ["none", "a", "card-header", "a b", "a a", "none a", "a none", "a, b", "and", "or", "not", "NOT", "a or", "default", "auto", "normal", "size", "'a'", "1a", "--a", "\\31 a", "revert-layer"];
+for (const value of types) cases.set(`container-type\t${value}`, ["container-type", value]);
+for (const value of known) cases.set(`container-name\t${value}`, ["container-name", value]);
+for (const value of [...known, ...known.flatMap((name) => types.slice(0, 8).map((type) => `${name} / ${type}`)), "/ size", "a /", "a/size", "a / size / size", "size / a"]) cases.set(`container\t${value}`, ["container", value]);
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage();
 await page.setContent("<!doctype html><body></body>");

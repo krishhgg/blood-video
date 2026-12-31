@@ -24,11 +24,11 @@ priv struct Cascade { style: Style, size: f64, has_size: bool, color: bvideo.con
 priv const IN_LINES: [str; 1] = ["vertical-align"]
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 57] = [
+priv const WITHOUT_EFFECT: [(str, str); 56] = [
     ("backdrop-filter", "none"), ("backface-visibility", "visible"),
     ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-origin", "padding-box"),
     ("clip-path", "none"), ("color-scheme", "light"), ("color-scheme", "normal"),
-    ("columns", "auto"), ("contain", "none"), ("container-type", "normal"), ("content", "normal"), ("direction", "ltr"), ("filter", "none"),
+    ("columns", "auto"), ("contain", "none"), ("content", "normal"), ("direction", "ltr"), ("filter", "none"),
     ("float", "none"), ("font-feature-settings", "normal"), ("font-optical-sizing", "auto"), ("font-size-adjust", "none"), ("font-stretch", "normal"),
     ("font-variant", "normal"), ("font-variant-caps", "normal"), ("font-variant-ligatures", "normal"),
     ("font-variant-numeric", "normal"), ("font-variation-settings", "normal"), ("hyphens", "manual"), ("image-rendering", "auto"),
@@ -191,6 +191,9 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "height" => c.style.height = read_size(mut v, em, "auto")?,
         "min-width" => c.style.min_width = read_size(mut v, em, "auto")?,
         "aspect-ratio" => c.style.ratio = read_aspect(mut v)?,
+        "container-type" => c.style.contained = pick(mut v, CONTAINERS)?,
+        "container-name" => read_container_names(mut v)?,
+        "container" => c.style.contained = read_container(mut v)?,
         "min-height" => c.style.min_height = read_size(mut v, em, "auto")?,
         "max-width" => c.style.max_width = read_size(mut v, em, "none")?,
         "max-height" => c.style.max_height = read_size(mut v, em, "none")?,

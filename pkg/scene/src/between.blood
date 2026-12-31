@@ -43,6 +43,9 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
         "height" => to.height = mix_size(a.height, b.height, p, true)?,
         "min-width" => to.min_width = mix_size(a.min_width, b.min_width, p, true)?,
         "min-height" => to.min_height = mix_size(a.min_height, b.min_height, p, true)?,
+        // They cannot be animated, so a keyframe may only say what is there anyway.
+        "container-type" => if a.contained != to.contained || b.contained != to.contained { fail BadValue {} },
+        "container-name" => fail BadValue {},
         "aspect-ratio" => to.ratio = match (a.ratio, b.ratio) {
             // CSS Box Sizing 4, section 5.1: by the logarithm, so that 1/2 and 2 meet at 1.
             (.Some((aw, ah)), .Some((bw, bh))) => .Some((aw / ah * std.f64.pow(bw / bh / (aw / ah), p), 1.0)),

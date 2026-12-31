@@ -1,0 +1,78 @@
+namespace bvideo.scene
+
+test "layouts with container-type are as in Chromium" {
+    provide { std.sys.Host } {
+        let (refused, inexact) = compare("containers.txt")?
+        assert "$refused refused, $inexact not exact" == "85 refused, 4 not exact"
+    }
+}
+
+priv fn contained(style: str) -> Contained { styled(style).contained }
+
+test "containers" {
+    assert contained("container-type: inline-size; container-name: card-header") == .Width
+    assert contained("container: card-header / size") == .Size
+    // The shorthand sets the type too.
+    assert contained("container-type: size; container: card-header") == .No
+    assert refusals("container-type: scroll-state") == ["BV2002"]
+    let image = "<img src=\"lantern.png\" style=\"display: block; container-type: inline-size\" />"
+    assert first_box(image)? == "BV5001"
+    assert first_box("<div style=\"container-type: size; aspect-ratio: 1\"></div>")? == "BV5001"
+    assert first_box("<div style=\"container-type: inline-size; width: 50px; aspect-ratio: 1\"></div>")? == "0,0,50,50"
+    // A container opens no group, and nothing is placed by it.
+    let inner = "<div style=\"position: absolute; top: 0; left: 0; width: 9px; height: 9px\"></div>"
+    assert first_box("<div style=\"container-type: inline-size; margin-top: 7px\">$inner</div>")? == "0,7,640,0"
+}
+
+/// The codes for an element that this animation moves.
+priv fn codes_with(css: str) -> str fails { BadScene } {
+    let sheets = Sheets.read([("1.css", css.clone())], false, 640, 360)
+    let t = Tree.new()
+    t.apply(div(0, 1, "animation: a 1s linear"))?
+    std.text.join([d.code.clone() for d in lay_out(t, [], [], 640, 360, sheets, true, .Some(500.0)).found.list], " ")
+}
+
+test "a container in a keyframe or around the video is refused" {
+    // It cannot be animated.
+    assert codes_with("@keyframes a { from { container-type: size } to { container-type: size } }")? == "BV2006"
+    assert codes_with("@keyframes a { from { opacity: 0 } } body { container-type: inline-size }")? == "BV2013"
+    assert codes_with("@keyframes a { from { opacity: 0 } } body { container-type: normal; container-name: page }")? == ""
+}
+
+/// Two numbers as this test writes them.
+priv fn plain_pair(pair: str) -> str fails { std.Malformed } { std.text.join(["${std.num.parse_f64(n)?}" for n in pair.split(",")], ",") }
+
+test "margins at a `::before` or `::after` that is a container are as in Chromium" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let bad: Vec<str> = []
+        let (right, refused) = (0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/container-parts.tsv")?.lines() {
+            let c = line.split("\t")
+            let sheets = Sheets.read([("1.css", c[0].replace("#c", ".c"))], false, 640, 360)
+            let t = Tree.new()
+            let text = "position: absolute; top: 0; width: 300px; font-size: 16px; line-height: 20px; font-family: Poppins"
+            t.apply(all_of([div(0, 1, text), div(1, 2, ""), div(2, 3, ""), [.SetClass { id: 3, class: "c" }], div(2, 4, "margin-top: 6px; height: 9px")]))?
+            let laid = lay_out(t, [], fonts, 640, 360, sheets, true, .Some(0.0))
+            // The part has a place behind those of the tree.
+            let found: Vec<(u64, str)> = []
+            let left: Vec<(u64, i64)> = [(0u64, 0i64)]
+            while (try left.pop()).ok() is .Some((at, y)) {
+                let top = y + laid.placed[at].y
+                let place = laid.boxes[at].place
+                if !laid.boxes[at].is_anonymous && place != ROOT && place < t.nodes.len() { found.push((place, "${top.to_f64() / 64.0},${laid.placed[at].height.to_f64() / 64.0}")) }
+                for child in laid.boxes[at].children { left.push((child, top)) }
+            }
+            found.sort()
+            let got = [text.clone() for (_, text) in found][1..].to_vec()
+            let reports = std.text.join(["${d.code} ${d.feature}" for d in laid.found.list], ", ")
+            // This value is not supported, and nothing else may be reported.
+            let selector = c[0].split(" {")[0].replace("#c", ".c")
+            if c[0].contains("white-space: pre") && reports == "BV2002 $selector { white-space: pre } (1.css:1)" { refused += 1 } else if got == [plain_pair(v)? for v in c[1..4]] && reports == "" { right += 1 } else { bad.push("$line: $got $reports") }
+        }
+        let wrong = bad.len()
+        bad.truncate(8)
+        assert "$wrong\n${std.text.join(bad, "\n")}" == "0\n"
+        assert "$right right, $refused refused" == "396 right, 36 refused"
+    }
+}

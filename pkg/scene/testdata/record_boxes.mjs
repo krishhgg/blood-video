@@ -9,6 +9,7 @@
 //   node pkg/scene/testdata/record_boxes.mjs page > pkg/scene/testdata/page.txt
 //   node pkg/scene/testdata/record_boxes.mjs buttons 1 200 > pkg/scene/testdata/buttons.txt
 //   node pkg/scene/testdata/record_boxes.mjs ratios 1 400 > pkg/scene/testdata/ratios.txt
+//   node pkg/scene/testdata/record_boxes.mjs containers 1 300 > pkg/scene/testdata/containers.txt
 //   node pkg/scene/testdata/record_boxes.mjs images 1 5000 > new.txt
 //   node pkg/scene/testdata/record_boxes.mjs again pkg/scene/testdata/reduced.txt > new.txt
 //
@@ -20,6 +21,7 @@
 // the size of the frame. The others are in a block.
 // "buttons" is "words" where many elements are a <button>, without the browser's own look of it.
 // "ratios" is "flex" where many elements have an `aspect-ratio`.
+// "containers" is "flex" where many elements have a `container-type`, and some a ratio.
 // "images" has only columns with images that follow a height. The last one records the layouts of a
 // file again. The others take more arguments: the seed, the
 // number of layouts, and how deep they go.
@@ -37,7 +39,8 @@ const withSums = process.argv[2] === "sums";
 const withButtons = process.argv[2] === "buttons";
 const withWords = process.argv[2] === "words" || withSums || withButtons;
 const withRatios = process.argv[2] === "ratios";
-const withFlex = process.argv[2] === "flex" || withRatios || withWords || inPage;
+const withContainers = process.argv[2] === "containers";
+const withFlex = process.argv[2] === "flex" || withRatios || withContainers || withWords || inPage;
 const seed = Number(process.argv[3] ?? 1);
 const count = Number(process.argv[4] ?? 400);
 const deepest = Number(process.argv[5] ?? 2);
@@ -162,6 +165,10 @@ function style(parentIsFlex, isButton = false) {
   add(isAbsolute ? 0.4 : parentIsFlex ? 0.25 : 0.05, "align-self", () => pick(align));
   add(0.1, "text-align", () => pick(["center", "right", "left"]));
   if (withRatios) add(0.45, "aspect-ratio", () => pick(["1", "1 / 1", "16/9", "2 / 3", "0.4", "3 / 1", "auto"]));
+  if (withContainers) {
+    add(0.45, "container-type", () => pick(["inline-size", "inline-size", "size", "normal"]));
+    add(0.1, "aspect-ratio", () => pick(["1", "16/9", "0.4"]));
+  }
   if (withWords) {
     // Each name once, as in the style object of a React element.
     const last = new Map();
@@ -324,7 +331,24 @@ const buttonRules = [["display: block", ""], ["display: flex", ""], ["display: i
   ["left: 10px; right: 30px; height: 40px", "left: 10px; top: 5px; bottom: 15px", "inset: 0", "inset: 0; margin: auto", "left: 0; right: 0; display: flex", "right: 9px"].map((css) => box("width: 300px; height: 200px; position: relative", button(`position: absolute; ${css}`, bar))),
   '<div style="width: 90px">' + button("display: block", '<img src="../title-card/public/river.png" style="display: block; width: 50%" />') + "</div>",
 );
-const rules = { images: [], buttons: buttonRules, places: placeRules, sums: sumRules, words: wordRules, flex: flexRules }[process.argv[2]] ?? blockRules;
+// A box of each type in many places.
+const containerRules = [];
+const card = box("width: 80px; height: 20px");
+for (const type of ["normal", "inline-size", "size"]) {
+  const c = `container-type: ${type}`;
+  const two = (outer, css, inner = card) => containerRules.push(box(outer, box(`${c}${css && `; ${css}`}`, inner) + card));
+  two("width: 300px", ""); two("position: absolute", ""); two("position: absolute", "padding: 7px"); two("position: absolute", "width: 120px"); two("position: absolute", "min-width: 30px"); two("position: absolute", "display: flex");
+  two("position: relative; width: 300px; height: 90px", "position: absolute"); two("position: relative; width: 300px; height: 90px", "position: absolute; inset: 9px");
+  two("display: flex; width: 300px", ""); two("display: flex; width: 300px", "flex: 1"); two("display: flex; width: 100px", "width: 90px"); two("display: flex; width: 300px", "align-self: flex-start");
+  for (const more of ["", "; height: 200px", "; align-items: center", "; min-height: 200px"]) for (const own of ["", "flex: 1", "min-height: 0", "min-height: 30px", "height: 50%"]) two(`display: flex; flex-direction: column; width: 300px${more}`, own);
+  // Margins of the children, and shares of a height that nothing gives.
+  two("width: 300px", "", box("margin: 20px 0; width: 80px; height: 20px")); two("width: 300px; padding-top: 1px", "margin: 9px 0", box("margin: 20px 0 30px; height: 20px")); two("width: 300px", "", box("height: 50%", card)); two("width: 300px", "height: 50px", box("height: 50%", card));
+  two("width: 300px", "min-height: 40px", box("height: 50%", card)); two("width: 300px", "max-height: 9px"); two("width: 300px", "display: flex; flex-direction: column; justify-content: center"); two("width: 300px", "display: flex; align-items: center"); two("width: 300px", "display: flex; flex-wrap: wrap; align-content: flex-end; min-height: 60px");
+  // Absolute boxes in it, which look for another box to refer to.
+  for (const place of ["top: 5px; left: 5px", "inset: 0", "width: 50%; height: 50%", ""]) two("position: relative; width: 300px; padding: 30px", "", box(`position: absolute; ${place}`, card)); two("position: relative; width: 300px; padding: 30px", "position: relative", box("position: absolute; inset: 0"));
+  two("width: 300px", "aspect-ratio: 3"); two("width: 300px", "aspect-ratio: 30"); two("display: flex; align-items: baseline; width: 300px; height: 90px", "width: 90px; padding-top: 9px"); two("display: flex; align-items: baseline; width: 300px; height: 90px", "width: 90px; height: 40px");
+}
+const rules = { images: [], containers: containerRules, buttons: buttonRules, places: placeRules, sums: sumRules, words: wordRules, flex: flexRules }[process.argv[2]] ?? blockRules;
 
 // A column with items that may have to shrink, and images in them that follow a height.
 const high = () => pick(["20px", "60px", "100px", "300px", "1500px", "20%", "50%", "100%", "200%"]);

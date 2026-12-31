@@ -160,6 +160,7 @@ pub struct Style {
     pub min_height: Size = .Auto
     /// `aspect-ratio`: width and height. None for `auto`.
     pub ratio: Option<(f64, f64)> = .None
+    pub contained: Contained = .No
     /// `Auto` stands for `none`.
     pub max_width: Size = .Auto
     pub max_height: Size = .Auto
