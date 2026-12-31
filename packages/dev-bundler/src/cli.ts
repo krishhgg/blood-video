@@ -9,11 +9,17 @@ Development bundler, made with esbuild. A Blood bundler replaces it before relea
 
   --out <folder>       where to write the bundle
   --root <folder>      project root (default: the nearest folder above <entry> with a package.json)
+  --also-read <folder> allow files from this folder too. An absolute path, or relative
+                       to the project root. Can be repeated. With / every file
+                       that this process can read is allowed
   --tsconfig <file>    default: tsconfig.json in the project root
   --api <folder>       package that implements the writing API (default: packages/api)
   --ignore-bundler-settings
                        accept that overrides and another public folder in
                        remotion.config.ts are not applied
+  --project-tailwind   run the tailwindcss that the project has installed, if it is a
+                       finished version 4. Its code gets all rights of this process.
+                       Without this, no code of the project runs
   --json               print one JSON object`;
 
 function readArguments() {
@@ -23,9 +29,11 @@ function readArguments() {
       options: {
         out: { type: "string" },
         root: { type: "string" },
+        "also-read": { type: "string", multiple: true, default: [] },
         tsconfig: { type: "string" },
         api: { type: "string" },
         "ignore-bundler-settings": { type: "boolean", default: false },
+        "project-tailwind": { type: "boolean", default: false },
         json: { type: "boolean", default: false },
         help: { type: "boolean", default: false },
       },
@@ -52,6 +60,8 @@ if (args === "help") {
     entry,
     outFolder,
     ignoreBundlerSettings: args["ignore-bundler-settings"],
+    alsoRead: args["also-read"],
+    projectTailwind: args["project-tailwind"],
     ...(root !== undefined && { root }),
     ...(tsconfig !== undefined && { tsconfig }),
     ...(apiPackage !== undefined && { apiPackage }),
@@ -67,6 +77,9 @@ if (args === "help") {
       const project = result.react.project ?? "none";
       console.log(`Wrote ${Object.keys(result.files).join(", ")} to ${outFolder}`);
       console.log(`React ${result.react.bundled} (project has ${project}), ${result.inputs.length} source files, ${result.assets.length} assets`);
+      for (const { version, from, project } of result.tailwind) {
+        console.log(`Tailwind ${version}, ${from === "project" ? "the copy that the project has installed" : `from Blood Video (project has ${project ?? "none"})`}`);
+      }
       console.log(`Made with the temporary development bundler (${result.bundler.engine}). A Blood bundler replaces it before release.`);
     }
   }

@@ -67,7 +67,8 @@ async function check(t: TestContext, seed: number): Promise<void> {
   for (const [name, [wanted, found]] of Object.entries(modes)) assert.equal(found, wanted, `${about}: strict mode in ${name}`);
   const users = new Set([...uses].filter(([used]) => script.includes(used)).map(([, name]) => name));
   const named = result.diagnostics.filter(({ code }) => code === "BV1006").flatMap(({ message }) => /^the package "(\w+)" /.exec(message)?.[1] ?? message);
-  assert.deepEqual([...new Set(named)].sort(), [...users].sort(), `${about}: who has the warning about react-dom`);
+  // Lists, so that a warning that comes twice is found too.
+  assert.deepEqual(named.sort(), [...users].sort(), `${about}: who has the warning about react-dom`);
 }
 
 test("each file runs in its own mode, and exactly the packages that use a page have a warning", async (t) => {

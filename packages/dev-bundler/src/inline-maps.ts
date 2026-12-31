@@ -13,6 +13,14 @@ export function dataText(url: string): string | null {
   }
 }
 
+/** The same for a URL that esbuild has read: what is not UTF-8 becomes U+FFFD, as there. */
+export function readDataText(url: string): string {
+  const [, base64, data = ""] = /^data:[^,]*?(;base64)?,(.*)$/s.exec(url) ?? [];
+  const ascii = data.replace(/[^\0-\x7f]+/g, encodeURIComponent);
+  const bytes = Buffer.from(ascii.replace(/%([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16))), "latin1");
+  return (base64 ? Buffer.from(bytes.toString(), "base64") : bytes).toString();
+}
+
 /** How many data: URLs inside each other are looked at. The text of each is shorter than the URL, so this also limits the work. */
 const DEEPEST = 8;
 /** How many source maps of one file are cut, in URLs and comments together. For each of them the whole file is read again. */
