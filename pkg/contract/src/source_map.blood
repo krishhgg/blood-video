@@ -1,0 +1,180 @@
+/// From a place in a style sheet of a bundle to the place in the user's file, by the source map of the sheet.
+/// The map is not trusted: a damaged one is an error and never stops the program.
+/// The rules are in `docs/contracts/bundle.md`.
+namespace bvideo.contract
+
+/// The source map of one style sheet, read and checked against that sheet.
+pub struct SheetMap {
+    /// None is a source that is not a file, such as a `data:` URL.
+    files: Vec<Option<str>>
+    /// Sorted by `at`.
+    marks: Vec<Mark>
+    /// Length of the sheet in bytes.
+    end: u64
+}
+
+/// What starts at byte `at` of the sheet and goes on up to the next mark. `line` and `column` count from 0.
+@derive(Copy)
+priv struct Mark { at: u64, file: u32, line: u32, column: u32 }
+
+priv const NO_FILE: u32 = 4294967295
+/// Largest line or column, so that one more still fits in `SourcePos`.
+priv const MAX_PLACE: i64 = 2147483647
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields: true)
+priv struct RawMap { version: u32, sources: Vec<Option<str>>, names: Vec<str>, mappings: str }
+
+/// Reads the source map `json` of `sheet`. `at` in an error is a byte offset into `json`, or 0 where that is not known.
+pub fn SheetMap.read(json: str, sheet: str) -> SheetMap fails { Error } {
+    if json.len() > MAX_JSON { fail Error.TooLarge }
+    let raw = try { std.json.decode<RawMap>(json)? } catch {
+        std.json.Bad { at, .. } => fail invalid(at, "JSON does not match the source map form"),
+    }
+    if raw.version != 3 { fail invalid(0, "source map is not version 3") }
+    let files: Vec<Option<str>> = []
+    for source in raw.sources {
+        files.push(match source {
+            .Some(name) => .Some(file_of(name)?),
+            .None => .None,
+        })
+    }
+    let marks = read_marks(raw.mappings, sheet, files.len(), raw.names.len())?
+    SheetMap { files, marks, end: sheet.len() }
+}
+
+/// The place in the user's file of byte `at` of the sheet, or None if the map has nothing there. Fails if `at` is
+/// not in the sheet.
+pub fn SheetMap.find(m: SheetMap, at: u64) -> Option<SourcePos> fails { Error } {
+    if at >= m.end { fail invalid(0, "place is outside the style sheet") }
+    let (low, high) = (0u64, m.marks.len())
+    while low < high {
+        let middle = low + (high - low) / 2
+        if m.marks[middle].at <= at { low = middle + 1 } else { high = middle }
+    }
+    if low == 0 { return .None }
+    let mark = m.marks[low - 1]
+    if mark.file == NO_FILE { return .None }
+    match m.files[mark.file.to_u64()] {
+        .Some(file) => .Some(SourcePos { file: file.clone(), line: mark.line + 1, column: mark.column + 1 }),
+        .None => .None,
+    }
+}
+
+/// Source names are written as in a URL, with "./" before a name that has a colon.
+priv fn file_of(name: str) -> str fails { Error } {
+    let why = "source name is not a path inside the project"
+    let bytes = try { std.enc.percent_decode_bytes(std.bytes.of_str(name))? } catch { std.Malformed { .. } => fail invalid(0, why) }
+    let path = try { std.text.from_utf8(bytes)? } catch { std.Malformed { .. } => fail invalid(0, why) }
+    let file = if path.starts_with("./") { path[2..path.len()].clone() } else { path }
+    for part in file.split("/") {
+        if part.is_empty() || part == "." || part == ".." { fail invalid(0, why) }
+    }
+    if file.contains("\\") { fail invalid(0, why) }
+    file
+}
+
+/// Walks through the mappings and the sheet together. A line of the sheet has a part up to ";", and each segment
+/// in it one to five numbers: column in the sheet, source, line, column, name. Each is the difference from the last
+/// one, and only the column in the sheet starts again with each line.
+priv fn read_marks(mappings: str, sheet: str, files: u64, names: u64) -> Vec<Mark> fails { Error } {
+    let outside = "source map has a position outside the style sheet or out of order"
+    let marks: Vec<Mark> = []
+    let place = Cursor { at: 0, column: 0 }
+    let (column, file, line, source_column, name) = (0i64, 0i64, 0i64, 0i64, 0i64)
+    let (field, number, shift) = (0u64, 0u64, 0u64)
+    for i in 0..mappings.len() + 1 {
+        let c = if i < mappings.len() { mappings.byte(i) } else { ';' }
+        if c != ',' && c != ';' {
+            let .Some(digit) = value_of(c) else { fail invalid(0, "mappings have a character that is not a digit") }
+            if shift > 30 { fail invalid(0, "mappings have a number that is too large") }
+            number |= (digit & 31).to_u64() << shift
+            shift += 5
+            if digit & 32 != 0 { continue }
+            let size = (number >> 1).to_i64()
+            let step = if number & 1 == 1 { -size } else { size }
+            match field {
+                0 => { column = moved(column, step, MAX_PLACE)? },
+                1 => { file = moved(file, step, files.to_i64() - 1)? },
+                2 => { line = moved(line, step, MAX_PLACE)? },
+                3 => { source_column = moved(source_column, step, MAX_PLACE)? },
+                4 => { name = moved(name, step, names.to_i64() - 1)? },
+                _ => fail invalid(0, "mappings have a segment with too many numbers"),
+            }
+            field += 1
+            number = 0
+            shift = 0
+            continue
+        }
+        if shift != 0 { fail invalid(0, "mappings end in the middle of a number") }
+        if field == 2 || field == 3 { fail invalid(0, "mappings have a segment without a whole position") }
+        if field > 0 {
+            if !place.go_to(sheet, column.to_u64()) { fail invalid(0, outside) }
+            let has_file = field > 1
+            put(mut marks, Mark {
+                at: place.at
+                file: if has_file { file.to_u32() } else { NO_FILE }
+                line: if has_file { line.to_u32() } else { 0 }
+                column: if has_file { source_column.to_u32() } else { 0 }
+            })
+        }
+        field = 0
+        if c == ';' {
+            // What a segment says ends with its line.
+            let more = place.next_line(sheet)
+            if more { put(mut marks, Mark { at: place.at, file: NO_FILE, line: 0, column: 0 }) }
+            if !more && i < mappings.len() { fail invalid(0, outside) }
+            column = 0
+        }
+    }
+    marks
+}
+
+/// A nothing after a nothing is left out, so that a small map cannot ask for much memory.
+priv fn put(mut marks: Vec<Mark>, mark: Mark) {
+    if mark.file == NO_FILE && (marks.is_empty() || marks[marks.len() - 1].file == NO_FILE) { return }
+    marks.push(mark)
+}
+
+priv fn moved(from: i64, step: i64, last: i64) -> i64 fails { Error } {
+    let to = from + step
+    if to < 0 || to > last { fail invalid(0, "mappings have a number outside its range") }
+    to
+}
+
+priv fn value_of(c: u8) -> Option<u8> {
+    if c >= 'A' && c <= 'Z' { return .Some(c - 'A') }
+    if c >= 'a' && c <= 'z' { return .Some(c - 'a' + 26) }
+    if c >= '0' && c <= '9' { return .Some(c - '0' + 52) }
+    if c == '+' { return .Some(62) }
+    if c == '/' { return .Some(63) }
+    .None
+}
+
+/// A place in the sheet: a byte, and its column in UTF-16 units.
+@derive(Copy)
+priv struct Cursor { at: u64, column: u64 }
+
+/// Goes on to this column in the same line. False if the line has no such place, or it is behind the cursor.
+priv fn Cursor.go_to(mut c: Cursor, sheet: str, column: u64) -> bool {
+    while c.column < column {
+        if c.at >= sheet.len() { return false }
+        let first = sheet.byte(c.at)
+        if first == '\n' { return false }
+        c.at += if first < 0x80 { 1 } else if first < 0xE0 { 2 } else if first < 0xF0 { 3 } else { 4 }
+        c.column += if first < 0xF0 { 1 } else { 2 }
+    }
+    c.column == column
+}
+
+/// Goes to the start of the next line. False if there is none.
+priv fn Cursor.next_line(mut c: Cursor, sheet: str) -> bool {
+    while c.at < sheet.len() {
+        c.at += 1
+        if sheet.byte(c.at - 1) == '\n' {
+            c.column = 0
+            return true
+        }
+    }
+    false
+}
