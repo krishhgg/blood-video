@@ -39,7 +39,7 @@ let report = v.finish()?
 | Pictures it looks ahead | 24. The packet of a picture comes that much later | no |
 | Format | profile 0: 8 bits, chroma at half size. BT.709, limited range | no |
 
-The size must be even, and the rate from 1 to 1,000,000,000 pictures in a second. The pictures must be opaque.
+The size must be even, and the pictures must be opaque. The rate is a fraction such as 30000/1001. It can be below 1 picture a second. Neither of its numbers can be above 1,000,000,000, because libvpx 1.17.0 does not open with more. We measured that limit, its documents do not name it for a rate.
 
 **Colours compared with Remotion.** Our files hold BT.709 and say so completely. By default, Remotion 4.0.550 writes BT.601 and does not name the matrix (recorded on Linux x86-64 at 320x240), so a player has to guess, and the colours of the two files can look a little different.
 
@@ -150,5 +150,9 @@ python3 pkg/encode_frames/check.py ./encode_frames
 ```
 
 The check makes 150 moving pictures with squares of flat colour. ffmpeg decodes the video. Size, colour tags, times, SSIM and flat colours must be right in every picture. [Sound](opus.md#checking-the-sound) is checked too. Then it makes seven wrong videos and has to refuse each: a black picture, one twice, all one late, one moved by 2 pixels, red and blue swapped, one missing, and sound that is 40 ms late.
+
+The good videos have 30, 30000/1001 and half a picture in a second. At 1280x720, the size that CI uses, they pass. The one with half a picture in a second has a lowest SSIM of 0.9938 and flat colours within 3 of 255.
+
+**At 640x360 the check fails.** The flat colours are off by up to 5 there, and the line is 4: in 1 picture at 30 pictures in a second, and in 8 at half a picture in a second. VP9 causes that. The same pictures, stored without loss, are within 2.
 
 [players.md](players.md) has the tests in real players.

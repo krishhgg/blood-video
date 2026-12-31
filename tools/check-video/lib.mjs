@@ -80,10 +80,21 @@ function isSameFraction(a, b) {
   return parts.every(Boolean) && parts[0][0] * parts[1][1] === parts[1][0] * parts[0][1];
 }
 
+/**
+ * What each kind of file has to hold, and how far a picture may be from its exact time, in seconds. WebM usually counts
+ * whole milliseconds, so 30 pictures a second come at 0, 33 and 67. Every time is compared with the exact one and not
+ * with the picture before, so small errors cannot add up.
+ */
+export const FORMATS = { mp4: { codec: "h264", late: 0 }, webm: { codec: "vp9", late: 0.001 } };
+
+/** Whether a file says that it is WebM: an EBML header with the document type "webm". `head` is its first bytes. */
+export const isWebm = (head) => head.toString("latin1", 0, 4) === "\x1a\x45\xdf\xa3" && head.subarray(0, 64).includes("\x42\x82\x84webm", 0, "latin1");
+
 /** What is wrong with a stream, from what ffprobe says about it and its pictures. */
-export function streamProblems(stream, shown, { frames, rate, width, height }) {
+export function streamProblems(stream, shown, { frames, rate, width, height, format = "mp4" }) {
+  const { codec, late } = FORMATS[format];
   const wanted = {
-    codec_name: "h264", pix_fmt: "yuv420p", width, height,
+    codec_name: codec, pix_fmt: "yuv420p", width, height,
     color_range: "tv", color_space: "bt709", color_transfer: "bt709", color_primaries: "bt709", nb_read_frames: String(frames),
   };
   const problems = Object.entries(wanted).filter(([key, value]) => stream[key] !== value).map(([key, value]) => `${key} is ${stream[key]}, not ${value}`);
@@ -92,7 +103,7 @@ export function streamProblems(stream, shown, { frames, rate, width, height }) {
   const shape = stream.sample_aspect_ratio;
   if (![undefined, "N/A", "0:1"].includes(shape) && !isSameFraction(shape, "1:1")) problems.push(`the pixels are not square: sample_aspect_ratio is ${shape}, not 1:1`);
   // Written so that a missing time, which gives NaN, is wrong too.
-  const wrong = shown.findIndex(({ pts }, i) => !(Math.abs(pts * divide(stream.time_base) * divide(rate) - i) <= 1e-6));
+  const wrong = shown.findIndex(({ pts }, i) => !(Math.abs(pts * divide(stream.time_base) * divide(rate) - i) <= late * divide(rate) + 1e-6));
   if (wrong >= 0) problems.push(`picture ${wrong} has the wrong time`);
   return problems;
 }

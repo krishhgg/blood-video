@@ -1,13 +1,14 @@
 // Compares a video with the PNG frames of the same render, every frame and every flat area.
 //
-//   node tools/check-video/check-video.mjs FRAMES_FOLDER VIDEO [--rate 30/1] [--json FILE]
+//   node tools/check-video/check-video.mjs FRAMES_FOLDER VIDEO [--rate 30/1] [--format mp4|webm] [--json FILE]
 //
 // FRAMES_FOLDER has 000000.png and up, as `blood-video render ... frames/` writes them. ffmpeg and
 // ffprobe must be installed. Nothing here uses our own decoder or colour code.
 //
 // It fails unless
-//  - the video is H.264 in 4:2:0, tagged BT.709 and video range, with the size of the frames,
-//  - it has exactly as many pictures as there are frames, each at its time, and decodes without a warning,
+//  - the video is H.264, or VP9 in a WebM file with --format webm, in 4:2:0, tagged BT.709 and video range, with the size of the frames,
+//  - it has exactly as many pictures as there are frames, each at its time, which is within 1 ms
+//    in WebM, and decodes without a warning,
 //  - the SSIM of every picture is at least 0.97, in Y, Cb and Cr, after ffmpeg converts the PNG frame,
 //  - the mean SSIM in Y of the 8x8 windows with an edge or text is at least 0.98 in every picture, because
 //    flat areas and gradients hide small shifts from the SSIM of the whole picture,
@@ -18,11 +19,11 @@
 //
 // Exit code: 0 passed, 1 failed, 2 could not compare.
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { detailGaps, detailSsim, flatError, lowestSsim, luma, orderOf, remember, resultProblems, streamProblems, UNDECIDED } from "./lib.mjs";
+import { detailGaps, detailSsim, FORMATS, flatError, isWebm, lowestSsim, luma, orderOf, remember, resultProblems, streamProblems, UNDECIDED } from "./lib.mjs";
 
 const LIMITS = { ssim: 0.97, detail: 0.98, flat: 4 };
 
@@ -67,12 +68,21 @@ async function* pictures(args, size) {
   }
 }
 
+function firstBytes(path) {
+  const head = Buffer.alloc(64);
+  const file = openSync(path);
+  readSync(file, head);
+  closeSync(file);
+  return head;
+}
+
 /** What is wrong with the stream itself. */
-function checkStream(video, frames, rate, { width, height }) {
+function checkStream(video, frames, rate, format, { width, height }) {
   const show = ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream:frame=pts", "-of", "json", video];
   const { streams, frames: shown } = JSON.parse(run("ffprobe", show).stdout);
   if (!streams?.length) return ["there is no video in the file"];
-  const problems = streamProblems(streams[0], shown ?? [], { frames, rate, width, height });
+  const problems = streamProblems(streams[0], shown ?? [], { frames, rate, width, height, format });
+  if (format === "webm" && !isWebm(firstBytes(video))) problems.push("the file is not WebM");
   const warnings = run("ffmpeg", ["-v", "warning", "-i", video, "-f", "null", "-"]).stderr.trim();
   if (warnings) problems.push(`ffmpeg warns: ${warnings}`);
   return problems;
@@ -92,9 +102,10 @@ function ssim(input, video, folder) {
 }
 
 async function main() {
-  const { values: args, positionals } = parseArgs({ allowPositionals: true, options: { rate: { type: "string", default: "30/1" }, json: { type: "string" } } });
+  const { values: args, positionals } = parseArgs({ allowPositionals: true, options: { rate: { type: "string", default: "30/1" }, format: { type: "string", default: "mp4" }, json: { type: "string" } } });
   if (positionals.length !== 2) throw new Error("Give the folder with the PNG frames, and the video");
   if (!/^[1-9]\d*\/[1-9]\d*$/.test(args.rate)) throw new Error("--rate is a fraction such as 30/1");
+  if (!Object.hasOwn(FORMATS, args.format)) throw new Error("--format is mp4 or webm");
   const [folder, video] = positionals.map((path) => resolve(path));
   const names = readdirSync(folder).filter((name) => name.endsWith(".png")).sort();
   const first = Number.parseInt(names[0], 10);
@@ -107,7 +118,7 @@ async function main() {
   const size = { width: header.readUInt32BE(16), height: header.readUInt32BE(20) };
   const input = ["-framerate", "30", "-start_number", String(first), "-i", join(folder.replaceAll("%", "%%"), "%06d.png")];
 
-  const problems = checkStream(video, names.length, args.rate, size);
+  const problems = checkStream(video, names.length, args.rate, args.format, size);
   const results = [];
   const temporary = mkdtempSync(join(tmpdir(), "check-video-"));
   try {
