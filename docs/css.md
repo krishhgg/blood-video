@@ -33,7 +33,7 @@ Not supported anywhere: `var()`, `revert-layer`, `revert-rule`, `!important`, es
 
 Sums follow CSS Values and Units 4, section 10: `+` and `-` need a space on both sides, one factor of `*` and the right side of `/` must be a number, and sums can be inside each other, up to 32 levels. A result below 0 counts as 0 where no negative length is allowed. Where no `%` is allowed, as in `border` and `box-shadow`, a sum with one is wrong, also `max(0%, 12px)`. The last 1/64 px is as in Chromium, which rounds a `%` alone, a `%` with a length, and `line-height` each in its own way. `testdata/sums.txt` and `testdata/values.tsv` have the recordings.
 
-These sums work in a browser, but are reported here: a division by 0 or by a length, `infinity`, `NaN`, `pi`, `e`, `none` in `clamp()`, other functions such as `round()`, a missing `)` at the end, and `calc()` for other numbers, such as `opacity` and `flex-grow`. So are sums where `min()`, `max()` or `clamp()` with a `%` meets a second `%`, except for plain ones such as `max(10%, 20%)`, or is multiplied by 0. A sum that gets too large on the way is reported too. Large numbers that cancel each other out are not reported, and the small ones beside them can lose digits.
+These sums work in a browser, but are reported here: a division by 0 or by a length, a result that is infinite (except for a radius, as in `calc(infinity * 1px)`), `NaN`, `pi`, `e`, `none` in `clamp()`, other functions such as `round()`, a missing `)` at the end, and `calc()` for other numbers, such as `opacity` and `flex-grow`. So are sums where `min()`, `max()` or `clamp()` with a `%` meets a second `%`, except for plain ones such as `max(10%, 20%)`, or is multiplied by 0. A sum that gets too large on the way is reported too. Large numbers that cancel each other out are not reported, and the small ones beside them can lose digits.
 
 **Words for another value.** Every property below takes these, alone, and so do the shorthands:
 
@@ -64,7 +64,7 @@ Two uses of `inherit` are reported. The outermost element of a video can take ov
 | `max-width`, `max-height`, `max-inline-size`, `max-block-size` | length, `%`, `none` |
 | `box-sizing` | `border-box`, which every element starts with, and `content-box` |
 | `border`, its sides, and `-width`, `-style`, `-color` of each | styles `solid`, `none`, `hidden` |
-| `border-radius` and its corners | length, `%`, two radii with `/` |
+| `border-radius` and its corners | length, `%`, two radii with `/`, and an infinite radius. We draw 10,000,000 px for an infinite one. That is our own number. It does not change the shape if the other corners are infinite too, or 0. Next to any other radius, also a finite one of that size, an infinite one is reported. |
 | `overflow` | `visible`, `hidden`. An image without `overflow` cuts off what `object-fit` moves out of its content box, and with `visible` it shows it, also at round corners. |
 | `z-index` | `auto`, integer |
 | `flex-direction`, `flex-wrap`, `flex-grow`, `flex-shrink`, `flex-basis`, `flex`, `flex-flow` | all but content sizes such as `max-content` |
@@ -77,6 +77,8 @@ Two uses of `inherit` are reported. The outermost element of a video can take ov
 | `box-shadow` | any number of outer shadows |
 | `opacity` | number, `%` |
 | `transform` | `none`, `translate`, `scale`, `rotate`, `skew` with their X, Y and `rotateZ` forms, `matrix` |
+| | `translateZ(0)` and `translate3d(x, y, 0)`, where the element is moved by whole pixels only, with all transforms around it. Elsewhere they are reported: Chromium paints such an element first and moves its pixels then, so that edges and letters look different. Another depth than 0 is reported too. |
+| `translate`, `rotate`, `scale` | `none`, one or two values, and a third one that does nothing: a depth of 0 or a factor of 1. `rotate` only around the z axis. They count in this order, before `transform`. |
 | `transform-origin` | one or two values, and a third one that is 0, such as `50% 50% 0`. Another depth is reported. |
 | `object-fit` | `fill`, `contain`, `cover`, `none`, `scale-down` |
 | `object-position` | one or two values. Chromium also takes four, such as `right 10px bottom 20px`. |
@@ -308,6 +310,8 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 `record_keywords.mjs` records what `inherit`, `initial`, `unset` and `revert` change in an element, for 73 properties and six tags, and what short and logical names such as `place-items` and `margin-inline` do with random values. All of them match. `places.txt` has 210 layouts for the ways in which `justify-items` and `justify-self` could move a box. The 56 that we refuse include all in which one moves.
 
 `record_values.mjs` puts sums together, right and wrong ones, and records whether the browser takes them and what they give in 25 properties. `sums.txt` has layouts like those of `words.txt` with about half of the lengths as sums, and before them 640 lengths that end on a whole 1/64 px, where the last bit decides. Another 3,000 such layouts were compared once: two boxes in them were off by more than 1/64 px, one by 1/32 px, and the other showed a rule for `0%` that is in the code now.
+
+`check_transforms.mjs` compares pictures of random elements in Chromium: `translate`, `rotate` and `scale` with the same list in `transform`, `translateZ(0)` on whole pixels with no move, and infinite radii with large ones. No pixel may differ by more than 2 of 255.
 
 `reduced.txt` holds small layouts that once differed. Each has to match now, or be refused.
 
