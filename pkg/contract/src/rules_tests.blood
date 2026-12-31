@@ -622,7 +622,62 @@ test "filters have functions with amounts in range" {
     // Command 128 at 32, the count of functions at 34, and the kind of the first at 38.
     let bytes = finish_message(raw_display([], [grey, .PopFilter])?)?
     assert display_error(bytes) == .None && bytes[32..43] == [128, 0, 1, 0, 0, 0, 2, 0, 0, 128, 63]
-    assert reason(display_error(patched(bytes, 38, 6))) == "unknown filter function"
+    assert reason(display_error(patched(bytes, 38, 16))) == "unknown filter function"
+}
+
+priv const WRONG_ORDER: str = "the functions of a filter are in a wrong order"
+
+/// Changes nothing.
+priv const SAME: [f32; 20] = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+
+test "functions that belong together are there once and in order" {
+    let (blur, shadow) = (Filter.Blur { deviation: 2.0 }, Filter.DropShadow { offset: Point { x: 0.0, y: 0.0 }, deviation: 1.0, color: Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 } })
+    let (keep, over, light, back) = (Filter.Keep, Filter.SourceOver, Filter.ToLinear, Filter.ToSrgb)
+    for (functions, wanted) in [
+        ([keep, blur, over].to_vec(), "ok"), ([keep, over].to_vec(), "ok"), ([blur, keep, over, blur].to_vec(), "ok")
+        ([light, back].to_vec(), "ok"), ([light, keep, blur, over, back].to_vec(), "ok"), ([shadow, light, blur, back, shadow].to_vec(), "ok")
+        // Without its other half, twice, one in the other, and in the wrong order.
+        ([keep].to_vec(), WRONG_ORDER), ([over].to_vec(), WRONG_ORDER), ([over, keep].to_vec(), WRONG_ORDER), ([keep, keep, over].to_vec(), WRONG_ORDER), ([keep, over, over].to_vec(), WRONG_ORDER), ([keep, over, keep, over].to_vec(), WRONG_ORDER)
+        ([light].to_vec(), WRONG_ORDER), ([back].to_vec(), WRONG_ORDER), ([back, light].to_vec(), WRONG_ORDER), ([light, light, back].to_vec(), WRONG_ORDER), ([light, back, light, back].to_vec(), WRONG_ORDER)
+        ([light, keep, back, over].to_vec(), WRONG_ORDER), ([keep, light, back, over].to_vec(), WRONG_ORDER), ([keep, light, over, back].to_vec(), WRONG_ORDER)
+        // A shadow has a colour in sRGB.
+        ([light, shadow, back].to_vec(), WRONG_ORDER)
+    ] { assert list_verdict([], [.PushFilter { functions: functions.clone() }, .PopFilter])? == wanted }
+    for f in [keep, over, light, back, .ColorMatrix { values: SAME }] {
+        let behind = Command.PushBackdrop { shape: RoundedRect { rect: unit(), radii: corners([0.0; 8]) }, functions: [blur, f], opacity: 1.0 }
+        assert list_verdict([], [behind, .PopBackdrop])? == "a backdrop cannot have a function of an SVG filter"
+    }
+    // They have no fields: the kinds from 38 on, and then the next command.
+    let bytes = finish_message(raw_display([], [.PushFilter { functions: [light, keep, over, back] }, .PopFilter])?)?
+    assert display_error(bytes) == .None && bytes[32..44] == [128, 0, 4, 0, 0, 0, 12, 14, 15, 13, 129, 0]
+}
+
+test "a colour matrix has 20 numbers, and leaves clear pixels clear" {
+    let one: fn([f32; 20]) -> Vec<Command> = { values => [.PushFilter { functions: [.ColorMatrix { values }] }, .PopFilter] }
+    let wild = SAME
+    for i in 0..19u64 { wild[i] = if i % 2 == 0 { 3.4e38 } else { -3.4e38 } }
+    wild[19] = -1e30
+    assert list_verdict([], one(wild))? == "ok"
+    for last in [1e-30f32, 0.5] {
+        wild[19] = last
+        assert list_verdict([], one(wild))? == "the amount of a filter is out of range"
+    }
+    let bytes = finish_message(raw_display([], one(SAME))?)?
+    assert display_error(bytes) == .None && bytes[38] == 11
+    // Each number, as NaN and as both infinities. They begin at 39.
+    for i in 0..20u64 { for high in [0x7fc0_0000u32, 0x7f80_0000, 0xff80_0000] {
+        let bad = bytes.clone()
+        for k in 0..4u64 { bad[39 + i * 4 + k] = ((high >> (8 * k.to_u32())) & 255).to_u8() }
+        assert display_error(bad) is .Some(_)
+    } }
+}
+
+test "a filter has at most 64 functions" {
+    let some: fn(u64) -> Vec<Filter> = { n => [Filter.Brightness { amount: 1.0 } for _ in 0..n] }
+    for (n, wanted) in [(1u64, "ok"), (64, "ok"), (65, "a filter has too many functions"), (5000, "a filter has too many functions")] {
+        assert list_verdict([], [.PushFilter { functions: some(n) }, .PopFilter])? == wanted
+        assert list_verdict([], [.PushBackdrop { shape: RoundedRect { rect: unit(), radii: corners([0.0; 8]) }, functions: some(n), opacity: 1.0 }, .PopBackdrop])? == wanted
+    }
 }
 
 test "opacity and colours are in range everywhere" {

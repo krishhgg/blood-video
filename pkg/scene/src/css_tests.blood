@@ -202,10 +202,14 @@ test "filters are read in their order" {
     assert styled("color: red; font-size: 10px; filter: drop-shadow(1em 0 0.5em) blur(0.2em) blur()").filters == [shadow(10.0, 0.0, 5.0), .Blur { deviation: 2.0 }, .Blur { deviation: 0.0 }]
     assert styled("filter: grayscale(1); filter: none").filters.is_empty()
     // Those that are not drawn yet or wrong are named, and nothing of the others is taken.
-    for value in ["blur(-1px)", "blur(4)", "blur(10%)", "grayscale(1) blur(4px 4px)", "drop-shadow(1px)", "drop-shadow(0 1px -1px)", "drop-shadow(0 1px 1px 1px)", "drop-shadow(0 1px #000, 0 1px)", "drop-shadow(inset 0 1px)", "drop-shadow()", "contrast(2)", "url(#a)", "brightness(-1)", "brightness(1px)", "brightness(1, 2)", "brightness 1", "none none", ""] {
+    for value in ["blur(-1px)", "blur(4)", "blur(10%)", "grayscale(1) blur(4px 4px)", "drop-shadow(1px)", "drop-shadow(0 1px -1px)", "drop-shadow(0 1px 1px 1px)", "drop-shadow(0 1px #000, 0 1px)", "drop-shadow(inset 0 1px)", "drop-shadow()", "contrast(2)", "url(#a) url(#b)", "url(a.svg)", "url(a.svg#a)", "brightness(-1)", "brightness(1px)", "brightness(1, 2)", "brightness 1", "none none", ""] {
         let named = refusals("filter: $value")
         assert named == ["BV2002"] && styled("filter: $value").filters.is_empty()
     }
+    // A reference is looked up later, and the last declaration wins.
+    assert refusals("filter: url(#a)") == [] && styled("filter: blur(1px); filter: url('#a')").filter_link == .Some(("a", 0))
+    assert styled("filter: blur(1px) url(#a) saturate(2)").filter_link == .Some(("a", 1)) && styled("filter: blur(1px) url(#a) saturate(2)").filters.len() == 2
+    assert styled("filter: blur(1px); filter: url(#a)").filters.is_empty() && styled("filter: url(#a); filter: blur(1px)").filter_link.is_none()
 }
 
 test "a backdrop has the functions of a filter, without a shadow" {

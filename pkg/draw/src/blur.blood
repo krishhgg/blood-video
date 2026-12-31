@@ -1,7 +1,8 @@
 namespace bvideo.draw
 
-// The functions of the CSS property `filter` that read pixels around their own: `blur()` and `drop-shadow()`. Their contents
-// become a picture before the bands are drawn. docs/contracts/display-list.md has the steps, "Filters".
+// The functions of the CSS property `filter` that read pixels around their own: `blur()` and `drop-shadow()`, and the one that
+// puts the contents over the result. Their contents become a picture before the bands are drawn. docs/contracts/display-list.md
+// has the steps, "Filters".
 
 /// Most memory for the pictures that filters blur or give a shadow, with what is needed while they are made. A full one
 /// of 1920 by 1080 takes 8 MB, and three times that for a moment.
@@ -36,7 +37,7 @@ priv fn area_bytes(a: Area) -> u64 { (a.right - a.left) * (a.bottom - a.top) * 4
 
 /// Whether a filter needs a picture. One that only changes colours is a layer.
 priv fn reaches_out(functions: Vec<bvideo.contract.Filter>) -> bool {
-    functions.any({ f => match f { .Blur { deviation } => deviation > 0.0, .DropShadow { .. } => true, _ => false } })
+    functions.any({ f => match f { .Blur { deviation } => deviation > 0.0, .DropShadow { .. } | .ToLinear | .ToSrgb | .Keep | .SourceOver => true, _ => false } })
 }
 
 /// Three averages in a row, which are nearly a Gaussian blur: https://www.w3.org/TR/filter-effects-1/#feGaussianBlurElement.
@@ -64,7 +65,7 @@ priv fn way_of(offset: f32, scale: f64) -> (i64, f64) {
 
 /// Why a filter cannot be drawn like Chromium under this transform. None if it can.
 priv fn reason_against(functions: Vec<bvideo.contract.Filter>, m: Matrix) -> Option<str> {
-    if m.b != 0.0 || m.c != 0.0 || m.a < 0.0 || m.d < 0.0 { return .Some("`blur()` and `drop-shadow()` are not supported in an element that is turned, skewed or mirrored") }
+    if m.b != 0.0 || m.c != 0.0 || m.a < 0.0 || m.d < 0.0 { return .Some("a filter that reads other pixels, keeps its source or changes the colour space is not supported in an element that is turned, skewed or mirrored") }
     for f in functions {
         let deviation = match f { .Blur { deviation } => deviation.to_f64(), .DropShadow { deviation, .. } => deviation.to_f64(), _ => 0.0 }
         if deviation * std.f64.max(m.a, m.d) > MAX_FILTER_BLUR { return .Some("a blur of more than 200 pixels is not supported") }
@@ -149,6 +150,19 @@ priv fn make_parts(plan: Plan, album: Album, shadows: Vec<Shadow>) -> Vec<Made> 
     made
 }
 
+/// Puts the pixels of `source` over those of `pixels`, a picture of the same size.
+priv fn put_over(mut pixels: Vec<u8>, width: u64, source: Vec<u8>) needs { std.tasks.Tasks } {
+    let size = width * 4 * BAND
+    std.tasks.par_for_chunks_mut(mut pixels, size) { chunk, mut rows => {
+        for i in 0..rows.len() / 4 {
+            let (from, to) = (chunk * size + i * 4, i * 4)
+            let rest = 255 - source[from + 3].to_u32()
+            if rest == 255 { continue }
+            for c in 0..4u64 { rows[to + c] = (source[from + c].to_u32() + mul255(rows[to + c].to_u32(), rest)).to_u8() }
+        }
+    } }
+}
+
 /// Copies the pixels of `part` from one picture to another. Each has the pixels of its area.
 priv fn copy_area(from: Vec<u8>, from_area: Area, mut to: Vec<u8>, to_area: Area, part: Area) {
     if is_empty(part) { return }
@@ -162,12 +176,14 @@ priv fn copy_area(from: Vec<u8>, from_area: Area, mut to: Vec<u8>, to_area: Area
 /// One function after the other. Colour functions that follow each other are rounded together.
 priv fn change(mut pixels: Vec<u8>, width: u64, functions: Vec<bvideo.contract.Filter>, scale: Spot, mirror: Option<((i64, i64), (i64, i64))>) needs { std.tasks.Tasks } {
     let colors: Vec<bvideo.contract.Filter> = []
+    let kept: Vec<u8> = []
+    let light = if functions.any({ f => f is .ToLinear }) { new_light() } else { no_light() }
     for f in functions {
-        if !(f is .Blur { .. } | .DropShadow { .. }) {
+        if !(f is .Blur { .. } | .DropShadow { .. } | .Keep | .SourceOver) {
             colors.push(f)
             continue
         }
-        change_rows(mut pixels, width, colors)
+        change_rows(mut pixels, width, colors, light)
         colors.clear()
         match f {
             .Blur { deviation } => blur_pixels(mut pixels, width, 4, boxes_of(deviation.to_f64() * scale.x), boxes_of(deviation.to_f64() * scale.y), mirror),
@@ -177,15 +193,17 @@ priv fn change(mut pixels: Vec<u8>, width: u64, functions: Vec<bvideo.contract.F
                 blur_pixels(mut alpha, width, 1, boxes_of(deviation.to_f64() * scale.x), boxes_of(deviation.to_f64() * scale.y), .None)
                 put_shadow(mut pixels, alpha, width, way_of(offset.x, scale.x), way_of(offset.y, scale.y), color)
             },
+            .Keep => kept = pixels.clone(),
+            .SourceOver => put_over(mut pixels, width, kept),
             _ => {},
         }
     }
-    change_rows(mut pixels, width, colors)
+    change_rows(mut pixels, width, colors, light)
 }
 
-priv fn change_rows(mut pixels: Vec<u8>, width: u64, functions: Vec<bvideo.contract.Filter>) needs { std.tasks.Tasks } {
+priv fn change_rows(mut pixels: Vec<u8>, width: u64, functions: Vec<bvideo.contract.Filter>, light: Light) needs { std.tasks.Tasks } {
     if functions.is_empty() { return }
-    std.tasks.par_for_chunks_mut(mut pixels, width * 4 * BAND) { _, mut rows => change_colors(mut rows, functions, Span { from: 0, to: rows.len() / 4, ..NOTHING }) }
+    std.tasks.par_for_chunks_mut(mut pixels, width * 4 * BAND) { _, mut rows => change_colors(mut rows, functions, light, Span { from: 0, to: rows.len() / 4, ..NOTHING }) }
 }
 
 /// Blurs along the rows and then along the columns. Outside everything is clear, or it is mirrored at these columns and rows. Each pixel has `channels` bytes.

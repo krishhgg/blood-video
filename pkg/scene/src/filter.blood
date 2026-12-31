@@ -1,12 +1,17 @@
 /// The CSS property `filter`, by Filter Effects 1, chapter 6.1.
 namespace bvideo.scene
 
-/// Functions, or `none`. Each one stays, also if it changes nothing, because it still makes a group.
-priv fn read_filters(mut v: Values, em: f64, current: bvideo.contract.Color) -> Vec<bvideo.contract.Filter> fails { BadValue } {
+/// Functions, or `none`. Each one stays, also if it changes nothing, because it still makes a group. One `url(#id)` can be between them: `link` has it.
+priv fn read_filters(mut v: Values, em: f64, current: bvideo.contract.Color, mut link: Option<(str, u64)>) -> Vec<bvideo.contract.Filter> fails { BadValue } {
     let out: Vec<bvideo.contract.Filter> = []
     if v.take_word("none") { return out }
-    while out.is_empty() || !v.is_empty() {
-        let .Open(name) = v.next()? else { fail BadValue {} }
+    while out.is_empty() && link.is_none() || !v.is_empty() {
+        let first = v.next()?
+        if first is .Link(id) && link.is_none() {
+            link = .Some((id.clone(), out.len()))
+            continue
+        }
+        let .Open(name) = first else { fail BadValue {} }
         out.push(match name {
             "brightness" => bvideo.contract.Filter.Brightness { amount: read_amount(mut v)? },
             // More than all of it is all of it.

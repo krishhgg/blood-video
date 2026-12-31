@@ -160,7 +160,7 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
     if s.position != .Static || s.margin != ZERO_SIZES || s.padding != ZERO_LENGTHS || s.border != NO_BORDERS {
         b.found.error("BV5001", "margin, padding, border or position of inline <${n.text}>", "it is supported only for blocks and flex items", n.source, "Make it a flex item, or remove the style.")
     }
-    if !s.filters.is_empty() {
+    if !s.filters.is_empty() || s.filter_link.is_some() {
         b.found.error("BV5010", "filter", "it is not supported on an inline element", n.source, "Make the element a flex item, or put the filter on an element around it or in it.")
     }
     if !s.backdrop.is_empty() {

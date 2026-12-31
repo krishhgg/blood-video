@@ -181,9 +181,15 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
             c.style.background = if picture || v.take_word("none") { CLEAR } else { read_color(mut v, current)? }
         },
         "box-shadow" => c.style.shadows = read_shadows(mut v, em, current)?,
-        "filter" => c.style.filters = read_filters(mut v, em, current)?,
+        "filter" => {
+            let link: Option<(str, u64)> = .None
+            c.style.filters = read_filters(mut v, em, current, mut link)?
+            c.style.filter_link = link
+        },
         "backdrop-filter" => {
-            let functions = read_filters(mut v, em, current)?
+            let link: Option<(str, u64)> = .None
+            let functions = read_filters(mut v, em, current, mut link)?
+            if link.is_some() { fail BadValue {} }
             if functions.any({ f => f is .DropShadow { .. } }) { fail BadValue {} }
             c.style.backdrop = functions
         },

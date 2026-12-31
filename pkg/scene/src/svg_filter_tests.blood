@@ -1,0 +1,170 @@
+namespace bvideo.scene
+
+priv const GLOWING: str = "<feGaussianBlur stdDeviation=\"4\"></feGaussianBlur><feColorMatrix type=\"saturate\" values=\"1.5\" result=\"a\"></feColorMatrix><feComposite in=\"SourceGraphic\" in2=\"a\" operator=\"over\"></feComposite>"
+priv const AROUND: str = "$IN_SRGB x=\"-50%\" y=\"-50%\" width=\"200%\" height=\"200%\""
+priv const NO_LINK: str = "BV5010 filter: url(#f)"
+
+/// The functions that the display list has for a box with `filter: url(#f)`, and what is reported.
+priv fn glow(filter: str, inside: str, box: str = "width: 60px; height: 50px", around: str = "", property: str = "url(#f)") -> (Vec<bvideo.contract.Filter>, Vec<str>) fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"$around\"><svg width=\"0\" height=\"0\" style=\"position: absolute\"><filter id=\"f\" $filter>$inside</filter></svg><div style=\"$box; background-color: #fff; filter: $property\"></div></div>"))?
+    let painted = paint(lay_out(t, [], [], 640, 360), [], [], 640, 360)
+    let functions: Vec<bvideo.contract.Filter> = []
+    for c in painted.list.commands { if c is .PushFilter { functions: some } { for one in some { functions.push(one) } } }
+    (functions, ["${d.code} ${d.feature}" for d in painted.found.list if d.code != "BV5013"])
+}
+
+
+/// `glow` for steps alone, in words.
+priv fn words(steps: str, property: str = "url(#f)", filter: str = AROUND) -> str fails { BadScene } {
+    let (functions, reports) = glow(filter, steps, "width: 60px; height: 50px", "", property)?
+    let out: Vec<str> = []
+    for one in functions {
+        out.push(match one {
+            .Blur { deviation } => "blur $deviation",
+            .Saturate { amount } => "saturate $amount",
+            .Brightness { amount } => "brightness $amount",
+            .Grayscale { amount } => "grayscale $amount",
+            .DropShadow { .. } => "shadow",
+            .ColorMatrix { values } => "matrix ${values[0]} ${values[6]} ${values[15]} ${values[18]} ${values[19]}",
+            .ToLinear => "linear",
+            .ToSrgb => "srgb",
+            .Keep => "keep",
+            .SourceOver => "over",
+        })
+    }
+    for r in reports { out.push(r.clone()) }
+    std.text.join(out, ", ")
+}
+
+priv const HARD: str = "<feColorMatrix in=\"SourceGraphic\" type=\"matrix\" values=\"1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 255 -140\"></feColorMatrix>"
+
+test "steps become functions, with the element over them" {
+    let glowing = "keep, blur 4.0, saturate 1.5, over"
+    assert words(GLOWING)? == glowing
+    // The same in other words.
+    let named = GLOWING.replace("<feGaussianBlur ", "<feGaussianBlur in=\"SourceGraphic\" result=\"b\" ").replace("type=\"saturate\"", "in=\"b\" type=\"saturate\"")
+    assert words(named, "url(#f)", "$IN_SRGB filterUnits=\"objectBoundingBox\" x=\"-0.5\" y=\"-0.5\" width=\"2\" height=\"2\"")? == glowing
+    assert words(GLOWING.replace(" operator=\"over\"", ""))? == glowing
+    assert words(HARD)? == "matrix 1.0 1.0 0.0 255.0 -140.0"
+    assert words("<feColorMatrix type=\"luminanceToAlpha\"></feColorMatrix>")? == "matrix 0.0 0.0 0.2125 0.0 0.0"
+    assert words("<feColorMatrix type=\"hueRotate\" values=\"0\"></feColorMatrix>")? == "matrix 1.0 1.0 0.0 1.0 0.0"
+    // A quarter turn: 0.213 - 0.213 for red, and 0.715 + 0.140 for green.
+    assert words("<feColorMatrix type=\"hueRotate\" values=\"90\"></feColorMatrix>")? == "matrix 0.0 0.855 0.0 1.0 0.0"
+}
+
+test "functions after a filter in linear light count in it too" {
+    // Without the attribute it is linear light. `url(#threshold) blur(0.6px)` is what a page uses for two texts that melt into each other.
+    let plain = "x=\"-50%\" y=\"-50%\" width=\"200%\" height=\"200%\""
+    assert words(HARD, "url(#f) blur(0.6px)", plain)? == "linear, matrix 1.0 1.0 0.0 255.0 -140.0, blur 0.6, srgb"
+    assert words(HARD, "saturate(2) url(#f) brightness(0.5) blur(1px)", plain)? == "saturate 2.0, linear, matrix 1.0 1.0 0.0 255.0 -140.0, brightness 0.5, blur 1.0, srgb"
+    assert words(HARD, "url(#f) blur(0.6px)")? == "matrix 1.0 1.0 0.0 255.0 -140.0, blur 0.6"
+    assert words(GLOWING, "url(#f)", plain)? == "linear, keep, blur 4.0, saturate 1.5, over, srgb"
+    // Each step can say it too, but all have to say the same.
+    assert words(HARD.replace("in=", "$IN_SRGB in="), "url(#f)", plain)? == "matrix 1.0 1.0 0.0 255.0 -140.0"
+    assert words(GLOWING.replace("type=", "color-interpolation-filters=\"linearRGB\" type="))? == NO_LINK
+    assert words(HARD, "url(#f) drop-shadow(1px 1px 2px #000)", plain)? == NO_LINK
+    assert words(HARD, "drop-shadow(1px 1px 2px #000) url(#f)", plain)? == "shadow, linear, matrix 1.0 1.0 0.0 255.0 -140.0, srgb"
+}
+
+test "every element with a linked filter that can be seen has one warning" {
+    let t = Tree.new()
+    t.apply(operations("<div><svg width=\"0\" height=\"0\" style=\"position: absolute\"><filter id=\"f\" $AROUND>$GLOWING</filter></svg><div style=\"width: 60px; height: 50px; background-color: #fff; filter: url(#f)\"><div style=\"width: 20px; height: 20px; background-color: #000\"></div></div></div>"))?
+    let painted = paint(lay_out(t, [], [], 640, 360), [], [], 640, 360)
+    assert ["${d.code} ${d.feature}" for d in painted.found.list] == ["BV5013 filter: url(#f)"]
+}
+
+test "a region that can cut something is reported" {
+    // The blur counts as 3 * 4 + 3 = 15 px. A quarter of 60 is 15.
+    let part: fn(str, str, str, str) -> str = { x, y, w, h => "$IN_SRGB x=\"$x\" y=\"$y\" width=\"$w\" height=\"$h\"" }
+    let box = "width: 60px; height: 60px"
+    assert glow(part("-25%", "-25%", "150%", "150%"), GLOWING, box)?.1 == []
+    for (x, y, w, h) in [("-24%", "-25%", "150%", "150%"), ("-25%", "-24%", "150%", "150%"), ("-25%", "-25%", "149%", "150%"), ("-25%", "-25%", "150%", "149%"), ("0", "0", "100%", "100%")] { assert glow(part(x, y, w, h), GLOWING, box)?.1 == [NO_LINK] }
+    // The two pixels for edges are those of the page: 12 + 3 / 0.5 = 18, and 12 + 3 / 3 = 13.
+    assert glow(part("-29%", "-29%", "158%", "158%"), GLOWING, box, "transform: scale(0.5)")?.1 == [NO_LINK]
+    assert glow(part("-22%", "-22%", "144%", "144%"), GLOWING, box, "transform: scale(3)")?.1 == []
+    // The usual region has a tenth on each side. Without a blur one pixel is enough. A blur before it reaches out as well, and one after it does not.
+    assert glow("", HARD, box)?.1 == [] && glow("", HARD, "width: 60px; height: 9px")?.1 == [NO_LINK]
+    assert glow("", HARD, box, "", "url(#f) blur(9px)")?.1 == [] && glow("", HARD, box, "", "blur(9px) url(#f)")?.1 == [NO_LINK]
+    // Turned elements: a matrix in sRGB reads nothing but its own pixel.
+    assert glow(AROUND, GLOWING, box, "transform: rotate(5deg)")?.1 == ["BV5010 filter"]
+    assert glow("", HARD, box, "transform: rotate(5deg)")?.1 == ["BV5010 filter"] && glow(IN_SRGB, HARD, box, "transform: rotate(5deg)")?.1 == []
+}
+
+priv fn laid_reports(html: str) -> Vec<str> fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations(html))?
+    ["${d.code} ${d.feature}" for d in lay_out(t, [], [], 640, 360).found.list]
+}
+
+test "every other filter on an element is reported" {
+    let changed: fn(str, str) -> str = { from, to => GLOWING.replace(from, to) }
+    let blur = "<feGaussianBlur stdDeviation=\"4\"></feGaussianBlur>"
+    let matrix: fn(str) -> str = { more => "<feColorMatrix $more></feColorMatrix>" }
+    for (filter, inside, wanted) in [
+        (AROUND, "", NO_LINK), (AROUND, "$GLOWING<feOffset></feOffset>", "BV3020 <feOffset>"), (AROUND, "$blur<feMerge></feMerge>", "BV3020 <feMerge>"), (AROUND, "<feBlend></feBlend>", "BV3020 <feBlend>")
+        ("$AROUND filterUnits=\"userSpaceOnUse\"", GLOWING, "BV3021 filterUnits=\"userSpaceOnUse\""), (AROUND.replace("200%", "-200%"), GLOWING, "BV3021 width=\"-200%\"; BV3021 height=\"-200%\"")
+        (AROUND, changed("stdDeviation=\"4\"", "stdDeviation=\"4 5\""), "BV3021 stdDeviation=\"4 5\""), (AROUND, changed("\"4\"", "\"0\""), "BV3021 stdDeviation=\"0\""), (AROUND, changed("stdDeviation=\"4\"", ""), "BV3021 <feGaussianBlur> without stdDeviation")
+        (AROUND, changed("stdDeviation", "edgeMode=\"none\" stdDeviation"), "BV3021 edgeMode=\"none\""), (AROUND, changed("stdDeviation", "in=\"SourceAlpha\" stdDeviation"), "BV3021 in=\"SourceAlpha\"")
+        (AROUND, matrix("type=\"wild\" values=\"1\""), "BV3021 type=\"wild\""), (AROUND, matrix("type=\"saturate\" values=\"-1\""), "BV3021 values=\"-1\""), (AROUND, matrix("type=\"saturate\""), "BV3021 <feColorMatrix> without values"), (AROUND, matrix(""), "BV3021 <feColorMatrix> without values")
+        (AROUND, matrix("values=\"1 0 0 0 0\""), "BV3021 values=\"1 0 0 0 0\""), (AROUND, matrix("type=\"luminanceToAlpha\" values=\"1\""), "BV3021 values=\"1\""), (AROUND, matrix("type=\"hueRotate\" values=\"1e31\""), "BV3021 values=\"1e31\"")
+        (AROUND, matrix("values=\"1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0.1\""), "BV3021 values=\"1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0.1\"")
+        (AROUND, changed("type", "in=\"SourceGraphic\" type"), "BV3021 in=\"SourceGraphic\""), (AROUND, changed("\"over\"", "\"in\""), "BV3021 operator=\"in\"")
+        (AROUND, changed("in2=\"a\"", "in2=\"b\""), "BV3021 in2=\"b\""), (AROUND, changed("in2=\"a\"", ""), "BV3021 <feComposite> without in2"), (AROUND, changed("in=\"SourceGraphic\"", "in=\"a\""), "BV3021 in=\"a\""), (AROUND, changed("operator", "x=\"3\" operator"), "BV3021 x=\"3\"")
+        (AROUND, changed("></feComposite>", "><animate></animate></feComposite>"), "BV3020 <animate> in an <svg>"), (AROUND, changed("operator", "style=\"opacity: 1\" operator"), "BV2001 opacity: 1")
+        ("$AROUND style=\"display: none\"", GLOWING, "BV2001 display: none")
+    ] {
+        let (functions, reports) = glow(filter, inside)?
+        assert "$filter $inside ${std.text.join(reports, "; ")}" == "$filter $inside $wanted" && functions == []
+    }
+    let written = "<svg width=\"0\" height=\"0\" style=\"position: absolute\"><filter id=\"f\" $AROUND>$GLOWING</filter></svg>"
+    // An id that is missing or another element, a reference on an inline element or an <svg>, and the steps on a shape.
+    assert laid_reports("<div id=\"g\"><div style=\"filter: url(#f)\"></div><div style=\"filter: url(#g)\"></div></div>")? == [NO_LINK, "BV5010 filter: url(#g)"]
+    assert std.text.join(laid_reports("<div>$written<div><span style=\"filter: url(#f)\">a</span></div></div>")?, "; ") == "BV5010 filter; BV4004 font-family"
+    assert laid_reports("<div>$written<svg width=\"9\" height=\"9\" style=\"display: block; filter: url(#f)\"></svg></div>")? == [NO_LINK]
+    assert laid_reports("<svg width=\"9\" height=\"9\" style=\"display: block\"><filter id=\"f\" $AROUND>$GLOWING</filter><rect width=\"9\" height=\"9\" filter=\"url(#f)\"></rect></svg>")? == [NO_LINK]
+}
+
+/// Pages of `testdata/capture_svg_filters.mjs 8101 80`, recorded on Linux x86-64. Pixels that are more than 2 steps off, the largest difference, and
+/// what is in the page.
+priv const RECORDED: [(str, str); 10] = [
+    // A blurred copy behind a text in linear light, and one behind a photo in sRGB.
+    ("glow-050", "40, 10"), ("glow-055", "3, 5")
+    // Two texts that melt into each other, with `url(#f) blur(0.6px)`.
+    ("melt-026", "8, 164"), ("melt-031", "57, 5")
+    ("colours-057", "0, 1"), ("colours-072", "0, 0"), ("goo-023", "24, 169")
+    // CSS functions after a filter in linear light: `blur(1.5px)`, and `saturate(1.5) blur(2.7px)`. Then one with functions on both sides, in sRGB.
+    ("list-009", "0, 1"), ("list-029", "0, 2"), ("list-034", "0, 1")
+]
+
+test "filters of an SVG on elements are near those of Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let fonts = faces()?
+        let bytes = std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Bold.ttf")?
+        fonts[1].sha256 = std.crypto.sha256(bytes)
+        let picture = std.sys.Fs.read("fixtures/title-card/public/river.png")?
+        let info = bvideo.picture.image_info(picture)?
+        let images: Vec<ImageFacts> = [ImageFacts { url: "photo.png", width: info.width, height: info.height, opaque: info.opaque, sha256: std.crypto.sha256(picture) }]
+        let files: Vec<(str, Vec<u8>)> = [("poppins/Poppins-Bold", bytes), ("photo.png", picture)]
+        let (got, wanted): (Vec<str>, Vec<str>) = ([], [])
+        for (name, measured) in RECORDED {
+            let html = std.sys.Fs.read_text("pkg/scene/testdata/svg_filters/$name.html")?
+            let .Ok(ours) = draw_page(fonts, images, files, html, 640, 360, "BV5013 filter: url(#f)")? else { assert false; continue }
+            let theirs = image.decode(std.sys.Fs.read("pkg/scene/testdata/svg_filters/$name.png")?, image.Caps.default())?.pixels
+            let (far, largest) = (0u64, 0u64)
+            for i in 0..ours.len() / 4 {
+                let most = 0u64
+                for c in 0..4u64 {
+                    let (a, b) = (ours[i * 4 + c].to_u64(), theirs[i * 4 + c].to_u64())
+                    most = std.num.max(most, if a > b { a - b } else { b - a })
+                }
+                if most > 2 { far += 1 }
+                largest = std.num.max(largest, most)
+            }
+            assert ssim(ours, theirs, 640, (0, 0, 640, 360)) > 0.9995
+            got.push("$name: $far, $largest")
+            wanted.push("$name: $measured")
+        }
+        assert std.text.join(got, "; ") == std.text.join(wanted, "; ")
+    }
+}

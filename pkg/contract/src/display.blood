@@ -75,6 +75,15 @@ pub enum Filter {
     Blur { deviation: f32 },
     /// The alpha of the contents, blurred, moved and in one colour, under the contents.
     DropShadow { offset: Point, deviation: f32, color: Color },
+    /// The four rows of a colour matrix, on colours that are not multiplied by alpha. It also changes alpha. A clear pixel stays clear, so the last
+    /// number is not above 0.
+    ColorMatrix { values: [f32; 20] },
+    /// From sRGB to linear light, and back.
+    ToLinear,
+    ToSrgb,
+    /// Remembers the surface as it is now, and puts it over what was made of it since then.
+    Keep,
+    SourceOver,
 }
 
 /// Drawn in order, later over earlier. Pushes and pops form one stack and must nest.
@@ -134,6 +143,9 @@ pub enum Command {
 
 /// Deepest nesting of pushes.
 pub const MAX_DEPTH: u64 = 1024
+
+/// Most functions of one PushFilter or PushBackdrop.
+pub const MAX_FUNCTIONS: u64 = 64
 
 /// Most copies of a repeated image between the start of `tile` and either side of `to`, in each direction.
 pub const MAX_TILES: f64 = 1048576.0
@@ -225,6 +237,8 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
         .PushFilter { functions } => {
             if functions.is_empty() { fail invalid(at, "a filter has no function") }
             for f in functions { check_filter(f, at)? }
+            if functions.len() > MAX_FUNCTIONS { fail invalid(at, "a filter has too many functions") }
+            check_order(functions, at)?
             s.push(.Filter, at)?
         },
         .PopFilter => s.pop(.Filter, at)?,
@@ -240,6 +254,8 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
             if !shape_is_valid(shape) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             if functions.is_empty() { fail invalid(at, "a filter has no function") }
             for f in functions { check_filter(f, at)? }
+            if functions.len() > MAX_FUNCTIONS { fail invalid(at, "a filter has too many functions") }
+            if functions.any({ f => f is .ColorMatrix { .. } | .ToLinear | .ToSrgb | .Keep | .SourceOver }) { fail invalid(at, "a backdrop cannot have a function of an SVG filter") }
             if !(opacity >= 0.0 && opacity <= 1.0) { fail invalid(at, "opacity is outside 0 to 1") }
             s.push(.Backdrop, at)?
         },
@@ -540,11 +556,37 @@ priv fn check_color(c: Color, at: u64) -> () fails { Error } {
     if !(within && c.a <= 1.0) { fail invalid(at, "colour is not premultiplied, or is outside 0 to 1") }
 }
 
+/// Each pair is there at most once and whole. The surface is put over one with the same colour space, and a shadow has a colour in sRGB.
+priv fn check_order(functions: Vec<Filter>, at: u64) -> () fails { Error } {
+    let (linear, lit, kept, put) = (false, false, false, false)
+    for f in functions {
+        let right = match f {
+            .ToLinear => !lit && kept == put,
+            .ToSrgb => linear && kept == put,
+            .Keep => !kept,
+            .SourceOver => kept && !put,
+            .DropShadow { .. } => !linear,
+            _ => true,
+        }
+        if !right { fail invalid(at, "the functions of a filter are in a wrong order") }
+        match f {
+            .ToLinear => { linear = true; lit = true },
+            .ToSrgb => linear = false,
+            .Keep => kept = true,
+            .SourceOver => put = true,
+            _ => {},
+        }
+    }
+    if linear || kept != put { fail invalid(at, "the functions of a filter are in a wrong order") }
+}
+
 priv fn check_filter(f: Filter, at: u64) -> () fails { Error } {
     let valid = match f {
         .Brightness { amount } | .Saturate { amount } => amount >= 0.0,
         .Grayscale { amount } => amount >= 0.0 && amount <= 1.0,
         .Blur { deviation } | .DropShadow { deviation, .. } => deviation >= 0.0,
+        .ColorMatrix { values } => values[19] <= 0.0,
+        .ToLinear | .ToSrgb | .Keep | .SourceOver => true,
     }
     if f is .DropShadow { color, .. } { check_color(color, at)? }
     if !valid { fail invalid(at, "the amount of a filter is out of range") }
@@ -693,6 +735,15 @@ priv fn put_filter(mut out: std.bytes.Bytes, f: Filter) -> () fails { Error } {
             put_f32(mut out, deviation)?
             return put_color(mut out, color)?
         },
+        .ColorMatrix { values } => {
+            out.push_byte(11)
+            for v in values { put_f32(mut out, v)? }
+            return
+        },
+        .ToLinear => { out.push_byte(12); return },
+        .ToSrgb => { out.push_byte(13); return },
+        .Keep => { out.push_byte(14); return },
+        .SourceOver => { out.push_byte(15); return },
     }
     out.push_byte(kind)
     put_f32(mut out, amount)?
@@ -710,6 +761,15 @@ priv fn get_filter(mut r: std.bytes.Reader) -> Filter fails { Error } {
             let deviation = get_f32(mut r)?
             Filter.DropShadow { offset, deviation, color: get_color(mut r)? }
         },
+        11 => {
+            let values: [f32; 20] = [0.0; 20]
+            for i in 0..20u64 { values[i] = get_f32(mut r)? }
+            Filter.ColorMatrix { values }
+        },
+        12 => Filter.ToLinear,
+        13 => Filter.ToSrgb,
+        14 => Filter.Keep,
+        15 => Filter.SourceOver,
         _ => fail invalid(at, "unknown filter function"),
     }
 }
@@ -828,7 +888,7 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
         },
         128 => {
             let functions: Vec<Filter> = []
-            for _ in 0..get_count(mut r, 5)? { functions.push(get_filter(mut r)?) }
+            for _ in 0..get_count(mut r, 1)? { functions.push(get_filter(mut r)?) }
             Command.PushFilter { functions }
         },
         129 => Command.PopFilter,
@@ -838,7 +898,7 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
         133 => {
             let shape = get_shape(mut r)?
             let functions: Vec<Filter> = []
-            for _ in 0..get_count(mut r, 5)? { functions.push(get_filter(mut r)?) }
+            for _ in 0..get_count(mut r, 1)? { functions.push(get_filter(mut r)?) }
             let opacity = get_f32(mut r)?
             Command.PushBackdrop { shape, functions, opacity }
         },

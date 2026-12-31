@@ -43,7 +43,7 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 | `background-color`, `background-image`, `background` | one colour, or one `linear-gradient()` without colour hints |
 | `box-shadow` | any number of outer shadows |
 | `opacity` | number, `%` |
-| `filter` | `none`, `blur()`, `brightness()`, `drop-shadow()`, `grayscale()`, `saturate()`, any number of them |
+| `filter` | `none`, `blur()`, `brightness()`, `drop-shadow()`, `grayscale()`, `saturate()`, any number of them, and one `url(#id)` among them for [some kinds of `<filter>`](#a-filter-on-an-element) |
 | `backdrop-filter` | `none`, `blur()`, `brightness()`, `grayscale()`, `saturate()`, any number of them. With `-webkit-` it has no effect, as in Chromium. |
 | `mask`, `mask-image`, and both with `-webkit-` | `none`, or one `linear-gradient()` as for `background-image` |
 | `transform` | `none`, `translate`, `scale`, `rotate`, `skew` with their X, Y and `rotateZ` forms, `matrix` |
@@ -162,6 +162,7 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 | A gradient under a translucent border | Make the border opaque, or put the gradient on an element inside. |
 | A gradient, a radius with a background, a shadow, an opacity, a `filter`, a `backdrop-filter`, a mask or a `z-index` on an inline element. The opacity also if only an absolute box is in the element, and the filters or a mask also if nothing of it can be seen. | Make the element a flex item. |
 | `blur()` or `drop-shadow()` on an element that is turned, skewed or mirrored, or in one | Put the turn on an element inside of the one with the filter. |
+| `filter: url(#id)`, unless its `<filter>` has only the [supported steps](#a-filter-on-an-element) and a region that is large enough | Use the functions of `filter`, or make the region larger. |
 | `backdrop-filter` on an element that is scaled more in one direction than in the other, or in one. Of 37 random drawings, 30 were up to 110 of 255 off. | Use the same scale in both directions, or put it on an element inside of the one with the filter. |
 | `backdrop-filter` on an element that is turned, skewed or mirrored, or in one | Put the turn on an element inside of the one with the filter. |
 | `backdrop-filter` in an element with `blur()` or `drop-shadow()` | Put the element beside the one with the filter. |
@@ -248,6 +249,22 @@ An `<svg>` is laid out like an `<img>`: as a flex item, as a block and as an abs
 - **Blurs.** Without `color-interpolation-filters="sRGB"` a browser blurs in linearRGB. That gives other colours, also for a shape in one colour, so it is reported (BV5010). So is a `<filter>` with anything else in it, one on a turned shape, one in a `<pattern>`, and a function such as `blur(2px)` on a shape. A `filter` on a `<g>` and two different numbers in `stdDeviation` are reported with BV3021. A browser cuts the blur at the region of the `<filter>`, moved out to whole pixels, and does not cut the shape before. A `<filter>` that is empty hides the shape, and a reference to nothing leaves it as it is. The 120 blurs that show where the cut is are in `pkg/scene/testdata/shape-blurs.txt`, from Linux x86-64.
 - After a mistake in `d` or `points`, only what comes before it is drawn, as in a browser. That gives a warning (BV3022).
 - The `<svg>` itself can have a padding, a border, a background, round corners and a shadow, like a `<div>`. The drawing is cut off inside of border and padding, also at round corners. `overflow: visible` on it is reported (BV5010). See [the box of an `<svg>`](drawing.md#the-box-of-an-svg).
+
+### A filter on an element
+
+`filter: url(#id)` on an element of HTML takes a `<filter>` of an `<svg>` on the same page. CSS functions may stand before and after it, such as `url(#threshold) blur(0.6px)`. These steps are supported, any number of them, each on the result of the one before:
+
+| Step | What it may have |
+|---|---|
+| `<feGaussianBlur>` | one `stdDeviation` above 0 |
+| `<feColorMatrix>` | `type` as `matrix`, `saturate`, `hueRotate` or `luminanceToAlpha`, with their `values`. The last number of a `matrix` is 0 or less. |
+| `<feComposite in="SourceGraphic" in2="…" operator="over">` | once. It puts the element over the result so far. |
+
+- **Names and colours.** `in`, `in2` and `result` may only name the element itself or the result just before. `color-interpolation-filters` counts, on the `<filter>` or on all of its steps alike. Without it a filter counts in linear light, as SVG says.
+- **The region may not cut anything.** `x`, `y`, `width` and `height` are parts of the box, and the usual ones are a tenth more on each side. A browser measures them from the box of all that is in the element, and moves edges between two pixels outwards. We do not know that box, but it is never smaller than the border box of the element. So the filter is drawn if the region goes far enough beyond the border box on all four sides, and is reported if not. Far enough is 3 times each `stdDeviation` of the `<filter>` and of the functions before it, and 3 pixels. A filter that only changes colours needs 1 pixel.
+- **The CSS functions after a filter in linear light count in linear light too.** Chromium does this, and CSS does not say it. `saturate(2)` after such a filter gives another colour than alone. We do the same.
+- **What is reported.** Every other step and attribute, `filterUnits="userSpaceOnUse"`, two colour spaces in one filter, a `drop-shadow()` after a filter in linear light, and such a filter on an inline element, on an `<svg>` or on a shape. An element that is turned, skewed or mirrored can have only a filter that changes colours in sRGB.
+- **It is drawn with a warning** (BV5013), once for each element. [What it can differ by](drawing.md#filters-of-an-svg) says why.
 
 ### Dashes on curves
 
