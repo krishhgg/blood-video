@@ -1,5 +1,5 @@
 // The 2D context of a <canvas>, if the time follows the video. It keeps what is drawn as a list of shapes and has no pixels: only the renderer
-// can draw them. So it knows whole rectangles and whole circles, and everything else is an error with its name.
+// can draw them. So it knows whole rectangles, circles and ellipses and shapes with four corners, and everything else is an error with its name.
 // Sections are those of https://html.spec.whatwg.org/multipage/canvas.html.
 import { refuse } from "./problem.ts";
 import type { HostElement } from "./tree.ts";
@@ -8,8 +8,9 @@ import type { HostElement } from "./tree.ts";
 export const MOST_SHAPES = 100_000;
 const LARGEST = 16_384;
 
-export const [RECTANGLE, CIRCLE] = [0, 1];
-/** Numbers of 8 bytes for each shape. The first one holds two of 4 bytes: the place of its colour, and what it is. */
+/** An ellipse and a quadrilateral need more than four numbers, so each has a second entry with the kind after its own. */
+export const [RECTANGLE, CIRCLE, ELLIPSE, QUADRILATERAL] = [0, 1, 2, 4];
+/** Numbers of 8 bytes for each entry. The first one holds two of 4 bytes: the place of its colour, and what it is. */
 export const WORDS = 5;
 const OPAQUE = 255;
 
@@ -59,8 +60,8 @@ export class Drawing {
     this.#wholes[at * 2 + 1] = kind;
     this.#numbers[at + 1] = a + 0; // The contract has no negative zero.
     this.#numbers[at + 2] = b + 0;
-    this.#numbers[at + 3] = c;
-    this.#numbers[at + 4] = d;
+    this.#numbers[at + 3] = c + 0;
+    this.#numbers[at + 4] = d + 0;
     this.count++;
     this.version++;
   }
@@ -124,17 +125,20 @@ export function colorOf(given: string): number | null {
   return red === undefined || opacity === null ? null : pack(byte(Number(red)), byte(Number(green)), byte(Number(blue)), opacity);
 }
 
-const FIX = "Draw it with an <svg>, or with rectangles and whole circles only.";
+const FIX = "Draw it with an <svg>, or with rectangles, whole circles and ellipses and shapes with four corners only.";
+const ONE_BY_ONE = "Call beginPath() before each shape, and fill() after it.";
 /** Shapes are only moved and made larger. A circle needs the same number for both directions. */
 interface Scaled { x: number; y: number; left: number; top: number }
+/** Its numbers are those of its entries. A quadrilateral can have fewer or more corners until it is filled. */
+interface Part { kind: number; numbers: number[]; isClosed?: boolean }
 
 class Context {
   readonly #node: HostElement;
   readonly #drawing: Drawing;
   #color = NAMES["black"]!;
   #scaled: Scaled = { x: 1, y: 1, left: 0, top: 0 };
-  /** The current path: whole circles, already in the pixels of the canvas. */
-  #path: { x: number; y: number; radius: number }[] = [];
+  /** The current path, already in the pixels of the canvas. */
+  #path: Part[] = [];
   /** A project often sets the same colours again. */
   readonly #known = new Map<string, number>();
 
@@ -150,11 +154,11 @@ class Context {
   stop(part: string, why = "this part of a canvas is not supported", fix = FIX): never {
     return refuse("elementAccess", `canvas: ${part}`, why, fix, this.#node.source);
   }
-  #add(kind: number, a: number, b: number, c: number, d: number): void {
+  #add(kind: number, ...numbers: number[]): void {
     if (this.#color >>> 24 === 0) return; // #dom-context-2d-globalcompositeoperation: with source-over, nothing changes.
-    if (![a, b, c, d].every(Number.isFinite)) this.stop("fill", "a shape is too large or too far away for a number", "Use smaller numbers.");
-    if (this.#drawing.count === MOST_SHAPES) this.stop("fill", `more than ${MOST_SHAPES} shapes are on it`, "Clear the whole canvas before each frame with clearRect(), or draw fewer shapes.");
-    this.#drawing.add(kind, this.#color, a, b, c, d);
+    if (!numbers.every(Number.isFinite)) this.stop("fill", "a shape is too large or too far away for a number", "Use smaller numbers.");
+    if (this.#drawing.count + numbers.length / 4 > MOST_SHAPES) this.stop("fill", `more than ${MOST_SHAPES} entries are on it, and an ellipse or a shape with four corners is two of them`, "Clear the whole canvas before each frame with clearRect(), or draw fewer shapes.");
+    for (let at = 0; at < numbers.length; at += 4) this.#drawing.add(kind + at / 4, this.#color, numbers[at]!, numbers[at + 1]!, numbers[at + 2]!, numbers[at + 3]!);
   }
   /** The numbers of a call, or null if it does nothing because one of them is not finite. */
   #numbers(part: string, given: readonly unknown[], count: number): number[] | null {
@@ -207,15 +211,63 @@ class Context {
     if (radius < 0) this.stop("arc()", "its radius is below 0, which is an exception in a browser", "Use Math.max(0, radius).");
     if (given[5] ? start - end < 2 * Math.PI : end - start < 2 * Math.PI) this.stop("arc()", "only a whole circle is supported, from 0 to 2 * Math.PI");
     const { x: wide, y: high, left, top } = this.#scaled;
-    if (Math.abs(wide) !== Math.abs(high)) this.stop("arc()", "with this transform it is an ellipse, which is not supported");
-    this.#path.push({ x: x * wide + left, y: y * high + top, radius: radius * Math.abs(wide) });
+    if (Math.abs(wide) !== Math.abs(high)) this.stop("arc()", "with this transform it is an ellipse, which is supported only as ellipse()");
+    this.#addWhole("arc()", { kind: CIRCLE, numbers: [x * wide + left, y * high + top, radius * Math.abs(wide), 0] });
+  }
+  /** #dom-context-2d-ellipse: whole as for arc(). `turn` is clockwise. */
+  ellipse(...given: unknown[]): void {
+    const numbers = this.#numbers("ellipse()", given, 7);
+    if (numbers === null) return;
+    const [x, y, radiusX, radiusY, turn, start, end] = numbers as [number, number, number, number, number, number, number];
+    if (radiusX < 0 || radiusY < 0) this.stop("ellipse()", "a radius is below 0, which is an exception in a browser", "Use Math.max(0, radius).");
+    if (given[7] ? start - end < 2 * Math.PI : end - start < 2 * Math.PI) this.stop("ellipse()", "only a whole ellipse is supported, from 0 to 2 * Math.PI");
+    const { x: wide, y: high, left, top } = this.#scaled;
+    if (wide !== high || wide < 0) this.stop("ellipse()", "a transform that stretches or mirrors it is not supported");
+    this.#addWhole("ellipse()", { kind: ELLIPSE, numbers: [x * wide + left, y * high + top, radiusX * wide, radiusY * wide, turn, 0, 0, 0] });
+  }
+  /** A browser draws a line to where it begins if the path has a place already. */
+  #addWhole(part: string, whole: Part): void {
+    if (this.#path.at(-1)?.kind === QUADRILATERAL) this.stop(part, "after moveTo() or lineTo() there would be a line to it, which is not supported", ONE_BY_ONE);
+    this.#path.push(whole);
+  }
+  /** #dom-context-2d-moveto */
+  moveTo(...given: unknown[]): void {
+    const numbers = this.#numbers("moveTo()", given, 2);
+    if (numbers === null) return;
+    // A place without a line draws nothing.
+    if (this.#path.at(-1)?.kind === QUADRILATERAL && this.#path.at(-1)!.numbers.length === 2) this.#path.pop();
+    this.#path.push({ kind: QUADRILATERAL, numbers: this.#place(numbers) });
+  }
+  /** #dom-context-2d-lineto: the first one of a path is like moveTo(). */
+  lineTo(...given: unknown[]): void {
+    const numbers = this.#numbers("lineTo()", given, 2);
+    if (numbers === null) return;
+    const last = this.#path.at(-1);
+    if (last === undefined) return this.moveTo(...numbers);
+    if (last.kind !== QUADRILATERAL || last.isClosed) this.stop("lineTo()", "a line from the end of another shape is not supported", ONE_BY_ONE);
+    last.numbers.push(...this.#place(numbers));
+  }
+  /** #dom-context-2d-closepath. fill() does it for every shape anyway. */
+  closePath(): void {
+    const last = this.#path.at(-1);
+    if (last !== undefined) last.isClosed = true;
+  }
+  #place([x, y]: readonly number[]): number[] {
+    const { x: wide, y: high, left, top } = this.#scaled;
+    return [x! * wide + left, y! * high + top];
   }
   /** #dom-context-2d-fill */
   fill(...given: unknown[]): void {
     if (given.length > 0) this.stop("fill()", "a path or a rule is not supported in it");
-    if (this.#path.length > 1) this.stop("fill()", "only one circle at a time is supported", "Call beginPath() before each circle, and fill() after it.");
-    const [circle] = this.#path;
-    if (circle !== undefined && circle.radius > 0) this.#add(CIRCLE, circle.x, circle.y, circle.radius, 0);
+    if (this.#path.length > 1) this.stop("fill()", "only one shape at a time is supported", ONE_BY_ONE);
+    const [shape] = this.#path;
+    if (shape === undefined) return;
+    const { kind, numbers } = shape;
+    if (kind === QUADRILATERAL) {
+      if (numbers.length < 6) return; // One or two places have nothing inside.
+      if (numbers.length !== 8) this.stop("fill()", `only a shape with four corners is supported, and this one has ${numbers.length / 2}`);
+    } else if (numbers[2] === 0 || (kind === ELLIPSE && numbers[3] === 0)) return;
+    this.#add(kind, ...numbers);
   }
   /** #dom-context-2d-scale */
   scale(...given: unknown[]): void {
@@ -250,7 +302,7 @@ class Context {
   }
 }
 
-const METHODS = ["fillRect", "clearRect", "beginPath", "arc", "fill", "scale", "translate", "setTransform", "getImageData"] as const;
+const METHODS = ["fillRect", "clearRect", "beginPath", "arc", "ellipse", "moveTo", "lineTo", "closePath", "fill", "scale", "translate", "setTransform", "getImageData"] as const;
 /** So that a component which keeps it can be compared, as an instance of a class. */
 class CanvasRenderingContext2D {}
 
