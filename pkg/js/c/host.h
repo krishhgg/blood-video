@@ -66,6 +66,8 @@ typedef struct BvjsStats {
 int32_t bvjs_config_problem(const BvjsConfig *config);
 /* 0 if memory ran out or the config has a problem. */
 uint64_t bvjs_open(const BvjsConfig *config);
+/* The same, and bloodVideo.sizes() asks at this desk of desk.h. 0 also if the desk is closed. */
+uint64_t bvjs_open_at(const BvjsConfig *config, uint64_t desk);
 /* 1 if the bundle has called bloodVideo.usesTime() since bvjs_open, else 0. Also after a call that failed. */
 int32_t bvjs_uses_time(uint64_t host);
 void bvjs_close(uint64_t host);
