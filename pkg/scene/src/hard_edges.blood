@@ -1,0 +1,43 @@
+/// Hard edges of a gradient that lie exactly on the centre of a pixel.
+namespace bvideo.scene
+
+/// How close to a centre counts, in pixels of the surface. The number is ours: Chromium counts with 32 bits, and that is far less.
+priv const CLOSE_TO_CENTRE: f64 = 0.001
+/// More copies of a repeated gradient than that are not looked at one by one. No surface has more rows or columns.
+priv const MOST_COPIES: i64 = 32768
+
+/// Whether a hard edge of this gradient runs along a whole row or column of pixels, through their centres, after the transform
+/// `m`. Which of the two colours Chromium gives them depends on the last digit of a number with 32 bits. Of 928 such edges, 349 had
+/// the first colour, and no angle or way to write the stops had always the same: `testdata/gradient-edges.tsv`.
+priv fn has_edge_on_centres(c: bvideo.contract.Command, m: [f64; 6]) -> bool {
+    let (rect, start, end, spread, hard) = match c {
+        .FillLinearGradient { shape, start, end, stops } => (shape.rect, start, end, bvideo.contract.Spread.Pad, [stops[i].offset for i in 1..stops.len() if stops[i].offset == stops[i - 1].offset && stops[i].color != stops[i - 1].color]),
+        .FillPaint { shape, paint: .Linear { start, end, spread, stops, .. } } => {
+            let edges: Vec<f32> = [stops[i].offset for i in 1..stops.len() if stops[i].offset == stops[i - 1].offset && (stops[i].x != stops[i - 1].x || stops[i].y != stops[i - 1].y || stops[i].z != stops[i - 1].z || stops[i].a != stops[i - 1].a)]
+            // Where a repeated gradient starts again, it jumps from the last colour to the first one.
+            let (first, last) = (stops[0], stops[stops.len() - 1])
+            if spread == .Repeat && (first.x != last.x || first.y != last.y || first.z != last.z || first.a != last.a) { edges.push(0.0) }
+            (shape.rect, start, end, spread, edges)
+        },
+        _ => return false,
+    }
+    if hard.is_empty() || m[1] != 0.0 || m[2] != 0.0 { return false }
+    // Along one of the two sides of the box.
+    let is_across = start.y == end.y
+    if !is_across && start.x != end.x { return false }
+    let (from, to, scale, by) = if is_across { (start.x.to_f64(), end.x.to_f64(), m[0], m[4]) } else { (start.y.to_f64(), end.y.to_f64(), m[3], m[5]) }
+    let (side, size) = if is_across { (rect.x.to_f64(), rect.width.to_f64()) } else { (rect.y.to_f64(), rect.height.to_f64()) }
+    let (low, high) = (std.f64.min(side * scale + by, (side + size) * scale + by), std.f64.max(side * scale + by, (side + size) * scale + by))
+    let long = (to - from) * scale
+    if long == 0.0 { return false }
+    for offset in hard {
+        let first = from * scale + by + offset.to_f64() * long
+        let step = long.abs()
+        let (at, copies) = if spread == .Pad { (first, 1i64) } else { (first - ((first - low) / step).floor() * step, std.num.min(((high - low) / step).ceil().to_i64() + 1, MOST_COPIES)) }
+        for i in 0..copies {
+            let edge = at + i.to_f64() * step
+            if edge > low && edge < high && (edge - edge.floor() - 0.5).abs() < CLOSE_TO_CENTRE { return true }
+        }
+    }
+    false
+}

@@ -386,6 +386,46 @@ Only the condition of the warning changed. The pictures of all 3,350 cells have 
 
 At a scale of 1 both ways give the same bytes. The small picture is made once for each command, by one thread, before the bands are drawn. [Limits](#limits) says how large it can be.
 
+### Gradients with a size of their own between two pixels
+
+A gradient with a `background-size` or `background-position`, in an element that starts or ends between two pixels. `capture_gradient_places.mjs` records such boxes on Linux x86-64: across, down and both. Each direction counts by itself. The painted box is the box with both ends on the nearest pixel, and the raw box is the one from before that.
+
+- **A size** in `%`, and `auto`, counts from the painted box. **A place** in `%` is a share of what the copy leaves free in the raw box. It counts from the first painted pixel.
+- **One copy that covers the raw box in both directions** is drawn once, also with `repeat`. If it ends before the last pixel does, that pixel has only its share of the gradient, and no second copy starts there. One copy that covers all painted pixels is drawn once too.
+- **With `no-repeat`**, a copy that starts in the box starts and ends on the nearest pixel.
+
+The rule was made from the 598 boxes of `SEED=77 COUNT=800`. The limits were set, and the code was frozen, before the 1,196 boxes of `SEED=5151 COUNT=1600` were compared, and **one limit was missed**. The other cells of both sets have letters filled by a gradient, which is not supported yet.
+
+| Limit | Result in 1,160 drawn boxes |
+| --- | --- |
+| one gradient: at most 2 steps | 1 step |
+| copies with a seam: at most 16 steps, and an SSIM of 0.985 | 2 steps, 0.997 |
+| `no-repeat`: 0 copies in a wrong place | **7: missed** |
+
+All 7 start at the first pixel after the painted box, and the raw box ends in that pixel. Chromium paints one row or column of pixels there, outside of the painted box. Such a gradient is an error now, so 1,153 of the boxes are drawn and 43 refused. That was decided with these same cells, and no others were recorded after it.
+
+Also refused by name, because we know no rule or have not recorded it: a copy that starts before the box and whose end is on another pixel if its place counts from the painted box, a gradient that repeats in one direction only, a copy that is up to half a pixel larger or smaller than its box, and any such gradient under a transform that does more than move it by whole pixels.
+
+Read from recordings: all of this. Nothing was recalled.
+
+### Circles and repeats in a copy
+
+The recordings above have linear gradients that do not repeat by themselves. `capture_placed_gradients.mjs` with `REPEATING=1` records the others, 100 cells of each kind: circles and ellipses, gradients that repeat inside of a copy, both in boxes between two pixels, on an element in a line of text, with a colour, a border or a transform, and in round corners. A third of the colours are translucent or in `oklch()`, and some gradients are mixed `in oklab`.
+
+These limits were written down before the cells of `SEED=9601` were recorded on Linux x86-64. They are compared once. Another set from Linux arm64 was looked at before (`SEED=9777`).
+
+| Limit for each kind | |
+| --- | --- |
+| refused | at most 20 of 100 |
+| drawn with a warning | at most 10 of 100 |
+| of the others, without a pixel that is more than 2 steps of 255 off | at least 95 of 100. The squares of round corners do not count: there a box of one colour is up to 74 steps off as well. |
+| of the others, with an SSIM of at least 0.985 | all |
+| the same cells still right if the picture of Chromium is moved by one pixel | at most 10 of 100, or the comparison does not see enough |
+
+### Hard edges on the centre of a pixel
+
+`linear-gradient(90deg, red 50%, blue 50%)` on a width of 101 px changes its colour exactly in the middle of a column. `capture_gradient_edges.mjs` records 1,200 gradients on Linux x86-64, at 0, 90, 180 and 270 degrees, with stops in px and in `%`, on whole widths and on sizes with half a pixel. 928 edges lie on such a centre. That row or column has the first colour in 349 of them and the second one in 579, and no angle or way to write the stops always has the same. So we did not look for a rule, and the render warns (BV5013). Everything else of the picture is right. The 272 edges between two pixels are all right, and have no warning.
+
 ### Shadows
 
 [The contract](contracts/display-list.md#shadows) has the rules for shadows in numbered steps. They were found from captures on Linux x86-64 and arm64. More than 3,000 of them go over the limits between the ways to blur in small steps. Both machines gave the same pictures, except for 2 cases with a difference of 1 step.

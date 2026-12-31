@@ -25,10 +25,10 @@ priv struct Cascade { style: Style, size: f64, has_size: bool, color: Wide, weig
 priv const IN_LINES: [str; 1] = ["vertical-align"]
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 57] = [
+priv const WITHOUT_EFFECT: [(str, str); 55] = [
     ("animation", "none"), ("animation-name", "none"), ("backdrop-filter", "none"), ("backface-visibility", "visible"),
     ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-clip", "border-box"), ("background-origin", "padding-box"),
-    ("background-repeat", "repeat"), ("background-size", "auto"), ("clip-path", "none"), ("color-scheme", "light"), ("color-scheme", "normal"),
+    ("clip-path", "none"), ("color-scheme", "light"), ("color-scheme", "normal"),
     ("columns", "auto"), ("contain", "none"), ("container-type", "normal"), ("content", "normal"), ("direction", "ltr"), ("filter", "none"),
     ("float", "none"), ("font-feature-settings", "normal"), ("font-optical-sizing", "auto"), ("font-size-adjust", "none"), ("font-stretch", "normal"),
     ("font-variant", "normal"), ("font-variant-caps", "normal"), ("font-variant-ligatures", "normal"),
@@ -273,11 +273,8 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         }, 0.0, 1.0),
         "background-color" => c.style.background = read_color(mut v, current)?,
         "background-image" => c.style.gradient = if v.take_word("none") { .None } else { .Some(read_gradient(mut v, em, current)?) },
-        "background" => {
-            let picture = if v.is_empty() { false } else { starts_gradient(v) }
-            c.style.gradient = if picture { .Some(read_gradient(mut v, em, current)?) } else { .None }
-            c.style.background = if picture || v.take_word("none") { CLEAR } else { read_color(mut v, current)? }
-        },
+        "background" => read_background(mut v, em, current, mut c.style)?,
+        "background-size" | "background-position" | "background-position-x" | "background-position-y" | "background-repeat" => read_background_part(name, mut v, em, mut c.style.lie)?,
         "box-shadow" => c.style.shadows = read_shadows(mut v, em, current)?,
         "transform" => c.style.moves.list = read_transforms(mut v, em)?,
         "translate" => c.style.moves.translate = if v.take_word("none") { .None } else { .Some(read_translate(mut v, em)?) },

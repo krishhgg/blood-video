@@ -1,0 +1,114 @@
+/// How a background image lies behind its box: `background-size`, `background-position` and `background-repeat`.
+/// CSS Backgrounds and Borders Level 3, sections 3.4 to 3.10.
+namespace bvideo.scene
+
+/// One direction of `background-repeat`.
+@derive(Copy, Eq, Show)
+pub enum Repeat { Always, Never, Space, Round }
+
+/// `background-size`. `Auto` for both is the size of the image itself.
+@derive(Copy, Eq, Show)
+pub enum PictureSize { Contain, Cover, Set { width: Size, height: Size } }
+
+/// A share in `x` or `y` counts from the box without the image, so only the layout knows how long it is.
+@derive(Eq, Show)
+pub struct Lie {
+    pub size: PictureSize = PictureSize.Set { width: Size.Auto, height: Size.Auto }
+    pub x: Length = Length.Percent(0.0)
+    pub y: Length = Length.Percent(0.0)
+    pub repeat_x: Repeat = Repeat.Always
+    pub repeat_y: Repeat = Repeat.Always
+}
+
+/// Whether a gradient lies like one with the initial values. Its size is that of the box then, and a share of nothing is
+/// no distance. If the box is not `on_pixels`, Chromium draws the gradient in another way.
+fn Lie.is_whole_box(l: Lie, on_pixels: bool) -> bool {
+    let is_all: fn(Size) -> bool = { s => s == .Auto || s == .Set(.Percent(100.0)) }
+    let is_large = match l.size { .Contain | .Cover => true, .Set { width, height } => is_all(width) && is_all(height) }
+    let stays: fn(Length, bool) -> bool = { at, on_pixels => at == .Px(0.0) || at == .Percent(0.0) || (on_pixels && at is .Percent(_)) }
+    let is_known: fn(Repeat) -> bool = { r => r == .Always || r == .Never }
+    is_large && stays(l.x, on_pixels) && stays(l.y, on_pixels) && is_known(l.repeat_x) && is_known(l.repeat_y)
+}
+
+/// All of a background but its image and its colour.
+priv fn read_background_part(name: str, mut v: Values, em: f64, mut l: Lie) -> () fails { BadValue, UnknownProperty } {
+    match name {
+        "background-size" => l.size = read_picture_size(mut v, em)?,
+        "background-position" => {
+            let (x, y) = read_origin(mut v, em)?
+            l.x = x
+            l.y = y
+        },
+        "background-position-x" => l.x = read_one_place(mut v, em, .Horizontal)?,
+        "background-position-y" => l.y = read_one_place(mut v, em, .Vertical)?,
+        "background-repeat" => {
+            let (x, y) = read_repeat(mut v)?
+            l.repeat_x = x
+            l.repeat_y = y
+        },
+        _ => fail UnknownProperty {},
+    }
+}
+
+priv fn read_one_place(mut v: Values, em: f64, axis: Axis) -> Length fails { BadValue } {
+    let (at, own) = read_place(mut v, em)?
+    if own == axis || own == .Center || own == .Length { at } else { fail BadValue {} }
+}
+
+/// `background`: one layer, with its parts in any order. What is not there gets its initial value, section 3.10.
+priv fn read_background(mut v: Values, em: f64, current: Wide, mut s: Style) -> () fails { BadValue } {
+    let lie = Lie {}
+    let color: Option<bvideo.contract.Color> = .None
+    let gradient: Option<Gradient> = .None
+    let (has_image, has_place, has_repeat, has_scroll, has_box) = (false, false, false, false, false)
+    if v.is_empty() { fail BadValue {} }
+    while !v.is_empty() {
+        if !has_image && starts_gradient(v) {
+            gradient = .Some(read_gradient(mut v, em, current)?)
+            has_image = true
+        } else if !has_image && v.take_word("none") {
+            has_image = true
+        } else if !has_place && at_place(v) {
+            let (x, y) = read_origin(mut v, em)?
+            lie.x = x
+            lie.y = y
+            if v.take(.Slash) { lie.size = read_picture_size(mut v, em)? }
+            has_place = true
+        } else if !has_repeat && at_repeat(v) {
+            let (x, y) = read_repeat(mut v)?
+            lie.repeat_x = x
+            lie.repeat_y = y
+            has_repeat = true
+        } else if !has_scroll && v.take_word("scroll") {
+            has_scroll = true
+        } else if !has_box && v.take_word("padding-box") {
+            // The first box is `background-origin`, and the second one `background-clip`. These are their initial values.
+            if !v.take_word("border-box") { fail BadValue {} }
+            has_box = true
+        } else if color.is_none() {
+            color = .Some(read_color(mut v, current)?)
+        } else { fail BadValue {} }
+    }
+    s.background = color ?? CLEAR
+    s.gradient = move gradient
+    s.lie = move lie
+}
+
+priv fn read_picture_size(mut v: Values, em: f64) -> PictureSize fails { BadValue } {
+    if v.take_word("contain") { return .Contain }
+    if v.take_word("cover") { return .Cover }
+    let width = read_size(mut v, em, "auto")?
+    let height = if at_number(v) { read_size(mut v, em, "auto")? } else { let _ = v.take_word("auto"); Size.Auto }
+    .Set { width, height }
+}
+
+priv const REPEATS: [(str, Repeat); 4] = [("repeat", Repeat.Always), ("no-repeat", Repeat.Never), ("space", Repeat.Space), ("round", Repeat.Round)]
+
+priv fn at_repeat(v: Values) -> bool { !v.is_empty() && v.tokens[v.at] is .Word { name: "repeat-x" | "repeat-y" | "repeat" | "no-repeat" | "space" | "round", .. } }
+
+priv fn read_repeat(mut v: Values) -> (Repeat, Repeat) fails { BadValue } {
+    if v.take_word("repeat-x") { return (.Always, .Never) }
+    if v.take_word("repeat-y") { return (.Never, .Always) }
+    let x = pick(mut v, REPEATS)?
+    (x, if at_repeat(v) { pick(mut v, REPEATS)? } else { x })
+}
