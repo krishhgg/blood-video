@@ -73,7 +73,7 @@ const CUTS = cutsWith(`${NUMBER}deg`);
 const MAY_CUT = cutsWith(ANGLE);
 
 /** The text that a browser gives back for this one, or null if it may be another: "#fff" becomes "rgb(255, 255, 255)". */
-function readBack(name: string, text: string): string | null {
+export function readBack(name: string, text: string): string | null {
   if (name.startsWith("--")) return text;
   if (LENGTHS.has(name)) {
     if (text === "auto") return text;

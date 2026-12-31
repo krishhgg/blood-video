@@ -23,6 +23,8 @@ interface Offered {
    */
   sizes?: (changes: Uint8Array | null, node: number, fonts: string) => readonly number[];
   usesTime?: () => void;
+  /** The text of all style sheets of the project, or "" if it has none. Without it, getComputedStyle() is an error. */
+  styles?: string;
 }
 const globals = globalThis as { bloodVideo?: Offered };
 const offered = globals.bloodVideo;
@@ -52,4 +54,6 @@ export function usesTime(): void {
   reported = true;
   report?.();
 }
+const offeredStyles: unknown = offered?.styles;
+export const sheetText = typeof offeredStyles === "string" ? offeredStyles : null;
 delete globals.bloodVideo;

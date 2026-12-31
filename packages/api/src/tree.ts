@@ -42,6 +42,10 @@ let writes = 0;
 /** Grows each time a project writes to an element through a ref. */
 export const writeCount = (): number => writes;
 
+const MOVED = ["transform", "opacity", "-webkit-transform", "all"];
+let styleElements = false;
+/** Whether React has made a <style> since the project was loaded. */
+export const hasStyleElement = (): boolean => styleElements;
 export class HostElement {
   /** 0 until the node has been sent. */
   id = 0;
@@ -57,6 +61,10 @@ export class HostElement {
   written: Written | null = null;
   /** Null at the top, and once React has taken it away. */
   parent: HostElement | null = null;
+  /** At the top of what React renders. False once React has taken it away. */
+  isAtTop = false;
+  /** Whether it may have had another transform or opacity before, from which a transition would come. Not what it was made with. */
+  mayComeFromValue = false;
   /** What a ref gets, once one has asked. */
   instance: object | null = null;
 
@@ -67,6 +75,13 @@ export class HostElement {
     this.source = sourceOf(props);
     this.content = contentOf(tag, props, this.source);
     this.#readText();
+    if (tag === "style") styleElements = true;
+  }
+  /** False too while React is still building it. */
+  get isInPage(): boolean {
+    let top: HostElement = this;
+    while (top.parent !== null) top = top.parent;
+    return top.isAtTop;
   }
   update(props: Props) {
     const before = this.props;
@@ -105,7 +120,12 @@ export class HostElement {
   }
   #show() {
     const content = this.written?.shown ?? contentOf(this.tag, this.props, this.source, this.content);
+    const before = this.content;
     this.content = this.hidden ? hiddenContent(content) : content;
+    // The first value of its own counts too: a transition then comes from what the element has without one, such as an opacity of 1. So does
+    // an attribute of SVG. https://drafts.csswg.org/css-transitions-1/#starting
+    const has = ({ style, attributes }: Content) => MOVED.some((name) => style.names.includes(name) || attributes.has(name));
+    this.mayComeFromValue ||= before.className !== content.className || has(before) || has(content);
   }
 
   /** What a write through a ref changes and reads. Without the `display` that React hides the element with. */
@@ -172,7 +192,9 @@ function ownChildren(parent: Container): HostNode[] {
 }
 
 function setParent(child: HostNode, parent: Container | null): void {
-  if (child instanceof HostElement) child.parent = parent instanceof HostElement ? parent : null;
+  if (!(child instanceof HostElement)) return;
+  child.parent = parent instanceof HostElement ? parent : null;
+  child.isAtTop = parent !== null && child.parent === null;
 }
 
 export function place(parent: Container, child: HostNode, before: HostNode | null): void {
