@@ -89,6 +89,8 @@ pub struct TextStyle {
     pub wraps: bool = true
     /// `font-kerning`: none for `auto`. A browser kerns then too, but not together with `normal`.
     pub kerning: Option<bool> = .None
+    /// `font-variant-numeric: tabular-nums`
+    pub tabular_numbers: bool = false
     /// Whether a list item has a marker, by `list-style-type` and by `list-style-image`.
     pub has_marker: bool = true
     pub has_marker_image: bool = false
