@@ -26,6 +26,8 @@ interface Offered {
    * all transforms, from the corner of the video. The page itself does not cut. A width of -1 means that nothing is left. 0 is an edge.
    */
   visiblePart?: (changes: Uint8Array | null, node: number, fonts: string) => readonly number[];
+  /** The same for the text that a browser gives for a property of the computed style. So far only asked for "background-color". */
+  computed?: (changes: Uint8Array | null, node: number, fonts: string, name: string) => string;
 }
 const globals = globalThis as { bloodVideo?: Offered };
 const offered = globals.bloodVideo;
@@ -39,6 +41,7 @@ export const onFailedLoad = typeof offered?.onFailedLoad === "function" ? offere
 export const takeUndefinedNames = typeof offered?.takeUndefinedNames === "function" ? offered.takeUndefinedNames.bind(offered) : null;
 /** Must write the same bytes as the one in wire.ts. It is faster in an interpreter. */
 export const NativeWriter = offered?.SceneWriter;
+export const computed = typeof offered?.computed === "function" ? offered.computed.bind(offered) : null;
 export const sizes = typeof offered?.sizes === "function" ? offered.sizes.bind(offered) : null;
 export const visiblePart = typeof offered?.visiblePart === "function" ? offered.visiblePart.bind(offered) : null;
 // Read once, because a getter could give another value the second time.

@@ -1,11 +1,12 @@
-// getComputedStyle(), for `transform` and `opacity` where it is certain that nothing gives them a value. Everything else is an error with its
-// name. The renderer has the cascade, and this does not. Only if the time follows the video.
+// getComputedStyle(), for `transform` and `opacity` where it is certain that nothing gives them a value, and for `background-color`, which the
+// renderer is asked for, because it has the cascade and this does not. Everything else is an error with its name. Only if the time follows the video.
 // https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle. What Chrome says is in test/fixtures/computed/cases.ts.
 import { elementOf, readBack } from "./element.ts";
 import { isPagePart, only } from "./environment.ts";
 import { sheetText } from "./host.ts";
 import { refuse } from "./problem.ts";
 import { SheetNames } from "./sheet-names.ts";
+import { backgroundColorOf } from "./sizes.ts";
 import { hasStyleElement, type HostElement } from "./tree.ts";
 
 /** What sets each of the two, beside `all`. */
@@ -14,6 +15,8 @@ const FIRST: Record<string, string> = { transform: "none", opacity: "1" };
 const ANIMATIONS = ["animation", "animation-name", "-webkit-animation", "-webkit-animation-name"];
 const TRANSITIONS = ["transition", "transition-property", "transition-duration", "-webkit-transition", "-webkit-transition-property", "-webkit-transition-duration"];
 const FIX = "Give the element the value in its style, and keep it in a variable.";
+
+const KNOWN = "only transform, opacity and background-color are known here";
 
 let read: SheetNames | null = null;
 const sheets = (text: string): SheetNames => (read ??= new SheetNames(text, [...Object.values(NAMES).flat(), "all", ...ANIMATIONS, ...TRANSITIONS]));
@@ -59,10 +62,14 @@ export function getComputedStyle(element: unknown, pseudo?: unknown): object {
     get opacity() {
       return valueOf(node, "opacity");
     },
+    get backgroundColor() {
+      return backgroundColorOf(node, "getComputedStyle().backgroundColor", FIX);
+    },
     getPropertyValue(given: unknown): string {
       const name = String(given).toLowerCase();
-      return Object.hasOwn(NAMES, name) ? valueOf(node, name) : stop(`getComputedStyle().getPropertyValue(${JSON.stringify(String(given))})`, "only transform and opacity are known here");
+      if (name === "background-color") return this.backgroundColor;
+      return Object.hasOwn(NAMES, name) ? valueOf(node, name) : stop(`getComputedStyle().getPropertyValue(${JSON.stringify(String(given))})`, KNOWN);
     },
   };
-  return only("getComputedStyle()", parts, "only transform and opacity are known here", FIX);
+  return only("getComputedStyle()", parts, KNOWN, FIX);
 }
