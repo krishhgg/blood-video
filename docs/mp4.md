@@ -47,6 +47,7 @@ A track holds back one chunk, which is at most 1 MiB or one larger packet. The t
 ## A failed video leaves no video
 
 - The final name appears only through a rename, after every byte has been written and flushed. A file that was there before stays until that moment.
+- `finish_new` never replaces a file, also not one that somebody made during the render. It gives the finished file a second name, which the system refuses if the name exists, and removes the first. A disk without second names, such as one with FAT, gets a look and a rename instead. Only there a file can still be replaced, if it appears between the two.
 - After any error the muxer refuses every later call, also `finish`.
 - A path that cannot name a video, such as an existing folder, is refused before the first picture.
 - The temporary files are in the same folder, and are called `bvideo-PROCESS-NUMBER.media` and `bvideo-PROCESS-NUMBER.part`. They are removed on every error. A process that is killed can leave them behind. The first has no header, so nothing plays it.
