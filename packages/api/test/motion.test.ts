@@ -81,6 +81,11 @@ test("what moves by real time is an error at its place, however it is written", 
   assert.match((await drawn("first in AnimatePresence", 0)).found[0]!.fix, /<AnimatePresence> is not enough/);
 });
 
+test("the report shows the line to write instead, with the numbers of the project if it has two", async () => {
+  const cases = { "initial and animate": "style={{ opacity: interpolate(frame, [0, 30], [0, 1]) }}", "from -20 to 5": "style={{ x: interpolate(frame, [0, 30], [-20, 5]) }}", "from a text": "style={{ opacity: interpolate(frame, [0, 30], [0, 1]) }}", "variants on a child": "style={{ opacity: interpolate(frame, [0, 30], [0, 1]) }}" };
+  for (const [name, line] of Object.entries(cases)) assert.ok((await drawn(name, 0)).found[0]!.fix.includes(line), name);
+});
+
 test("a child that starts on its own and then follows its parent is an error", async () => {
   for (const name of ["a child with its own initial", "a child with initial=true", "a child with a named initial", "a child with a named gesture"]) {
     const { found } = await drawn(name, 3);

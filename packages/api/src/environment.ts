@@ -102,12 +102,16 @@ type Callback = (...args: unknown[]) => void;
 interface Timer {
   due: number;
   every: number | null;
+  /** Set to fire at once, and only once. */
+  isShort: boolean;
+  /** The npm package that has set it, or null for the project. */
+  by: string | null;
   run: () => void;
 }
 const timers = new Map<number, Timer>();
 let lastTimer = 0;
 let now = 0;
-/** Since the frame, or loading, began. */
+/** Since the frame, or loading, began. Both ways to fire a timer count here, and stop at MOST_TIMERS. */
 let fired = 0;
 /** In virtual milliseconds. The documented time limit of delayRender() is the same. */
 const LONGEST_WAIT = 30_000;
@@ -122,7 +126,7 @@ function startTimer(repeat: boolean) {
   return (run: Callback, delay?: unknown, ...args: unknown[]): number => {
     if (typeof run !== "function") throw new TypeError("A timer needs a function");
     const wait = milliseconds(delay);
-    timers.set(++lastTimer, { due: now + wait, every: repeat ? Math.max(wait, 1) : null, run: () => run(...args) });
+    timers.set(++lastTimer, { due: now + wait, every: repeat ? Math.max(wait, 1) : null, isShort: !repeat && wait < 1, by: evaluating ? callingPackage() : null, run: () => run(...args) });
     startNextFrameFresh(); // It is gone by then, but what it did or would have done is not.
     return lastTimer;
   };
@@ -133,9 +137,12 @@ const stopTimer = (id?: unknown) => void timers.delete(id as number);
 export function fireNextTimer(): boolean {
   let first: [number, Timer] | undefined;
   for (const entry of timers) if (!first || entry[1].due < first[1].due) first = entry;
-  if (!first || first[1].due > LONGEST_WAIT || fired === MOST_TIMERS) return false;
+  if (!first || first[1].due > LONGEST_WAIT || fired >= MOST_TIMERS) return false;
+  fire(...first);
+  return true;
+}
+function fire(id: number, timer: Timer): void {
   fired++;
-  const [id, timer] = first;
   now = Math.max(now, timer.due);
   if (timer.every === null) timers.delete(id);
   else timer.due = now + timer.every;
@@ -145,16 +152,58 @@ export function fireNextTimer(): boolean {
     timers.delete(id); // Or an interval would fail again and again.
     throw error;
   }
-  return true;
 }
-/** Returns what to say about the timers that are dropped. */
+/** The short timers of this round, and the place of the next one that has not had its turn. */
+let round: [number, Timer][] = [];
+let nextInRound = 0;
+let rounds = 0;
+/**
+ * Remotion 4.0.550 always showed what a chain of five setTimeout(run, 0) did, each set by the one before: in 96 of 96 frames on Linux x64 and
+ * 48 of 48 on macOS, with one tab and the same again with four. Nobody has recorded a longer one, so what is left then is reported.
+ */
+const MOST_ROUNDS = 5;
+export function frameStillWaits(): void {
+  round = [];
+  nextInRound = 0;
+  rounds = 0;
+}
+/** For a frame that waits for nothing any more. Returns false if no short timer is left, after the last round, or if this has gone on for too long. */
+export function fireShortTimer(): boolean {
+  while (fired < MOST_TIMERS) {
+    while (nextInRound < round.length) {
+      const next = round[nextInRound++]!;
+      if (!timers.has(next[0])) continue; // Stopped by one before it.
+      fire(...next);
+      return true;
+    }
+    if (rounds === MOST_ROUNDS) return false;
+    round = [...timers].filter(([, { isShort }]) => isShort);
+    nextInRound = 0;
+    if (round.length === 0) return false;
+    rounds++;
+  }
+  return false;
+}
+/**
+ * Returns what to say about the timers that are dropped. In Remotion they fire at some time while the video is made, so the picture there
+ * may show what they do. A project can change its own code. In lodash and gsap it was a clean-up or a time limit, and the picture was right
+ * without it.
+ */
 export function dropTimers(): Diagnostic[] {
-  const names = new Set([...timers.values()].map(({ every }) => (every === null ? "setTimeout()" : "setInterval()")));
+  const left: Diagnostic[] = [];
+  for (const { every, by } of timers.values()) {
+    const name = `${every === null ? "setTimeout()" : "setInterval()"}${by === null ? "" : ` in ${by}`}`;
+    const isOwn = by === null && evaluating;
+    const what = "it had not fired when everything else was done, so it was stopped. It goes by real time and not by the frame";
+    addNew(left, isOwn ? problem("timerLeft", name, what, TIMER_FIX) : problem("timerLeft", name, `${what}, so the picture may differ`, "Compare the picture. If it is wrong, look for an option of the package that works without a timer.", null, "warning"));
+  }
   timers.clear();
+  frameStillWaits();
   now = 0;
   fired = 0;
-  return [...names].map((name) => problem("timerLeft", name, "it was still running when everything else was done, so it was stopped", "Use useCurrentFrame() to animate, or delayRender() to wait for the timer.", null, "warning"));
+  return left;
 }
+const TIMER_FIX = "To show something later, compare the frame: frame >= 30 is true from second 1 on at 30 fps, with frame from useCurrentFrame(). To wait for data, call delayRender() first and continueRender() at the end. Stop a time limit with clearTimeout() once it is not needed.";
 
 /** What the project has noted while it loaded holds for every frame, even if it caught the error. */
 export const keepNoted = (): void => keep(takeNoted());
@@ -226,7 +275,13 @@ export function handOverToProject(): void {
 
 // ---- Values that would differ from run to run.
 
-const FROM_FRAME = "Calculate the value from useCurrentFrame(), or pass it in as a prop.";
+const TIME_FROM_FRAME = "Calculate the time from the frame: frame / fps is the time in seconds, with frame from useCurrentFrame() and fps from useVideoConfig(). Pass a real date in as a prop.";
+/** What to write instead. The name of a call that is not here gets the first one. */
+const RANDOM_FROM_SEED = {
+  "Math.random()": 'Use random("a name") from remotion, which gives the same number in every render, or pass the value in as a prop.',
+  "random(null)": 'Give it a seed, such as random("a name"). Then it gives the same number in every render.',
+  "crypto.randomUUID()": "Write a fixed text, or use useId() from react if an element needs an id.",
+} as Record<string, string>;
 
 /** Packages that move things by the clock on their own. With us they have no correct use of it, so for them it stays an error. */
 const MOVES_BY_CLOCK = ["motion", "framer-motion", "motion-dom"];
@@ -266,7 +321,7 @@ function clock(feature: string): number {
     return 0;
   }
   const name = callingPackage();
-  if (name === null) refuse("notRepeatable", feature, "the time differs between runs, so this frame cannot be repeated", FROM_FRAME);
+  if (name === null) refuse("notRepeatable", feature, "the time differs between runs, so this frame cannot be repeated", TIME_FROM_FRAME);
   if (MOVES_BY_CLOCK.includes(name)) refuse("notRepeatable", `the time in ${name}`, "this package moves things by the clock and not by the frame, so the picture would be wrong", "Use useCurrentFrame() with interpolate() or spring().");
   answerPackage(`the time in ${name}`, "this package asked for the time, and got the time of the frame, counted from 1970-01-01. If a date is shown, it is in 1970. If the package animates by itself, this picture is wrong", ITS_TIME);
   return frameTime + now; // A package that waits for a timer must see that time has passed.
@@ -309,7 +364,7 @@ export { random as randomNow };
 function random(feature: string): number {
   if (evaluating) {
     const name = callingPackage();
-    if (name === null) refuse("notRepeatable", feature, "the value differs between runs, so this frame cannot be repeated", FROM_FRAME);
+    if (name === null) refuse("notRepeatable", feature, "the value differs between runs, so this frame cannot be repeated", RANDOM_FROM_SEED[feature] ?? RANDOM_FROM_SEED["Math.random()"]!);
     answerPackage(`random numbers in ${name}`, "this package asked for random numbers, and gets the same ones in every frame and every render. In a browser the picture would look a little different each time", "Give the package a fixed seed if it takes one.");
   } else warnWhileLoading(feature, "while the project loads, it gives the same series of numbers in every run", "Write the numbers into the project if you want to choose them.");
   randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0;

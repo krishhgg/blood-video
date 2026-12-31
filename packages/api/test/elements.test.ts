@@ -231,11 +231,11 @@ test("a timer that is left never fires in a later frame", async () => {
     const { bytes, diagnostics } = await frame(host, "Leaves", at, props);
     return [textOf(replayer.apply(bytes).tree()), brief(diagnostics)];
   };
-  assert.deepEqual(await seen(0), ["on time", [["BV3014", "warning", "setTimeout()"]]]);
+  assert.deepEqual(await seen(0), ["on time", [["BV3014", "error", "setTimeout()"]]]);
   // In this frame a timer of its own fires, as it does without frame 0.
   assert.deepEqual(await seen(1), ["late", []]);
   assert.deepEqual(await seen(1, { alone: true }), ["late", []]);
-  assert.deepEqual(await seen(0), ["on time", [["BV3014", "warning", "setTimeout()"]]]);
+  assert.deepEqual(await seen(0), ["on time", [["BV3014", "error", "setTimeout()"]]]);
 });
 
 test("an unfinished frame names what it waits for", async () => {
