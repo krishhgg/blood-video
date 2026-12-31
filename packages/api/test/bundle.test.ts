@@ -240,6 +240,38 @@ test("an import that we do not have is named, not undefined", async (t) => {
   for (const [index, name] of names.entries()) assert.match(found[index]![2]!, new RegExp(`\\b${name}\\b`));
 });
 
+test("a project imports @remotion/transitions by the documented names, and what we do not have is an error by name", async (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  writeFileSync(join(folder, "package.json"), "{}");
+  const entry = join(folder, "index.tsx");
+  writeFileSync(entry, `import { linearTiming, springTiming, TransitionSeries, useTransitionProgress } from "@remotion/transitions";
+import { fade } from "@remotion/transitions/fade";
+import { none } from "@remotion/transitions/none";
+import { Composition, registerRoot } from "remotion";
+const Progress = () => <>{JSON.stringify(useTransitionProgress())}</>;
+const Video = () => <TransitionSeries>
+  <TransitionSeries.Sequence durationInFrames={10}>a</TransitionSeries.Sequence>
+  <TransitionSeries.Transition timing={linearTiming({ durationInFrames: 4 })} presentation={fade()} />
+  <TransitionSeries.Sequence durationInFrames={10}><Progress /></TransitionSeries.Sequence>
+  <TransitionSeries.Transition timing={springTiming({ config: { damping: 200 }, durationInFrames: 4 })} presentation={none()} />
+  <TransitionSeries.Sequence durationInFrames={10}>c</TransitionSeries.Sequence>
+  <TransitionSeries.Transition timing={linearTiming({ durationInFrames: 4 })} presentation={none()} />
+</TransitionSeries>;
+registerRoot(() => <Composition id="Video" component={Video} width={64} height={48} fps={30} durationInFrames={22} />);
+`);
+  const result = await ask(await load(bareRealm(), await bundled(entry)), { kind: "frame", composition: "Video", props: "{}", frame: 7 });
+  assert.ok(result.status === "frame", JSON.stringify(result.diagnostics));
+  assert.deepEqual(result.diagnostics, []);
+  const textOf = (nodes: ReplayedNode[]): string => nodes.map((node) => node.text ?? textOf(node.children!)).join("");
+  assert.equal(textOf(new Replayer().apply(result.bytes).tree()), 'a{"entering":0.25,"exiting":0,"isInTransitionSeries":true}');
+  for (const name of ["slide", "wipe", "flip", "clock-wipe", "iris"]) {
+    writeFileSync(entry, `import * as all from "@remotion/transitions/${name}";\nconsole.log(all);\n`);
+    const { ok, diagnostics } = await bundle({ entry });
+    assert.deepEqual([ok, diagnostics.map(({ code, feature }) => [code, feature])], [false, [["BV1001", `@remotion/transitions/${name}`]]]);
+  }
+});
+
 test("a CommonJS project with JSX renders, and a package may have JSX too", async (t) => {
   const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
