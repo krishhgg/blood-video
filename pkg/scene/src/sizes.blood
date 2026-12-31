@@ -73,7 +73,7 @@ pub fn Sizes.visible(s: Sizes, id: u32) -> Option<Visible> fails { NoSize } {
     let known = try { s.known.get(id)? } catch { std.NotFound { .. } => return .None }
     match known {
         .Size { visible: .Some(visible), .. } => .Some(visible),
-        .Size { visible: .None, .. } => fail NoSize { reason: "after a transform, it may or may not touch the edge of a box with `overflow: hidden`" },
+        .Size { visible: .None, .. } => fail NoSize { reason: "after a transform, it may or may not touch the edge of a box with `overflow: hidden`, or it is in a box with `clip-path` or `clip`" },
         .Not(reason) => fail NoSize { reason: reason.clone() },
     }
 }
@@ -119,11 +119,14 @@ pub fn sizes_in(t: Tree, laid: Laid) -> Sizes fails { Unsure } {
             view.map = .Some(times(times(view.map ?? NO_TRANSFORM, start), turn_of(b.style, px_of(left), px_of(top), p)))
         }
         let origin = v.origin
-        if !b.is_anonymous && v.at != 0 {
+        // A `::before` or `::after` is not in the tree, so no script can ask for it.
+        if !b.is_anonymous && v.at != 0 && b.place < t.nodes.len() {
             let id = t.nodes[b.place].id
             let _ = known.insert(id, if b.holds_blocks { Known.Not(MIXED) } else if !v.origin.known { Known.Not(IN_MIXED) } else { Known.Size { size: size_of_box(x, y, p, map, v.origin, scrolls[v.at]), visible: visible_in(view, left, top, left + p.width, top + p.height) } })
             if holds_absolutes(b.style) { origin = SizeOrigin { id: .Some(id), x: x + p.border.left, y: y + p.border.top, known: !b.holds_blocks } }
         }
+        // A shape cuts what is in it, but nobody has recorded what an observer sees then.
+        if !b.style.clip.is_empty() || !b.style.rect.is_empty() { view.is_unsure = true }
         if b.style.clips {
             let clip = seen_at(view.map, left + p.border.left, top + p.border.top, left + p.width - p.border.right, top + p.height - p.border.bottom)
             if may_touch(clip, view.cut) { view.is_unsure = true }
@@ -233,6 +236,7 @@ priv fn add_inline(t: Tree, laid: Laid, at: u64, x: i64, y: i64, map: Option<[f6
     for look in 1..looks.len() {
         let k = looks[look]
         origins[look] = origins[k.parent]
+        if k.place >= t.nodes.len() { continue }
         let .Some(s) = spans[look] else { continue }
         let from = origins[k.parent]
         let offset = WholeRect { x: snap(s.start - from.x), y: snap(s.top - from.y), width: snap(s.right - s.left), height: snap(s.bottom - s.top) }

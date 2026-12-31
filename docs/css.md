@@ -21,7 +21,7 @@ These have no effect, so they are allowed:
 
 - Custom properties such as `--accent` that no `var()` uses.
 - Values that every element has anyway, such as `filter: none` or `visibility: visible`. `WITHOUT_EFFECT` in `declaration.blood` lists them.
-- Properties that never change a picture, such as `cursor`, `user-select` or `scroll-behavior`, or that need a `display` that is reported, such as `grid-column`. `UNSEEN` lists them.
+- Properties that never change a picture, such as `cursor`, `user-select` or `scroll-behavior`. `UNSEEN` lists them.
 
 - `vertical-align` on an element that is not in a line of text: a block, a flex item or an absolute one. Reset sheets set it on every picture, together with `display: block`. In a line it is reported.
 
@@ -35,7 +35,8 @@ Reading a value does not mean that it can be laid out or drawn. Layout and drawi
 |---|---|
 | Lengths | `px`, `em`, `rem`, `%` and `0`, up to 10,000,000 px. `rem` is 16 px, or the `font-size` that a style sheet gives `html`. |
 | Lengths of the view | `vw`, `vh`, `vmin`, `vmax`, `vi`, `vb`, and the same with `s`, `l` or `d` before them. The view is the size of the composition. A scale does not change it. |
-| Sums | `calc()`, `min()`, `max()` and `clamp()` wherever a length or `%` is allowed, and `calc()` with plain numbers for `line-height` |
+| Lengths of a container | `cqw`, `cqh`, `cqi`, `cqb`, `cqmin`, `cqmax`. See [Containers](#containers). |
+| Sums | `calc()`, `min()`, `max()` and `clamp()` wherever a length or `%` is allowed, and with plain numbers for `z-index`, `opacity`, `line-height`, `flex-grow`, `flex-shrink`, `animation-iteration-count` and in `transform`. `calc()` alone also with angles and with times. |
 | Angles | `deg`, `turn`, `rad`, `grad` and `0` |
 | Colours | names, `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()`, `hsl()`, `hsla()`, `transparent`, `currentcolor` |
 
@@ -43,7 +44,7 @@ Reading a value does not mean that it can be laid out or drawn. Layout and drawi
 
 Sums follow CSS Values and Units 4, section 10: `+` and `-` need a space on both sides, one factor of `*` and the right side of `/` must be a number, and sums can be inside each other, up to 32 levels. A result below 0 counts as 0 where no negative length is allowed. Where no `%` is allowed, as in `border` and `box-shadow`, a sum with one is wrong, also `max(0%, 12px)`. The last 1/64 px is as in Chromium, which rounds a `%` alone, a `%` with a length, and `line-height` each in its own way. `testdata/sums.txt` and `testdata/values.tsv` have the recordings.
 
-These sums work in a browser, but are reported here: a division by 0 or by a length, `infinity`, `NaN`, `pi`, `e`, `none` in `clamp()`, other functions such as `round()`, a missing `)` at the end, and `calc()` for other numbers, such as `opacity` and `flex-grow`. So are sums where `min()`, `max()` or `clamp()` with a `%` meets a second `%`, except for plain ones such as `max(10%, 20%)`, or is multiplied by 0. A sum that gets too large on the way is reported too. Large numbers that cancel each other out are not reported, and the small ones beside them can lose digits.
+These sums work in a browser, but are reported here: a division by 0 or by a length, `infinity`, `NaN`, `pi`, `e`, `none` in `clamp()`, other functions such as `round()`, a missing `)` at the end, and sums of other numbers, such as those in `rgb()` and `flex`. So are sums where `min()`, `max()` or `clamp()` with a `%` meets a second `%`, except for plain ones such as `max(10%, 20%)`, or is multiplied by 0. A sum that gets too large on the way is reported too. Large numbers that cancel each other out are not reported, and the small ones beside them can lose digits.
 
 **Words for another value.** Every property below takes these, alone, and so do the shorthands:
 
@@ -65,7 +66,7 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 
 | Property | Values |
 |---|---|
-| `display` | `none`, `block`, `inline`, `flex`, `inline-block`, `inline-flex`, and `list-item`, which is a block with a marker, see `list-style` |
+| `display` | `none`, `block`, `inline`, `flex`, `inline-block`, `inline-flex`, `grid`, `inline-grid`, and `list-item`, which is a block with a marker, see `list-style` |
 | `list-style`, `list-style-type`, `list-style-image` | `none`. With another type, or `url("…")` in quotes, the marker is reported with BV5001 at each list item. |
 | `appearance` | `none`, `auto`, `button`. It does nothing: only the browser's own look of a form control depends on it, and that is reported, see [Tags](#tags). |
 | `position` | `static`, `relative`, `absolute` |
@@ -74,29 +75,45 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 | `width`, `height`, and as `inline-size`, `block-size` | length, `%`, `auto`, `min-content`, `max-content`, `fit-content` |
 | `min-width`, `min-height`, `min-inline-size`, `min-block-size` | length, `%`, `auto` |
 | `max-width`, `max-height`, `max-inline-size`, `max-block-size` | length, `%`, `none` |
+| `aspect-ratio` | `auto`, or one or two numbers with `/`. See [Ratios](#ratios). |
+| `container-type`, `container-name`, `container` | `normal`, `inline-size` and `size`, any names. See [Containers](#containers). |
 | `box-sizing` | `border-box`, which every element starts with, and `content-box` |
 | `border`, its sides, and `-width`, `-style`, `-color` of each | styles `solid`, `none`, `hidden` |
 | `border-radius` and its corners | length, `%`, two radii with `/` |
 | `overflow` | `visible`, `hidden` |
+| `clip-path` | `none`, `inset()` also with `round`, `circle()`, `ellipse()`. See [Cutting with a shape](#cutting-with-a-shape). |
+| `clip` | `auto`, `rect()` |
 | `z-index` | `auto`, integer |
 | `flex-direction`, `flex-wrap`, `flex-grow`, `flex-shrink`, `flex-basis`, `flex`, `flex-flow` | all but content sizes such as `max-content` |
 | `gap`, `row-gap`, `column-gap` | length, `%`, `normal` |
 | `justify-content`, `align-content` | `normal`, `flex-start`, `flex-end`, `center`, `stretch`, `space-between`, `space-around`, `space-evenly` |
 | `align-items`, `align-self` | `normal`, `stretch`, `flex-start`, `flex-end`, `center`, `baseline`, and `auto` for `align-self` |
-| `justify-items`, `justify-self` | the same words, where they change nothing, as in a flex box |
-| `place-content`, `place-items`, `place-self` | one or two of the words for `align-` and `justify-` |
+| `grid-template-columns`, `grid-template-rows` | `none`, and a list of length, `%`, `fr`, `auto`, `min-content`, `max-content`, `minmax()` and `repeat()` with a number. Up to 1,000 tracks. |
+| `grid-auto-columns`, `grid-auto-rows` | the same without `none` and `repeat()` |
+| `grid-column`, `grid-row`, their `-start` and `-end`, `grid-area` | `auto`, whole numbers up to 1,000, also below 0, and `span` with a number |
+| `grid-auto-flow` | `row` |
+| `justify-items`, `justify-self` | the words of `align-items` without `baseline`, and `auto` for `justify-self`. They count in a grid. Elsewhere they are read where they change nothing, as in a flex box. |
+| `place-content`, `place-items`, `place-self` | one or two of the values above |
 | `background-color`, `background-image`, `background` | one colour, or one `linear-gradient()` without colour hints |
+| `background-size` | `cover`, `contain`, or one or two of length, `%` and `auto` |
+| `background-position`, `-x`, `-y` | one or two values. Chromium also takes three or four, such as `right 10px bottom 20px`. |
+| `background-repeat` | all words. For what is drawn, see [Painting](#painting) |
+| `background-clip`, `-webkit-background-clip` | `border-box`, `text` |
+| `-webkit-text-fill-color` | one colour. The letters have it instead of `color`, and `currentcolor` still means `color`. |
 | `box-shadow` | any number of outer shadows |
 | `opacity` | number, `%` |
+| `isolation` | `auto`, `isolate` |
+| `will-change` | `auto`, and names of properties but `filter`, `backdrop-filter` and `position` |
 | `transform` | `none`, `translate`, `scale`, `rotate`, `skew` with their X, Y and `rotateZ` forms, `matrix` |
 | `transform-origin` | one or two values |
 | `color` | colour |
-| `font` | optional weight and `italic`, `font-size`, optional `/` with `line-height`, then `font-family`. Not `oblique`, `small-caps`, `condensed` and the like, and no font of the system such as `caption`. It sets `font-kerning` back to `auto`. |
+| `font` | optional weight and `italic`, `font-size`, optional `/` with `line-height`, then `font-family`. Not `oblique`, `small-caps`, `condensed` and the like, and no font of the system such as `caption`. It sets `font-kerning` back to `auto`, and `font-variant-numeric` to `normal`. |
 | `font-family` | list of names. `inherit`, `initial`, `unset`, `revert` and the like need quotes to be a name. |
 | `font-size` | length, `%`, `smaller`, `larger` |
 | `font-style` | `normal`, `italic` |
 | `font-weight` | `normal`, `bold`, `bolder`, `lighter`, whole numbers from 1 to 1000 |
 | `font-kerning` | `auto`, `normal`, `none` |
+| `font-variant-numeric`, `font-variant` | `normal`, `tabular-nums`. See [Tabular numbers](fonts.md#tabular-numbers). |
 | `line-height` | `normal`, number, length, `%` |
 | `letter-spacing` | `normal`, length (a `%` is reported) |
 | `text-align` | `left`, `right`, `center`, `start`, `end` |
@@ -120,11 +137,49 @@ These layouts are refused with BV5001, because Chromium's result depends on the 
 |---|---|
 | A column with `flex-wrap` that takes its width from its contents, unless the items are no images, have all lengths in px, and do not share a baseline. A gap in % and an image with a height in % further down also count, and so does a `min-height` or `max-height` in % that changes how many columns there are. | Give the column a `width` in px, or remove `flex-wrap`. |
 | Top or bottom margins in % of flex items, or of absolute boxes with both `top` and `bottom`, and such a padding of images, inside a column item whose width is not known early. It is known if the item has a width, or if it is stretched or has no image in it, and the same is true of the boxes around it. In a `flex-wrap` column or in a box of unknown width, only a width in px makes it known, without limits in %, and with `border-box` also without a left or right padding in %. | Give the margins or padding in px, or give the item a width in px. |
-| A height in %, if the parent is a flex item that takes its height from its contents, both heights come out the same, and the margin of the last child reaches the lower edge | Remove the height, or the margin. |
+| A height in %, if the parent is a flex item that takes its height from its contents, or is in a column that does, both heights come out the same, and the margin of the last child reaches the lower edge | Remove the height, or the margin. |
 | `align-self` on an absolute box with both `top` and `bottom` that is longer than the space between them | Remove `align-self`, `top` or `bottom`. |
-| `align-content` on an element that is not a flex box | Add `display: flex`, or remove it. |
-| `justify-items` on an element that is not a flex box, and `justify-self` on a box in one, or on an absolute box with both `left` and `right`, or with neither outside of a flex box. `place-items` and `place-self` set them too. `normal`, `stretch` and `auto` are fine. A few of these would change nothing, and are refused all the same. | Add `display: flex`, or use margins. |
+| `align-content` on an element that is not a flex box or a grid | Add `display: flex`, or remove it. |
+| `justify-items` on an element that is neither a flex box nor a grid, and `justify-self` on a box in one, on an absolute box right in a grid, or on an absolute box with both `left` and `right`, or with neither outside of a flex box. `place-items` and `place-self` set them too. `normal`, `stretch` and `auto` are fine. A few of these would change nothing, and are refused all the same. | Add `display: flex`, or use margins. |
+| `start` and `end` in a flex box with `row-reverse`, `column-reverse` or `wrap-reverse` | Use `flex-start` or `flex-end`. |
+| Items of a grid on a common baseline | Use `start`, `center` or `end`. |
+| An absolute box right in a grid that has neither `left` nor `right`, or neither `top` nor `bottom`, or that has `grid-column`, `grid-row` or `grid-area` | Set `left` and `top`, and remove the grid lines. |
+| An image in a grid whose width follows from a height that it gets from the grid, by a height in % or `stretch`, if its column is as wide as its contents | Give it a width in px, or use columns such as `repeat(3, minmax(0, 1fr))`. |
 | Boxes that reach further than 33,554,431 px, alone or in a row. Chromium cuts off every sum there. Sizes, margins, gaps, padding and borders count without their sign, so a few layouts that would fit are refused too. | Use smaller lengths. |
+
+### Ratios
+
+`aspect-ratio` follows [CSS Box Sizing 4, section 5](https://www.w3.org/TR/css-sizing-4/#aspect-ratio), and what Chromium does where that leaves a choice:
+
+- **One side follows from the other.** The ratio is that of the box which `box-sizing` names. With `border-box`, padding and border are a part of it.
+- **The limits go along.** A `max-height` also limits a width that is free, and a `min-height` widens it.
+- **A box grows with its contents**, unless it has a `min-height` or hides what is too much. Heights in % in it still count from the height of the ratio. An item that is stretched in a row does not make the row higher, except by its own `min-height`.
+- **An absolute box** with a ratio does not take its height from `top` and `bottom` together.
+- **An image** with a ratio keeps its own width if it has none, and the height follows.
+- **An item in a column** whose height comes from `flex-basis` or from growing, and not from its `height`: a share of a height in its contents does not make it wider.
+- **A ratio with a 0** counts as `auto`.
+
+BV5001 names `aspect-ratio` where we do not know the rule: contents that are higher than the ratio allows, if something in them, the `row-gap` or the height of the box is a share of a height, or if the box is a column with `flex-wrap`; an absolute box with `top` and `bottom` that also has `align-self: stretch`, or a width too small for its contents; and an image with `border-box` and a border or padding. `auto` beside a ratio, as in `auto 2 / 3`, is BV2002. `flex-wrap` on a column with a ratio, or with `container-type: size`, that is itself an item of a column is BV5001 too.
+
+### Containers
+
+With `container-type: inline-size` the contents of a box count as nothing for its own least and greatest width. So in a row, or in a box that is as wide as its contents, it can get narrow, and what is in it reaches out. With `size` the height does not come from the contents either. The margins of its children stay inside. `container-effects.tsv` has what does *not* change, as recorded: what lies on top of what, where absolute and `position: fixed` children refer to, and baselines.
+
+`container-name` alone changes nothing. `@container` is BV2012. `scroll-state` is BV2002, a container on an image or around the video BV5001 or BV2013, and so is `size` on a button or together with `aspect-ratio`.
+
+Nothing is recorded for an `aspect-ratio` or a `container-type` on a grid or on one of its items, on an `inline-block` or `inline-flex` in a line of text, or together with `fit-content`, `min-content` or `max-content` as a size. These are BV5001. An image in a line of text can have an `aspect-ratio`.
+
+`cqw` and `cqi` count from the width of the nearest container around the element, `cqh` and `cqb` from the height of the nearest one with `size`, and from the view if there is none. `cqmin` and `cqmax` are the smaller and the larger of the two. The size is that of the content box, on whole 1/64 px. They are BV5001 where Chromium gives the container its width late and does not always lay out its contents again: in an item of a column with `flex-wrap`, or in one that has an `aspect-ratio`, no `width`, and is not stretched. So they are in a container with `size` that has a `min-height` but no `height`, if it is an item of a column or a row stretches it. An element is not a container for itself, but for its `::before` and `::after`. More than eight containers inside each other, each with a size that counts from the next one, are BV5001.
+
+### Cutting with a shape
+
+`clip-path` cuts an element with everything in it, also its border, its shadows and absolute boxes. The shape lies in the border box. The painter knows only one case so far: a shape that leaves nothing, such as `inset(50%)` in the `sr-only` class of Tailwind. Then the element is not painted. Every other shape is BV5010, also one that cuts nothing off.
+
+`polygon()`, `path()`, `url()`, `rect()`, `xywh()`, a box such as `content-box`, and a middle that counts from an edge, as in `at right 5px top 0`, are BV2002. On an element in a line of text it is BV5001. Keyframes can go from one shape to another of the same kind. Between `none` and a shape they are BV2006.
+
+`clip`, the older property that `sr-only` of Tailwind 3 uses, works in the same way: a rectangle that leaves nothing hides the box, every other one is BV5010. As in a browser, it does nothing on an element that is not absolute.
+
+### What one may not expect
 
 Two results differ from what one may expect, and follow Chromium:
 
@@ -134,6 +189,14 @@ Two results differ from what one may expect, and follow Chromium:
 Items of a flex box that share too much or too little space get whole units. The specification leaves the rounding open. In Chromium the last item takes its part first, rounded to 1/64 px with halves away from zero, then the one before it takes its part of what is left, and so on. The factors are numbers of 32 bits. This was found from recordings only: with it, all of 3,000 random rows and columns are exact, 900 shares on half a unit among them.
 
 In random layouts all others are at most 1/64 px off. We have not found the reason for these. In 6,013 layouts up to 4 levels deep it was 133, and 863 were refused.
+
+### Grids
+
+`display: grid` follows [CSS Grid Layout Level 1](https://www.w3.org/TR/css-grid-1/), sections 7 to 12. Items without a line go into the next free place, row by row. More rows than named ones get their size from `grid-auto-rows`.
+
+- **Shares are 32-bit numbers.** The size of one `fr` is rounded to one, and each track loses what is less than 1/64 px. So three tracks of `1fr` need not fill a grid of 100 px. We found this from recordings.
+- **Rows can be computed twice.** Without a height, the rows give the grid its height. If they have a size in `fr` or `%`, or the gap between them is in `%`, they are then computed again with that height.
+- **Reported with BV2002:** names of lines and areas, `subgrid`, `masonry`, `fit-content()`, `auto-fill` and `auto-fit`, and `safe` and `unsafe`. `grid-auto-flow` other than `row` is reported too, and with BV2001 the shorthands `grid` and `grid-template`, and `grid-template-areas`.
 
 ## Text
 
@@ -165,6 +228,15 @@ An inline element can have a margin, a padding, a border, and `position: relativ
 
 With `white-space: pre` and `pre-wrap` all spaces stay, and a line feed ends the line. `pre-line` keeps only the line feeds. Text with `pre` breaks nowhere else. With `pre-wrap`, spaces that end a line hang over the edge of the box if they have no room there: they do not move centred text, but a background of an inline element goes on under them. An element that has only spaces in it makes a line, except in a flex box.
 
+An absolute box among text never changes the lines. Without `left` and `right`, or without `top` and `bottom`, it goes where it would be without `position`:
+
+- What was `inline`, `inline-block` or `inline-flex` goes to the place that the text has reached, at the top of its line.
+- What was a block starts at the left edge, whatever `text-align` says. It is below the line if something comes before it on that line, and otherwise at its top.
+- Of several such boxes between a block and the text after it, only the last one belongs to the line. The others are placed as if the line were empty. If all of this is in an inline element, every box belongs to the line.
+- After spaces at the end of a text that `pre-wrap` keeps and that have no room, the box goes to an empty line below.
+
+CSS 2.2, sections 10.3.7 and 10.6.4, leaves some of this to the browser. We found it from recordings, see `places-in-text.txt` below.
+
 `text-transform` changes the letters before the glyphs and the line breaks are chosen, by the rules of the Unicode standard: `ß` becomes `SS`, and a capital sigma at the end of a word becomes `ς`. `capitalize` changes the first letter of each word, or leaves its first digit as it is: "don't 2nd e-mail v.two" becomes "Don't 2nd E-Mail V.Two". What is a word comes from recordings of Chromium. A word goes on in the next element, and also in an absolute box right after a letter.
 
 These are refused with BV5001:
@@ -181,8 +253,8 @@ These are refused with BV5001:
 | Margin, padding or border on the right of an inline element that ends with an absolute box, if the text before the box fits on the line but that side does not | Move the absolute box to the start of the element, or make more room. |
 | Margin, padding or border of an inline element directly beside an absolute box, if the text is only as wide as its longest word, or if there is nothing else in the element | Give the text more room, or put the absolute box between two letters. |
 | A negative margin of an empty inline element, or on the right of one that ends with a space or an image | Use a margin of 0 or more, or move the space out. |
-| An absolute box in an inline element with `position: relative`, if that element is on several lines or starts with an element that has only a space in it | Set `display: inline-block` or `white-space: nowrap` on it. |
-| An absolute box among text without `top` and `bottom`, or without `left` and `right`, because its place depends on the text | Set one of each. |
+| An absolute box in an inline element with `position: relative`, if that element is on several lines or starts with an element that has only a space in it. It is fine if the box has a `width` and `height` in `px` and none of `top`, `right`, `bottom` and `left`. | Set `display: inline-block` or `white-space: nowrap` on it. |
+| `align-self` on an absolute box among text without `top` and `bottom` | Set `top` or `bottom`, or remove it. |
 | An absolute box between a word and the space after it, if the line has no room for that space. At the end of the text and before a `<br>` it is fine. | Put the box before the word, or after the space. |
 | `letter-spacing` so far below 0 that a letter would end before it starts, or so large that a letter would be 32,768 px wide or more. Chromium has limits of its own there, and then breaks lines in other places. Values that headings use, such as -0.05em, are fine. | Use a value nearer to 0. |
 | `text-transform` in Turkish, Azerbaijani, Greek, Lithuanian and Dutch, which have rules of their own. `lang` says what language a text is in. | Write the text with the letters that it should have. |
@@ -236,6 +308,8 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 | Sides of a border with different colours, together with round corners, translucent colours, or a rotation, scale or skew of the element or of one around it | Use one colour. |
 | Round corners on a border whose sides have different widths, or whose curves do not fit into the box | Use one width, and a smaller radius. |
 | Content of a box with `overflow: hidden` that is thinner than half a pixel, if it has both a border and round corners, or if a box ends exactly at its edge under a scale or rotation | Round its size to whole pixels. |
+| A gradient with a `background-size` that is not the whole box, with a `background-position` that moves it, or with `space` or `round`. In a box between two pixels a share such as `center` moves it too. Without a gradient none of them does anything. | Remove them, or put the gradient on an element of that size. |
+| A background with `background-clip: text` | Remove it, and give the text a `color`. |
 | A gradient under a translucent border | Make the border opaque, or put the gradient on an element inside. |
 | An element that is scaled so far that it reaches more than 300 million pixels, a scale of more than 10 million, and a skew of 90 degrees. Chromium draws nothing from some size on, and we do not know the exact limit. | Use smaller scales. |
 | An absolute box that reaches out of a box with `overflow: hidden`, from inside an element with an opacity between the two | Give the box with `overflow: hidden` a `position: relative`. |
@@ -252,8 +326,25 @@ Drawn with the warning BV5013:
 | An upright clip whose edge rounding may move: `overflow: hidden`, or a background, border or image that is cut off. Each transform around it adds to what rounding can change, so it is mostly for several transforms inside each other, also if they change nothing. One possible reason is an edge half way between two quarters of a pixel. | A straight edge can be up to a quarter of a pixel elsewhere. That changes what it covers of a pixel by up to 64 of 255. Drawings over each other, or two edges in one pixel, can make the difference larger. The curve of a round corner is not looked at. With very many transforms, or with sizes that an `f32` cannot hold, we cannot tell how far. This is a bound, so many clips with the warning are right. Of 3,601 edges in made-up cases that lay exactly half way between two quarters, 265 were wrong. See [the last digit of a clip](drawing.md#known-differences). |
 | Text or an image that is turned or skewed, in an element with an animation of `transform` or `opacity`. The transforms around it count too. | Letters and edges are softer or harder than in a browser. The SSIM of a line of text was down to 0.90. See [elements with an animation](#elements-with-an-animation). |
 | A line of text that is scaled in height, in an element with an animation of `transform` or `opacity`, if its baseline lies exactly between two rows of pixels | The line can be one row higher or lower. See [elements with an animation](#elements-with-an-animation). |
+| An element with a `will-change` that changes how it is drawn, [see below](#will-change), if it is turned, scaled or moved by a part of a pixel, also by an element around it. With `transform` and those like it, also one that starts or ends between two pixels, or has a box in it that does. | An edge can be up to a pixel elsewhere, so up to 255. For a text that is only moved by a part of a pixel it was 24, in up to 8 pixels. |
 
 The tests draw every page of `fixtures/layout` and compare it with the picture of Chromium: SSIM of at least 0.985 for the page and 0.95 for each line of text, and at most 2 of 255 in flat areas.
+
+### `will-change`
+
+It has an effect before anything changes. `pkg/scene/testdata/will-change.tsv` has what each property of Chromium 161.0.8219.4 does there on Linux x86-64, and the tests compare all of them:
+
+- With `transform`, `translate`, `rotate`, `scale`, `perspective`, `transform-style`, `contain` or `offset` and its parts, a box is a stacking context, absolute boxes inside refer to it, and it is an `offsetParent`.
+- With `clip-path`, `mask`, `isolation`, `mix-blend-mode`, `view-transition-name` and some with `-webkit-`, a box is a stacking context.
+- With `opacity`, a box or an inline element is one.
+- `filter`, `backdrop-filter` and `position` also change inline elements, and are refused with BV2002.
+- All others do nothing.
+
+The two properties are read, and then drawn like any other element. That is right for `isolation`: it changed no picture. With `will-change`, Chromium draws some elements in another way. `will-change-layers.tsv` has the 23 names out of 777 that change a picture, and `will-change-pictures.tsv` how much they do, with 600 boxes:
+
+- **`opacity`, `mix-blend-mode`, `offset` and its parts, `translate`, `top`, `right`, `bottom`, `left` and `inset`:** on an element that is not turned or scaled and moved by whole pixels at most, 1 step of 255, and up to 13 in 3 pixels at round corners. That was measured with `opacity`. The others give the same picture as `opacity`, or as without `will-change`.
+- **`transform`, `rotate`, `scale`, `perspective` and `transform-style`:** the same, as long as the element and all that is in it start and end on whole pixels.
+- **Everything else is drawn with a warning,** see above.
 
 ## Tags
 
@@ -333,9 +424,9 @@ The pages for these lines had 1, 3 or 12 cards with text, a box inside and somet
 
 Each warning comes once, with the first frame, the number of frames and the element. **An inline element** is not moved by `transform`, and needs no warning. An element that is moved with `useCurrentFrame()` has no animation, so none of this happens to it.
 
-`moves.jsonl` has 1,140 animations with what Chromium computes at 4 to 16 times each: timing, easing, keyframes and pairs of values for 27 properties. 1,006 of them give the same 10,705 values, and 134 are reported, because their transforms do not fit together or their pictures change. Both files with keyframes are from Chromium on arm64.
+`moves.jsonl` has 1,325 animations and styles with what Chromium computes at 1 to 16 times each: timing, easing, keyframes and pairs of values for 33 properties, sums, and unset variables. 1,191 of them give the same 11,745 values, and 134 are reported, because their transforms do not fit together or their pictures change. Both files with keyframes are from Chromium on arm64, and the same scripts gave the same files on x86-64.
 
-`transitions.jsonl` has 1,546 changes of a style with the transitions that Chromium starts: all pairs of values for each property, and 700 random ones. `animations.tsv` has 330 values of `animation`. All 86 that move something are reported, and 24 others too, such as an animation that is already over.
+`transitions.jsonl` has 1,690 changes of a style with the transitions that Chromium starts: all pairs of values for each property, and 700 random ones. `animations.tsv` has 330 values of `animation`. All 86 that move something are reported, and 24 others too, such as an animation that is already over.
 
 ## Sizes that a script asks for
 
@@ -368,9 +459,11 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `pkg/scene/testdata/record_css.mjs` puts values together from pieces, with a fixed seed, and records what Chrome Headless Shell 161.0.8219.4 does with them: whether it takes the value, and the computed colour. The tests compare all of them. Whatever we read, Chromium must take, and each value that Chromium takes and we refuse belongs to a gap named on this page.
 
-`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/64 px in a few of them, because Chromium rounds some places the other way. `flex-rounding.txt` has 300 rows and columns whose items share space, and all must be exact. All 80 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
+`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/64 px in a few of them, because Chromium rounds some places the other way. `flex-rounding.txt` has 300 rows and columns whose items share space, and all must be exact. All 82 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
 
-`record_breaks.mjs` records where the browser breaks lines in 9,732 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, signs before brackets and low quotes, and random ones. In 4,436 of them the first characters fit on the line, because a hyphen at the start of a line keeps what follows it. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them. `edges.txt` has 150 with elements that start and end with spaces, in boxes that are as wide as a part of their text or a few 1/64 px more or less. `spacing.txt` has 296 with letter spacing on texts such as "1 000" with a narrow space, over line breaks and elements. `fits.txt` has layouts where 1/64 px decides whether a line fits. `inside.txt` has absolute boxes among text that wraps. `inline.txt` has 620 with images in the lines: every `vertical-align` we read, also on a `<br>`, where it changes nothing, and breaks around images, in boxes from the narrowest to the widest width that changes something. `boxes-in-text.txt` has 296 with margins, paddings, borders and `position: relative` on inline elements. `inline-blocks.txt` has 300 with `inline-block` and `inline-flex` in the lines, inside each other and in flex boxes; three of them have something else that we report. `boxes-in-words.txt` has 100 with absolute boxes in inline elements with `position: relative`. `spaces.txt` has 1,031 with spaces and line feeds that `white-space` keeps; 62 of them have something that we report, and 54 are off by up to 1/32 px. `content-sizes.txt` has 478 with a `width` or `height` such as `fit-content`, in blocks, flex boxes, lines of text and absolute boxes; five of them have something else that we report. `cases.tsv` has 1,978 texts and 6,162 small pages with `text-transform`. `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
+`record_grid.mjs` makes random grids in five kinds: sizes and shares, contents, items over several tracks, items with all kinds of styles, also with images, flex boxes and grids in them, and the same in tracks from `auto` to a fixed limit. `grid.txt` has 623 of them: 585 are exact in every box, 3 are at most 5/64 px off, and 35 are refused. In a run with 26,000 it was 24,843 exact, 241 off by 1/64 px, 11 by up to 5/64 px, and 905 refused, all with an image. `grid-moved.txt` has 60 more, with `position: relative` and shares in `left` and `top` on the items, and all are exact. In a run with 2,000 of that kind it was 1,697 exact, 2 off by up to 5/64 px, and 301 refused, all with an image. `record_grid_css.mjs` records what Chromium takes as a value of the grid properties. It has 961 values: every one that we read means the same to Chromium, and 99 that Chromium takes are refused. Both were recorded on Linux x86-64.
+
+`record_breaks.mjs` records where the browser breaks lines in 9,732 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, signs before brackets and low quotes, and random ones. In 4,436 of them the first characters fit on the line, because a hyphen at the start of a line keeps what follows it. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them. `edges.txt` has 150 with elements that start and end with spaces, in boxes that are as wide as a part of their text or a few 1/64 px more or less. `spacing.txt` has 296 with letter spacing on texts such as "1 000" with a narrow space, over line breaks and elements. `fits.txt` has layouts where 1/64 px decides whether a line fits. `inside.txt` has absolute boxes among text that wraps. `inline.txt` has 620 with images in the lines: every `vertical-align` we read, also on a `<br>`, where it changes nothing, and breaks around images, in boxes from the narrowest to the widest width that changes something. `boxes-in-text.txt` has 296 with margins, paddings, borders and `position: relative` on inline elements. `inline-blocks.txt` has 300 with `inline-block` and `inline-flex` in the lines, inside each other and in flex boxes; three of them have something else that we report. `boxes-in-words.txt` has 100 with absolute boxes in inline elements with `position: relative`. `places-in-text.txt` has 600 with absolute boxes whose place depends on the text, from `make_places.mjs`. 63 of them have something that we report, and one is off by up to 1/32 px. `spaces.txt` has 1,031 with spaces and line feeds that `white-space` keeps; 62 of them have something that we report, and 54 are off by up to 1/32 px. `content-sizes.txt` has 478 with a `width` or `height` such as `fit-content`, in blocks, flex boxes, lines of text and absolute boxes; five of them have something else that we report. `cases.tsv` has 1,978 texts and 6,162 small pages with `text-transform`. `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
 
 `page.txt` has 454 layouts of what can be outermost in a composition, inside elements with the styles that we recorded from the page of a video. It was recorded on Linux x86-64, and the same script gave the same file on arm64. Twelve more boxes in the tests come from that page itself.
 
@@ -384,7 +477,13 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `record_hints.mjs` records the computed width of an `<img>` for 249 values of `width`, most of them random characters, and with styles against them. All agree. The tests use the same answers for `height`.
 
-`record_keywords.mjs` records what `inherit`, `initial`, `unset` and `revert` change in an element, for 73 properties and six tags, and what short and logical names such as `place-items` and `margin-inline` do with random values. All of them match. `places.txt` has 210 layouts for the ways in which `justify-items` and `justify-self` could move a box. The 56 that we refuse include all in which one moves.
+`ratios.txt` has 417 layouts like those of `flex.txt`, where almost half of the elements have an `aspect-ratio`. 58 of them are refused, 353 are exact, and 6 are 1/64 or 1/32 px off. In longer runs of the same script with other seeds, about 15,000 layouts, 1,791 were refused. One was wrong by 3/64 px: a width was 1/64 px off, and the ratio made more of it.
+
+`containers.txt` has 450 more, where almost half of the elements have a `container-type`, and first a box of each type in 50 places. 85 are refused, 361 are exact, and 4 are 1/64 or 1/32 px off. In longer runs with other seeds, 7,600 layouts, 1,623 were refused and no other one was more than 1/32 px off.
+
+`clips.tsv` has 360 shapes, with what a click on points 3 px apart hits, and 400 shapes between two keyframes. All are as in Chrome. A click counts for a whole pixel, so points less than 0.8 px from an edge are left out.
+
+`record_keywords.mjs` records what `inherit`, `initial`, `unset` and `revert` change in an element, for 73 properties and six tags, and what short and logical names such as `place-items` and `margin-inline` do with random values. All of them match. `places.txt` has 210 layouts for the ways in which `justify-items` and `justify-self` could move a box. The 94 that we refuse include all in which one moves, and those with `baseline`, which is not read.
 
 `record_values.mjs` puts sums together, right and wrong ones, and records whether the browser takes them and what they give in 25 properties. `sums.txt` has layouts like those of `words.txt` with about half of the lengths as sums, and before them 640 lengths that end on a whole 1/64 px, where the last bit decides. Another 3,000 such layouts were compared once: two boxes in them were off by more than 1/64 px, one by 1/32 px, and the other showed a rule for `0%` that is in the code now.
 `sizes.txt` has 150 layouts by `record_sizes.mjs`, with what a script reads from each of their elements. 12 of them have something that we report, and 51 of the other elements have no answer. The remaining 1,697 have the same whole numbers, and the others differ by at most a millionth of the largest number in the rectangle, because Chromium rounds transforms to 32 bits on the way.

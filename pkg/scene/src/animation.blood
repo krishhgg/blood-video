@@ -102,7 +102,7 @@ priv fn progress(local: f64, delay: f64, duration: f64, count: f64, fill: Fill, 
 priv fn animate(n: Node, place: u64, m: Matches, parent: Style, time: f64, mut s: Style, mut found: Findings) {
     let motion = s.motion[0].clone()
     if s.display == .None { return }
-    let list = running(motion, m.keyframes, m.now.before.lookup(place) ?? [], time)
+    let list = running(motion, m.keyframes, m.now.before.lookup(key_of(place, m.elements.len() - m.part_owners.len(), m.part_owners).0) ?? [], time)
     s.motion[0].running = list.clone()
     if list.is_empty() { return }
     // Declarations with `!important` count more: CSS Cascading and Inheritance Level 5, section 6.1.
@@ -126,13 +126,13 @@ priv fn animate(n: Node, place: u64, m: Matches, parent: Style, time: f64, mut s
         }
         let values: Vec<Vec<Option<str>>> = []
         if m.now.values.lookup(place) is .Some(all) { for (name, own) in all { if name == k.name { values = own.clone() } } }
-        let mover = Mover { base: base.clone(), k, fixed: fixed.clone(), easing: motion.easings[i % motion.easings.len()].clone() }
+        let mover = Mover { base: base.clone(), k, fixed: fixed.clone(), easing: motion.easings[i % motion.easings.len()].clone(), units: units_at(m, place) }
         mover.move_to(where_now, values, m, parent, n.source, mut s, mut found)
     }
 }
 
 /// One animation and what it moves.
-priv struct Mover { base: Style, k: bvideo.css.Keyframes, fixed: Vec<str>, easing: Easing }
+priv struct Mover { base: Style, k: bvideo.css.Keyframes, fixed: Vec<str>, easing: Easing, units: Units }
 
 /// A keyframe as a style, and the properties that it names.
 priv struct Stop { at: f64, style: Style, names: Vec<str>, easing: Option<Easing> }
@@ -190,7 +190,7 @@ priv fn Mover.move_to(o: Mover, now: Progress, values: Vec<Vec<Option<str>>>, m:
 /// What a keyframe says for this element.
 priv fn Mover.stop(o: Mover, i: u64, values: Vec<Vec<Option<str>>>, m: Matches, parent: Style, source: Option<bvideo.contract.SourcePos>, mut found: Findings) -> Stop {
     let frame = o.k.frames[i]
-    let c = cascade_from(o.base.clone(), m.units)
+    let c = cascade_from(o.base.clone(), o.units)
     c.color = parent.text.color
     c.size = parent.text.size
     c.has_size = parent.text.has_size
@@ -222,6 +222,7 @@ priv fn Mover.stop(o: Mover, i: u64, values: Vec<Vec<Option<str>>>, m: Matches, 
             if name.starts_with("animation") || name.starts_with("transition") { continue }
             let tried = Findings { list: [] }
             apply_declaration(mut c, name, value ?? "", m, .None, [], first, parent, mut tried, source)
+            if tried.asks_container { found.asks_container = true }
             if !tried.list.is_empty() {
                 found.error("BV2006", feature, "this value in a keyframe is not supported", source, "Use one of the values that docs/css.md lists for $name.")
                 continue

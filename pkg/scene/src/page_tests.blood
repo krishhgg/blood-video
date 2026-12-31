@@ -257,12 +257,13 @@ test "the layout pages are as in Chromium" {
             }
         }
         assert refused == []
-        assert letters == 6177
+        assert letters == 6521
     }
 }
 
 /// Compares recorded layouts, and returns how many of them are refused, and how many are not exact.
-priv fn compare(file: str, faces: Vec<Face> = [], in_video: bool = false) -> (u64, u64) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, BadScene } {
+/// Chromium rounds some places the other way, so `most` units of 1/64 px are allowed.
+priv fn compare(file: str, faces: Vec<Face> = [], in_video: bool = false, most: f64 = 1.0) -> (u64, u64) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, BadScene } {
     let lines = [l.clone() for l in std.sys.Fs.read_text("pkg/scene/testdata/$file")?.lines()]
     let refused = 0u64
     let inexact = 0u64
@@ -281,9 +282,8 @@ priv fn compare(file: str, faces: Vec<Face> = [], in_video: bool = false) -> (u6
                 let n = [std.num.parse_f64(v)? for v in boxes[k].split(",")]
                 wanted = .Some((n[0], n[1], n[2], n[3]))
             }
-            // Chromium rounds some places the other way, so 1/64 px is allowed.
             let off = miss(got[k], wanted) ?? 1000000.0
-            if off > 1.0 { assert "${lines[2 * i]} box $k: ${boxes[k]}" == "${got[k]}" }
+            if off > most { assert "${lines[2 * i]} box $k: ${boxes[k]}" == "${got[k]}" }
             worst = std.f64.max(worst, off)
         }
         if worst > 0.0 { inexact += 1 }
@@ -352,7 +352,8 @@ test "layouts with calc() and its like are as in Chromium" {
 }
 
 test "boxes that justify-items and justify-self would move are refused" {
-    provide { std.sys.Host } { assert compare("places.txt")? == (56, 0) }
+    // Also refused are those with `baseline`, which is not read since a grid has these properties.
+    provide { std.sys.Host } { assert compare("places.txt")? == (94, 0) }
 }
 
 test "layouts that once differed are as in Chromium or refused" {
@@ -628,11 +629,11 @@ test "images that are missing are reported" {
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
 }
 
-priv const PAGES: [str; 80] = [
+priv const PAGES: [str; 82] = [
     "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins", "block-min-max", "blocks-in-elements", "border-widths", "border-widths-2", "box-sizing", "boxes-in-moved-text", "boxes-in-text", "boxes-in-words", "content-sizes", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
     "flex-column", "flex-column-full", "flex-gap", "flex-grow", "flex-justify", "flex-min-max", "flex-nested",
     "flex-reverse", "flex-row", "flex-shrink", "flex-wrap", "flex-wrap-reverse", "fractions", "gradients",
-    "image-fixed", "image-opacity", "image-scaled", "image-translucent", "images-in-moved-text", "images-in-text", "inline-blocks", "inline-opacity", "kept-spaces", "letter-case", "near-one-scales", "one-way-borders", "one-way-scales", "one-way-scales-2", "opacity", "order-clips", "order-flex",
+    "grid-app", "grid-tracks", "image-fixed", "image-opacity", "image-scaled", "image-translucent", "images-in-moved-text", "images-in-text", "inline-blocks", "inline-opacity", "kept-spaces", "letter-case", "near-one-scales", "one-way-borders", "one-way-scales", "one-way-scales-2", "opacity", "order-clips", "order-flex",
     "order-layers", "order-opacity", "own-clips", "padding-border", "padding-shorthand", "percentages", "rounded-clip",
     "pure-scales", "rounded-corners", "scaled-clips", "shadow-edges", "shadows", "stretched-shadows", "text-align", "text-breaks", "text-colours", "text-in-flex",
     "text-inherited", "text-kerning", "text-letter-spacing", "text-line-height", "text-sizes", "text-spans",

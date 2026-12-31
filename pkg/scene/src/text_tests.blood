@@ -305,6 +305,11 @@ test "inline blocks in lines of text are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("inline-blocks.txt")? == (300, 3, 0) }
 }
 
+/// A box whose place depends on the text. The refused ones have something else that is reported.
+test "absolute boxes without a place of their own are where the text puts them" {
+    provide { std.sys.Host } { assert compare_texts("places-in-text.txt")? == (600, 63, 1) }
+}
+
 /// 2 of them have an element on two lines.
 test "absolute boxes in inline elements on one line are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("boxes-in-words.txt")? == (100, 2, 0) }
@@ -419,9 +424,16 @@ test "text that we cannot set as Chromium does is refused" {
             ("letter-spacing: 32000px; white-space: nowrap", repeated("AV ", 400), "BV5001 layout"),
             ("height: 10px; line-height: 9000000px", "a<br /><br />b", ""), ("height: 10px; line-height: 9000000px", "a<br /><br /><br />b", "BV5001 layout"),
             // An absolute box, whose place or effect on the text can depend on the lines.
-            ("", "a <div style=\"position: absolute; left: 0\">x</div>", "BV5001 position: absolute"),
-            ("", "a <div style=\"position: absolute; top: 0\">x</div><div>b</div>", "BV5001 position: absolute"),
-            ("", "<div>b</div><div style=\"position: absolute; left: 0\">x</div>a", "BV5001 position: absolute"),
+            ("", "a <div style=\"position: absolute; left: 0\">x</div>", ""),
+            ("", "a <div style=\"position: absolute; top: 0\">x</div><div>b</div>", ""),
+            ("", "<div>b</div><div style=\"position: absolute; left: 0\">x</div>a", ""),
+            ("", "a <div style=\"position: absolute; align-self: center\">x</div>", "BV5001 align-self"),
+            ("", "<div>b</div><div style=\"position: absolute; align-self: center\">x</div>a", "BV5001 align-self"),
+            ("", "a <div style=\"position: absolute; top: 0; align-self: center\">x</div>", ""),
+            // Its place does not depend on an element on two lines if none of its values does.
+            ("", "a <span style=\"position: relative\">b<div style=\"position: absolute; width: 1px; height: 1px; margin: -1px\"></div><br />c</span>", ""),
+            ("", "a <span style=\"position: relative\">b<div style=\"position: absolute; width: 50%; height: 1px\"></div><br />c</span>", "BV5001 position: absolute"),
+            ("", "a <span style=\"position: relative\">b<div style=\"position: absolute; width: 1px; height: 1px; left: 0\"></div><br />c</span>", "BV5001 position: absolute"),
             ("", "a $box b", ""), ("", "$box$long", ""), ("", "$long$box", ""),
             ("", "a $box $long", ""), ("", "<span>$box</span>$long", ""), ("width: 5px", "AV$box<span></span>", ""),
             // The line has no room for the space behind such a box.
@@ -744,4 +756,11 @@ test "of two files for the same font the later one wins, as in Chromium" {
             assert reports(two, "font-family: Same; $style", inner)? == report
         }
     }
+}
+
+test "tabular numbers reach the font, and are set apart from other text" {
+    // The rows "border" of `pkg/font/testdata/tabular.tsv`: "AV" is not kerned if only one of the letters has them.
+    let look: fn(bool) -> Look = { tabular_numbers => Look { place: 0, parent: 0, source: .None, style: Style { text: TextStyle { tabular_numbers, ..TextStyle {} }, ..Style {} }, is_decorated: false, has_box: false } }
+    for (a, b) in [(false, false), (true, false), (false, true), (true, true)] { assert is_same_font(look(a), look(b)) == (a == b) }
+    assert options_of(look(true)).tabular_numbers && !options_of(look(false)).tabular_numbers
 }

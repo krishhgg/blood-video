@@ -32,7 +32,9 @@ priv struct Site {
 /// Paints a page in a frame of this size, in pixels. `images` and `faces` are those of `lay_out`.
 pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Painted {
     let Laid { boxes, placed, lines, found, .. } = move laid
-    let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, height: height.to_f64(), sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], numbers: Map.new(), shown: [], is_shown: Set.new(), cut_by: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
+    let (sites, parts) = (sites_of(boxes, placed), Vec.filled(boxes.len(), false))
+    mark_parts(boxes, placed, sites, mut parts)
+    let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, height: height.to_f64(), sites, parts, boxes, placed, lines, commands: [], resources: [], numbers: Map.new(), shown: [], is_shown: Set.new(), cut_by: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
     p.context(images, faces, 0)
     if !fits_a_message(p.commands, p.resources.len()) { p.refuse(0, "page", "there is too much on it for one frame", "Draw fewer elements or less text at the same time.") }
     let Painter { commands, resources, shown, cut_by, found, work, .. } = move p
@@ -58,6 +60,8 @@ struct Painter {
     placed: Vec<Placed>
     lines: Vec<Lines>
     sites: Vec<Site>
+    /// Whether a box, or one in it, starts or ends between two pixels.
+    parts: Vec<bool>
     page: Extent
     height: f64
     commands: Vec<bvideo.contract.Command>
@@ -142,10 +146,13 @@ priv const NEXT_TO_NOTHING: i64 = 4
 priv fn part_of(l: Length, size: f64) -> f64 { l.of(size) }
 
 /// Whether absolute boxes inside refer to this box.
-priv fn holds_absolutes(s: Style) -> bool { s.position != .Static || !s.transform.is_empty() || s.holds_children }
+priv fn holds_absolutes(s: Style) -> bool { s.position != .Static || !s.transform.is_empty() || s.holds_children || s.will_change.holds }
+
+/// Whether `isolation` or `will-change` makes an inline element a stacking context. A box also is one in other cases.
+priv fn is_isolated(s: Style) -> bool { s.isolates || s.will_change.isolates }
 
 /// Whether a box and all that is in it are painted as one group.
-priv fn is_group(s: Style) -> bool { s.opacity < 1.0 || !s.transform.is_empty() || s.is_lifted }
+priv fn is_group(s: Style) -> bool { s.opacity < 1.0 || !s.clip.is_empty() || !s.transform.is_empty() || s.is_lifted }
 
 priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
     let out = [Site { x: 0, y: 0, clips: [], is_turned: false } for _ in boxes]
@@ -178,13 +185,43 @@ priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
     out
 }
 
+/// Children come after their parents.
+priv fn mark_parts(boxes: Vec<LayoutBox>, placed: Vec<Placed>, sites: Vec<Site>, mut parts: Vec<bool>) {
+    for i in 0..boxes.len() {
+        let at = boxes.len() - 1 - i
+        let shows_size = boxes[at].is_decorated || boxes[at].style.clips || boxes[at].content is .Image { .. }
+        if sites[at].x % PX != 0 || sites[at].y % PX != 0 || (shows_size && (placed[at].width % PX != 0 || placed[at].height % PX != 0)) { parts[at] = true }
+        for child in boxes[at].children { if parts[child] { parts[at] = true } }
+    }
+}
+
+/// For a box and the inline elements in its lines. Of those only boxes were recorded, so all that count get the warning.
+fn Painter.look_at_will_change(mut p: Painter, at: u64) {
+    p.warn_of_will_change(p.boxes[at].style.will_change, p.parts[at], p.boxes[at].source.clone())
+    for i in 1..p.boxes[at].paragraph.looks.len() {
+        let will = p.boxes[at].paragraph.looks[i].style.will_change
+        if will.draws { p.warn_of_will_change(WillChange { draws: true }, false, p.boxes[at].paragraph.looks[i].source.clone()) }
+    }
+}
+
+/// Chromium draws an element with `will-change` like others, as long as it is moved by whole pixels at most. With
+/// `transform`, everything in it also has to be on whole pixels. Recorded in `testdata/will-change-pictures.tsv`, and
+/// `will-change-layers.tsv` has which properties are drawn like which.
+fn Painter.warn_of_will_change(mut p: Painter, will: WillChange, has_parts: bool, source: Option<bvideo.contract.SourcePos>) {
+    if !will.draws && !will.draws_parts { return }
+    let m = p.map()
+    let is_moved_whole = m[0..4] == [1.0, 0.0, 0.0, 1.0] && m[4].floor() == m[4] && m[5].floor() == m[5]
+    if is_moved_whole && !(will.draws_parts && has_parts) { return }
+    p.found.warning("BV5013", "will-change", "this element is turned, scaled or between two pixels, and Chromium then draws it in another way than without `will-change`, so the picture may differ. Look at its edges and its text: they can be up to a pixel elsewhere, and lighter or darker", source, "Remove `will-change`. Nothing else depends on it, unless an absolute box or a `z-index` in this element does.")
+}
+
 /// CSS 2.2, appendix E.
-fn Painter.is_context(p: Painter, at: u64) -> bool { at == 0 || p.boxes[at].is_root || is_group(p.boxes[at].style) || p.layer(at).is_some() }
+fn Painter.is_context(p: Painter, at: u64) -> bool { at == 0 || p.boxes[at].is_root || is_group(p.boxes[at].style) || is_isolated(p.boxes[at].style) || p.boxes[at].style.will_change.isolates_box || p.layer(at).is_some() }
 
 /// `z-index`, if it has an effect on this box.
 fn Painter.layer(p: Painter, at: u64) -> Option<i64> {
     let b = p.boxes[at]
-    if b.style.position == .Static && !b.is_flex_item { return .None }
+    if b.style.position == .Static && !b.is_item { return .None }
     b.style.layer
 }
 
@@ -203,6 +240,8 @@ fn Painter.raised(p: Painter, at: u64, mut out: Vec<(i64, Raised)>) {
 }
 
 fn Painter.add_raised(p: Painter, child: u64, mut out: Vec<(i64, Raised)>) {
+    // Boxes in it that belong to this context are cut away too.
+    if p.rect_leaves(child) is .Some(false) { return }
     if p.is_raised(child) { out.push((p.layer(child) ?? 0, .Box { at: child })) }
     if !p.is_context(child) { p.raised(child, mut out) }
 }
@@ -231,7 +270,7 @@ fn Painter.raised_in(p: Painter, at: u64, from: u64, to: u64, mut out: Vec<(i64,
 fn Painter.is_lifted(p: Painter, at: u64, part: u64) -> bool {
     let .Open { look, .. } = p.boxes[at].paragraph.parts[part] else { return false }
     let k = p.boxes[at].paragraph.looks[look]
-    k.is_moved || k.style.opacity < 1.0
+    k.is_moved || k.style.opacity < 1.0 || is_isolated(k.style)
 }
 
 /// The style of the inline element that starts at this part.
@@ -241,7 +280,7 @@ fn Painter.style_at(p: Painter, at: u64, part: u64) -> Style {
 }
 
 /// Whether what is raised in an element that `is_lifted` belongs to it, and not to the context around it.
-priv fn is_inline_context(s: Style) -> bool { s.opacity < 1.0 || s.layer.is_some() }
+priv fn is_inline_context(s: Style) -> bool { s.opacity < 1.0 || is_isolated(s) || s.layer.is_some() }
 
 /// The part after the end of the inline element that starts at `part`.
 fn Painter.end_of_element(p: Painter, at: u64, part: u64) -> u64 { p.boxes[at].paragraph.after[part] }
@@ -262,11 +301,33 @@ fn Painter.own_parts(mut p: Painter, at: u64, element: Option<u64>) -> Vec<u64> 
     out
 }
 
+/// Whether `clip` leaves something of a box. None if it has none, or if it does nothing there.
+fn Painter.rect_leaves(p: Painter, at: u64) -> Option<bool> {
+    let s = p.boxes[at].style
+    if s.rect.is_empty() || s.position != .Absolute { return .None }
+    let (x, y, w, h) = p.edges(at)
+    let left = left_by_rect(s.rect[0], x, y, w, h)
+    .Some(left.width > 0.0 && left.height > 0.0)
+}
+
+fn Painter.check_rect(mut p: Painter, at: u64) {
+    if p.rect_leaves(at) is .Some(true) { p.refuse(at, "clip", "a rectangle that leaves something of the element is not supported", "Remove it, or cut the element with `overflow: hidden`.") }
+}
+
 /// A stacking context.
 fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
     // Nothing of it can be seen.
     if p.boxes[at].style.opacity == 0.0 { return }
+    if !p.boxes[at].style.clip.is_empty() {
+        let (x, y, w, h) = p.edges(at)
+        let left = p.boxes[at].style.clip[0].outline(x, y, w, h).rect
+        if left.width == 0.0 || left.height == 0.0 { return }
+        p.refuse(at, "clip-path", "a shape that leaves something of the element is not supported", "Remove it, or cut the element with `overflow: hidden` and `border-radius`.")
+    }
+    if p.rect_leaves(at) is .Some(false) { return }
+    p.check_rect(at)
     let outer = p.enter(at)
+    p.look_at_will_change(at)
     p.decorate(images, at)
     let raised: Vec<(i64, Raised)> = []
     p.raised(at, mut raised)
@@ -280,7 +341,10 @@ fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
 
 fn Painter.raise(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, what: Raised) {
     match what {
-        .Box { at } => if p.is_context(at) { p.context(images, faces, at) } else { p.atom(images, faces, at) },
+        .Box { at } => if !p.is_context(at) {
+            p.check_rect(at)
+            p.atom(images, faces, at)
+        } else { p.context(images, faces, at) },
         .Element { at, part } => p.element(images, faces, at, part),
     }
 }
@@ -320,6 +384,7 @@ fn Painter.clips_of_lines(p: Painter, at: u64) -> Vec<u64> {
 
 /// A box that is painted in one go. What is raised in it belongs to the context around it.
 fn Painter.atom(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
+    p.look_at_will_change(at)
     p.decorate(images, at)
     p.blocks(images, at)
     p.contents(images, faces, at)
@@ -328,25 +393,26 @@ fn Painter.atom(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u
 /// The backgrounds and borders of the blocks in a box.
 fn Painter.blocks(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     // Lines paint their images themselves.
-    if p.boxes[at].content == .Flex || p.boxes[at].content == .Lines { return }
+    if has_items(p.boxes[at].content) || p.boxes[at].content == .Lines { return }
     for child in p.boxes[at].children.clone() {
         if p.is_raised(child) { continue }
+        p.look_at_will_change(child)
         p.decorate(images, child)
         p.blocks(images, child)
     }
 }
 
-/// Text, images, and flex items, which are painted one after the other.
+/// Text, images, and the items of a flex box or a grid, which are painted one after the other.
 fn Painter.contents(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
     match p.boxes[at].content {
         .Image { image, .. } => p.image(images, at, image),
         .Lines => return p.text(images, faces, at, .None),
         _ => {},
     }
-    let is_flex = p.boxes[at].content == .Flex
+    let has_items = has_items(p.boxes[at].content)
     for child in p.boxes[at].children.clone() {
         if p.is_raised(child) { continue }
-        if is_flex { p.atom(images, faces, child) } else { p.contents(images, faces, child) }
+        if has_items { p.atom(images, faces, child) } else { p.contents(images, faces, child) }
     }
 }
 
@@ -570,6 +636,9 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     p.shadows(at, shape)
     if is_empty { return }
     let has_gradient = s.gradient.is_some() && !p.is_covered(images, at)
+    if s.clips_to_text && (has_background || has_gradient) && p.is_box_on_page(at) {
+        p.refuse(at, "background-clip", "a background that only the letters show is not supported", "Remove `background-clip: text`, and give the text a `color`.")
+    }
     let is_round = shape.radii != SQUARE_RADII
     // Chromium paints these with square corners into a clip with the shape of the box. The edges of a box
     // between two pixels are lighter then, because they count twice.
@@ -608,10 +677,20 @@ fn Painter.under_border(p: Painter, at: u64, shape: bvideo.contract.RoundedRect)
     less(shape, b.a.width.to_f64() / 2.0, b.b.width.to_f64() / 2.0, b.c.width.to_f64() / 2.0, b.d.width.to_f64() / 2.0)
 }
 
+/// The padding box in layout units: left, top, width and height.
+fn Painter.padding_units(p: Painter, at: u64) -> (i64, i64, i64, i64) {
+    let b = p.placed[at].border
+    (p.sites[at].x + b.left, p.sites[at].y + b.top, p.placed[at].width - b.left - b.right, p.placed[at].height - b.top - b.bottom)
+}
+
 fn Painter.gradient(mut p: Painter, at: u64, filled: bvideo.contract.RoundedRect, g: Gradient) {
     let s = p.boxes[at].style
     let b = s.border
     let has_border = b != NO_BORDERS
+    let raw = p.padding_units(at)
+    if !s.lie.is_whole_box(raw.0 % PX == 0 && raw.1 % PX == 0 && raw.2 % PX == 0 && raw.3 % PX == 0) && p.is_box_on_page(at) {
+        p.refuse(at, "background-image", "a gradient with a size or a place of its own is not supported", "Remove `background-size`, `background-position` and `background-repeat`, or put the gradient on an element of that size.")
+    }
     // It ends at an opaque border. Under another one its colours would start again.
     if !has_solid_border(s) && p.is_box_on_page(at) { p.refuse(at, "background-image", "a gradient under a translucent border is not supported", "Make the border opaque, or put the gradient on an element inside.") }
     let (x, y, w, h) = p.edges(at)
@@ -774,7 +853,7 @@ fn Painter.is_hidden(p: Painter, images: Vec<ImageFacts>, at: u64, area: Extent,
         let s = p.boxes[child].style
         if p.is_raised(child) || p.boxes[child].is_in_element || s.clips { continue }
         if s.corners == SQUARE {
-            let is_filled = is_opaque(s.background) || (if s.gradient is .Some(g) { is_opaque_gradient(g) } else { false })
+            let is_filled = !s.clips_to_text && (is_opaque(s.background) || (if s.gradient is .Some(g) { is_opaque_gradient(g) } else { false }))
             if is_filled && encloses(p.raw(child, Edges {}, Edges {}), area) { return true }
             if p.boxes[child].content is .Image { image, .. } { if images[image].opaque && encloses(p.raw(child, p.placed[child].border, p.placed[child].padding), area) { return true } }
         }

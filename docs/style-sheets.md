@@ -64,7 +64,7 @@ These are reported if they would win for an element that is drawn, with the sele
 
 | Code | What |
 |---|---|
-| BV2011 | A selector that is *not known* to match, and `::before`, `::after`, `::first-letter` and `::first-line`. Without a `content`, `::before` and `::after` have no box and are fine. |
+| BV2011 | A selector that is *not known* to match, `::first-letter` and `::first-line`, and `::before` and `::after` with a `content` on the page around the video. On elements of the video [they work](#before-and-after). |
 | BV2012 | A rule in an `@media` or `@supports` that is *not known*, see below, or in any `@container`. |
 
 These are reported once for a style sheet:
@@ -77,6 +77,15 @@ These are reported once for a style sheet:
 | BV2012 | `@scope`, `@namespace` and unknown at-rules, an `@property` in a condition that is *not known*, and a layer whose place in the order depends on one. |
 
 `@keyframes`, `@font-face`, `@page` and others that say nothing by themselves are not reported. What uses them is.
+
+## Before and after
+
+`::before` and `::after` are boxes at the start and at the end of an element, by [CSS Pseudo-Elements Level 4](https://www.w3.org/TR/css-pseudo-4/), section 4.1. `Cascader.look_part` finds their winners, and `pkg/scene` adds an element like a `<span>` for each one to a copy of the tree. The tree of the messages stays as it is.
+
+- **`content`** can be text in quotes, also several texts and escapes such as `"\201C"`, or come from a `var()`. With `none`, `normal` or without any there is no box. All else is reported with BV2002: `attr()`, counters, pictures, quotes such as `open-quote`, and a text for screen readers after a `/`.
+- **All other properties** work as on an element, and what is reported there is reported here.
+- `<img>` and `<br>` have none, as recorded.
+- A report calls such a box `::before of <div>`, and has the place of its element in the code.
 
 ## Conditions
 

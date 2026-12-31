@@ -229,3 +229,31 @@ test "a size of the contents that we do not know does not hide the other one" {
         assert "${told(sizes.page.0)} ${told(sizes.page.1)}" == "- 360"
     }
 }
+
+test "sizes with parts that are not in the tree, and with a shape that cuts" {
+    provide { std.sys.Host } {
+        let t = Tree.new()
+        t.apply(operations("<div class=\"a\" style=\"position: relative; width: 60px; height: 30px\">b<span class=\"a\">c</span></div><div style=\"clip-path: inset(0); width: 60px; height: 30px\"><div style=\"height: 10px\"></div></div>"))?
+        let styles = bvideo.css.Styles.new(640, 360)
+        styles.add("a.css", ".a::before { content: 'x' } .a::after { content: ''; position: absolute; width: 5px; height: 5px } div { font-family: 'PT Serif' }")
+        let sizes = sizes_in(t, lay_out(t, [], faces()?, 640, 360, .Rules(styles)))?
+        let said: Vec<str> = []
+        for n in t.nodes {
+            if n.kind != .Element || n.id == 0 { continue }
+            if sizes.of(n.id)? is .Some(s) { said.push("${s.offset.height} ${(try sizes.visible(n.id)).ok().is_some()}") }
+        }
+        assert said[0] == "30 true" && said[1].ends_with(" true") && said[2..].to_vec() == ["30 true", "10 false"]
+    }
+}
+
+test "a grid that clips has no known size of its contents" {
+    provide { std.sys.Host } {
+        let t = Tree.new()
+        let item = "<div style=\"width: 90px; height: 45px\"></div>"
+        t.apply(operations("<div style=\"display: grid; width: 60px; height: 30px; padding: 5px; overflow: hidden\">$item</div><div style=\"display: grid; width: 60px; height: 30px\">$item</div>"))?
+        let sizes = sizes_of(t, [], faces()?, 640, 360)?
+        let said: Vec<(Option<i64>, Option<i64>)> = []
+        for n in t.nodes { if n.kind == .Element && n.parent == ROOT && sizes.of(n.id)? is .Some(s) { said.push(s.scroll) } }
+        assert said == [(.None, .None), (.Some(90), .Some(45))]
+    }
+}

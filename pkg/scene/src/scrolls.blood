@@ -5,7 +5,7 @@ namespace bvideo.scene
 
 /// An area in a box, in layout units from the top left of its border box.
 @derive(Copy)
-priv struct Reach { left: i64, top: i64, right: i64, bottom: i64 }
+priv struct ScrollReach { left: i64, top: i64, right: i64, bottom: i64 }
 
 /// Both numbers of each box. One is None if the rounding of Chromium to 32 bits after a transform decides it, or if
 /// [[doubts_of]] says so.
@@ -46,8 +46,9 @@ priv fn way_out(laid: Laid) -> WayOut {
     WayOut { order: [order[order.len() - 1 - i] for i in 0..order.len()], above, parents }
 }
 
-/// Whether the width and the height of each box follow no rule that we know. Recorded in `testdata/scroll-more.txt`:
+/// Whether the width and the height of each box follow no rule that we know. The first and the last are recorded in `testdata/scroll-more.txt`:
 /// - A flex box in reverse order that clips has its contents reach out at the other end.
+/// - A grid that clips: nothing is recorded for it.
 /// - Kept spaces that do not fit on their line do not count, so a line with them reaches less far than it is long.
 priv fn doubts_of(laid: Laid, way: WayOut) -> Vec<(bool, bool)> {
     let out: Vec<(bool, bool)> = Vec.filled(laid.boxes.len(), (false, false))
@@ -69,6 +70,10 @@ priv fn doubts_of(laid: Laid, way: WayOut) -> Vec<(bool, bool)> {
             if if s.direction.column { s.wrap == .Reverse } else { s.direction.reverse } { wide = true }
             if if s.direction.column { s.direction.reverse } else { s.wrap == .Reverse } { high = true }
         }
+        if s.clips && laid.boxes[at].content == .Grid {
+            wide = true
+            high = true
+        }
         out[at] = (wide, high)
     }
     out
@@ -76,12 +81,12 @@ priv fn doubts_of(laid: Laid, way: WayOut) -> Vec<(bool, bool)> {
 
 priv fn scrolls_with(laid: Laid, way: WayOut, slack: f64) -> Vec<(i64, i64)> {
     let n = laid.boxes.len()
-    let inside: Vec<Option<Reach>> = Vec.filled(n, .None)
+    let inside: Vec<Option<ScrollReach>> = Vec.filled(n, .None)
     let out: Vec<(i64, i64)> = Vec.filled(n, (0, 0))
     for at in way.order {
         let b = laid.boxes[at]
         let p = laid.placed[at]
-        let own = Reach { left: 0, top: 0, right: p.width, bottom: p.height }
+        let own = ScrollReach { left: 0, top: 0, right: p.width, bottom: p.height }
         let all = inside[at]
         for area in areas_of(laid.lines[at]) { all = with_area(all, area) }
         inside[at] = all
@@ -106,31 +111,31 @@ priv fn scrolls_with(laid: Laid, way: WayOut, slack: f64) -> Vec<(i64, i64)> {
             y += laid.placed[up].y
             up = way.parents[up]
         }
-        inside[to] = with_area(inside[to], Reach { left: area.left + x, top: area.top + y, right: area.right + x, bottom: area.bottom + y })
+        inside[to] = with_area(inside[to], ScrollReach { left: area.left + x, top: area.top + y, right: area.right + x, bottom: area.bottom + y })
     }
     out
 }
 
 /// The lines, the text in them, which can be higher than its line, and the inline elements.
-priv fn areas_of(l: Lines) -> Vec<Reach> {
-    let out = [Reach { left: x, top: y, right: x + width, bottom: y + height } for (x, y, width, height) in l.rows]
-    for p in l.pieces { out.push(Reach { left: p.x, top: p.baseline - p.ascent, right: p.x + p.width, bottom: p.baseline + p.descent }) }
-    for f in l.fragments { out.push(Reach { left: f.x, top: f.y, right: f.x + f.width, bottom: f.y + f.height }) }
+priv fn areas_of(l: Lines) -> Vec<ScrollReach> {
+    let out = [ScrollReach { left: x, top: y, right: x + width, bottom: y + height } for (x, y, width, height) in l.rows]
+    for p in l.pieces { out.push(ScrollReach { left: p.x, top: p.baseline - p.ascent, right: p.x + p.width, bottom: p.baseline + p.descent }) }
+    for f in l.fragments { out.push(ScrollReach { left: f.x, top: f.y, right: f.x + f.width, bottom: f.y + f.height }) }
     out
 }
 
 /// The area around both. One without a width or a height does not count.
-priv fn with_area(known: Option<Reach>, b: Reach) -> Option<Reach> {
+priv fn with_area(known: Option<ScrollReach>, b: ScrollReach) -> Option<ScrollReach> {
     if b.right <= b.left || b.bottom <= b.top { return known }
     .Some(if known is .Some(a) { around(a, b) } else { b })
 }
 
-priv fn around(a: Reach, b: Reach) -> Reach { Reach { left: std.num.min(a.left, b.left), top: std.num.min(a.top, b.top), right: std.num.max(a.right, b.right), bottom: std.num.max(a.bottom, b.bottom) } }
+priv fn around(a: ScrollReach, b: ScrollReach) -> ScrollReach { ScrollReach { left: std.num.min(a.left, b.left), top: std.num.min(a.top, b.top), right: std.num.max(a.right, b.right), bottom: std.num.max(a.bottom, b.bottom) } }
 
 /// The whole layout units that an area touches after a transform.
-priv fn after_transform(m: [f64; 6], a: Reach, slack: f64) -> Reach {
+priv fn after_transform(m: [f64; 6], a: ScrollReach, slack: f64) -> ScrollReach {
     let e = mapped(m, Extent { left: px_of(a.left), top: px_of(a.top), right: px_of(a.right), bottom: px_of(a.bottom) })
-    Reach { left: down_to(e.left, slack), top: down_to(e.top, slack), right: -down_to(-e.right, slack), bottom: -down_to(-e.bottom, slack) }
+    ScrollReach { left: down_to(e.left, slack), top: down_to(e.top, slack), right: -down_to(-e.right, slack), bottom: -down_to(-e.bottom, slack) }
 }
 
 priv fn down_to(px: f64, slack: f64) -> i64 {

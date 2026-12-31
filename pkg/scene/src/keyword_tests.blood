@@ -67,8 +67,30 @@ test "inherit, initial, unset and revert give what they give in Chromium" {
     provide { std.sys.Host } { assert compare_changes("keywords.tsv")? == [] }
 }
 
+test "digits of one width are asked for as in Chromium" {
+    provide { std.sys.Host } {
+        let others = ["ordinal", "slashed-zero", "lining-nums", "oldstyle-nums", "proportional-nums", "fractions", "small-caps", "common-ligatures", "font-variant: none"]
+        let refused = compare_changes("digits.tsv")?
+        // Each of them is reported.
+        assert [line.clone() for line in refused if !others.any({ word => line.contains(word) })] == []
+        assert refused.len() == 360
+    }
+    // Tailwind writes the parts that are not used as empty variables.
+    let sheet = "@keyframes a { from { font-variant-numeric: normal } to { font-variant-numeric: tabular-nums } } p { font-variant-numeric: var(--tw-ordinal,) var(--tw-slashed-zero,) var(--tw-numeric-figure,) var(--tw-numeric-spacing,) var(--tw-numeric-fraction,) }"
+    let found = Findings { list: [] }
+    let wide: fn(Vec<Style>) -> str = { all => std.text.join(["${s.text.tabular_numbers}" for s in all], " ") }
+    let tailwind = sheet.replace(" p {", " div { --tw-numeric-spacing: tabular-nums;").replace("var(--tw-ordinal,)", "var(--tw-ordinal, )")
+    assert wide(styles_at(tailwind, "", [0.0], mut found)?) == "true"
+    // It changes in the middle.
+    assert wide(styles_at(sheet, "animation: a 1s linear", [0.0, 490.0, 510.0, 1100.0], mut found)?) == "false false true false"
+    assert wide(styles_at("", "font-variant-numeric: tabular-nums; all: initial", [0.0], mut found)?) == "false"
+    assert found.list == []
+    assert refusals("font-variant-numeric: ordinal") == ["BV2002"] && refusals("font-variant: small-caps") == ["BV2002"]
+}
+
 test "short and logical names are read as in Chromium" {
-    provide { std.sys.Host } { assert compare_changes("shorthands.tsv")? == [] }
+    // A baseline is refused in both, since the grid has `justify-items`.
+    provide { std.sys.Host } { assert [line.split("\t")[3].clone() for line in compare_changes("shorthands.tsv")?] == ["place-items: baseline", "place-items: stretch baseline"] }
 }
 
 priv fn child_of(outside: str, own: str, mut found: Findings) -> Style { plain_style(Node { style: declarations(own), ..element("span", [], "") }, styled(outside), false, mut found) }

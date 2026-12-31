@@ -29,7 +29,7 @@ priv fn finish(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, x: i64, y: i64,
         let shift = (0i64, 0i64)
         match boxes[child].style.position {
             .Static => {},
-            .Relative => shift = shift_of(boxes[child].style, p, l.heights[at]),
+            .Relative => shift = if boxes[at].content == .Grid { shift_in(boxes[child].style, l.areas[child].0, .Some(l.areas[child].1)) } else { shift_of(boxes[child].style, p, l.heights[at]) },
             .Absolute => place_absolute(boxes, faces, at, child, x, y, inner, mut l)?,
         }
         check_reach(boxes, child, x.abs() + l.placed[child].x.abs() + shift.0.abs(), mut l)
@@ -54,8 +54,13 @@ priv fn area_in_line(boxes: Vec<LayoutBox>, at: u64, look: u64, x: i64, y: i64, 
 
 /// How far `position: relative` moves something in the box `p`, whose content has this height if it is known.
 priv fn shift_of(s: Style, p: Placed, height: Option<i64>) -> (i64, i64) {
+    shift_in(s, p.width - p.border.across() - p.padding.across(), height)
+}
+
+/// The same with the size that shares refer to. For an item of a grid that is its area, from CSS Grid Layout 2,
+/// section 6. Recorded in `testdata/grid-moved.txt`.
+priv fn shift_in(s: Style, width: i64, height: Option<i64>) -> (i64, i64) {
     let i = s.inset
-    let width = p.width - p.border.across() - p.padding.across()
     (offset(i.d, width) ?? -(offset(i.b, width) ?? 0), offset_in(i.a, height) ?? -(offset_in(i.c, height) ?? 0))
 }
 
@@ -86,6 +91,12 @@ priv fn shift_elements(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) {
         f.baseline += y
     }
     for part in p.parts {
+        if part is .Box { box, .. } {
+            // It moves with the element that it is in.
+            let (x, y) = shifts[boxes[box].holder]
+            l.placed[box].x += x
+            l.placed[box].y += y
+        }
         let .Image { look, box, nth, .. } = part else { continue }
         if nth >= l.lines[at].images.len() { continue }
         let (x, y) = shifts[look]
@@ -114,9 +125,18 @@ priv fn solve(room: i64, before: Option<i64>, after: Option<i64>, size: i64, mar
     after.map({ move a => room - a - margin.1 - size })
 }
 
+priv fn is_px(size: Size) -> bool { size is .Set(.Px(_)) }
+
+/// Whether neither the place nor the size of an absolute box depends on what it refers to.
+priv fn is_free_of_area(s: Style) -> bool {
+    is_px(s.width) && is_px(s.height) && s.inset == AUTO_SIZES &&
+        [s.min_width, s.min_height, s.max_width, s.max_height, s.margin.a, s.margin.b, s.margin.c, s.margin.d].all({ size => size == .Auto || is_px(size) }) &&
+        [s.padding.a, s.padding.b, s.padding.c, s.padding.d].all({ length => length is .Px(_) })
+}
+
 priv fn place_absolute(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64, x: i64, y: i64, area: Area, mut l: Layout) -> () fails { TooComplex } {
     let s = boxes[at].style
-    if area.is_split {
+    if area.is_split && !is_free_of_area(s) {
         l.found.error("BV5001", "position: absolute", "a box that is placed in an inline element with `position: relative` is supported only if that element is on one line and does not start with a space", boxes[at].source, "Set `display: inline-block` or `white-space: nowrap` on the element around it.")
         return
     }
@@ -133,6 +153,7 @@ priv fn place_absolute(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at:
     let free = std.num.max(area.width - (left ?? 0) - (right ?? 0), 0) - margin.across()
     let align = s.align_self ?? Align.Stretch
     let height: Option<i64> = .None
+    let is_stretched = s.align_self.is_some() && !s.self_is_normal && align == .Stretch
     // `normal` is `start` for an image, see CSS Box Alignment 3, section 6.2.2.
     if top.is_some() && bottom.is_some() && (!is_image || (s.align_self.is_some() && !s.self_is_normal)) && s.height == .Auto && align == .Stretch {
         height = .Some(fit_height(s, std.num.max(area.height - (top ?? 0) - (bottom ?? 0), 0) - margin.down(), .Some(area.height), down))
@@ -140,9 +161,17 @@ priv fn place_absolute(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at:
     let width: Option<i64> = if is_image {
         .None
     } else if set_width is .Some(w) {
-        .Some(fit_width(s, w, .Some(area.width), across))
-    } else if left.is_some() && right.is_some() && s.width == .Auto {
-        .Some(fit_width(s, free, .Some(area.width), across))
+        // Recorded: with a ratio and a height, even a width of its own is no less than the contents need.
+        let least = 0i64
+        let known = if is_stretched && height is .Some(h) { Option.Some(h - down) } else { height_for(boxes, parent, at, .Some(area.height), area.width) }
+        if s.ratio.is_some() && s.min_width == .Auto && !s.clips && known is .Some(own) { least = widths_of(boxes, faces, at, .Some(own), mut l)?.0 + across }
+        if s.ratio.is_some() && s.min_width == .Auto && !s.clips && known.is_none() && height is .Some(h) && widths_of(boxes, faces, at, .Some(h - down), mut l)?.0 + across > w {
+            // Recorded: some boxes get as wide as the contents then, and some do not.
+            l.found.error("BV5001", "aspect-ratio", "it is not supported with `top`, `bottom` and a width that is too small for the contents", boxes[at].source, "Remove the `bottom`, or give the box `min-width: 0`.")
+        }
+        .Some(fit_width(s, std.num.max(w, least), .Some(area.width), across))
+    } else if left.is_some() && right.is_some() && s.width == .Auto && (s.ratio.is_none() || outer(s.height, .Some(area.height), s.border_box, down).is_none()) {
+        .Some(fit_free_width(s, free, .Some(area.width), .Some(area.height), across, down))
     } else {
         let inner = if height is .Some(h) { Option.Some(h - down) } else { height_for(boxes, parent, at, .Some(area.height), area.width) }
         let widths = child_widths(boxes, faces, at, inner, .Some(area.height), .Some(area.width), mut l)?
@@ -153,10 +182,17 @@ priv fn place_absolute(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at:
             let room = if boxes[parent].content == .Flex { space_alone(boxes[parent].style, start, p.width - p.border.across() - p.padding.across(), s.align_self, area) } else { area.width - (start - area.x) }
             free = std.num.max(room, 0) - margin.across()
         }
-        .Some(fit_width(s, by_contents(if s.width is .Content(fit) { fit } else { .Room }, widths, free), .Some(area.width), across))
+        let fitting = by_contents(if s.width is .Content(fit) { fit } else { .Room }, widths, free)
+        // Recorded: a width from a known height is not cut by the limits of that height once more, if the contents need it.
+        .Some(if inner.is_some() { fit_width(s, fitting, .Some(area.width), across) } else { fit_free_width(s, fitting, .Some(area.width), .Some(area.height), across, down) })
     }
+    // Recorded: a ratio counts more than the space between `top` and `bottom`, which only gave the width. Not if `align-self` says `stretch`.
+    if s.ratio.is_some() && !is_image && !is_stretched { height = .None }
     let done = flow(boxes, faces, at, Space { width, height, base: area.width, base_height: .Some(area.height) }, true, mut l)?
 
+    if boxes[parent].content == .Grid && ((left.is_none() && right.is_none()) || (top.is_none() && bottom.is_none()) || s.place != Style {}.place) {
+        l.found.error("BV5001", "an absolute box in a grid", "it is supported only with `left` or `right` and `top` or `bottom`, and without `grid-column` and `grid-row`", boxes[at].source, "Set `left` and `top`, and remove the grid lines.")
+    }
     let in_flow = if boxes[parent].content == .Flex {
         alone(boxes[parent].style, l.placed[parent], s.align_self, done, margin)
     } else {
