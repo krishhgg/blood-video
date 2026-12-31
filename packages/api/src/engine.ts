@@ -3,10 +3,12 @@ import { createElement, type ReactElement } from "react";
 import { missingBrowserPart } from "./browser.ts";
 import { type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
-import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepNoted, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, settleFont, undoChanges } from "./environment.ts";
+import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepForAllFrames, keepNoted, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, setPageSize, settleFont, undoChanges } from "./environment.ts";
 import { addNew, type Diagnostic, errorText, problem, refusalOf, stackOf, takeNoted } from "./problem.ts";
+import { callPageListeners, hasPageListeners } from "./page-events.ts";
 import { commitCount, finishReactWork, Mount } from "./reconciler.ts";
-import { couldUse, find, LISTED, Scene, STAGE } from "./tree.ts";
+import { countsByItself, couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE } from "./tree.ts";
+import { isSameSnapshot } from "./snapshot.ts";
 import { tellLoaded } from "./host.ts";
 import { listKey } from "./text.ts";
 
@@ -51,7 +53,88 @@ let loaded = false;
 let leaving = false;
 /** The host has been given fonts, and has not settled any of them yet. */
 let unanswered = false;
+/** How often the listeners for events of the page were called in this frame. */
+let calls = 0;
+/** Before the last call. */
+let remembered: unknown[] | null = null;
+/** The events of that call. */
+let heardAgain: string[] = [];
+/** The events of all calls. A listener that is gone after the first one, such as one with `once`, can have written to a module too. */
+let heard = new Set<string>();
+/** A finished frame that had listeners, while it is rendered again. `more` has the pictures since then. From its first one on, no listener is called. */
+let done: { result: Extract<Result, { status: "frame" }>; picture: unknown[]; name: string; more: unknown[][] } | null = null;
 
+/**
+ * Calls the listeners for `resize`, as Remotion does once in every frame. Then it calls all of them again, which must not change anything:
+ * a component in Remotion hears the event as often as its tab has rendered frames, and only one that does the same each time gives the same
+ * picture. Returns false when there is nothing left to do.
+ */
+function sendPageEvents(mount: Mount): boolean {
+  if (done !== null && done.more.length > 0) return false;
+  if (calls === 0 && hasPageListeners(true)) {
+    calls = 1;
+    for (const name of callPageListeners(true)) heard.add(name);
+    return true;
+  }
+  if (calls < 2) {
+    calls = 2;
+    if (!hasPageListeners(false)) return false;
+    if (done !== null) {
+      // As often as in the first render, but the tree has been compared before. So one that turns a variable on and off leaves it as it was.
+      callPageListeners(false);
+      return true;
+    }
+    remembered = mount.snapshot();
+    heardAgain = callPageListeners(false);
+    for (const name of heardAgain) heard.add(name);
+    return true;
+  }
+  if (heardAgain.length > 0 && !isSameSnapshot(remembered, mount.snapshot())) {
+    const name = listenerFor(heardAgain);
+    heardAgain = [];
+    heard.clear(); // One report is enough.
+    const isLarge = remembered === null;
+    const what = isLarge ? "the components remember too much to check that the listener does the same each time" : "it changed something when it was called again, so the picture depends on how often the event came. In Remotion that differs with the number of tabs and the order of the frames";
+    diagnostics.push(problem("notRepeatable", name, what, "Let it do the same each time, such as setWidth(window.innerWidth), or remove it and use width and height from useVideoConfig()."));
+  }
+  remembered = null;
+  return false;
+}
+const listenerFor = (events: Iterable<string>) => `a listener for ${[...events].map((event) => `"${event}"`).join(" or ")}`;
+/**
+ * A listener can also change something at the top of a module, which no tree shows and which stays for all frames. So the same frame is
+ * rendered once more from a fresh tree, and has to give the same picture. If it does not, two more renders without any call show which places
+ * change by themselves, for example because a package counts up for every id that it makes.
+ */
+function renderAgain(result: Extract<Result, { status: "frame" }>, stage: HostElement): Result {
+  done = { result, picture: pictureOf(stage.children), name: listenerFor(heard), more: [] };
+  return renderFresh();
+}
+function renderFresh(): Result {
+  unmount();
+  finished = false;
+  return waiting([], []);
+}
+/** `picture` is null if there was none this time. */
+function compareAgain(picture: unknown[] | null): Result {
+  const { result, picture: before, name, more } = done!;
+  const isSame = more.length === 0 && isSameSnapshot(before, picture);
+  if (picture !== null && !isSame && more.length < 2) {
+    more.push(picture);
+    return renderFresh();
+  }
+  done = null;
+  finished = true;
+  if (!isSame) {
+    if (picture !== null && countsByItself(before, more[0]!, more[1]!, picture)) {
+      result.diagnostics.push(problem("notRepeatable", name, "this frame has other numbers in its ids each time it is made, also without the listener, so the picture depends on the frames before. Something counts on at the top of a module, such as a function that makes ids", "Compare the picture. Use useId() from react for ids.", null, "warning"));
+    } else {
+      keepForAllFrames(problem("notRepeatable", name, "after it was called, the same frame gave another picture, so the picture depends on the frames before. In Remotion that differs with the number of tabs and the order of the frames", "Do not let it write to a variable at the top of a module. Keep the value in the component with useState(), or use width and height from useVideoConfig(), also to decide which elements are there. If something else counts on there, such as a package that makes ids, remove the listener."));
+    }
+  }
+  unmount();
+  return { ...result, diagnostics: [...problemsWhileLoading(), ...result.diagnostics] };
+}
 function unmount() {
   if (!mounted) return;
   mounted.mount.render(null);
@@ -84,6 +167,7 @@ function start(next: Request): void {
   diagnostics = [];
   thrown = null;
   unanswered = false;
+  done = null;
   stillLoading ||= !loaded && pendingFonts().length > 0;
   if (mounted && mounted.key !== keyOf(next)) unmount();
   if (stillLoading || leaving) finished = false;
@@ -97,6 +181,10 @@ function begin(next: Request): void {
   stillLoading = false;
   loaded = true;
   finished = true; // Until nothing below can throw any more.
+  calls = 0;
+  heardAgain = [];
+  heard = new Set();
+  remembered = null;
   beginEvaluating();
   if (first) tellLoaded?.();
   else forgetCaughtNames();
@@ -106,6 +194,7 @@ function begin(next: Request): void {
   finished = false;
   if (!mounted) {
     resetHolds();
+    setPageSize(null);
     mounted = { key: keyOf(next), mount: new Mount((error) => (thrown ??= { error })), commits: commitCount() };
     selected = next.kind === "list" ? null : { id: next.composition, props: parse(next.props) as Record<string, unknown> };
     rootElement = createElement(Root);
@@ -118,6 +207,7 @@ function begin(next: Request): void {
 }
 function fail(...found: Diagnostic[]): Result {
   collect();
+  if (done !== null) return compareAgain(null);
   const error = thrown?.error;
   const stack = error instanceof Error ? stackOf(error) : null;
   finished = true;
@@ -212,6 +302,14 @@ function poll(): Result {
   const { durationInFrames } = stage.props["info"] as CompositionInfo;
   if (!(Number.isInteger(frame) && frame >= 0 && frame < durationInFrames)) return fail(problem("badComposition", named, `it has no frame ${frame}`, `Use a frame from 0 to ${durationInFrames - 1}.`));
 
+  try {
+    if (sendPageEvents(mounted.mount)) return waiting([], []);
+  } catch (error) {
+    thrown = { error };
+    return poll();
+  }
+
+  if (done !== null) return compareAgain(pictureOf(stage.children));
   const { bytes, problems } = scene.message(frame, stage);
   if (bytes === null) {
     broken = new Error("A message was too large to send, so later ones would build on a tree that the host does not have. Load the bundle again.");
@@ -227,6 +325,7 @@ function poll(): Result {
   for (const found of mounted.mount.motionProblems()) addNew(diagnostics, found);
   diagnostics.push(...dropTimers());
   reportCaughtNames(diagnostics);
+  if (heard.size > 0) return renderAgain({ status: "frame", bytes, fonts: fontsToUse, diagnostics: [...diagnostics, ...problems] }, stage);
   leaveIfChanged(mounted.mount);
   return { status: "frame", bytes, fonts: fontsToUse, diagnostics: [...problemsWhileLoading(), ...diagnostics, ...problems] };
 }
