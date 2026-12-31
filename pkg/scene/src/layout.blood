@@ -22,7 +22,7 @@ pub struct Placed {
 }
 
 /// The space that a box gets.
-@derive(Copy, Eq)
+@derive(Eq)
 priv struct Space {
     /// Width of the border box, if the parent decides it.
     width: Option<i64> = .None
@@ -38,6 +38,8 @@ priv struct Space {
     /// Size of the containing block. The height may depend on this box, and is then unknown.
     base: i64
     base_height: Option<i64>
+    /// For an absolute box: what `left`, `right`, its margins and its place in the flow leave of the width.
+    room: Option<i64> = .None
 }
 
 /// What a parent has to know about a box.
@@ -215,7 +217,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     // Of a box that clips, the baseline stays inside.
     let baseline = if s.clips { filled.baseline.map({ move b => std.num.clamp(b, 0, height) }) } else { filled.baseline }
     let outcome = Outcome { width, height, top, bottom, is_through: is_flat, baseline }
-    if !write { l.measured[at].push((space, outcome.clone())) }
+    if !write { l.measured[at].push((space.clone(), outcome.clone())) }
     outcome
 }
 
@@ -287,7 +289,7 @@ priv fn image_size(s: Style, is_limited: bool, given_width: i64, given_height: i
     if sides == .Open {
         // As wide as the space, and in a box that is as wide as its contents as narrow as possible. There a share of the
         // width counts as 300 px, the width of an `<svg>` without any size.
-        natural_width = if base is .Some(room) { std.num.max(room - margins(s, room).across() - across, 0) } else if s.width is .Set(.Percent(_)) { 300 * 64 } else { 0 }
+        natural_width = if space.room is .Some(room) { std.num.max(room - across, 0) } else if base is .Some(room) { std.num.max(room - margins(s, room).across() - across, 0) } else if s.width is .Set(.Percent(_)) { 300 * 64 } else { 0 }
         natural_height = scaled(natural_width, ratio_width, ratio_height)
     }
     // Both sides are free. If a limit changes one, the other changes with it as far as its limits

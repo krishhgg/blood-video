@@ -243,13 +243,13 @@ An `<svg>` is laid out like an `<img>`: as a flex item, as a block and as an abs
 
 ### The size of an `<svg>`
 
-From SVG 2, section 8.12, and CSS 2.2, sections 10.3.2 and 10.6.2. What they leave open is recorded from Chromium on Linux x86-64, see `testdata/svg-sizes.txt`.
+From SVG 2, section 8.12, and CSS 2.2, sections 10.3.2 and 10.6.2. What they leave open is recorded from Chromium on Linux x86-64, see `testdata/svg-sizes.txt` and, for absolute ones, `testdata/svg-insets.txt`.
 
 | What is given | What a side is that no style sets |
 |---|---|
 | `width` and `height` as lengths | That length. If the style sets one side and says `auto` for the other, the other follows by the ratio of the two attributes, also if `viewBox` has another one. |
 | One of them, and a `viewBox` | The other one follows by the ratio of `viewBox`. |
-| Only a `viewBox` | The width is that of the space around it, also as the start of a flex item, and the height follows. In a box that is as wide as its contents it asks for no width. |
+| Only a `viewBox` | The width is that of the space around it, also as the start of a flex item, and the height follows. In a box that is as wide as its contents it asks for no width. With `position: absolute` the space is what `left`, `right` and the margins leave. If both are `auto`, it starts where the box would be in the flow. |
 | No `viewBox` | 300 px wide or 150 px high, without a ratio. |
 
 `pointer-events` has no effect on the picture, on any element in an `<svg>`, as attribute or in `style`.

@@ -308,6 +308,10 @@ test "an <svg> takes its size from attributes, viewBox and style as in Chromium"
     provide { std.sys.Host } { assert compare("svg-sizes.txt")? == (0, 108) }
 }
 
+test "an absolute <svg> with only a viewBox fills what left and right leave, as in Chromium" {
+    provide { std.sys.Host } { assert compare("svg-insets.txt")? == (0, 20) }
+}
+
 test "layouts that once differed are as in Chromium or refused" {
     provide { std.sys.Host } { assert compare("reduced.txt")? == (77, 16) }
 }
