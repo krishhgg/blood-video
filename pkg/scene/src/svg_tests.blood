@@ -18,6 +18,8 @@ priv fn drawn(inside: str, attributes: str = "", around: str = "") -> (str, Vec<
             .PopClip => "end",
             .PushLayer { opacity } => "layer($opacity)",
             .PopLayer => "flat",
+            .PushFilter { functions } => if functions[0] is .Blur { deviation } { "blur($deviation)" } else { "filter" },
+            .PopFilter => "sharp",
             .PushPattern { tile: t, to: r } => "pattern(${t.x} ${t.y} ${t.width} ${t.height} in ${r.x} ${r.y} ${r.width} ${r.height})",
             .PopPattern => "filled",
             .FillRect { rect: r, color } => "rect(${r.x} ${r.y} ${r.width} ${r.height} a${color.a})",

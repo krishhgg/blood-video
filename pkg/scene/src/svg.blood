@@ -37,7 +37,7 @@ priv enum Mark {
     /// `rect` is there if the shape is an upright box with square corners. Then it is that of `path`.
     /// `parts` are the percentages of its `x`, `y`, `width` and `height`, as parts of the `<svg>`. They come on top of `rect`.
     /// `matrix` has all transforms between the `<svg>` and the shape.
-    Shape { path: Vec<bvideo.contract.Segment>, rect: Option<bvideo.contract.Rect>, parts: [f64; 4], matrix: [f64; 6], fill: Filling, stroke: Filling, style: ShapeStyle, tag: str, source: Option<bvideo.contract.SourcePos> },
+    Shape { path: Vec<bvideo.contract.Segment>, rect: Option<bvideo.contract.Rect>, parts: [f64; 4], matrix: [f64; 6], fill: Filling, stroke: Filling, style: ShapeStyle, blur: Option<Blur>, tag: str, source: Option<bvideo.contract.SourcePos> },
 }
 
 @derive(std.Default)
@@ -64,7 +64,7 @@ priv const NO_PARTS: [f64; 4] = [0.0, 0.0, 0.0, 0.0]
 priv const SAME_PLACE: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
 
 /// These draw nothing by themselves. SVG 2, 5.4 and 5.8. A reference to what is in `<defs>` is reported where it stands.
-priv const SILENT: [str; 7] = ["defs", "title", "desc", "metadata", "pattern", "linearGradient", "radialGradient"]
+priv const SILENT: [str; 8] = ["filter", "defs", "title", "desc", "metadata", "pattern", "linearGradient", "radialGradient"]
 
 /// They change another element while time goes on. SVG Animations 2, https://svgwg.org/specs/animations/, 2.5: the one that `href`
 /// names, or else the one around them.
@@ -261,6 +261,7 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut 
         refuse_element(n, mut found)
         return
     }
+    let (filter, n) = take_property(n, if n.text == "g" || n.text == "svg" { "" } else { "filter" })
     let matrix = around
     let parts: Option<[f64; 4]> = if n.text == "rect" { parts_of_rect(n) } else { .Some(NO_PARTS) }
     for a in n.attributes {
@@ -298,10 +299,11 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut 
         let stroke = if shape.stroke_width > 0.0 { filling_of(t, shape.stroke, shape.stroke_opacity, s.text.color, true, n, mut d, mut links, mut found) } else { Filling.Color(CLEAR) }
         // CSS Transforms 1, section 10: what a transform makes flat is not drawn.
         let has_no_area = matrix[0] * matrix[3] - matrix[1] * matrix[2] == 0.0
-        if !has_no_area && !(paints_nothing(fill) && paints_nothing(stroke)) {
+        let softening = if filter is .Some(value) { softening_of(t, value, n, d.is_tile, mut links, mut found) } else { Softening.None }
+        if !has_no_area && !(paints_nothing(fill) && paints_nothing(stroke)) && !(softening is .Hidden) {
             let path = path_of(n, mut found)
             let own = parts ?? NO_PARTS
-            if !path.is_empty() || own != NO_PARTS { d.marks.push(.Shape { path, rect: box_of(n), parts: own, matrix, fill, stroke, style: shape, tag: n.text.clone(), source: n.source.clone() }) }
+            if !path.is_empty() || own != NO_PARTS { d.marks.push(.Shape { path, rect: box_of(n), parts: own, matrix, fill, stroke, style: shape, blur: if softening is .Blurred(b) { .Some(b) } else { .None }, tag: n.text.clone(), source: n.source.clone() }) }
         }
     }
     if is_group { if d.marks[d.marks.len() - 1] is .Open(_) { d.marks.truncate(d.marks.len() - 1) } else { d.marks.push(.Close) } }
@@ -506,15 +508,30 @@ fn Painter.marks(mut p: Painter, at: u64, marks: Vec<Mark>, tiles: Vec<Tile>, fa
                 p.commands.push(.PopLayer)
                 p.layers -= 1
             },
-            .Shape { path: written, rect: fixed, parts, matrix, fill: filled, stroke: lined, style: s, tag, source } => {
+            .Shape { path: written, rect: fixed, parts, matrix, fill: filled, stroke: lined, style: s, blur, tag, source } => {
                 let (path, rect) = placed(written, fixed, parts, whole.0, whole.1)
                 if path.is_empty() { continue }
                 let own = times(m, matrix)
-                p.commands.push(.PushTransform { matrix: matrix_of(own), pure_scale: false })
-                let map = matrix_of(times(page, own))
-                if filled is .Tile(i) { p.pattern(at, tiles, i, rect, s.fill_opacity, map, whole, is_on_page, tag, source) }
                 // Without the line: SVG 2, 14.2.2 and 8.10.
                 let box = if rect is .Some(_) { rect } else { bvideo.draw.box_of_path(path) }
+                if blur is .Some(b) {
+                    let on = times(page, own)
+                    let is_upright = page[1] == 0.0 && page[2] == 0.0 && page[0] > 0.0 && page[3] > 0.0 && on[1] == 0.0 && on[2] == 0.0 && on[0] > 0.0 && on[3] > 0.0
+                    let area: Option<Extent> = if is_upright { region_on(b, box, whole, on) } else { .None }
+                    let .Some(r) = area else {
+                        if is_on_page { p.found.error("BV5010", "filter on a <$tag>", if is_upright { "its region is a part of the box of the shape, and this one has no width or no height" } else { "a blur is not supported on a shape that is turned, skewed or mirrored" }, source, "Remove the filter, or blur the whole <svg> with CSS.") }
+                        continue
+                    }
+                    if r.left >= r.right || r.top >= r.bottom { continue }
+                    let (x, y) = ((r.left - page[4]) / page[0], (r.top - page[5]) / page[3])
+                    p.push_clip(at, "filter", bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: f(x), y: f(y), width: f((r.right - r.left) / page[0]), height: f((r.bottom - r.top) / page[3]) }, radii: SQUARE_RADII })
+                    p.layers += 2
+                    p.check_depth(at, "filter")
+                }
+                p.commands.push(.PushTransform { matrix: matrix_of(own), pure_scale: false })
+                if blur is .Some(b) { p.commands.push(.PushFilter { functions: [.Blur { deviation: f(b.deviation) }] }) }
+                let map = matrix_of(times(page, own))
+                if filled is .Tile(i) { p.pattern(at, tiles, i, rect, s.fill_opacity, map, whole, is_on_page, tag, source) }
                 if p.paint_of(filled, fades, box, whole, s.fill_opacity, is_on_page, tag, source) is .Some(paint) {
                     p.commands.push(if rect is .Some(rect) {
                         if paint is .Solid { color } { .FillRect { rect, color } } else { .FillPaint { shape: bvideo.contract.RoundedRect { rect, radii: SQUARE_RADII }, paint } }
@@ -543,7 +560,12 @@ fn Painter.marks(mut p: Painter, at: u64, marks: Vec<Mark>, tiles: Vec<Tile>, fa
                         })
                     }
                 }
+                if blur.is_some() { p.commands.push(.PopFilter) }
                 p.commands.push(.PopTransform)
+                if blur.is_some() {
+                    p.commands.push(.PopClip)
+                    p.layers -= 2
+                }
             },
         }
     }
