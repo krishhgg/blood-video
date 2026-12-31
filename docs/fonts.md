@@ -49,7 +49,7 @@ Sizes, positions and advances are `i64` in 1/65536 px. `font.px` and `font.to_px
 
 - `font.Malformed`: the file is damaged. It names the table and the byte offset.
 - `font.Unsupported`: browsers handle this and we do not yet. `feature` names it and `message()` describes it. For text it also gives the character and its byte offset.
-- `font.OutOfRange`: the size is negative or above 8192 px, the offset is not inside a pixel, the mask would have more than 67 million pixels, or a damaged font moves glyphs by an absurd distance.
+- `font.OutOfRange`: the size is negative or above 8192 px, a number of the matrix is not finite or too large to compute with, the offset is not inside a pixel, the mask would have more than 67 million pixels, or a damaged font moves glyphs by an absurd distance.
 
 ## WOFF and WOFF2
 

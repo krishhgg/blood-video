@@ -252,6 +252,69 @@ test "sizes, offsets and areas past the limits are refused" {
     assert (try fill(square(0, 0, 8192 * ONE, 64 * ONE), [5])).is_ok()
 }
 
+/// The sample font with 16 units in one em. Its glyph 3 has 12 points in steps of 30,000 units, up to x = 300,000.
+priv fn far_font() -> Font fails { Malformed, Unsupported } {
+    let glyph = join([words([1, 0, 0, 32767, 100, 11, 0]), Vec.filled(12, 1u8), words([0, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 0]), words([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100])])
+    let parts = parts_with([box_glyph(), box_glyph(), curve_glyph(), move glyph, words([])])
+    for p in mut parts {
+        if p.tag == "head" {
+            p.body[18] = 0
+            p.body[19] = 16
+        }
+    }
+    parse(assemble(parts))?
+}
+
+priv fn drawing_of(f: Font, glyph: u32, turn: Turn, look: Look) -> str fails { Malformed } {
+    try {
+        draw_turned(f, glyph, Weight.fixed(), turn, 0, 0, Tone.of(0, 0, 0), look)?
+        "drawn"
+    } catch {
+        OutOfRange.Size => "size",
+        OutOfRange.Mask => "mask",
+        OutOfRange.Offset | OutOfRange.Position => "other",
+        _ => ?,
+    }
+}
+
+test "a point far outside of a large glyph is refused" {
+    let f = far_font()?
+    let highest = 0i64
+    for p in f.outline(3)?.points { highest = std.num.max(highest, p.x / UNIT) }
+    assert highest >= 300000
+    for look in [Look {}, Look { rounding: false }] {
+        for turn in [Turn.upright(MAX_SIZE), Turn.of(8192.0, 0.0, 1.0, -1.0, 0.0), Turn.of(8192.0, -0.5, 0.5, 0.5, 0.5)] { assert drawing_of(f, 3, turn, look)? == "mask" }
+    }
+}
+
+test "no size and no matrix stops the program" {
+    // The first one once gave an infinite height.
+    let f = parse(sample())?
+    let far = far_font()?
+    assert drawing_of(f, 1, Turn.of(1e-160, 1e150, 0.0, 0.0, 1e162), Look {})? == "size"
+    assert drawing_of(f, 1, Turn.of(1e-160, 1e160, 0.0, 0.0, 1e160), Look {})? == "size"
+    for size in [-0.001f64, -100.0, -500.0, 1.0 / 0.0, 0.0 / 0.0] { assert drawing_of(f, 1, Turn.of(size, 1.0, 0.0, 0.0, 1.0), Look {})? == "size" }
+    let values = [0.0f64, -1.0, 0.0005, 1.0, 100.0, 1e-160, 1e150, -1e162, 1e308, 1.0 / 0.0, 0.0 / 0.0]
+    let seen: Map<str, u64> = Map.new()
+    for size in values {
+        for a in values {
+            for b in values {
+                for c in values {
+                    for d in values {
+                        let turn = Turn.of(size, a, b, c, d)
+                        let said = drawing_of(f, 1, turn, Look {})?
+                        seen.insert(said.clone(), (seen.lookup(said) ?? 0) + 1)
+                        // This one is slow to fill, so it is only tried with small text.
+                        if size == 1e-160 || size == 0.0005 { drawing_of(far, 3, turn, Look {})? }
+                    }
+                }
+            }
+        }
+    }
+    assert (seen.lookup("drawn") ?? 0) > 1000 && (seen.lookup("size") ?? 0) > 1000
+    assert (seen.lookup("other") ?? 0) == 0
+}
+
 /// FNV-1a, enough to notice any changed byte.
 @overflow(wrap)
 priv fn mix(h: u64, v: u64) -> u64 { (h ^ v) * 1099511628211 }

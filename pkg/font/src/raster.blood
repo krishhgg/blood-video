@@ -22,6 +22,8 @@ priv const MAX_PIECES: u64 = 262144
 priv const MAX_STEPS: u64 = 33554432
 /// Farthest point from the origin, a million pixels. Keeps curve arithmetic inside 64 bits.
 priv const MAX_REACH: i64 = 68719476736
+/// Largest product when a point is turned, 2^62. Half of what 64 bits hold.
+priv const MAX_PRODUCT: i64 = 4611686018427387904
 /// Rows are filled in bands, so the working memory stays small for large glyphs.
 priv const BAND_CELLS: u64 = 65536
 /// Curves are split until the pieces are at most 1/256 px away from the true curve.
@@ -71,8 +73,12 @@ priv const FINE: i64 = 1073741824
 ///
 /// Chromium rounds the matrix to 1/1024, and cuts the height of the text on the screen to 1/64 px. Both
 /// numbers were found from recordings. The matrix without that height is left for the rounded points. Text
-/// that is not small is drawn at 64 px and enlarged.
+/// that is not small is drawn at 64 px and enlarged. The recordings are in docs/fonts.md, "Drawing like Chromium".
+///
+/// A size below 0, and numbers that are not finite or too large to compute with, give a `Turn` that
+/// `mask_turned` refuses with `OutOfRange.Size`.
 pub fn Turn.of(size: f64, a: f64, b: f64, c: f64, d: f64) -> Turn {
+    if size < 0.0 || [size, a, b, c, d].any({ v => !v.is_finite() }) { return Turn.refused() }
     // One em on the screen, before any of this.
     let em = [std.num.clamp(px(v * size), -MAX_SIZE - 1, MAX_SIZE + 1) for v in [a, b, c, d]]
     if !is_short(em[0], em[1], em[2], em[3]) {
@@ -82,12 +88,17 @@ pub fn Turn.of(size: f64, a: f64, b: f64, c: f64, d: f64) -> Turn {
     let m = [(v * 1024.0 + 0.5).floor() for v in [a, b, c, d]]
     // How much higher the text gets, times 1024. For text that is only scaled this is exact.
     let along = (m[0] * m[0] + m[1] * m[1]).sqrt()
-    let up = if along == 0.0 { 0.0 } else { (m[0] * m[3] - m[1] * m[2]).abs() / along }
+    let area = (m[0] * m[3] - m[1] * m[2]).abs()
+    if !along.is_finite() || !area.is_finite() { return Turn.refused() }
+    let up = if along == 0.0 { 0.0 } else { area / along }
     let height = (size * up / 16.0).floor().to_i64()
     if height <= 0 { return Turn { size: 0, a: 0, b: 0, c: 0, d: 0, small: true } }
     let rest = [(v / up * FINE.to_f64() + 0.5).floor().to_i64() for v in m]
     Turn { size: height, a: rest[0], b: rest[1], c: rest[2], d: rest[3], small: true }
 }
+
+/// Larger than any text that is drawn.
+priv fn Turn.refused() -> Turn { Turn { size: 0, a: (MAX_SIZE + 1) * (FINE / (64 * ONE)), b: 0, c: 0, d: 0, small: false } }
 
 /// Upright text at `size`.
 pub fn Turn.upright(size: i64) -> Turn { Turn.of(to_px(size), 1.0, 0.0, 0.0, 1.0) }
@@ -132,7 +143,7 @@ priv fn draw_turned(f: Font, glyph: u32, weight: Weight, turn: Turn, dx: i64, dy
     }
     if dx < 0 || dx >= ONE || dy < 0 || dy >= ONE { fail OutOfRange.Offset }
     let outline = f.outline_at(glyph, weight)?
-    let rounding: Rounding = if !look.rounding { .Off } else if turn.b == 0 && turn.c == 0 && keeps_heights(f, outline, turn, dx) { .Points } else { .Heights }
+    let rounding: Rounding = if !look.rounding { .Off } else if turn.b == 0 && turn.c == 0 && keeps_heights(f, outline, turn, dx)? { .Points } else { .Heights }
     let edges: Vec<Spot> = []
     let ends: Vec<u64> = []
     let first = 0u64
@@ -157,10 +168,10 @@ priv fn flatten(f: Font, points: [Point], turn: Turn, dx: i64, dy: i64, rounding
     for p in points {
         let here = on_grid(f, p, turn, rounding)
         if !p.on_curve && !was_on {
-            spots.push(to_screen(f, middle(before, here), turn, dx, dy, rounding))
+            spots.push(to_screen(f, middle(before, here), turn, dx, dy, rounding)?)
             on_curve.push(true)
         }
-        spots.push(to_screen(f, here, turn, dx, dy, rounding))
+        spots.push(to_screen(f, here, turn, dx, dy, rounding)?)
         on_curve.push(p.on_curve)
         before = here
         was_on = p.on_curve
@@ -190,7 +201,7 @@ priv fn flatten(f: Font, points: [Point], turn: Turn, dx: i64, dy: i64, rounding
 }
 
 /// Where a point of the outline is in the pixel grid.
-priv fn place(f: Font, p: Point, turn: Turn, dx: i64, dy: i64, rounding: Rounding) -> Spot { to_screen(f, on_grid(f, p, turn, rounding), turn, dx, dy, rounding) }
+priv fn place(f: Font, p: Point, turn: Turn, dx: i64, dy: i64, rounding: Rounding) -> Spot fails { OutOfRange } { to_screen(f, on_grid(f, p, turn, rounding), turn, dx, dy, rounding)? }
 
 /// A point before any turn, with y up. The size of a font unit is rounded to 1/65536 of 1/64 px and then the
 /// point to 1/64 px, all halves up. Without rounding it stays in font units.
@@ -207,11 +218,15 @@ priv fn on_grid(f: Font, p: Point, turn: Turn, rounding: Rounding) -> Spot {
 }
 
 /// Turns a point from `on_grid`. It is not rounded to 1/64 px again.
-priv fn to_screen(f: Font, p: Spot, turn: Turn, dx: i64, dy: i64, rounding: Rounding) -> Spot {
+priv fn to_screen(f: Font, p: Spot, turn: Turn, dx: i64, dy: i64, rounding: Rounding) -> Spot fails { OutOfRange } {
     let grid = FINE / 1024
     let (t, from) = if rounding == .Off {
         (Turn { size: 0, a: mul_div(turn.size, turn.a, grid), b: mul_div(turn.size, turn.b, grid), c: mul_div(turn.size, turn.c, grid), d: mul_div(turn.size, turn.d, grid), small: true }, f.units * UNIT)
     } else { (turn, grid) }
+    for (v, by) in [(p.x, t.a), (p.x, t.b), (p.y, t.c), (p.y, t.d)] {
+        // `from` is at most 2^24, so such a point is at least 2^22 px away, far more than any mask.
+        if by != 0 && distance(v, 0) > MAX_PRODUCT / distance(by, 0) { fail OutOfRange.Mask }
+    }
     Spot { x: mul_div(p.x, t.a, from) - mul_div(p.y, t.c, from) + dx, y: dy - (mul_div(p.y, t.d, from) - mul_div(p.x, t.b, from)) }
 }
 
