@@ -2,8 +2,8 @@
 /// shortest complete use of `pkg/video_file`.
 namespace bvideo.encode_frames
 
-priv const USAGE: str = r#"Makes a video from raw pictures on standard input: WebM with VP9 on Linux, MP4 with H.264 on a Mac.
-A Mac cannot store sound yet.
+priv const USAGE: str = r#"Makes a video from raw pictures on standard input: WebM with VP9 and Opus on Linux, MP4 with
+H.264 and AAC on a Mac.
 
   encode_frames OUTPUT WIDTH HEIGHT RATE [SOUND CHANNELS]
 

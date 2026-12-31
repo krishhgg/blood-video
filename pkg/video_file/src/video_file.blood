@@ -40,7 +40,7 @@ pub fn VideoConfig.check_timed(c: VideoConfig, calls: bvideo.encode_mac.CallTime
 }
 
 priv fn open_encoders(c: VideoConfig, calls: bvideo.encode_mac.CallTime) -> (Pictures, Sounds) needs { Encoders, std.Unsafe } fails { bvideo.contract.MediaError } {
-    let sound = Sounds.open(c.channels)?
+    let sound = Sounds.open(c.channels, calls)?
     errdefer sound.close()
     let video = Pictures.open(c, calls)?
     (video, sound)
@@ -126,7 +126,7 @@ priv fn VideoFile.store(mut v: VideoFile) -> () needs { std.sys.Fs } fails { bvi
     if !v.has_tracks {
         if v.pictures.is_empty() { return }
         let _ = v.writer.add_track(v.video.track()?)?
-        if v.config.channels > 0 { let _ = v.writer.add_track(v.sound.track()?)? }
+        if v.config.channels > 0 { let _ = v.writer.add_track(v.sound.track())? }
         v.has_tracks = true
     }
     for p in v.pictures { v.writer.write(0, p)? }

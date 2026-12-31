@@ -56,6 +56,16 @@ test("new third-party parts need a notice that names them", () => {
   }
 });
 
+test("a Python file beside the script is ours, and one elsewhere does not hide a foreign module", () => {
+  const using = (...others: string[]) => noticeProblems(new Map([...files, ["pkg/yuv/make.py", "from scipy import signal"], ...others.map((file): [string, string] => [file, ""])]));
+  assert.deepEqual(using("pkg/yuv/scipy.py"), []);
+  for (const others of [[], ["pkg/scipy.py"], ["pkg/yuv/tools/scipy.py"], ["pkg/mp4/scipy.py"], ["pkg/yuv/scipy_tools.py", "pkg/yuv/my_scipy.py", "pkg/yuv/scipy.txt"]]) {
+    const problems = using(...others);
+    assert.equal(problems.length, 1, `${others}: ${problems.join("\n")}`);
+    assert.match(problems[0]!, /does not name scipy, which pkg\/yuv\/make\.py uses/);
+  }
+});
+
 test("the list at the top must be complete and hold no licence text", () => {
   const index = files.get(NAME)!;
   const change = (text: string) => noticeProblems(new Map([...files, [NAME, text]]));

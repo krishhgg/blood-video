@@ -1,6 +1,6 @@
 # Opus sound on Linux
 
-`pkg/codecs` makes Opus with libopus on Linux. A Mac makes AAC with its own encoder and needs none of this. [vp9.md](vp9.md) says how the library gets into the program, and [webm.md](webm.md) describes the file.
+`pkg/codecs` makes Opus with libopus on Linux. A Mac makes [AAC](aac.md) with its own encoder and needs none of this. [vp9.md](vp9.md) says how the library gets into the program, and [webm.md](webm.md) describes the file.
 
 `OpusEncoder` takes samples and gives packets. The first sample is heard at time zero.
 
