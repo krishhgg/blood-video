@@ -135,7 +135,16 @@ export const READS = [
   ["transform", "scale(2, 2)", "scale(2, 2)"],
   ["transform", "translate(5px, 0px)", "translate(5px, 0px)"],
   ["transform", "none", "none"],
-  // A 0 without a unit is an angle too, so rotate(0) is one of CUT. Written before the fifth recording.
-  ...["rotate(0)", "rotateZ(0)"].flatMap((zero) => [[`${zero} translateX(${LONG}px)`, `${zero.replace("0)", "0deg)")} translateX(${SHORT}px)`], [`translateX(${LONG}px) ${zero}`, `translateX(${SHORT}px) ${zero.replace("0)", "0deg)")}`]]).map(([text, back]) => ["transform", text, back]),
+  // A 0 without a unit is an angle too, so rotate(0) was expected to be one of CUT. The fifth recording showed that it is only one in front,
+  // and that behind a length nothing is dropped.
+  ...["rotate", "rotateZ"].flatMap((turn) => [["transform", `${turn}(0) translateX(${LONG}px)`, `${turn}(0deg) translateX(${SHORT}px)`], ["transform", `translateX(${LONG}px) ${turn}(0)`, `translateX(${KEPT}px) ${turn}(0deg)`]]),
   ["transform", `skewX(0) translateX(${LONG}px)`, `skewX(0deg) translateX(${KEPT}px)`],
+  // Is a length of 0 without a unit like that too? Expected before the sixth recording: no, it is as 0px.
+  ...[["translateX(0)", "translateX(0px)"], ["translate(0, 0)", "translate(0px, 0px)"], ["translate3d(0, 0, 0)", "translate3d(0px, 0px, 0px)"]].flatMap(([zero, back]) => [
+    ["transform", `${zero} translateY(${LONG}px)`, `${back} translateY(${SHORT}px)`], ["transform", `translateY(${LONG}px) ${zero}`, `translateY(${SHORT}px) ${back}`], ["transform", `rotate(${LONG}deg) ${zero}`, `rotate(${SHORT}deg) ${back}`],
+  ]),
+  ["transform", `translate(0, ${LONG}px)`, `translate(0px, ${SHORT}px)`],
+  ["transform", `translate(${LONG}px, 0)`, `translate(${SHORT}px, 0px)`],
+  ["transform", `translate3d(0, ${LONG}px, 0)`, `translate3d(0px, ${SHORT}px, 0px)`],
+  ["transform", `translate3d(${LONG}px, 0, 0)`, `translate3d(${SHORT}px, 0px, 0px)`],
 ];
