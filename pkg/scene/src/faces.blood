@@ -235,6 +235,13 @@ priv fn find_files(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut
                 .Err(NoFile { why, is_last }) => {
                     let (text, c) = (k.style.text.clone(), code(char))
                     let known = lack_of(faces, text, c)
+                    if known == .Some(.Nowhere) && box_file(faces, k, c) is .Some(file) {
+                        use_file(faces, file, mut found)
+                        for i in at..end { p.files[i] = file.to_u32() }
+                        found.warning("BV4006", "U+${hex(c)}", "no font of the project or of this computer has this emoji, so there is a box in its place, as in a browser on this computer", k.source, "Load a font file with it and name it in `fontFamily`, or take it out of the text.")
+                        at = end
+                        continue
+                    }
                     let reason = match known {
                         .Some(.Nowhere) => "no font of the project or of the computer has it. A browser draws a box, which is not supported",
                         .Some(.Unknown { why }) => why.clone(),
@@ -257,6 +264,15 @@ priv fn find_files(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut
         }
     }
     is_whole
+}
+
+/// The file whose box stands for an emoji. Only if it is certain that no font has it: see [[Lack]]. It is the file that would
+/// set the emoji if it had it. Which files are for the space and for other text does not matter. Recorded in
+/// `testdata/box-files.tsv`. None for characters whose box we have not measured.
+priv fn box_file(faces: Vec<Face>, k: Look, c: u32) -> Option<u64> {
+    if !font.has_box(c) { return .None }
+    for i in k.files { if is_for(faces[i], c) { return .Some(i) } }
+    .None
 }
 
 /// Why no file sets a character. `is_last` if a family after those of the list still could.

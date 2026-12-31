@@ -188,6 +188,11 @@ test "a character that the fonts of a list lack comes from another font of the c
         // The same picture as with that font in the list.
         let _ = told_with(dir, "named", film_of("Poppins, PT Serif"), fonts, 2)?
         for n in 0..6u32 { assert std.sys.Fs.read(png_name(dir.join("named-out")?, n))? == std.sys.Fs.read(png_name(dir.join("x1-out")?, n))? }
+        // The emoji comes and goes, and there is one warning for it.
+        for workers in [1u64, 4] {
+            let boxes = told_with(dir, "emoji$workers", film_of("Poppins").replace("'ab'", "'a👋'").replace("'Ш'", "'b👋👋'"), fonts, workers)?
+            assert boxes.len() == 2 && [m.clone() for m in boxes if m.starts_with("BV4006 Severity.Warning U+1F44B: no font of the project or of this computer has this emoji, so there is a box in its place")].len() == 1
+        }
         let none = told_with(dir, "box", text_film("['Poppins']", "a漢"), fonts, 2)?
         // The letter before it was set, so there is the warning too.
         let errors = [m.clone() for m in none if m.contains(" Severity.Error ")]
