@@ -78,6 +78,18 @@ const CASES = [
   [":has(> span > svg)", "b2", "0,0,2"],
   [":has(span svg)", "html body b2", "0,0,2"],
   [":has(> svg, + .wrap)", "b1 w2 b3", "0,1,0"],
+  // Beside it and deeper too, but with a state that nothing is in: that can be decided. The first two are from kinetic text.
+  [":has(+ span:hover)", "", "0,1,1"],
+  [":has(+ span + span:hover)", "", "0,1,2"],
+  [":has(+ :hover)", "", "0,1,0"],
+  [":has(~ .wrap:focus-within)", "", "0,2,0"],
+  [":has(> span:hover > svg)", "", "0,1,2"],
+  [":has(+ :is(:hover, .none:focus))", "", "0,2,0"],
+  [":has(> svg, + .wrap:hover)", "b1 w2", "0,2,0"],
+  [".btn:not(:has(+ .wrap:hover))", "b1 b2 b3", "0,3,0"],
+  [".btn:has(+ .wrap:not(:hover))", "b3", "0,3,0"],
+  [".btn:has(+ .none:hover, + .wrap)", "b3", "0,3,0"],
+  [".btn:has(+ :is(:hover, .wrap))", "b3", "0,2,0"],
   // Wrong: the list is not a forgiving one, and neither another `:has()` nor a pseudo-element can be in it.
   [":has()", null],
   [":has(> )", null],

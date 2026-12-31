@@ -50,6 +50,17 @@
 {"text":":has(> span > svg)","on":"b2","weight":"0,0,2"}
 {"text":":has(span svg)","on":"html body b2","weight":"0,0,2"}
 {"text":":has(> svg, + .wrap)","on":"b1 w2 b3","weight":"0,1,0"}
+{"text":":has(+ span:hover)","on":"","weight":""}
+{"text":":has(+ span + span:hover)","on":"","weight":""}
+{"text":":has(+ :hover)","on":"","weight":""}
+{"text":":has(~ .wrap:focus-within)","on":"","weight":""}
+{"text":":has(> span:hover > svg)","on":"","weight":""}
+{"text":":has(+ :is(:hover, .none:focus))","on":"","weight":""}
+{"text":":has(> svg, + .wrap:hover)","on":"b1 w2","weight":"0,2,0"}
+{"text":".btn:not(:has(+ .wrap:hover))","on":"b1 b2 b3","weight":"0,3,0"}
+{"text":".btn:has(+ .wrap:not(:hover))","on":"b3","weight":"0,3,0"}
+{"text":".btn:has(+ .none:hover, + .wrap)","on":"b3","weight":"0,3,0"}
+{"text":".btn:has(+ :is(:hover, .wrap))","on":"b3","weight":"0,2,0"}
 {"text":":has()","on":null,"weight":null}
 {"text":":has(> )","on":null,"weight":null}
 {"text":":has(svg,)","on":null,"weight":null}
