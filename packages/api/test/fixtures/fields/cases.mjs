@@ -14,7 +14,15 @@ export const CASES = [
   { name: "defaultValue goes", steps: [[{ defaultValue: "b" }, "b"], [{}, "refused", "b"]] },
   { name: "value goes", steps: [[{ value: "b" }, "b"], [{}, "refused", "b"]] },
   { name: "value and then another defaultValue", steps: [[{ value: "b" }, "b"], [{ defaultValue: "c" }, "refused", "b"]] },
-  { name: "an empty value and then a defaultValue", steps: [[{ value: "" }, ""], [{ defaultValue: "c" }, "refused", "c"]] },
+  { name: "an empty value and then a defaultValue", steps: [[{ value: "" }, ""], [{ defaultValue: "c" }, "c"]] },
+  // Expected before Chrome was asked: once a text was set, the field is dirty, and stays so while it is empty and while React gives it nothing.
+  // https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#concept-fe-dirty
+  { name: "value, an empty one, none, and then a defaultValue", steps: [[{ value: "a" }, "a"], [{ value: "" }, ""], [{}, ""], [{ defaultValue: "b" }, "refused", ""]] },
+  { name: "defaultValue, an empty value, none, and then a defaultValue", steps: [[{ defaultValue: "a" }, "a"], [{ value: "" }, ""], [{}, ""], [{ defaultValue: "b" }, "refused", ""]] },
+  { name: "value, an empty one, none, and then the empty defaultValue", steps: [[{ value: "a" }, "a"], [{ value: "" }, ""], [{}, ""], [{ defaultValue: "" }, ""]] },
+  // Also expected before: react-dom writes true and false as words.
+  { name: "a defaultValue that is true", steps: [[{ defaultValue: true }, "true"], [{ defaultValue: true, id: "x" }, "true"]] },
+  { name: "a value that is false", steps: [[{ value: false }, "false"]] },
   { name: "autoFocus", focus: true, steps: [[{ autoFocus: true }, "refused", ""]] },
   { name: "autoFocus that is false", steps: [[{ autoFocus: false, value: "a" }, "a"]] },
   { name: "autoFocus on a <button>", tag: "button", focus: true, steps: [[{ autoFocus: true }, "refused", ""]] },

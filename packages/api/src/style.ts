@@ -200,6 +200,9 @@ function attributeText(name: string, value: unknown): string | null {
   return String(value);
 }
 
+/** The text that React gives to an <input>. */
+export const fieldText = (props: Record<string, unknown>): string => attributeText("value", props["value"] ?? props["defaultValue"]) ?? "";
+
 /** The attribute that a prop is written to, or null if it is none. */
 export const attributeOf = (prop: string): string | null => (kindOf(prop) === "attribute" ? (RENAMED.get(prop) ?? prop) : null);
 
@@ -236,7 +239,7 @@ export function contentOf(tag: string, props: Record<string, unknown>, source: S
     }
     // defaultValue and defaultChecked only count without value and checked.
     if ((name === "defaultValue" && props["value"] != null) || (name === "defaultChecked" && props["checked"] != null)) continue;
-    const text = attributeText(name === "defaultChecked" ? "checked" : name, value);
+    const text = attributeText(name === "defaultChecked" ? "checked" : name === "defaultValue" ? "value" : name, value);
     if (text === null || kind === "badName") continue;
     // React leaves these out, because an empty URL would load the page itself.
     if (text === "" && (name === "src" || (name === "href" && tag !== "a"))) continue;
