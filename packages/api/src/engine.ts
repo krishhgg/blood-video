@@ -1,6 +1,6 @@
 // The interface between the JavaScript engine's host and a bundle. The README describes how a host uses it.
 import { createElement, type ReactElement } from "react";
-import { emptyBody, seenInBody } from "./body.ts";
+import { boxesInBody, emptyBody, seenInBody } from "./body.ts";
 import { missingBrowserPart } from "./browser.ts";
 import { checkInputProps, setInputProps } from "./input-props.ts";
 import { type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
@@ -221,7 +221,7 @@ measureWith(() => {
   const [stage] = find(mounted.mount.container, STAGE);
   if (!stage) return null;
   const { frame } = order;
-  return { frame, version: commitCount() + writeCount(), isChanging: isChanging(), fonts: addedFonts(), children: stage.children, changes: () => scene.message(frame, stage) };
+  return { frame, version: commitCount() + writeCount(), isChanging: isChanging(), fonts: addedFonts(), children: stage.children, hasMoreInBody: boxesInBody().length > 0, changes: () => scene.message(frame, stage) };
 });
 
 /** Loading is not over before it has ended its own holds and there is something to render. */
