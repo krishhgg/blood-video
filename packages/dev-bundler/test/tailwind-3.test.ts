@@ -298,6 +298,7 @@ test("settings for PostCSS count from the folder of each stylesheet upwards, as 
   good(await run(above, { alsoRead: [".."] }));
   const closed = inside({ "../package.json/in.txt": "-" }); // A folder of that name cannot be read as a file, for any user.
   assert.deepEqual(errors(await run(closed)).map(([code, feature]) => [code, feature]), [["BV1016", "postcss in ../package.json"]]);
+  assert.deepEqual(errors(await run(inside({ "postcss.config.js/in.txt": "-" }))), at("postcss.config.js"));
   // A film that does not bundle says both.
   assert.deepEqual(errors(await run(inside({ "src/Film.tsx": 'import "./none";\n' + FILM, "postcss.config.js": "module.exports = make();" }))).map(([code]) => code).sort(), ["BV1004", "BV1016"]);
 });

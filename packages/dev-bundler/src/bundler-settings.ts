@@ -284,7 +284,11 @@ function postcssIn(root: string, readable: readonly string[], folder: string): D
     const path = join(folder, name);
     // Nobody has allowed to read what lies outside of the project, or behind a link that leads there.
     if (!existsSync(path) || !readable.some((one) => isInside(one, realPath(path)))) return true;
-    return !USUAL_POSTCSS.test(readFileSync(path, "utf8").replace(/\/\*[^]*?\*\/|^\s*\/\/.*$|\s/gm, "").replaceAll("'", '"'));
+    try {
+      return !USUAL_POSTCSS.test(readFileSync(path, "utf8").replace(/\/\*[^]*?\*\/|^\s*\/\/.*$|\s/gm, "").replaceAll("'", '"'));
+    } catch {
+      return true; // A file that is closed for us, or a folder of that name.
+    }
   });
   const problems = found.map((name) => refused(nameOf(name), { file: nameOf(name), line: 1, column: 1 }));
   if (own === undefined || JSON.stringify(own) === '{"plugins":{"tailwindcss":{},"autoprefixer":{}}}') return problems;
