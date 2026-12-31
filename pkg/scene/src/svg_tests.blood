@@ -119,3 +119,26 @@ test "an element that could change a drawing is reported wherever it is" {
     assert drawn("<circle r=\"9\" display=\"none\">$animation</circle>")?.1 == wanted && drawn("<g style=\"display: none\"><g>$animation</g></g>")?.1 == wanted
     assert drawn("<g style=\"display: none\"><text>a</text>$circle</g>")?.1 == []
 }
+
+test "em in the attributes of an <svg> is the size of its own letters" {
+    let rect = "<rect width=\"3\" height=\"3\"></rect>"
+    // SVG 2, 7.2, and CSS Values 4, 6.1.1.
+    for (attributes, around, wanted) in [
+        ("width=\"1em\" height=\"1em\"", "font-size: 40px", (40.0f64, 40.0f64)), ("width=\"1.5em\" height=\"0.25em\"", "font-size: 21px", (31.5, 5.25)),
+        ("width=\"1em\" height=\"2em\" style=\"font-size: 2em\"", "font-size: 10px", (20.0, 40.0)), ("width=\"1em\" height=\"1rem\"", "", (16.0, 16.0)), ("width=\"2rem\" height=\"8\"", "font-size: 40px", (32.0, 8.0)),
+        // A style wins, and the attributes then give the ratio.
+        ("width=\"2em\" height=\"1em\" style=\"width: 30px; height: 7px\"", "font-size: 40px", (30.0, 7.0)), ("width=\"2em\" height=\"1em\" style=\"width: 30px; height: auto\"", "font-size: 40px", (30.0, 15.0)),
+    ] {
+        let t = Tree.new()
+        t.apply(operations("<div style=\"display: flex; align-items: flex-start; $around\"><svg $attributes>$rect</svg></div>"))?
+        let laid = lay_out(t, [], [], 640, 360)
+        assert laid.found.list.is_empty()
+        let last = laid.placed[laid.placed.len() - 1]
+        assert "$attributes ${last.width.to_f64() / 64.0} ${last.height.to_f64() / 64.0}" == "$attributes ${wanted.0} ${wanted.1}"
+    }
+    for wrong in ["1ex", "2vw", "-1em", "1em 2em", "em", "9e6em", "calc(1em)"] {
+        let t = Tree.new()
+        t.apply(operations("<div style=\"display: flex; font-size: 9px\"><svg width=\"$wrong\" height=\"9\">$rect</svg></div>"))?
+        assert "$wrong ${lay_out(t, [], [], 640, 360).found.list.any({ d => d.code == "BV3021" || d.code == "BV5001" })}" == "$wrong true"
+    }
+}
