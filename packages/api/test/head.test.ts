@@ -158,6 +158,16 @@ test("a rule that Chrome refuses is refused, and one that is not known is an err
   assert.match((await show("rule", { props: { rule: `a{${" ".repeat(65_536)}}` } })).why, /more than 65536 characters/);
 });
 
+test("@import and @namespace are errors with the answers of our renderer, however they are written", async () => {
+  // The renderer answers "unknown" for each of them, although Chrome takes them: `takes_rule` in pkg/css and its tests, and script_tests.blood in pkg/render for the last four.
+  const rules = ["@import url(x.css);", "@namespace svg url(http://www.w3.org/2000/svg);", "@IMPORT url(a.css);", '/* x */ @import "a.css";', "@Namespace url(a);", "/* x */@namespace a url(a);"];
+  const answers = `(text) => ${JSON.stringify(rules)}.includes(text) ? "unknown" : "taken"`;
+  for (const text of rules) {
+    const { tree, said } = await show("rule", { props: { rule: text }, frame: 1, rule: answers });
+    assert.deepEqual([stylesOf(tree)[0]?.rules ?? [], said], [[], [`BV3006 style.sheet.insertRule(${JSON.stringify(text)})`]], text);
+  }
+});
+
 test("each rule is asked about once", async () => {
   const realm = bareRealm();
   const host = await start(realm);
