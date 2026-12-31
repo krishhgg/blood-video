@@ -1,0 +1,89 @@
+/// The sizes that a script gets, against those of Chromium.
+namespace bvideo.scene
+
+priv fn sizes_in_group(group: str) -> Vec<f64> { [std.num.parse_f64(n) ?? -1000000.0 for n in group.split(",")] }
+
+/// How far the numbers of an element are off, or a text that says what is wrong.
+priv fn size_miss(got: ElementSize, wanted: str, ids: Vec<u32>) -> (f64, str) {
+    let groups = wanted.split("|")
+    let r = got.rect
+    let o = got.offset
+    let c = got.client
+    let n = got.content
+    let (away, large) = (0.0f64, 1.0f64)
+    let rect = sizes_in_group(groups[0])
+    for (mine, theirs) in [(r.x, rect[0]), (r.y, rect[1]), (r.width, rect[2]), (r.height, rect[3])] {
+        away = std.f64.max(away, (mine - theirs).abs())
+        large = std.f64.max(large, theirs.abs())
+    }
+    let parent = if got.offset_parent is .Some(id) { "$id" } else { "-" }
+    let whole = "${o.x},${o.y},${o.width},${o.height},$parent|${c.x},${c.y},${c.width},${c.height}"
+    let theirs = groups[1].split(",")
+    let named = if theirs[4] == "-" { "-" } else { "${ids[(std.num.parse_f64(theirs[4]) ?? 0.0).to_u64()]}" }
+    if whole != "${std.text.join(theirs[0..4].to_vec(), ",")},$named|${groups[2]}" { return (away / large, "offset or client $whole") }
+    let (content, border) = (sizes_in_group(groups[3]), sizes_in_group(groups[4]))
+    if [n.x, n.y, n.width, n.height].to_vec() != content || got.border_box.to_vec() != border { return (away / large, "content $n ${got.border_box[0]},${got.border_box[1]}") }
+    (away / large, "")
+}
+
+test "elements have the sizes of Chromium" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let lines = std.sys.Fs.read_text("pkg/scene/testdata/sizes.txt")?.split("\n")
+        let (count, refused, skipped) = (0u64, 0u64, 0u64)
+        let wrong: Vec<str> = []
+        for i in 0..lines.len() / 2 {
+            let html = lines[2 * i]
+            let (t, laid) = lay_out_page(fonts, html, 640, 360)?
+            let sizes = try { sizes_in(t, laid)? } catch { Unsure { .. } => { refused += 1; continue } }
+            let ids = [t.nodes[p].id for p in in_order(t) if p != ROOT && t.nodes[p].kind != .Text]
+            let wanted = lines[2 * i + 1].split(" ")
+            assert ids.len() == wanted.len()
+            for k in 0..ids.len() {
+                let size = try { sizes.of(ids[k])? } catch { NoSize { .. } => { skipped += 1; continue } }
+                let .Some(size) = size else { assert false; continue }
+                let (away, what) = size_miss(size, wanted[k], ids)
+                count += 1
+                if (what != "" || away > 0.000001) && wrong.len() < 3 { wrong.push("$i $k $what ${size.rect} ${wanted[k]}") }
+            }
+        }
+        assert std.text.join(wrong, "\n") == ""
+        assert "${lines.len() / 2} $count $refused $skipped" == "150 1697 12 51"
+    }
+}
+
+test "sizes of elements that are not there" {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"display: none\"><div>x</div></div><div style=\"width: 30px; height: 20px\"></div>"))?
+    let sizes = sizes_of(t, [], [], 640, 360)?
+    // Hidden ones have zeros, also inside, and the text and the root are no elements.
+    assert sizes.of(1)? == .Some(ElementSize {}) && sizes.of(2)? == .Some(ElementSize {})
+    assert sizes.of(0)? == .None && sizes.of(3)? == .None && sizes.of(9)? == .None
+    assert (if sizes.of(4)? is .Some(s) { s.offset.width } else { -1 }) == 30
+    // A removed element has none, although the tree still knows its place.
+    t.apply([.Remove { id: 4 }])?
+    assert sizes_of(t, [], [], 640, 360)?.of(4)? == .None
+}
+
+test "there are no sizes if the layout has an error" {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"width: 30px\"></div><div style=\"float: left\"></div>"))?
+    let found = try { let _ = sizes_of(t, [], [], 640, 360)?; Findings { list: [] } } catch { Unsure { found } => found }
+    assert found.list.len() == 1 && found.list[0].feature.contains("float")
+}
+
+test "a size that we do not know has a reason" {
+    provide { std.sys.Host } {
+        let t = Tree.new()
+        // The outer block, one with a <br>, the <br>, an element with a block in it, that block, an element after it, and a plain block. The two inside count from the element with the block.
+        let html = "<div style=\"font-family: 'PT Serif'\"><div><br /></div><span style=\"position: relative\">a<div></div><span>b</span></span><div>c</div></div>"
+        t.apply(operations(html))?
+        let sizes = sizes_of(t, [], faces()?, 640, 360)?
+        let answers: Vec<str> = []
+        for p in in_order(t) {
+            if p == ROOT || t.nodes[p].kind == .Text { continue }
+            answers.push(try { if sizes.of(t.nodes[p].id)? is .Some(s) { "${s.offset.width > 0}" } else { "none" } } catch { NoSize { reason } => reason.clone() })
+        }
+        assert answers == ["true", "true", "we do not know the size of a <br>", MIXED, IN_MIXED, IN_MIXED, "true"]
+    }
+}
