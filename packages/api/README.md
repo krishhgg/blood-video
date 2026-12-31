@@ -208,6 +208,7 @@ We differ on purpose here:
 | --- | --- | --- |
 | A number without a unit, or a 0, in one style and a word, a colour or a function in the other, such as `0` to `auto` | Returns `0auto`, or goes to 0 | Error (BV3003) |
 | Arrays, objects and booleans as values | Returns 0 | Error (BV3003) |
+| An address or a text in quotes that `interpolateStyles()` changes, such as `url("data:image/png;base64,AAAA")` or `url("a,b.png")`: it puts a space behind the comma, also if both styles are the same | Returns the other address | Error (BV3003). Set the property beside the result |
 | NaN as the input of `interpolateStyles()` | Writes `NaN` into the style | Error (BV3003) |
 | A text such as `--5px` or `5.5.5px` in a transform function | Passes it on | Throws |
 

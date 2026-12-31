@@ -158,6 +158,10 @@ function partsOf(text: string): readonly Part[] {
   return parts;
 }
 
+/** Quoted texts, and addresses without quotes. CSS Syntax 3, sections 4.3.5 and 4.3.6: both also end at the end of the value, and spaces around an address do not count. */
+const FIXED = /"(?:\\[^]|[^"\\])*(?:"|$)|'(?:\\[^]|[^'\\])*(?:'|$)|url\([ \t\r\n\f]*(?!["' \t\r\n\f])((?:\\[^]|[^)\\])*)(?:\)|$)/gi;
+const fixedTexts = (value: string) => JSON.stringify(Array.from(value.matchAll(FIXED), ([all, address]) => address?.trimEnd() ?? all));
+
 export type InterpolateStylesOptions = Pick<InterpolateOptions, "easing" | "extrapolateLeft" | "extrapolateRight" | "posterize">;
 
 /** Everything between two of the styles. */
@@ -201,7 +205,12 @@ function valueBetween(key: string, from: unknown, to: unknown, segment: Segment)
     if (!parts.includes(null)) {
       // Recorded: "" gives 0, and one number without a unit is no text any more.
       const plain = (list: readonly Part[]) => list.length === 0 || (list.length === 1 && list[0]!.kind === "number" && list[0]!.unit === "");
-      return plain(a) && plain(b) ? Number(parts[0] ?? 0) : parts.join(" ");
+      const value = plain(a) && plain(b) ? Number(parts[0] ?? 0) : parts.join(" ");
+      // Recorded in observed-animation-utils-urls.json: url("a,b.png") becomes url("a, b.png"), which is another file.
+      if (typeof from === "string" && fixedTexts(from) !== fixedTexts(String(value))) {
+        refuse("apiPart", "interpolateStyles()", `${name} has a text in quotes or an address, and Remotion returns another one: ${JSON.stringify(value)}`, "Leave the property out, and set it beside the result.");
+      }
+      return value;
     }
     if (notes.odd) refuse("apiPart", "interpolateStyles()", `${name} has a number where the other has a word, a colour or a function`, "Remotion goes to 0 there. Give both styles the same form.");
   }

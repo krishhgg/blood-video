@@ -1,5 +1,5 @@
 // @remotion/animation-utils. observed-animation-utils.json holds what version 4.0.552 returned for cases chosen by hand, and
-// observed-animation-utils-random.json for random ones, recorded after the code was written. observe-package.mjs has the command that records
+// observed-animation-utils-random.json for random ones, recorded after the code was written. observed-animation-utils-urls.json has addresses and texts in quotes. observe-package.mjs has the command that records
 // them again.
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -21,6 +21,7 @@ interface Case {
 const casesOf = (name: string): Case[] => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8")).cases;
 const byHand = casesOf("observed-animation-utils.json");
 const random = casesOf("observed-animation-utils-random.json");
+const urls = casesOf("observed-animation-utils-urls.json");
 
 /** JSON has no undefined, NaN or infinity, see observe-package.mjs. */
 const ODD = new Map<unknown, unknown>([["#undefined", undefined], ["#NaN", NaN], ["#Infinity", Infinity], ["#-Infinity", -Infinity], ["#-0", -0]]);
@@ -58,11 +59,28 @@ test("returns what was recorded, apart from what makes no sense", () => {
   for (const { call } of thrown) assert.match(JSON.stringify(call), /"(--5|5\.5\.5)(px|%|deg)"|"extrapolateLeft":("foo"|null)/);
   assert.equal(thrown.length, 13);
   for (const { call } of refused) assert.equal(call[0], "interpolateStyles");
-  assert.equal(refused.length, 26);
+  assert.equal(refused.length, 29); // Three of them have a text in quotes that Remotion changes, see below.
   const later = onlyTheirs(random);
   assert.deepEqual(later.thrown, []);
   assert.deepEqual(later.refused.map(({ call }) => call[0]), Array(later.refused.length).fill("interpolateStyles"));
   assert.ok(later.refused.length < 5);
+});
+
+test("an address or a text in quotes stays as it is, or is an error by name", () => {
+  const { refused, thrown } = onlyTheirs(urls);
+  assert.deepEqual(thrown, []);
+  // In each of these Remotion returns something else than the first style has.
+  for (const { call, returns } of refused) assert.notDeepEqual(returns, (call[3] as unknown[])[0], JSON.stringify(call));
+  assert.deepEqual([urls.length, urls.filter((one) => one.throws).length, refused.length], [257, 6, 143]);
+  const same = (value: string) => interpolateStyles(0.5, [0, 1], [{ backgroundImage: value }, { backgroundImage: value }]).backgroundImage;
+  for (const value of ['url("data:image/png;base64,AAAA")', "url(data:image/png;base64,AAAA)", 'url("a(1).png")', "url(1.50)", 'url("a.png"), url("b,c.png")', '"a  b']) assert.throws(() => same(value), /returns another one/, value);
+  for (const value of ['url("a.png")', "url(a.png)", 'url("a  b.png")', 'url("a, b.png")', "linear-gradient(red, blue)"]) assert.equal(same(value), value);
+  assert.equal(same("url( a.png )"), "url(a.png)");
+  assert.equal(takeNoted().length, 6);
+  // Reading a long one takes time that grows with its length.
+  const start = performance.now();
+  for (const value of [`url("data:image/png;base64, ${"A".repeat(3e6)}")`, `"${'\\"'.repeat(3e5)}`]) assert.equal(same(value), value);
+  assert.ok(performance.now() - start < 2000);
 });
 
 test("the examples of the documentation", () => {
