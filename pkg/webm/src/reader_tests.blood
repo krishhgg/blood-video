@@ -1,0 +1,127 @@
+/// A small WebM reader for the tests. It follows RFC 8794 and RFC 9559 and shares no code with the muxer.
+namespace bvideo.webm
+
+/// An element: its ID, and where its content starts and ends.
+@derive(Copy)
+priv struct Found { priv id: u64, priv from: u64, priv to: u64 }
+
+priv fn be(b: [u8], from: u64, to: u64) -> u64 {
+    let v: u64 = 0
+    for i in from..to { v = v << 8 | b[i].to_u64() }
+    v
+}
+
+/// The length of a number that says its own length by the zeros before its first bit.
+priv fn length_at(b: [u8], at: u64) -> u64 {
+    let length: u64 = 1
+    let bit: u64 = 128
+    while bit > 0 && b[at].to_u64() & bit == 0 {
+        bit = bit >> 1
+        length += 1
+    }
+    assert bit > 0
+    length
+}
+
+priv fn children(b: [u8], from: u64, to: u64) -> Vec<Found> {
+    let out: Vec<Found> = []
+    let at = from
+    while at < to {
+        let id_end = at + length_at(b, at)
+        let n = length_at(b, id_end)
+        let marked = be(b, id_end, id_end + n)
+        let size = marked - (1u64 << (7 * n))
+        // All bits set would mean that the size is not known.
+        assert size != (1u64 << (7 * n)) - 1
+        let start = id_end + n
+        assert size <= to - start
+        out.push(Found { id: be(b, at, id_end), from: start, to: start + size })
+        at = start + size
+    }
+    assert at == to
+    out
+}
+
+priv fn all(b: [u8], of: Found, id: u64) -> Vec<Found> { [c for c in children(b, of.from, of.to) if c.id == id] }
+
+/// Follows a path of IDs. Each must be there exactly once.
+priv fn one(b: [u8], of: Found, path: [u64]) -> Found {
+    let at = of
+    for id in path {
+        let found = all(b, at, id)
+        assert found.len() == 1
+        at = found[0]
+    }
+    at
+}
+
+priv fn number(b: [u8], of: Found, path: [u64]) -> u64 {
+    let f = one(b, of, path)
+    be(b, f.from, f.to)
+}
+
+priv fn float(b: [u8], of: Found, path: [u64]) -> f64 {
+    let f = one(b, of, path)
+    assert f.to - f.from == 8
+    std.f64.from_bits(be(b, f.from, f.to))
+}
+
+priv fn content(b: [u8], of: Found, path: [u64]) -> Vec<u8> {
+    let f = one(b, of, path)
+    b[f.from..f.to].to_vec()
+}
+
+priv fn text(b: [u8], of: Found, path: [u64]) -> str { std.text.from_utf8_lossy(content(b, of, path)) }
+
+priv fn segment(b: [u8]) -> Found {
+    let top = children(b, 0, b.len())
+    assert [f.id for f in top] == [0x1A45DFA3, 0x18538067]
+    top[1]
+}
+
+priv fn track_entry_of(b: [u8], track: u64) -> Found { all(b, one(b, segment(b), [0x1654AE6B]), 0xAE)[track] }
+
+@derive(Eq, Show)
+priv struct Block { priv track: u64, priv time: u64, priv key: bool, priv silence: u64, priv data: Vec<u8> }
+
+/// The blocks of each cluster in file order, after the checks that hold for every file.
+priv fn read_clusters(b: [u8]) -> Vec<Vec<Block>> {
+    let s = segment(b)
+    let out: Vec<Vec<Block>> = []
+    let last: u64 = 0
+    for c in all(b, s, 0x1F43B675) {
+        let start = number(b, c, [0xE7])
+        let blocks: Vec<Block> = []
+        for f in children(b, c.from, c.to) {
+            if f.id == 0xE7 { continue }
+            assert f.id == 0xA3 || f.id == 0xA0
+            let inner = if f.id == 0xA0 { one(b, f, [0xA1]) } else { f }
+            let silence: u64 = if f.id == 0xA0 { number(b, f, [0x75A2]) } else { 0 }
+            assert length_at(b, inner.from) == 1
+            let flags = b[inner.from + 3]
+            // No lacing, nothing hidden, nothing to throw away. A block in a group has no key bit.
+            assert flags == 0 || (flags == 0x80 && f.id == 0xA3)
+            let later = be(b, inner.from + 1, inner.from + 3)
+            assert later < 32768
+            let time = start + later
+            assert time >= last
+            last = time
+            blocks.push(Block { track: be(b, inner.from, inner.from + 1) - 0x80, time, key: flags == 0x80 || f.id == 0xA0, silence, data: b[inner.from + 4..inner.to].to_vec() })
+        }
+        assert !blocks.is_empty()
+        out.push(move blocks)
+    }
+    out
+}
+
+/// Where the clusters start, counted as the index counts.
+priv fn cluster_places(b: [u8]) -> Vec<u64> {
+    let s = segment(b)
+    // 4 bytes of ID and 8 of size.
+    [c.from - 12 - s.from for c in all(b, s, 0x1F43B675)]
+}
+
+/// The index: time, track and place of the cluster.
+priv fn read_cues(b: [u8]) -> Vec<(u64, u64, u64)> {
+    [(number(b, c, [0xB3]), number(b, c, [0xB7, 0xF7]), number(b, c, [0xB7, 0xF1])) for c in all(b, one(b, segment(b), [0x1C53BB6B]), 0xBB)]
+}

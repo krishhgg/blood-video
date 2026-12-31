@@ -66,7 +66,7 @@ test("what it returns wins, and what it leaves out stays", async () => {
     quickjs.dispose();
     other.dispose();
   }
-  for (const [id, changed] of [["Some", { durationInFrames: 7 }], ["Nothing", {}], ["Waits", { durationInFrames: 9 }], ["Continues", { durationInFrames: 4 }], ["Holds", { durationInFrames: 5 }], ["Null", {}], ["Undefined", {}], ["NullProps", { width: 70 }], ["Bare", { width: 65 }]] as const) {
+  for (const [id, changed] of [["Some", { durationInFrames: 7 }], ["Nothing", {}], ["Waits", { durationInFrames: 9 }], ["Continues", { durationInFrames: 4 }], ["Holds", { durationInFrames: 5 }], ["NoClass", { durationInFrames: 5 }], ["Null", {}], ["Undefined", {}], ["NullProps", { width: 70 }], ["Bare", { width: 65 }]] as const) {
     const { id: _, defaultProps: __, diagnostics, metadata, ...numbers } = await resolved(id);
     assert.deepEqual([numbers, diagnostics, typeof metadata], [{ ...size, ...changed }, [], "string"], id);
     const { config, props } = await (await worker(id))(3);
@@ -129,9 +129,12 @@ test("whatever goes wrong in it is an error with its name", async () => {
     Rejects: "it threw an error: Error: not found",
     Never: "the frame waits for this, and nothing is left that could finish it within 30 seconds or 2000 timers",
     List: "it must return an object, but returned a list",
+    Getters: "it must return a plain object, but returned one with a class or prototype of its own (Meta)",
+    Bases: "it must return a plain object, but returned one with a class or prototype of its own (Object)",
+    Boxes: "these values cannot be passed to a render: props.number (Number), props.text (String), props.list[0] (Boolean), props.big (BigInt)",
     Zero: "durationInFrames must be a whole number above 0, but is 0",
     Half: "width must be a whole number above 0, but is 10.5",
-    Text: "height must be a whole number above 0, but is 100",
+    Text: "height must be a whole number above 0, but is a text",
     NoRate: "fps must be a number above 0, but is NaN",
     Missing: "durationInFrames must be a whole number above 0, but is undefined",
     Lost: "these values cannot be passed to a render: props.round.again.round (it contains itself), props.big[0] (bigint), props.date (a date that is not valid), props.own (Film)",
@@ -143,6 +146,15 @@ test("whatever goes wrong in it is an error with its name", async () => {
   const thrown = await list("Throws");
   assert.ok(thrown.status === "failed");
   assert.match(thrown.stack!, /no such film/);
+});
+
+test("a value that is wrong is only shown if it is a number, because a text can be a secret", async () => {
+  const wrong = (kind: string, ...names: string[]) => names.map((name) => `${name} must be a whole number above 0, but is ${kind}`);
+  const found = async (id: string) => (await resolved(id)).diagnostics.map(({ message, fix }) => [message, fix]);
+  const secrets = await found("Secrets");
+  assert.deepEqual(secrets.map(([message]) => message), ["its defaultSampleRate is not valid: a text", ...wrong("a text", "width", "height", "durationInFrames"), "fps must be a number above 0, but is a text"]);
+  for (const [, fix] of secrets) assert.match(fix!, /^Pass a number for \w+, for example with Number\(\)\.$/);
+  assert.deepEqual((await found("NoText")).map(([message]) => message), ["its defaultCodec is not valid: a value of the type object", ...wrong("a value of the type object", "width"), ...wrong("a list", "height")]);
 });
 
 test("an error in one composition does not stop another, and the next request goes on", async () => {

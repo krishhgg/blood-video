@@ -7,7 +7,7 @@ priv const COPY_BYTES: u64 = 1048576
 /// code that can leave without it.
 ///
 /// Media bytes go to a temporary file in the folder of `path`. It has no header, so nothing plays it.
-/// `finish` copies them behind the index into a second temporary file, and renames that one to
+/// `finish` copies them behind the index into a second temporary file, and gives that one the name
 /// `path`. A process that is killed can leave those two files behind, and never a file at `path`.
 pub linear struct Writer<M: Discard> {
     priv muxer: M
@@ -64,6 +64,35 @@ priv fn Writer.check_lost<M>(w: Writer<M>) -> () fails { bvideo.contract.MediaEr
 /// Completes the file and gives it its name, replacing a file that was there. If this fails, the
 /// name still has what it had before. Call once, and `close` after it.
 pub fn Writer.finish<M: bvideo.contract.Muxer>(mut w: Writer<M>) -> () needs { std.sys.Fs } fails { bvideo.contract.MediaError } {
+    let part = w.complete()?
+    errdefer remove_quiet(part)
+    std.sys.Fs.rename(part, w.path) catch { e => fail cannot("finish", w.path, e) }
+    keep_name(w.path)
+}
+
+/// Like `finish`, but fails if anything has the name by now, and leaves that as it is.
+pub fn Writer.finish_new<M: bvideo.contract.Muxer>(mut w: Writer<M>) -> () needs { std.sys.Fs } fails { bvideo.contract.MediaError } {
+    let part = w.complete()?
+    // Whatever happens, the first name goes. The video keeps the second one.
+    defer remove_quiet(part)
+    give_new_name(part, w.path) catch { e => fail cannot("finish", w.path, e) }
+    keep_name(w.path)
+}
+
+/// A second name for a file can never replace another file. Some disks, such as FAT, have no second
+/// names. There a file that appears between the look and the rename is replaced.
+priv fn give_new_name(part: str, path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let (from, to) = (std.path.OsPath.from_str(part), std.path.OsPath.from_str(path))
+    std.sys.Fs.link_os(from, to) catch {
+        e => {
+            if e.kind == .Exists || std.sys.Fs.exists(path)? { fail std.sys.IoError { kind: .Exists, path: path.clone() } }
+            std.sys.Fs.rename(part, path)?
+        },
+    }
+}
+
+/// Puts the whole video in the second temporary file, and returns its path.
+priv fn Writer.complete<M: bvideo.contract.Muxer>(mut w: Writer<M>) -> str needs { std.sys.Fs } fails { bvideo.contract.MediaError } {
     w.check_lost()?
     let pieces: Vec<bvideo.contract.Piece> = []
     w.muxer.finish(mut w.buffer, mut pieces)?
@@ -72,8 +101,7 @@ pub fn Writer.finish<M: bvideo.contract.Muxer>(mut w: Writer<M>) -> () needs { s
     // From here on the file at this path is ours.
     errdefer remove_quiet(w.part_path)
     w.assemble(move part, pieces)?
-    std.sys.Fs.rename(w.part_path, w.path) catch { e => fail cannot("finish", w.path, e) }
-    keep_name(w.path)
+    w.part_path.clone()
 }
 
 /// Removes what is left of the temporary files. Without `finish` before it, this cancels the video.

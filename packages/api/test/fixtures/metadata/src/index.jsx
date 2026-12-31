@@ -65,6 +65,10 @@ const functions = {
   Null: () => null,
   Undefined: () => {},
   List: () => [],
+  Getters: () => new (class Meta { get durationInFrames() { return 5; } })(),
+  Bases: () => Object.create({ durationInFrames: 5 }),
+  NoClass: () => Object.assign(Object.create(null), { durationInFrames: 5 }),
+  Boxes: () => ({ props: { number: new Number(5), text: new String("ab"), list: [new Boolean(true)], big: Object(1n) } }),
   Zero: () => ({ durationInFrames: 0 }),
   Half: () => ({ width: 10.5 }),
   Text: () => ({ height: "100" }),
@@ -76,6 +80,9 @@ const functions = {
     return { props: { round, big: [1n], date: new Date(NaN), own: new (class Film { toJSON() {} })() } };
   },
   BadCodec: () => ({ defaultCodec: 1 }),
+  // As from `.env`, where everything is a text and may be a secret.
+  Secrets: () => ({ width: "SECRET-1", height: "SECRET-2", fps: "SECRET-3", durationInFrames: "99999999999", defaultSampleRate: "SECRET-5" }),
+  NoText: () => ({ width: Object.create(null), height: ["SECRET"], defaultCodec: Object.create(null) }),
   Clock: () => ({ props: { at: Date.now() } }),
 };
 const size = { width: 64, height: 36, fps: 30, durationInFrames: 30 };
