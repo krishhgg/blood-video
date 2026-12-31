@@ -89,7 +89,7 @@ In random layouts all others are at most 1/32 px off, except for a few flex layo
 
 Text goes into lines as in Chromium: breaks, kerning, line height, letter spacing and alignment, over any number of inline elements inside each other. The font must be loaded. The browser's own fonts are never used, because they differ between computers.
 
-An image can be in a line too. It stands on the baseline with its lower margin edge, unless it has a `vertical-align`. A line may break before and after it, whatever is next to it. Only the narrowest width of a box counts quotes, opening brackets and fixed spaces together with the image after them. As in a browser, a line with nothing but an image is at least as high as a line of text, so it needs a loaded font too. An image with `display: block` does not.
+An image can be in a line too. It stands on the baseline with its lower margin edge, unless it has a `vertical-align`. A line may break before and after it, whatever is next to it. Only the narrowest width of a box counts quotes, opening brackets and fixed spaces together with the image after them. As in a browser, a line with nothing but an image is at least as high as a line of text, so it needs a loaded font too. An image with `display: block` does not. If an image in a line stands at the `top` or `bottom`, a border above or below an inline element in that line can make the line higher.
 
 - **BV4004:** the first name in `font-family` is not a loaded font, or the text has no `font-family`. A browser takes such a font from the computer if it is there, so the same video could look different elsewhere. This also holds for names such as `serif` and `system-ui`. Names after it matter only for characters that it does not have. It is also reported if no loaded file is for the space, which gives lines their height.
 - **BV4005:** the bold or the italic file is missing. Artificial bold and slanted text are not supported.
@@ -107,6 +107,8 @@ The file with the space gives the element its height (CSS Fonts 4, 5.2, "first a
 
 Chromium can also make a character from others of a file, such as a no-break space, "ā" from "a" and U+0304, or U+1F71 from U+03AC, for which it stands in Unicode. It does this in a file that comes before the right one, if the file has these others and its range does too. `pkg/scene/testdata/singles.txt` has all such characters that we can set. We cannot place marks yet, so such text is refused with BV4006. This concerns real projects: the latin files of Google Fonts are for U+0304 and U+0308. If the family has glyphs for them, a word with "ā", "ē", "ī", "ō" or "ū" is refused, as in Latvian or in Japanese names.
 
+An inline element can have a margin, a padding, a border, and `position: relative`. At the top and bottom they do not change the height of the line. Kerning stops at a side that has one of them, even if they add up to 0. An element over several lines has its left side on the first and its right side on the last. After a space at the end of a line, the right side needs no room.
+
 These are refused with BV5001:
 
 | Refused | What to do |
@@ -115,7 +117,11 @@ These are refused with BV5001:
 | An image in text that wraps whose left and right margins are so far below 0 that it is narrower than nothing | Use larger margins, or `position: relative` to move the image. |
 | `vertical-align` on an inline element | Remove it, or make it a flex item. |
 | `vertical-align` in % where `line-height` is `normal`, and `middle` with a font that does not state the height of a small x | Set `line-height`, or use a length. |
-| Margin, padding, border, or `position: relative`, on an inline element | Make it a flex item, or remove the style. |
+| Margin, padding or border on the left or right of an inline element, if a space, a `<br>` or an empty element comes next inside of it, or if the element is empty and next to a space or alone in a line | Move the space or `<br>` out of the element, or make it a flex item. |
+| Margin, padding or border on the right of an inline element that ends with an absolute box, if the text before the box fits on the line but that side does not | Move the absolute box to the start of the element, or make more room. |
+| Margin, padding or border of an inline element directly beside an absolute box, if the text is only as wide as its longest word, or if there is nothing else in the element | Give the text more room, or put the absolute box between two letters. |
+| A negative margin of an empty inline element, or on the right of one that ends with a space or an image | Use a margin of 0 or more, or move the space out. |
+| An absolute box in an inline element with `position: relative` | Make the element around it a flex item. |
 | An absolute box among text without `top` and `bottom`, or without `left` and `right`, because its place depends on the text | Set one of each. |
 | An absolute box between a word and the space after it, if the line has no room for that space. At the end of the text and before a `<br>` it is fine. | Put the box before the word, or after the space. |
 | `letter-spacing` so far below 0 that a letter would end before it starts, or so large that a letter would be 32,768 px wide or more. Chromium has limits of its own there, and then breaks lines in other places. Values that headings use, such as -0.05em, are fine. | Use a value nearer to 0. |
@@ -142,6 +148,8 @@ An element with a transform has coordinates of its own, from the whole pixel on 
 
 **Known miss.** Near half a pixel, a scaled line can still be 1 px off for a frame, see "Lines between two rows" in [drawing.md](drawing.md#known-differences).
 
+An inline element over several lines is painted like one long box that is cut into pieces, one for each line (`box-decoration-break: slice`, the only value). A gradient goes on from line to line, and only the first and last piece have the round corners, borders and shadows of the ends. If there is a shadow, a gradient or a round corner, the pieces are cut at whole pixels. `z-index` works with `position: relative`, and `overflow`, `transform` and sizes have no effect, as in CSS.
+
 Clips, corners and scales still differ from Chromium in single pixels at edges. What the drawing itself does in another way is in [drawing.md](drawing.md#known-differences). Each number is the largest that we saw, of 255, on Linux arm64:
 
 | Known difference | How far off |
@@ -152,6 +160,7 @@ Clips, corners and scales still differ from Chromium in single pixels at edges. 
 | A round corner that `overflow: hidden` cuts through. A box that is 3 off without the cut was 32 off with it. | 38 |
 | Round borders of 1 px, see "Rounded borders" in [drawing.md](drawing.md) | 100 |
 | Round boxes with a colour under a translucent border or a gradient, at 14 px and a radius of 4 px | 47 |
+| Round corners of an inline element over several lines with a gradient and a border | 109 |
 | Round corners of images and of boxes with `overflow: hidden`, and all round corners under a scale. Where a border of the browser's own tiles goes through the corner it was 84. With the box moved by 30 px, off that border, the browser's pixel changed by 84 and was 1 off from ours. | 45 |
 | A blurred shadow that is scaled, if one of its edges lies exactly between two pixels. The last digit then decides where Chromium ends it, so the same box can have another shadow at another place of the page, and its other edges can change too. **There is no warning for this.** We saw it in 1 of 71 shadows with a stretch of up to 4 to 1, in 42 pixels. | 153 |
 
@@ -163,7 +172,6 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 | Round corners on a border whose sides have different widths, or whose curves do not fit into the box | Use one width, and a smaller radius. |
 | Content of a box with `overflow: hidden` that is thinner than half a pixel, if it has both a border and round corners, or if a box ends exactly at its edge under a scale or rotation | Round its size to whole pixels. |
 | A gradient under a translucent border | Make the border opaque, or put the gradient on an element inside. |
-| A gradient, a radius with a background, a shadow or a `z-index` on an inline element | Make the element a flex item. |
 | An element that is scaled so far that it reaches more than 300 million pixels, a scale of more than 10 million, and a skew of 90 degrees. Chromium draws nothing from some size on, and we do not know the exact limit. | Use smaller scales. |
 | An absolute box that reaches out of a box with `overflow: hidden`, from inside an element with an opacity between the two | Give the box with `overflow: hidden` a `position: relative`. |
 
@@ -171,6 +179,9 @@ Drawn with the warning BV5013:
 
 | What | How far it can be off |
 |---|---|
+| An inline element over several lines with a shadow, or with a gradient and a border, with an edge between two pixels. Chromium shows a part of the shadow or gradient at the edges of its pieces. | 255, in one row or column of pixels |
+| An inline element over several lines with a shadow that is moved both sideways and down, or that has a spread and is moved, if one of these lengths is not a whole number of pixels after all transforms. The corner between the box and the shadow is off. | 103, in a few pixels |
+| An inline element over several lines with a shadow, a gradient or round corners that is turned or skewed. Its pieces are cut with smooth edges here. | not measured |
 | A blurred shadow whose element is stretched by more than 4 to 1, with all transforms around it | In 121 shadows with stretches of 4.2 to 50 to 1, single pixels were up to 78 of 255 off, on Linux arm64. That was at 50 to 1, where the shadow ended in another place. |
 | A border with a side that a scale makes thinner than one pixel, with all transforms around it | In 100 boxes with a scale between 0.1 and 0.8, 68 had pixels more than 2 steps of 255 off, and single ones were up to 198 off. That is 40 boxes on Linux arm64 and 60 on Linux x86-64. None of them was turned as well. In the 60 boxes of `one-way-borders.html`, whose sides have one width and all stay at least one pixel wide, the difference is at most 2. The warning also covers borders whose sides have different widths: 17 boxes on the two `border-widths` pages have it although their pixels stay within the limits. A side that is less than a millionth of a pixel too thin has no warning, because that can come from rounding. |
 | An upright clip whose edge rounding may move: `overflow: hidden`, or a background, border or image that is cut off. Each transform around it adds to what rounding can change, so it is mostly for several transforms inside each other, also if they change nothing. One possible reason is an edge half way between two quarters of a pixel. | A straight edge can be up to a quarter of a pixel elsewhere. That changes what it covers of a pixel by up to 64 of 255. Drawings over each other, or two edges in one pixel, can make the difference larger. The curve of a round corner is not looked at. With very many transforms, or with sizes that an `f32` cannot hold, we cannot tell how far. This is a bound, so many clips with the warning are right. Of 3,601 edges in made-up cases that lay exactly half way between two quarters, 265 were wrong. See [the last digit of a clip](drawing.md#known-differences). |
@@ -219,9 +230,9 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `pkg/scene/testdata/record_css.mjs` puts values together from pieces, with a fixed seed, and records what Chrome Headless Shell 161.0.8219.4 does with them: whether it takes the value, and the computed colour. The tests compare all of them. Whatever we read, Chromium must take, and each value that Chromium takes and we refuse belongs to a gap named on this page.
 
-`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 72 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
+`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 74 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
 
-`record_breaks.mjs` records where the browser breaks lines in 9,732 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, signs before brackets and low quotes, and random ones. In 4,436 of them the first characters fit on the line, because a hyphen at the start of a line keeps what follows it. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them. `edges.txt` has 150 with elements that start and end with spaces, in boxes that are as wide as a part of their text or a few 1/64 px more or less. `spacing.txt` has 296 with letter spacing on texts such as "1 000" with a narrow space, over line breaks and elements. `fits.txt` has layouts where 1/64 px decides whether a line fits. `inside.txt` has absolute boxes among text that wraps. `inline.txt` has 620 with images in the lines: every `vertical-align` we read, also on a `<br>`, where it changes nothing, and breaks around images, in boxes from the narrowest to the widest width that changes something. `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
+`record_breaks.mjs` records where the browser breaks lines in 9,732 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, signs before brackets and low quotes, and random ones. In 4,436 of them the first characters fit on the line, because a hyphen at the start of a line keeps what follows it. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them. `edges.txt` has 150 with elements that start and end with spaces, in boxes that are as wide as a part of their text or a few 1/64 px more or less. `spacing.txt` has 296 with letter spacing on texts such as "1 000" with a narrow space, over line breaks and elements. `fits.txt` has layouts where 1/64 px decides whether a line fits. `inside.txt` has absolute boxes among text that wraps. `inline.txt` has 620 with images in the lines: every `vertical-align` we read, also on a `<br>`, where it changes nothing, and breaks around images, in boxes from the narrowest to the widest width that changes something. `boxes-in-text.txt` has 296 with margins, paddings, borders and `position: relative` on inline elements. `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
 
 `page.txt` has 454 layouts of what can be outermost in a composition, inside elements with the styles that we recorded from the page of a video. It was recorded on Linux x86-64, and the same script gave the same file on arm64. Twelve more boxes in the tests come from that page itself.
 

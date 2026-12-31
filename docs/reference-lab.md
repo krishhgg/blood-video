@@ -9,7 +9,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
 | `fixtures/harbour-notes/` | Wrapped text, an image, a shadow, opacity, movement and a late `Sequence`, in three sizes and rates. `Wide`, `Tall` and `Small` leave out what is listed as a [known difference](drawing.md#known-differences) of more than 2 of 255. `WideRich`, `TallRich` and `SmallRich` have round corners, a gradient, scales and turns too. 60 frames each |
-| `fixtures/layout/*.html` | 72 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/*.html` | 74 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
@@ -76,6 +76,10 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 `images-in-moved-text.html` has 30 such lines in elements that are moved by parts of a pixel, scaled or turned. A baseline that is rounded before the transform puts text there one pixel too low. The same 64 of 255 hold.
 
 `inline-opacity.html` has 30 cells with inline elements that have an opacity: over several lines, inside each other, with images and absolute boxes in them and beside them, and in elements with a clip or a transform. The same 64 of 255 hold.
+
+`boxes-in-text.html` has 30 cells with captions and marked words: padding, borders, round corners, gradients and shadows on inline elements over one to four lines, margins, `position: relative` with and without a `z-index`, and text whose baseline depends on the box around it. The same 64 of 255 hold.
+
+`boxes-in-moved-text.html` has six such elements without visible text, each moved by five different parts of a pixel, and six with a shadow on one line. Round corners may be 72 of 255 off, and at most 200 bytes more than 16. A border whose edge is counted once too often or too seldom makes far more.
 
 ### Thin boxes and their shadows
 

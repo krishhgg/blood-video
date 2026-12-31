@@ -87,3 +87,27 @@ test "the first element with an unsure clip is named, once for each feature" {
     assert ["${d.feature} ${if d.source is .Some(s) { s.line } else { 0 }}" for d in found] == ["overflow 4", "background 6"]
     assert found.all { d => d.severity == .Warning && d.message.contains("the picture may differ") && d.message.contains("up to a quarter of a pixel elsewhere") }
 }
+
+test "an unsure clip of an inline element over two lines names that element" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        // Its edges are at odd pixels first, and 1.625 times that is half way between two quarters. One pixel further every
+        // edge is sure. The element of the text around it is in line 3.
+        for (top, wanted) in [("2px", "border-radius 4"), ("1px", "")] {
+            let t = Tree.new()
+            let ops: Vec<bvideo.contract.Op> = []
+            for (id, scale) in [(1u32, "1.25"), (2, "1.3")] { add_box(mut ops, id, id - 1, [("position", "absolute"), ("left", "0"), ("top", "0"), ("width", "200px"), ("height", "150px"), ("transform-origin", "0 0"), ("transform", "scale($scale)")]) }
+            add_box(mut ops, 3, 2, [("position", "absolute"), ("left", "8px"), ("top", top.clone()), ("font-family", "Poppins"), ("font-size", "16px"), ("line-height", "24px")])
+            ops.push(.Create { id: 4, tag: "span", source: .Some(bvideo.contract.SourcePos { file: "a.tsx", line: 4, column: 1 }) })
+            for (name, value) in [("border", "2px solid #000"), ("border-radius", "6px"), ("padding-top", "1px")] { ops.push(.SetStyle { id: 4, name: name.clone(), value: value.clone() }) }
+            ops.push(.Insert { parent: 3, id: 4, before: 0 })
+            ops.push(.CreateText { id: 5, text: "To" })
+            ops.push(.Create { id: 6, tag: "br", source: .None })
+            ops.push(.CreateText { id: 7, text: "Ada" })
+            for id in [5u32, 6, 7] { ops.push(.Insert { parent: 4, id, before: 0 }) }
+            t.apply(ops)?
+            let found = paint(lay_out(t, [], fonts, 640, 360), [], fonts, 640, 360).found.list
+            assert "$top: ${std.text.join(["${d.feature} ${if d.source is .Some(s) { s.line } else { 0 }}" for d in found], ", ")}" == "$top: $wanted"
+        }
+    }
+}

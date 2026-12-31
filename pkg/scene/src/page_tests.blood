@@ -56,13 +56,21 @@ priv fn boxes_of(t: Tree, laid: Laid) -> Vec<Option<(i64, i64, i64, i64)>> {
     while (try left.pop()).ok() is .Some((at, x, y)) {
         let p = laid.placed[at]
         if !laid.boxes[at].is_anonymous { found[laid.boxes[at].place] = .Some((x + p.x, y + p.y, p.width, p.height)) }
-        for f in laid.lines[at].fragments {
-            // An element over several lines is as large as all of its parts that have a size. If
-            // none has, a browser gives the last one.
-            let part = (x + p.x + f.x, y + p.y + f.y, f.width, f.height)
-            if found[f.node] is .Some(all) {
-                if all.2 <= 0 { found[f.node] = .Some(part) } else if f.width > 0 { found[f.node] = .Some(union(all, part)) }
-            } else { found[f.node] = .Some(part) }
+        let looks = laid.boxes[at].paragraph.looks
+        // For an element without a box of its own a browser gives what is in it.
+        let inside: Vec<Vec<(i64, i64, i64, i64)>> = [[] for _ in looks]
+        for piece in laid.lines[at].pieces { inside[piece.look].push((x + p.x + piece.x, y + p.y + piece.baseline - piece.ascent, piece.width, piece.ascent + piece.descent)) }
+        for i in 0..looks.len() {
+            let look = looks.len() - 1 - i
+            if look == 0 { break }
+            let own = [(x + p.x + f.x, y + p.y + f.y, f.width, f.height) for f in laid.lines[at].fragments if f.look == look]
+            let all: Option<(i64, i64, i64, i64)> = .None
+            // It is as large as all of its parts that have a size. If none has, a browser gives the last one.
+            for part in if looks[look].has_box || !inside[look].any({ i => i.2 > 0 }) { own } else { inside[look].clone() } {
+                all = .Some(if all is .Some(a) && a.2 > 0 { if part.2 > 0 { union(a, part) } else { a } } else { part })
+            }
+            if all is .Some(a) { inside[looks[look].parent].push(a) }
+            found[looks[look].place] = all
         }
         for child in laid.boxes[at].children { left.push((child, x + p.x, y + p.y)) }
     }
@@ -208,7 +216,7 @@ test "the layout pages are as in Chromium" {
             }
         }
         assert refused == []
-        assert letters == 3368
+        assert letters == 4493
     }
 }
 
@@ -346,11 +354,29 @@ test "the deepest tree fits on the stack of a thread" {
     }
 }
 
+test "the deepest inline elements fit on the stack of a thread" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let fonts = faces()?
+        for style in ["position: relative; z-index: 1; opacity: 0.99; padding: 1px", "position: relative; border: 1px solid #000; border-radius: 9px; box-shadow: 0 0 3px #000"] {
+            let html = "<div style=\"font-family: 'Poppins'; width: 90px\">${repeated("a <span style=\"$style\">", 253)}b${repeated("</span>", 253)}</div>"
+            for found in std.tasks.for_n_bounded(4, 4, { _ =>
+                let (_, laid) = lay_out_page(fonts, html, 640, 360) catch { e => return "not read: $e" }
+                let pieces = laid.lines.fold(0u64, { n, l => n + l.pieces.len() })
+                let _ = paint(laid, [], fonts, 640, 360)
+                "$pieces"
+            }) { assert found == "254" }
+        }
+    }
+}
+
 /// Checks that twice as many of something take about twice as many steps, and not four times as many.
-priv fn assert_grows_evenly(fonts: Vec<Face>, style: str, one: str) -> () fails { BadScene } {
+priv fn assert_grows_evenly(fonts: Vec<Face>, style: str, one: str) -> () fails { BadScene } { assert_grows_evenly_in(fonts, style, "", one, "")? }
+
+/// The same with all of them between two texts, such as the start and the end of one element.
+priv fn assert_grows_evenly_in(fonts: Vec<Face>, style: str, before: str, one: str, after: str) -> () fails { BadScene } {
     let steps: Vec<u64> = []
     for count in [512u64, 1024] {
-        let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: 'PT Serif'; $style\">${repeated(one, count)}</div>", 640, 360)?
+        let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: 'PT Serif'; $style\">$before${repeated(one, count)}$after</div>", 640, 360)?
         assert laid.found.list.is_empty()
         // Each of them counts, or this would say nothing.
         assert laid.work >= count
@@ -410,10 +436,35 @@ priv fn assert_painting_grows_evenly(fonts: Vec<Face>, style: str, one: str) -> 
 test "the work of painting grows evenly with groups and coloured elements" {
     provide { std.sys.Host } {
         let fonts = faces()?
-        for one in ["<span style=\"opacity: 0.5\">a</span> ", "<span style=\"background-color: #eee\">a</span> ", "<span style=\"opacity: 0.5; background-color: #eee\">a <span style=\"opacity: 0.5\">b</span></span> ", "a <span>b</span> "] {
+        for one in ["<span style=\"opacity: 0.5\">a</span> ", "<span style=\"background-color: #eee\">a</span> ", "<span style=\"opacity: 0.5; background-color: #eee\">a <span style=\"opacity: 0.5\">b</span></span> ", "a <span>b</span> ", "<span style=\"border: 1px solid #000\">a</span> "] {
             assert_painting_grows_evenly(fonts, "width: 90px", one)?
             assert_painting_grows_evenly(fonts, "white-space: nowrap", one)?
         }
+    }
+}
+
+/// Small things to repeat: an image, the start of an element with sides, and an absolute box.
+priv const ONE_IMAGE: str = "<img src=\"lantern.png\" style=\"width: 9px\" />"
+priv const ONE_SIDE: str = "<span style=\"padding: 0 2px\">"
+priv const ONE_BOX: str = "<div style=\"position: absolute; left: 0; top: 0; width: 1px; height: 1px\"></div>"
+
+test "the work of a line grows evenly with the sides of its elements" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for one in ["$ONE_SIDE$ONE_IMAGE</span>", "${ONE_SIDE}a</span> ", "${ONE_SIDE}a</span> $ONE_IMAGE"] {
+            assert_grows_evenly(fonts, "width: 1px", one)?
+            assert_grows_evenly(fonts, "width: 90px", one)?
+            assert_grows_evenly(fonts, "white-space: nowrap", one)?
+        }
+        for one in ["${ONE_SIDE}a</span>b$ONE_BOX ", "${ONE_SIDE}a$ONE_BOX</span>b ", "$ONE_IMAGE<span>$ONE_BOX<br /></span>"] {
+            assert_grows_evenly(fonts, "width: 90px", one)?
+            assert_grows_evenly(fonts, "white-space: nowrap", one)?
+        }
+        // An element that ends after a box, and the next place for a line to end far away.
+        assert_grows_evenly_in(fonts, "width: 90px", "${ONE_SIDE}a$ONE_BOX</span>", "<br />", "")?
+        assert_grows_evenly_in(fonts, "width: 90px", "${ONE_SIDE}a$ONE_BOX</span>", "<br />b$ONE_BOX", "")?
+        // Boxes on lines without any text.
+        assert_grows_evenly_in(fonts, "line-height: 1px", "${ONE_SIDE}a</span>", "<br />$ONE_BOX", "")?
     }
 }
 
@@ -422,9 +473,9 @@ test "images that are missing are reported" {
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
 }
 
-priv const PAGES: [str; 72] = [
+priv const PAGES: [str; 74] = [
     "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins",
-    "block-min-max", "border-widths", "border-widths-2", "box-sizing", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
+    "block-min-max", "border-widths", "border-widths-2", "box-sizing", "boxes-in-moved-text", "boxes-in-text", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
     "flex-column", "flex-column-full", "flex-gap", "flex-grow", "flex-justify", "flex-min-max", "flex-nested",
     "flex-reverse", "flex-row", "flex-shrink", "flex-wrap", "flex-wrap-reverse", "fractions", "gradients",
     "image-fixed", "image-opacity", "image-scaled", "image-translucent", "images-in-moved-text", "images-in-text", "inline-opacity", "near-one-scales", "one-way-borders", "one-way-scales", "one-way-scales-2", "opacity", "order-clips", "order-flex",
