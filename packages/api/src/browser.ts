@@ -29,7 +29,7 @@ export function answerLooks(name: string, answer: () => void, onWrite?: () => vo
  * Calls `tell` when code looks for a global of `names` that is not there, and changes no answer: `"x" in globalThis` stays false too. So this stands
  * behind the global object, where only what it does not have itself is looked for. `staysMissing` is the one of the host.
  */
-export function hearLooks(names: readonly string[], staysMissing: () => boolean, tell: (name: string) => void): void {
+export function hearLooks(names: readonly string[], staysMissing: (name: string | symbol) => boolean, tell: (name: string) => void): void {
   const heard = new Set<string | symbol>(names);
   const isOne = heard.has.bind(heard);
   setPrototypeOf(globalThis, new Proxy(getPrototypeOf(globalThis)!, {
@@ -37,7 +37,7 @@ export function hearLooks(names: readonly string[], staysMissing: () => boolean,
     get(behind, name, from) {
       if (has(behind, name)) return read(behind, name, from) as unknown;
       // Asked for every name: without it, a misspelled variable would be undefined instead of an error.
-      if (!staysMissing() && isOne(name)) tell(name as string);
+      if (!staysMissing(name) && isOne(name)) tell(name as string);
       return undefined;
     },
   }));

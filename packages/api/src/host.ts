@@ -19,7 +19,7 @@ interface Offered {
   time?: string;
   usesTime?: () => void;
   /** For the getter of a global. True if the code reads it as `x`: the getter returns, and the code gets "x is not defined". False for `typeof x`. */
-  staysMissing?: () => boolean;
+  staysMissing?: (name: string | symbol) => boolean;
 }
 const globals = globalThis as { bloodVideo?: Offered };
 const offered = globals.bloodVideo;

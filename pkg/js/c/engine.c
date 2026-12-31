@@ -197,26 +197,30 @@ static JSValue bv_not_defined(JSContext *ctx, JSAtom name) {
 }
 
 /* One for each thread, because a read ends on the thread on which it began. Faster than the Host, and this runs for every read of a global. */
-static _Thread_local bool bv_plain_read, bv_missing;
+static _Thread_local JSAtom bv_plain_read; /* JS_ATOM_NULL for typeof x */
+static _Thread_local bool bv_missing;
 
 static JSValue bv_get_global(JSContext *ctx, JSAtom name, bool plain) {
-    bool around = bv_plain_read; /* A getter can read other globals. */
-    bv_plain_read = plain;
+    /* A getter can read other globals, before and after it says that its own stays missing. */
+    JSAtom read_around = bv_plain_read;
+    bool missing_around = bv_missing;
+    bv_plain_read = plain ? name : JS_ATOM_NULL;
+    bv_missing = false;
     JSValue value = JS_GetGlobalVar(ctx, name, plain);
-    bv_plain_read = around;
-    if (unlikely(bv_missing)) {
-        bv_missing = false;
-        if (!JS_IsException(value)) {
-            JS_FreeValue(ctx, value);
-            return bv_not_defined(ctx, name);
-        }
+    bool missing = bv_missing;
+    bv_plain_read = read_around;
+    bv_missing = missing_around;
+    if (unlikely(missing) && !JS_IsException(value)) {
+        JS_FreeValue(ctx, value);
+        return bv_not_defined(ctx, name);
     }
     return value;
 }
 
-bool bv_stays_missing(void) {
-    bv_missing = bv_plain_read;
-    return bv_missing;
+bool bv_stays_missing(JSAtom name) {
+    bool plain = name != JS_ATOM_NULL && name == bv_plain_read;
+    bv_missing |= plain;
+    return plain;
 }
 
 /* Does the step that needs memory first, so that nothing after it can fail. */

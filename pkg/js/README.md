@@ -191,7 +191,7 @@ A change while the compositions are listed is reported by the next frame of the 
 - **It is also in the list if a name is misspelled.** Only the caller knows which names a browser has.
 - **Not in the list:** `typeof x`, `"x" in globalThis` and `globalThis.x`, which throw nothing, and variables that are used before their `let`.
 
-**`bloodVideo.staysMissing()` is for the getter of a global that is not there,** if somebody has to hear that code looks for it. It returns `true` if the code has written `x`. Once the getter returns, the code gets the ordinary "x is not defined", which is also in the list. It returns `false` for `typeof x` and `globalThis.x`. `"x" in globalThis` calls no getter, and is `true` then. If that has to stay `false`, put a `Proxy` behind the global object instead, and call `staysMissing()` in its `get` for every name: without the call, a name that is nowhere is `undefined` and no error.
+**`bloodVideo.staysMissing("x")` is for the getter of a global `x` that is not there,** if somebody has to hear that code looks for it. It returns `true` if the code has written `x`. Once the getter returns, the code gets the ordinary "x is not defined", which is also in the list. It returns `false` for `typeof x` and `globalThis.x`. `"x" in globalThis` calls no getter, and is `true` then. If that has to stay `false`, put a `Proxy` behind the global object instead, and call `staysMissing(name)` in its `get` for every name: without the call, a name that is nowhere is `undefined` and no error.
 
 ## Waiting
 
