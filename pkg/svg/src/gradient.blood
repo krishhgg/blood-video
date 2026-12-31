@@ -17,10 +17,12 @@ pub struct Gradient {
     /// `gradientTransform`.
     pub transform: bvideo.contract.Transform
     pub spread: bvideo.contract.Spread
-    /// In the order of the document. `x`, `y` and `z` are red, green and blue, and `a` has the `stop-opacity`. Offsets and
-    /// alpha outside 0 to 1 are cut. Every colour has to be in an old form, such as `#f00`, `red`, `rgb()` or `hsl()`. If
-    /// one is not, such as `oklch()`, Chromium mixes all of them in oklab, and the reader of the document has to report it.
+    /// In the order of the document. `a` has the `stop-opacity`. Offsets and alpha outside 0 to 1 are cut.
     pub stops: Vec<bvideo.contract.PlainStop>
+    /// Whether at least one colour has a newer form, such as `oklch()` or `color()`. Chromium mixes in Oklab then, so `x`,
+    /// `y` and `z` of every stop are L, a and b. If all have an old form, such as `#f00`, `red`, `rgb()` or `hsl()`, they
+    /// are red, green and blue.
+    pub oklab: bool
     /// `color-interpolation="linearRGB"`.
     pub linear_rgb: bool
 }
@@ -46,7 +48,7 @@ pub enum Painted {
 }
 
 @derive(Copy, Eq, Show)
-pub enum Refusal { NotFinite, NegativeRadius, OutOfRange, TooManyStops, LinearRgb, OutsideSrgb, EqualCircles, AlmostOnCircle }
+pub enum Refusal { NotFinite, NegativeRadius, OutOfRange, TooManyStops, LinearRgb, OutsideSrgb, UnsureOklab, EqualCircles, AlmostOnCircle }
 
 /// What to tell the user, with the way out if there is one.
 pub fn Refusal.text(r: Refusal) -> str {
@@ -56,7 +58,8 @@ pub fn Refusal.text(r: Refusal) -> str {
         .OutOfRange => "the gradient is too large or too small to be drawn",
         .TooManyStops => "the gradient has more than 1024 stops",
         .LinearRgb => "color-interpolation linearRGB is not supported for gradients; use sRGB",
-        .OutsideSrgb => "a colour of the gradient lies outside of sRGB, and such gradients are not supported; use a colour inside of it",
+        .OutsideSrgb => "red, green and blue of a gradient have to lie inside of sRGB",
+        .UnsureOklab => "a gradient with a colour in a newer form that lies outside of sRGB and that Chromium does not mix as it is; use a colour inside of sRGB",
         .EqualCircles => "both circles of the radial gradient are the same; make r larger than fr",
         .AlmostOnCircle => "the focus of the radial gradient is almost on its circle; move fx and fy inward",
     }
@@ -81,29 +84,32 @@ pub fn paint_of(g: Gradient, opacity: f32) -> Painted {
     if m.a * m.d == m.b * m.c { return .Fallback }
     if g.shape is .Radial { focus, focus_radius, centre, radius } && focus_radius == 0.0 && radius == 0.0 && focus != centre { return .Nothing }
     if g.stops.is_empty() { return .Nothing }
-    if g.stops.len() == 1 { return solid(g.stops[0], opacity) }
+    if g.stops.len() == 1 { return solid(encoded(g.stops[0], g.oklab), opacity) }
     if g.stops.len() > bvideo.contract.MAX_STOPS { return .Refused { why: .TooManyStops } }
     if g.linear_rgb { return .Refused { why: .LinearRgb } }
-    for s in g.stops {
+    for s in if g.oklab { [] } else { g.stops } {
         for v in [s.x, s.y, s.z] { if v < 0.0 || v > 1.0 { return .Refused { why: .OutsideSrgb } } }
     }
     let stops = in_order(g.stops, opacity)
+    let mix = if g.oklab { bvideo.contract.Mix.PlainOklab } else { bvideo.contract.Mix.Plain }
     match g.shape {
         .Linear { start, end } => {
-            if start == end { return without_length(stops, g.spread) }
+            if start == end { return without_length(stops, g.spread, g.oklab) }
+            if g.oklab && has_unsure(stops) { return .Refused { why: .UnsureOklab } }
             let (from, to) = moved_line(start, end, m)
             if !is_finite(from) || !is_finite(to) || from == to { return .Refused { why: .OutOfRange } }
-            .Paint { paint: .Linear { start: from, end: to, spread: g.spread, mix: .Plain, stops } }
+            .Paint { paint: .Linear { start: from, end: to, spread: g.spread, mix, stops } }
         },
         .Radial { focus, focus_radius, centre, radius } => {
             if focus == centre && focus_radius == radius {
-                return if radius == 0.0 { without_length(stops, g.spread) } else { .Refused { why: .EqualCircles } }
+                return if radius == 0.0 { without_length(stops, g.spread, g.oklab) } else { .Refused { why: .EqualCircles } }
             }
+            if g.oklab && has_unsure(stops) { return .Refused { why: .UnsureOklab } }
             if bvideo.contract.focus_place(focus, focus_radius, centre, radius) is .Almost { return .Refused { why: .AlmostOnCircle } }
             let matrix = bvideo.contract.Transform { a: m.a.to_f32(), b: m.b.to_f32(), c: m.c.to_f32(), d: m.d.to_f32(), e: m.e.to_f32(), f: m.f.to_f32() }
             let fits = is_finite(bvideo.contract.Point { x: matrix.a, y: matrix.b }) && is_finite(bvideo.contract.Point { x: matrix.c, y: matrix.d }) && is_finite(bvideo.contract.Point { x: matrix.e, y: matrix.f })
             if !fits || matrix.a.to_f64() * matrix.d.to_f64() == matrix.b.to_f64() * matrix.c.to_f64() { return .Refused { why: .OutOfRange } }
-            .Paint { paint: .Radial { focus, focus_radius, centre, radius, matrix, spread: g.spread, mix: .Plain, stops } }
+            .Paint { paint: .Radial { focus, focus_radius, centre, radius, matrix, spread: g.spread, mix, stops } }
         },
     }
 }
@@ -132,6 +138,12 @@ priv fn moved_line(start: bvideo.contract.Point, end: bvideo.contract.Point, m: 
     (bvideo.contract.Point { x: x.to_f32(), y: y.to_f32() }, bvideo.contract.Point { x: (x + wx - back * cx).to_f32(), y: (y + wy - back * cy).to_f32() })
 }
 
+/// Whether Chromium would mix from another colour than one of these, see `is_unsure_stop`.
+priv fn has_unsure(stops: Vec<bvideo.contract.PlainStop>) -> bool {
+    for s in stops { if bvideo.contract.is_unsure_stop(s.x.to_f64(), s.y.to_f64(), s.z.to_f64()) { return true } }
+    false
+}
+
 /// The stops as a paint has them: between 0 and 1, never before the one before, and with the opacity in their alpha.
 priv fn in_order(stops: Vec<bvideo.contract.PlainStop>, opacity: f32) -> Vec<bvideo.contract.PlainStop> {
     let last = 0.0f32
@@ -146,14 +158,24 @@ priv fn in_order(stops: Vec<bvideo.contract.PlainStop>, opacity: f32) -> Vec<bvi
 /// Between 0 and 1. Never -0.
 priv fn cut(v: f32) -> f32 { if v > 0.0 { std.f32.min(v, 1.0) } else { 0.0 } }
 
+/// The stop with red, green and blue, sRGB-encoded. They may lie outside of 0 to 1. Below 0 the curve is mirrored.
+priv fn encoded(stop: bvideo.contract.PlainStop, oklab: bool) -> bvideo.contract.PlainStop {
+    if !oklab { return stop }
+    let light = bvideo.contract.oklab_light(stop.x.to_f64(), stop.y.to_f64(), stop.z.to_f64())
+    let channel: fn(f64) -> f32 = { v => bvideo.contract.srgb_encoded(v).to_f32() }
+    bvideo.contract.PlainStop { x: channel(light[0]), y: channel(light[1]), z: channel(light[2]), ..stop }
+}
+
 priv fn solid(stop: bvideo.contract.PlainStop, opacity: f32) -> Painted {
     let a = cut(stop.a) * cut(opacity)
     .Paint { paint: .Solid { color: bvideo.contract.Color { r: cut(stop.x) * a, g: cut(stop.y) * a, b: cut(stop.z) * a, a } } }
 }
 
 /// The colour of a gradient whose start is its end: the last one, or with `reflect` and `repeat` the mean. That is taken
-/// over `t` from 0 to 1, for each channel and for alpha by itself, before they are multiplied.
-priv fn without_length(stops: Vec<bvideo.contract.PlainStop>, spread: bvideo.contract.Spread) -> Painted {
+/// over `t` from 0 to 1, for each channel and for alpha by itself, before they are multiplied. With `oklab` it is the mean of
+/// the sRGB-encoded channels too, and only the result is cut to 0 to 1.
+priv fn without_length(own: Vec<bvideo.contract.PlainStop>, spread: bvideo.contract.Spread, oklab: bool) -> Painted {
+    let stops = [encoded(s, oklab) for s in own]
     let last = stops[stops.len() - 1]
     if spread is .Pad { return solid(last, 1.0) }
     let sum: [f64; 4] = [0.0; 4]
