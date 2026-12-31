@@ -29,6 +29,9 @@ pub enum Error {
     TooManyShadows { command: u64 },
     /// The filters with a blur or a shadow up to here would take more than `MAX_FILTER_BYTES`, or too many lie inside each other.
     TooManyFilters { command: u64 },
+    /// One copy of this pattern is longer than 32,768 pixels, or the patterns and filters up to here would take more than `MAX_FILTER_BYTES`,
+    /// or too many lie inside each other.
+    TooLargePattern { command: u64 },
     /// This filter cannot be drawn like Chromium.
     Filter { command: u64, why: str },
     /// The list is valid, but this cannot be drawn yet.
@@ -98,6 +101,8 @@ priv enum Step {
     KeepLayer,
     /// A picture that was made before the bands. `area` is where it lies, and `weight` and `plain` are as for a layer. `shape` cuts it.
     Part { part: u64, area: Area, weight: u32, plain: bool, shape: Option<Shape> },
+    /// Copies of a picture that was made before the bands.
+    Pattern { shape: Shape, part: u64, view: View },
     Nothing,
 }
 
@@ -410,6 +415,13 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                     steps[step] = Step.PushLayer { area, weight: 256, plain: true, filters: [], masked: false, end }
                 }
             },
+            .PushPattern { tile, to } => {
+                let (end, step) = prepare_pattern(mut d, list, mut plan, tile, to, Start { at: i + 1, matrix, turns: begin.turns + outer.len(), width: w, height: h, filters: begin.filters + 1, faint: false })?
+                next = end + 1
+                if step is .Some(step) { steps.push(move step) }
+            },
+            // `prepare_from` began behind its PushPattern.
+            .PopPattern => return Prepared { steps, area: groups[0].area, end: i },
             .FillPath { .. } | .StrokePath { .. } => fail Error.Unsupported { command: i, why: "paths are not drawn yet" },
             .DrawImage { image, from, to } => {
                 let .Some(number) = find_picture(d.album, list.resources[image.to_u64()].sha256) else { fail Error.Missing { resource: image.to_u64() } }
@@ -537,6 +549,7 @@ priv fn note(mut g: Group, steps: Vec<Step>, command: u64, bounds: Option<Bounds
         .Shadow { area, .. } => (if bounds is .Some(b) { common(area, area_around(b, m, width, height)) } else { area }, false),
         .Glyphs { text } => (area_of_text(text), false),
         .Part { area, .. } => (area, false),
+        .Pattern { shape, .. } => (area_of(shape, width), false),
         _ => return
     }
     if is_empty(common(area, g.room)) { return }
@@ -750,6 +763,14 @@ priv fn draw_step(plan: Plan, step: Step, album: Album, shadows: Vec<Shadow>, ma
                 let from = (y - area.top) * wide(area) * 4
                 for k in span.from * 4..span.to * 4 { s.colors[k] = made[part].bytes[from + k - area.left * 4] }
                 blend_layer(mut rows, (y - top) * width * 4, mut s.colors, weight, s.coverage, span, plain)
+            }
+        },
+        .Pattern { shape, part, view } => {
+            for y in std.num.max(shape.top, top)..std.num.min(shape.bottom, top + count) {
+                let whole = cover(shape, y, mut s.cells, mut s.coverage)
+                let span = clipped(whole, clips, base, y - top, width, mut s.coverage)
+                read_row(made[part].bytes, view.part.width, view.part.height, view, y, whole.from, span.from, span.to, mut s.colors)
+                blend_picture(mut rows, (y - top) * width * 4, s.colors, s.coverage, span, false)
             }
         },
         // `draw_band` does these.
