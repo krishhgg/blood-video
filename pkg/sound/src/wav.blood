@@ -28,6 +28,16 @@ pub struct Sound {
 pub fn Sound.len(s: Sound) -> u64 { s.samples.len() / s.channels }
 
 priv const MAX_RATE: u32 = 192000
+/// Our own choice, not a rule for files. Without a lowest rate, a file of 1 MB could last for days and keep everybody
+/// busy who goes through its samples at 48,000 a second. With it, a sample of the file becomes at most 16.
+///
+/// The number is from the W3C Working Draft "Web Audio API 1.1" of 22 September 2026, section 2.4, "Supported Sample Rates":
+/// "Implementations MUST support sample rates between 3000 Hz and 768000 Hz, inclusive."
+/// https://www.w3.org/TR/2026/WD-webaudio-1.1-20260922/#sample-rates
+///
+/// The Recommendation 1.0 of 17 June 2021 asks for less, in `createBuffer()`: "An implementation MUST support sample
+/// rates in at least the range 8000 to 96000." https://www.w3.org/TR/webaudio-1.0/#dom-baseaudiocontext-createbuffer
+priv const MIN_RATE: u32 = 3000
 /// The bytes 2 to 15 of the format in the longer header. The first two hold the short number.
 priv const FORMAT_TAIL: [u8; 14] = [0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71]
 
@@ -85,6 +95,7 @@ priv fn read_format(b: [u8]) -> Format fails { Error } {
     if !known { fail unsupported("WAV format $tag with $bits bits is not supported, only PCM with 8, 16, 24 or 32 bits and 32-bit float") }
     if channels > 2 { fail unsupported("it has $channels channels, and at most 2 are supported") }
     if rate > MAX_RATE.to_u64() { fail unsupported("it has $rate samples a second, and at most $MAX_RATE are supported") }
+    if rate < MIN_RATE.to_u64() { fail unsupported("it has $rate samples a second, and at least $MIN_RATE are supported") }
     if block != channels * bits / 8 { fail damaged("the size of its samples contradicts their format") }
     Format { is_float: tag == 3, channels, rate: rate.to_u32(), bytes: bits / 8 }
 }

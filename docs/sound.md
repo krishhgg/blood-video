@@ -20,7 +20,7 @@ m.mix(scene.frame, scene.audio, mut samples)?
 
 ## Files
 
-WAV, by Microsoft's public description: PCM with 8, 16, 24 or 32 bits and 32-bit float, with one or two channels and up to 192,000 samples a second, also with the longer header. Everything else is refused with its reason. A WAV file that ends before its last sample is damaged and is refused too. If a program that wrote into a pipe left the largest number as the length, the samples go to the end of the file.
+WAV, by Microsoft's public description: PCM with 8, 16, 24 or 32 bits and 32-bit float, with one or two channels and 3,000 to 192,000 samples a second, also with the longer header. Everything else is refused with its reason. The lowest rate is our choice, because with fewer samples a second a small file could keep a render busy for hours. The number is the lowest that the [Web Audio 1.1 draft](https://www.w3.org/TR/2026/WD-webaudio-1.1-20260922/#sample-rates) asks of a browser. A WAV file that ends before its last sample is damaged and is refused too. If a program that wrote into a pipe left the largest number as the length, the samples go to the end of the file.
 
 MP3, by `pkg/mp3`: MPEG 1, 2 and 2.5, layer III, all nine sample rates, one or two channels, constant and variable bit rate. The file has to start with an ID3 tag, or with a frame that another one follows.
 

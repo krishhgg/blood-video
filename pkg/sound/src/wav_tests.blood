@@ -131,6 +131,8 @@ test "each fault of a file has its own message" {
         (wav(1, 1, 0, 16, two), "damaged: it has no channel or no sample rate"),
         (wav(1, 3, 48000, 16, two), "unsupported: it has 3 channels, and at most 2 are supported"),
         (wav(1, 1, 192001, 16, two), "unsupported: it has 192001 samples a second, and at most 192000 are supported"),
+        (wav(1, 1, 2999, 16, two), "unsupported: it has 2999 samples a second, and at least 3000 are supported"),
+        (wav(1, 1, 1, 16, two), "unsupported: it has 1 samples a second, and at least 3000 are supported"),
         (riff([part("fmt ", wrong_block)]), "damaged: the size of its samples contradicts their format"),
         (wav(1, 2, 48000, 16, two), "damaged: it ends inside a sample"),
         (floats(2, 48000, [0.0, 0.0, 0.0, std.f32.from_bits(0x7FC00000)]), "damaged: sample 1 is not a number"),
@@ -140,7 +142,7 @@ test "each fault of a file has its own message" {
     for (tag, bits) in [(1u16, 12u16), (1, 64), (3, 64), (3, 16), (2, 4), (6, 8), (85, 0)] {
         assert read_error(wav(tag, 1, 48000, bits, two)) == "unsupported: WAV format $tag with $bits bits is not supported, only PCM with 8, 16, 24 or 32 bits and 32-bit float"
     }
-    assert read_error(wav(1, 1, 192000, 16, two)) == "read"
+    for rate in [3000u32, 192000] { assert read_error(wav(1, 1, rate, 16, two)) == "read" }
 }
 
 test "damaged files are refused or read, never a crash" {
