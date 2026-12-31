@@ -128,7 +128,7 @@ priv fn render(o: Options, folder: str, stop: bvideo.render.Stop) -> Vec<bvideo.
 priv fn render_bundle(o: Options, folder: str, props: str, overwrite: bool, stop: bvideo.render.Stop) -> Vec<bvideo.render.Found> needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
     let project = bvideo.render.open_project(folder)?
     defer bvideo.render.Project.close(move project)
-    let video = project.composition(props, o.composition)?
+    let video = project.composition(props, o.composition, if o.strict_time { .Stops } else { .Asks })?
     let (first, end) = o.frames ?? (0, .None)
     let last = end ?? video.duration - 1
     if last >= video.duration || first > last { fail bvideo.render.stopped(bvideo.render.problem("BV3010", "--frames", "the composition ends at frame ${video.duration - 1}", .Some("Give frames that it has."))) }
