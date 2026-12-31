@@ -52,6 +52,8 @@ priv struct LayoutBox {
     holder: u64 = 0
     source: Option<bvideo.contract.SourcePos>
     style: Style
+    /// The computed style, if layout has made something else of it: at most one. Children inherit from it, see `child_style`.
+    computed: Vec<Style> = []
     content: Content
     /// Margins of its children stay inside.
     isolated: bool
@@ -109,8 +111,15 @@ priv fn is_blank(text: str) -> bool {
     true
 }
 
-/// An element or a text that will be a box, or a part of a line.
-priv struct Made { place: u64, style: Style }
+/// An element or a text that will be a box, or a part of a line. For `computed` see `LayoutBox`.
+priv struct Made { place: u64, style: Style, computed: Vec<Style> = [] }
+
+/// The style of an element in the box at `parent`. What it inherits is what the project wrote there. That is not always the
+/// style of the box: an inline block is a block in layout, and an inline element with blocks in it loses its width.
+priv fn child_style(n: Node, parent: u64, has_parent: bool, mut b: Builder) -> Style {
+    if !b.boxes[parent].computed.is_empty() { return style_of(n, b.boxes[parent].computed[0], has_parent, b.allows_classes, mut b.found) }
+    style_of(n, b.boxes[parent].style, has_parent, b.allows_classes, mut b.found)
+}
 
 /// Whether a text makes a line. Spaces that `white-space` keeps do, but in a flex box they never make an item.
 priv fn has_effect(text: str, spaces: KeptSpaces, is_flex: bool) -> bool {
@@ -167,18 +176,20 @@ priv fn styles_in(t: Tree, at: u64, mut b: Builder) -> (Vec<Made>, bool, Vec<u64
             made.push(Made { place, style: Style { display: .Inline } })
             continue
         }
-        let style = style_of(n, b.boxes[at].style, b.boxes[at].place != ROOT, b.allows_classes, mut b.found)
+        let style = child_style(n, at, b.boxes[at].place != ROOT, mut b)
+        let computed: Vec<Style> = []
         if style.display == .None { continue }
         if is_flex && n.text != "br" && style.position != .Absolute { style.display = style.display.out_of_line() }
         if !is_flex && style.position != .Absolute && is_inline_element(n, style) && holds_block(mut b.holders, t, place, style) {
             let has_text = holds_line(mut b.holders, t, place, style)
+            computed.push(style.clone())
             style = as_block(move style, b.boxes[around].style.text, has_text, n.source, mut b.found)
             holders.push(place)
         }
         if style.position != .Absolute {
             if style.display.is_in_line() { has_line = true } else { has_block = true }
         }
-        made.push(Made { place, style })
+        made.push(Made { place, style, computed })
     }
     if has_line && !has_block && !is_flex {
         b.boxes[at].content = .Lines
@@ -218,14 +229,16 @@ priv fn open_anonymous(t: Tree, at: u64, move inline: Vec<u64>, mut b: Builder) 
 
 /// Makes a box from `made`, whose style is empty then, and all that is in it.
 priv fn add(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, parent: u64, mut made: Made, mut b: Builder) {
-    let at = open_box(t, images, parent, made.place, std.mem.replace(mut made.style, Style {}), mut b)
+    let at = open_box(t, images, parent, made.place, std.mem.replace(mut made.style, Style {}), std.mem.take(mut made.computed), mut b)
     if !(b.boxes[at].content is .Image { .. }) { fill(t, images, faces, at, mut b) }
 }
 
-priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move style: Style, mut b: Builder) -> u64 {
+priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move style: Style, move computed: Vec<Style>, mut b: Builder) -> u64 {
     let n = t.node(place)
     // Every absolute box is a block, but its place in the flow is still that of what it was.
     let was_inline = style.display.is_in_line()
+    // Of an absolute box that is also the computed value: CSS Display 3, section 2.7.
+    if was_inline && style.position != .Absolute { computed.push(style.clone()) }
     style.display = style.display.out_of_line()
     if style.is_list_item && (style.text.has_marker || style.text.has_marker_image) {
         b.found.error("BV5001", "<${n.text}> with a list marker", "bullets and numbers of lists are not supported", n.source, "Give the list `list-style: none`, and write the bullet or the number as text.")
@@ -249,7 +262,7 @@ priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move
     let block = if b.boxes[parent].holds_blocks { b.boxes[parent].block } else { parent }
     if style.position != .Absolute { b.last = 0 }
     b.boxes[parent].children.push(at)
-    b.boxes.push(LayoutBox { place, is_anonymous: false, owner: at, was_inline, holds_blocks, block, is_flex_item: is_in_flex && style.position != .Absolute, is_decorated: is_decorated(style), source: n.source.clone(), style, content, isolated, children: [], inline: [], paragraph: Paragraph {} })
+    b.boxes.push(LayoutBox { place, is_anonymous: false, owner: at, was_inline, holds_blocks, block, is_flex_item: is_in_flex && style.position != .Absolute, is_decorated: is_decorated(style), source: n.source.clone(), style, computed, content, isolated, children: [], inline: [], paragraph: Paragraph {} })
     at
 }
 
