@@ -116,6 +116,8 @@ priv struct Paragraph {
     is_apart: bool = false
     /// How many there are.
     images: u64 = 0
+    /// Where a last line starts that has no text: with this inline element, which has nothing in it. See `bare_start`.
+    bare: Option<u64> = .None
     /// Of each absolute box.
     box_sources: Vec<Option<bvideo.contract.SourcePos>> = []
 }
@@ -150,8 +152,9 @@ priv fn paragraph(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, t
     let p = start_paragraph(b.boxes[at])
     p.texts = texts
     for place in b.boxes[at].inline.clone() { collect(t, images, faces, at, place, 0, mut p, mut b) }
-    // Without text there is no line, and the fonts do not matter.
-    if !p.text.is_empty() && !prepare(faces, mut p, mut b.choices, mut b.found) { p = Paragraph {} }
+    p.bare = bare_start(p)
+    // Without a line the fonts do not matter.
+    if (!p.text.is_empty() || p.bare.is_some()) && !prepare(faces, mut p, mut b.choices, mut b.found) { p = Paragraph {} }
     p.after = after_elements(p.parts)
     find_blank_starts(mut p)
     check_images(p, mut b)
@@ -278,20 +281,41 @@ priv fn check_frames(p: Paragraph, mut found: Findings) {
             _ => {},
         }
     }
-    if !is_open_end { return }
-    // Elements that end right after a forced break are still on its line, unless an absolute box comes first.
-    let is_new = false
-    for part in p.parts {
-        if end_of(part) < p.text.len() { continue }
-        if part is .Box { .. } { is_new = true }
+    let .Some(bare) = p.bare else { return }
+    if !p.parts[bare..].any({ part => part is .Box { .. } }) { return }
+    for part in p.parts[bare..] {
         let (look, takes_room) = match part {
             .Open { look, .. } => (look, sides_of(p.looks[look].style).0),
-            .Close { look, .. } => (look, is_new && sides_of(p.looks[look].style).1),
+            .Close { look, .. } => (look, sides_of(p.looks[look].style).1),
             _ => continue,
         }
-        if part is .Open { .. } { is_new = true }
-        if takes_room { found.error("BV5001", "margin, padding or border of an empty inline element", "it is not supported in a line that has nothing else", p.looks[look].source, "Give the element text, or make it a flex item.") }
+        if takes_room { found.error("BV5001", "margin, padding or border of an empty inline element", "it is not supported in a line that has nothing else but an absolute box", p.looks[look].source, "Give the element text, or make it a flex item.") }
     }
+}
+
+/// The first element after all text and the last forced break, if one there has a side at the left or the right. Then
+/// they have a line, also if the sides cancel each other out. The sides at the top and the bottom, a background and a font
+/// do not count: CSS 2.2, section 9.4.2, and `testdata/bare-lines.txt`. Elements that only end there are on the line before.
+priv fn bare_start(p: Paragraph) -> Option<u64> {
+    if !p.text.is_empty() && !p.text.ends_with("\n") { return .None }
+    let start: Option<u64> = .None
+    for i in 0..p.parts.len() {
+        if end_of(p.parts[i]) < p.text.len() { continue }
+        let takes_room = match p.parts[i] {
+            .Open { look, .. } => {
+                if start.is_none() { start = .Some(i) }
+                sides_of(p.looks[look].style).0
+            },
+            .Box { .. } => {
+                if start.is_none() { start = .Some(i) }
+                false
+            },
+            .Close { look, .. } => start.is_some() && sides_of(p.looks[look].style).1,
+            _ => false,
+        }
+        if takes_room { return start }
+    }
+    .None
 }
 
 priv fn start_paragraph(b: LayoutBox) -> Paragraph {
@@ -420,7 +444,11 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
     p.parts.push(.Open { look: own, at: from, is_empty: false })
     p.is_after_space = false
     for child in t.children(place) { collect(t, images, faces, at, child, own, mut p, mut b) }
-    if (if p.keeps { p.text.len() == from } else { p.text[from..].trim_view().is_empty() && !p.text[from..].contains("\n") }) { p.looks[own].has_box = true }
+    let is_blank = if p.keeps { p.text.len() == from } else { p.text[from..].trim_view().is_empty() && !p.text[from..].contains("\n") }
+    // An element with nothing in it but other elements is as large as they are: `testdata/bare-lines.txt`.
+    let inside = p.parts[open + 1..]
+    let is_around = !inside.is_empty() && inside.all({ part => part is .Open { .. } | .Close { .. } })
+    if is_blank && !is_around { p.looks[own].has_box = true }
     p.parts[open] = .Open { look: own, at: from, is_empty: p.text.len() == from }
     p.parts.push(.Close { look: own, at: p.text.len() })
     p.is_after_space = false

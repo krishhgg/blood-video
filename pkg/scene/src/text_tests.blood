@@ -315,9 +315,9 @@ test "absolute boxes in inline elements on one line are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("boxes-in-words.txt")? == (100, 2, 0) }
 }
 
-/// 62 of them have something that is reported, and 54 are off by up to 1/32 px.
+/// 59 of them have something that is reported, and 54 are off by up to 1/32 px.
 test "spaces and line feeds that white-space keeps are as in Chromium" {
-    provide { std.sys.Host } { assert compare_texts("spaces.txt")? == (1031, 62, 54) }
+    provide { std.sys.Host } { assert compare_texts("spaces.txt")? == (1031, 59, 54) }
 }
 
 /// 61 of them have something that is reported.
@@ -369,8 +369,8 @@ test "text that we cannot set as Chromium does is refused" {
             ("", "a<span style=\"padding: 1px\"></span> b", "BV5001 margin, padding or border of an inline element"),
             ("", "a<span style=\"padding: 1px\"></span>b", ""),
             ("", "a <span style=\"padding: 1px 0\"></span>b", ""),
-            ("", "<span style=\"padding: 1px\"></span>", "BV5001 margin, padding or border of an empty inline element"),
-            ("", "a<br /><span style=\"padding: 1px\"></span>", "BV5001 margin, padding or border of an empty inline element"),
+            ("", "<span style=\"padding: 1px\"></span>", ""),
+            ("", "a<br /><span style=\"padding: 1px\"></span>", ""),
             ("", "a<span style=\"margin: 0 -1px\">b</span>c", ""),
             ("", "a<span style=\"margin: 0 -1px\">b </span>c", "BV5001 a negative margin of an inline element"),
             ("", "a<span style=\"margin: 0 0 0 -1px\">b </span>c", ""),

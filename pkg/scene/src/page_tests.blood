@@ -291,6 +291,10 @@ priv fn compare(file: str, faces: Vec<Face> = [], in_video: bool = false, most: 
     (refused, inexact)
 }
 
+test "lines with nothing but elements without text are as in Chromium" {
+    provide { std.sys.Host } { assert compare("bare-lines.txt", faces()?)? == (0, 0) }
+}
+
 test "random blocks are as in Chromium" {
     // The 51 have `align-content` on a block, or `align-self` on an absolute box that is too long.
     provide { std.sys.Host } { assert compare("blocks.txt")? == (51, 0) }
