@@ -1,22 +1,31 @@
 # Supported CSS
 
-`pkg/scene` reads inline styles. Anything that is not on this page is reported, never left out in silence:
+`pkg/scene` reads inline styles and the style sheets of a project. [style-sheets.md](style-sheets.md) says which rules apply, and has the codes from BV2008 on. Anything that is not on this page is reported, never left out in silence:
 
 - **BV2001:** the property is not supported.
 - **BV2002:** the property is, but not with this value. Values that a browser would ignore are reported too.
-- **BV2003:** an element has a class. Style sheets are not applied.
+- **BV2003:** an element has a class, and the frame has a style sheet that is not read.
 - **BV2004:** a warning, once for a whole video. It has classes, but nothing that could have a rule for them, so BV2003 is not reported.
+- **BV2014:** a warning, once for a whole video. A package can make style sheets while it runs, and their rules are not seen. It names the first classes that no style sheet of the project has a rule for. It takes the place of BV2004.
+- **BV2006, BV2007:** an animation or a transition of a style sheet. They run by the clock of the browser, not by the frame.
 
-The caller decides between the last two with `Sheets.of`. A class stays BV2003 in three cases:
+`Sheets.read` takes the style sheets and the size of the composition, for `@media`. There are two cases with style sheets that are not known:
 
-- A style sheet of the project has a rule. Comments and `@font-face` are none.
 - The script has something with which a package in it can make or change style sheets. Some packages leave their rules out without an error when they find no browser.
   - **Found:** the names of the [CSS Object Model](https://www.w3.org/TR/cssom-1/) that lead to a rule, such as `styleSheets`, `.sheet`, `insertRule`, `addRule`, `cssRules`, `replaceSync` and `adoptedStyleSheets`. HTML in a text: `<style`, `<link`, `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` and the like. A search such as `querySelector("style")`. And each `createElement` that is not of React, also with a tag from a variable, as in `createElement(tag)`, and code that hands the function on. Only `createElement("div")` and the like do not count, with another tag than `style` and `link` written out in the call. A name counts as React only if the bundler gave it to React and nothing else in the script has it or sets it.
   - **Does not count:** `replace`, `rules`, `CSSStyleSheet` and `cssText`. The first three do nothing to a page without one of the names above, and a `cssText` without them is that of an element.
   - **Not found:** names and tags that are put together from pieces, and a `<style>` of the page that is found without its name, as in `document.head.firstChild` or `querySelector(name)`. A text that has all of the bundler's code around React, in a script without React, would give its name to something else.
 - The frame has a `<style>` or a `<link>`.
 
-There is one exception. These have no effect, so they are allowed: custom properties such as `--accent`, and properties such as `filter: none` or `visibility: visible`, where the value is what every element has anyway. `WITHOUT_EFFECT` in `declaration.blood` lists them.
+These have no effect, so they are allowed:
+
+- Custom properties such as `--accent` that no `var()` uses.
+- Values that every element has anyway, such as `filter: none` or `visibility: visible`. `WITHOUT_EFFECT` in `declaration.blood` lists them.
+- Properties that never change a picture, such as `cursor`, `user-select` or `scroll-behavior`, or that need a `display` that is reported, such as `grid-column`. `UNSEEN` lists them.
+
+- `vertical-align` on an element that is not in a line of text: a block, a flex item or an absolute one. Reset sheets set it on every picture, together with `display: block`. In a line it moves images and inline blocks.
+
+`check_unseen.mjs` compares pictures with and without each of the last three.
 
 Reading a value does not mean that it can be laid out or drawn. Layout and drawing report their own limits.
 
@@ -24,11 +33,68 @@ Reading a value does not mean that it can be laid out or drawn. Layout and drawi
 
 | Kind | Supported |
 |---|---|
-| Lengths | `px`, `em`, `rem`, `%` and `0`, up to 10,000,000 px. `rem` is 16 px. |
+| Lengths | `px`, `em`, `rem`, `%` and `0`, up to 10,000,000 px. `rem` is 16 px, or the `font-size` that a style sheet gives `html`. |
+| Lengths of the view | `vw`, `vh`, `vmin`, `vmax`, `vi`, `vb`, and the same with `s`, `l` or `d` before them. The view is the size of the composition. A scale does not change it. |
+| Sums | `calc()`, `min()`, `max()` and `clamp()` wherever a length or `%` is allowed, and `calc()` with plain numbers for `line-height` |
 | Angles | `deg`, `turn`, `rad`, `grad` and `0` |
-| Colours | names, `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()`, `hsl()`, `hsla()`, `transparent`, `currentcolor` |
+| Colours | names, `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()`, `hsl()`, `hsla()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, `color()`, `color-mix()`, relative colours such as `oklch(from red l c h)`, `transparent`, `currentcolor`. See [Colours](#colours) |
 
-Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!important`, escapes and comments. `hsl()` with a saturation or lightness above 100% is refused, because Chromium limits it in some forms and not in others. A few other `hsl()` colours differ from Chromium by 1 of 255 in a channel, where the exact value lies halfway between two.
+`var()` works in every value, see [Custom properties](style-sheets.md#custom-properties). Not supported anywhere: `env()`, `attr()` and escapes. `!important` works in a style sheet. React drops it in an inline style. For `hsl()` with a saturation or lightness above 100% see [Colours](#colours). A few other `hsl()` colours differ from Chromium by 1 of 255 in a channel, where the exact value lies halfway between two.
+
+Sums follow CSS Values and Units 4, section 10: `+` and `-` need a space on both sides, one factor of `*` and the right side of `/` must be a number, and sums can be inside each other, up to 32 levels. A result below 0 counts as 0 where no negative length is allowed. Where no `%` is allowed, as in `border` and `box-shadow`, a sum with one is wrong, also `max(0%, 12px)`. The last 1/64 px is as in Chromium, which rounds a `%` alone, a `%` with a length, and `line-height` each in its own way. `testdata/sums.txt` and `testdata/values.tsv` have the recordings.
+
+These sums work in a browser, but are reported here: a division by 0 or by a length, a result that is infinite (except for a radius, as in `calc(infinity * 1px)`), `NaN`, `pi`, `e`, `none` in `clamp()`, other functions such as `round()`, a missing `)` at the end, and `calc()` for other numbers, such as `opacity` and `flex-grow`. So are sums where `min()`, `max()` or `clamp()` with a `%` meets a second `%`, except for plain ones such as `max(10%, 20%)`, or is multiplied by 0. A sum that gets too large on the way is reported too. Large numbers that cancel each other out are not reported, and the small ones beside them can lose digits.
+
+**Words for another value.** Every property below takes these, alone, and so do the shorthands:
+
+| Word | Meaning |
+|---|---|
+| `inherit` | The value of the parent. |
+| `initial` | The value in the standard, for example `inline` for `display`, and `content-box` for `box-sizing`. |
+| `unset` | `inherit` for the properties that children take over anyway (those of text and `color`), and `initial` for all others. |
+| `revert` | What the browser has for the tag, see [Tags](#tags), for example `block` for `display` of a `<div>` and the margins of a `<p>`. Without such a value it is `unset`. It skips the page's `border-box`, so `box-sizing: revert` is `content-box`. |
+| `revert-layer`, `revert-rule` | The value without all style sheets, or the `style` attribute, whichever has the word. With `revert-rule` only without the same rule. |
+
+One use of `inherit` is reported. A background, shadow or border that has the parent's text colour may be `currentcolor`, and would then change with the colour of the child. It is reported if the two text colours differ.
+
+**Logical names.** Text goes from left to right and lines go down, so `inline-start` is always the left side and `block-start` the top. `direction: rtl`, `writing-mode` and the attribute `dir` with anything but `ltr` are reported. Where a logical and a physical name mean the same side, the later one counts.
+
+**Small fonts.** If `font-size` is only a share, as in `0.2em` or `30%`, in the element and in all around it, Chromium draws letters that would be smaller than 6 px with 6 px. `em` still counts from the smaller size, but a number or a `%` for `line-height` counts from the 6 px. `testdata/small-lines.tsv` has the heights of such lines. Very small sizes count as 0 in Chromium too, and have no letters. Where that begins we have not measured: here it is up to a millionth of a pixel, a value of our own. A size in `px` or `rem`, or a `calc()` with a length, ends the rule. We assume that the page of a video gives no size of its own.
+
+## Colours
+
+New forms work wherever a colour is allowed, except in a gradient. The formulas are those of [CSS Color 4](https://www.w3.org/TR/css-color-4/), in the text of 17 December 2026, and of [CSS Color 5](https://www.w3.org/TR/css-color-5/). Colours outside of sRGB are cut channel by channel, as Chromium does. A colour keeps its numbers until it is painted, so `currentcolor` inside of `color-mix()` is exact, also the fractions of `rgb(100.4 20.2 0)` and the hue of a grey in `hsl()`.
+
+These are reported:
+
+| What | Why |
+|---|---|
+| A gradient with a colour in a new form: `lab()`, `lch()`, `oklab()`, `oklch()`, `color()`, `color-mix()`, a relative colour, or one with `none` | A browser mixes the whole gradient in Oklab then, and we only mix in sRGB. This includes `currentcolor` if the text has such a colour. [Color Space for Interpolation](https://www.w3.org/TR/css-color-4/#interpolation-space) does not count `currentcolor` as a new form, but Chromium 161 gives the pixels of the colour that it stands for. `gradient-colors.tsv` has them for eight colours. |
+| A colour outside of sRGB with an alpha, if a channel is more than 1 of 255 too bright. Example: `violet-500` of Tailwind at 95% | Chromium paints it brighter than the alpha allows. The display list cannot say this yet. Without the alpha, the colour works. |
+| A grey from another space, mixed in or taken apart as `hsl` or `hwb` | The hue that Chromium finds there comes from rounding. The same holds for a saturation next to white or black. |
+| A colour made in `lch`, `oklch`, `hsl`, `hwb` or `a98-rgb` from another space, if a small error can be seen in the result. Examples: a colour that is nearly grey mixed with a strong one, two hues that are almost opposite, `calc()` with `h` near 0 or 360, `color-mix(in a98-rgb, red, white)` | The numbers of Chromium are not exact, and in these spaces a small error can make a large difference. See below. |
+| A grey of `a98-rgb` in `oklch` | From 0.7 on it has a hue in Chromium, which turns the mix. |
+| A colour that is nearly a grey, as a part of a mix in `lch` or `oklch` or taken apart there: a chroma above 0.0015 and below 0.25 in `lch`, above 0.000004 and below 0.001 in `oklch` | Up to the lower limits [the sample code of CSS Color 4](https://www.w3.org/TR/css-color-4/#color-conversion-code) calls it a grey, which has no hue. The upper limits are our own. Between them we do not know what Chromium does. No colour with whole channels from 0 to 255 lies there. |
+| `color-mix()` without `in` and a space, or with more or less than two colours, and `light-dark()`, `contrast-color()`, system colours | Not built. |
+| `hwb()` with a share above 100% | We have not recorded where Chromium limits it. |
+| `inherit` for a background, border or shadow with `currentcolor` inside of another colour, if the text colours differ | It would be another colour in the child. |
+
+Where the standard leaves something open, or Chromium 161 does something else, we follow the recording. These cases are at the end of `testdata/colors.tsv`, recorded on Linux x86-64:
+
+| What | Recorded | What it rules out |
+|---|---|---|
+| `rec2020` has the curve of ITU-R BT.2020-2, table 4 | eight greys. 0.02, 0.1 and 0.5 are painted as 14, 41 and 139 | the power of 2.4 in [The Predefined ITU-R BT.2020-2 Color Space](https://www.w3.org/TR/css-color-4/#predefined-rec2020): 0, 13 and 120 |
+| `prophoto-rgb` is a power of 1.8 all the way | eight greys. 0.01, 0.015, 0.02 and 0.025 are painted as 1, 2, 3 and 4 | the straight piece near black in [The Predefined ProPhoto RGB Color Space](https://www.w3.org/TR/css-color-4/#predefined-prophoto-rgb): 2, 3, 4 and 5 |
+| `rgb()` keeps its fractions inside of another colour and in `currentcolor` | `calc(r * 2.5)` of 100.4 is painted as 251, twice, and one mix | rounding to whole numbers first, which gives 250 |
+| The lightness of a mix is cut to 100% before the division by alpha | two mixes that are half or nearly clear | cutting it at the end |
+| A mix in `hsl` or `hwb` keeps its hue for the next mix, also if it is a grey or clear | three mixes of mixes, and a black with a hue as the text colour | going through sRGB, where the hue gets lost |
+| A share above 100% in `hsl()` counts as it is, and only the channels are cut. With commas it is limited to 100% first, but not if one of the two shares has `min()`, `max()` or `clamp()` | 1,013 colours in `hsl.tsv` | one rule for all forms |
+| Without commas it is limited too if a script sets the colour as the whole value of one property, as React does with an inline style, and it is written plainly: `hsl` in small letters, two percentages, no `+`, exponent, sum or comment, and an alpha without `%` and without white space after it. Not in a style sheet, a shorthand, a gradient or behind `var()` | the same colours, each in both ways, and 39 properties in `hsl-properties.tsv` | the same colour for `hsl(90 150% 40%)` in a style sheet and in an inline style |
+| An alpha that is missing on both sides stays missing if the percentages are less than 100% together | one mix of mixes | an alpha of 0 |
+
+**Errors that can be seen.** For the spaces above we take the error that Chromium's own numbers can have, make the colour with both ends of it, and report it if one of the results differs from ours by more than 1 of 255. The size of the error is the largest one seen, not a proven bound. `record_hues.mjs` recorded what Chromium itself finds in `oklch`, `lch`, `srgb` and `a98-rgb` for 13,000 colours. All of it fits if X, Y and Z are off by up to 0.0001 of the largest of them, or 0.00025 for a colour from `a98-rgb`, with small amounts more for the curves. Checked afterwards with 9,800 other colours: all were within these limits. `hues.tsv` has 1,226 colours.
+
+`record_colors.mjs` records the pixels that Chromium paints on white and on black, for random colours and for the cases in the table. `colors.tsv` has 1,500 random ones and 50 that were chosen. The rules were made with 13 other sets. After that, 80,000 new ones from Linux x86-64: 76,438 are within 1 of 255, none differs by more, and 3,562 are reported. Of these, 3,028 are too bright for their alpha, 364 are greys, and 170 are reported because of the errors. Ours would have been right for 158 of the 170 and wrong for 12.
 
 ## Properties
 
@@ -37,39 +103,44 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 | `display` | `none`, `block`, `inline`, `flex`, `inline-block`, `inline-flex`, and `list-item`, which is a block with a marker, see `list-style` |
 | `list-style`, `list-style-type`, `list-style-image` | `none`. With another type, or `url("…")` in quotes, the marker is reported with BV5001 at each list item. |
 | `position` | `static`, `relative`, `absolute` |
-| `top`, `right`, `bottom`, `left`, `inset`, `margin` and its sides | length, `%`, `auto` |
-| `padding` and its sides | length, `%` |
-| `width`, `height` | length, `%`, `auto`, `min-content`, `max-content`, `fit-content` |
-| `min-width`, `min-height` | length, `%`, `auto` |
-| `max-width`, `max-height` | length, `%`, `none` |
+| `top`, `right`, `bottom`, `left`, `inset`, `margin` and its sides, and `inset-` and `margin-` with `block`, `inline`, `block-start` and so on | length, `%`, `auto` |
+| `padding` and its sides, and `padding-block`, `padding-inline` and their `-start` and `-end` | length, `%` |
+| `width`, `height`, and as `inline-size`, `block-size` | length, `%`, `auto`, `min-content`, `max-content`, `fit-content` |
+| `min-width`, `min-height`, and as `min-inline-size`, `min-block-size` | length, `%`, `auto` |
+| `max-width`, `max-height`, `max-inline-size`, `max-block-size` | length, `%`, `none` |
 | `box-sizing` | `border-box`, which every element starts with, and `content-box` |
 | `border`, its sides, and `-width`, `-style`, `-color` of each | styles `solid`, `none`, `hidden` |
-| `border-radius` and its corners | length, `%`, two radii with `/` |
+| `border-radius` and its corners | length, `%`, two radii with `/`, and an infinite radius. We draw 10,000,000 px for an infinite one. That is our own number. It does not change the shape if the other corners are infinite too, or 0. Next to any other radius, also a finite one of that size, an infinite one is reported. |
 | `overflow` | `visible`, `hidden`. An image without `overflow` cuts off what `object-fit` moves out of its content box, and with `visible` it shows it, also at round corners. |
 | `z-index` | `auto`, integer |
-| `flex-direction`, `flex-wrap`, `flex-grow`, `flex-shrink`, `flex-basis`, `flex` | all but `flex-flow` and content sizes such as `max-content` |
+| `flex-direction`, `flex-wrap`, `flex-grow`, `flex-shrink`, `flex-basis`, `flex`, `flex-flow` | all but content sizes such as `max-content` |
 | `gap`, `row-gap`, `column-gap` | length, `%`, `normal` |
 | `justify-content`, `align-content` | `normal`, `flex-start`, `flex-end`, `center`, `stretch`, `space-between`, `space-around`, `space-evenly` |
 | `align-items`, `align-self` | `normal`, `stretch`, `flex-start`, `flex-end`, `center`, `baseline`, and `auto` for `align-self` |
+| `justify-items`, `justify-self` | the same words, where they change nothing, as in a flex box |
+| `place-content`, `place-items`, `place-self` | one or two of the words for `align-` and `justify-` |
 | `background-color`, `background-image`, `background` | one colour, or one `linear-gradient()` without colour hints |
 | `box-shadow` | any number of outer shadows |
 | `opacity` | number, `%` |
 | `transform` | `none`, `translate`, `scale`, `rotate`, `skew` with their X, Y and `rotateZ` forms, `matrix` |
+| | `translateZ(0)` and `translate3d(x, y, 0)`, where the element is moved by whole pixels only, with all transforms around it. Elsewhere they are reported: Chromium paints such an element first and moves its pixels then, so that edges and letters look different. Another depth than 0 is reported too. |
+| `translate`, `rotate`, `scale` | `none`, one or two values, and a third one that does nothing: a depth of 0 or a factor of 1. `rotate` only around the z axis. They count in this order, before `transform`. |
 | `transform-origin` | one or two values, and a third one that is 0, such as `50% 50% 0`. Another depth is reported. |
 | `object-fit` | `fill`, `contain`, `cover`, `none`, `scale-down` |
 | `object-position` | one or two values. Chromium also takes four, such as `right 10px bottom 20px`. |
 | `color` | colour |
+| `font` | optional weight and `italic`, `font-size`, optional `/` with `line-height`, then `font-family`. Not `oblique`, `small-caps`, `condensed` and the like, and no font of the system such as `caption`. It sets `font-kerning` back to `auto`. |
 | `font-family` | list of names. `inherit`, `initial`, `unset`, `revert` and the like need quotes to be a name. |
 | `font-size` | length, `%`, `smaller`, `larger` |
 | `font-style` | `normal`, `italic` |
 | `font-weight` | `normal`, `bold`, `bolder`, `lighter`, whole numbers from 1 to 1000 |
 | `font-kerning` | `auto`, `normal`, `none` |
 | `line-height` | `normal`, number, length, `%` |
-| `letter-spacing` | `normal`, length |
+| `letter-spacing` | `normal`, length (a `%` is reported) |
 | `text-align` | `left`, `right`, `center`, `start`, `end` |
 | `text-transform` | `none`, `uppercase`, `lowercase`, `capitalize` |
 | `white-space` | `normal`, `nowrap`, `pre`, `pre-wrap`, `pre-line` |
-| `vertical-align` | `baseline`, `middle`, `super`, `sub`, `text-top`, `text-bottom`, `top`, `bottom`, length, `%`. Only for images in a line of text. On a `<br>` it changes nothing. |
+| `vertical-align` | `baseline`, `middle`, `super`, `sub`, `text-top`, `text-bottom`, `top`, `bottom`, length, `%`. Only for images, `inline-block` and `inline-flex` in a line of text. On a `<br>` it changes nothing. |
 
 ## Layout
 
@@ -90,6 +161,7 @@ These layouts are refused with BV5001, because Chromium's result depends on the 
 | A height in %, if the parent is a flex item that takes its height from its contents, both heights come out the same, and the margin of the last child reaches the lower edge | Remove the height, or the margin. |
 | `align-self` on an absolute box with both `top` and `bottom` that is longer than the space between them | Remove `align-self`, `top` or `bottom`. |
 | `align-content` on an element that is not a flex box | Add `display: flex`, or remove it. |
+| `justify-items` on an element that is not a flex box, and `justify-self` on a box in one, or on an absolute box with both `left` and `right`, or with neither outside of a flex box. `place-items` and `place-self` set them too. `normal`, `stretch` and `auto` are fine. A few of these would change nothing, and are refused all the same. | Add `display: flex`, or use margins. |
 | Boxes that reach further than 33,554,431 px, alone or in a row. Chromium cuts off every sum there. Sizes, margins, gaps, padding and borders count without their sign, so a few layouts that would fit are refused too. | Use smaller lengths. |
 
 Two results differ from what one may expect, and follow Chromium:
@@ -141,7 +213,8 @@ These are refused with BV5001:
 | An empty block with a margin next to it in an inline element | Remove the empty block, or set `display: block` on the inline element. |
 | An absolute box in an inline element with `position: relative` that has a block in it, if it also has text in it or beside it, or a margin at its start or end, or if it is empty | Set `display: block` on that element. |
 | An image or inline block in text that wraps whose left and right margins are so far below 0 that it is narrower than nothing | Use larger margins, or `position: relative` to move it. |
-| `vertical-align` on an inline element | Set `display: inline-block` too, or remove it. |
+| An absolute box without `top` and `bottom`, or without `left` and `right`, that shares a line with text on the other side of the start or end of an inline element with a block in it. It is drawn if the text comes after the box and is at the left, or if the box is a block and the text comes before it. | Set `top` or `bottom`, and `left` or `right`. |
+| `vertical-align` on an inline element, unless there is only a block in it. Then only a value other than `baseline`, `top` and `bottom` is an error, and only if the element starts or ends on a line with something outside of it. | Set `display: inline-block` too, or remove it. If there is a block in it, set `display: block` instead. |
 | `vertical-align` in % where `line-height` is `normal`, and `middle` with a font that does not state the height of a small x | Set `line-height`, or use a length. |
 | Margin, padding or border on the left or right of an inline element, if a space, a `<br>` or an empty element comes next inside of it, or if the element is empty and next to a space or alone in a line | Move the space or `<br>` out of the element, or make it a flex item. |
 | Margin, padding or border on the right of an inline element that ends with an absolute box, if the text before the box fits on the line but that side does not | Move the absolute box to the start of the element, or make more room. |
@@ -212,6 +285,7 @@ Drawn with the warning BV5013:
 
 | What | How far it can be off |
 |---|---|
+| An inline element that is a block tag, such as a `<div>` with `display: inline`, or has a `dir`, if there is something beside it in the text or a line feed. Chromium sets its text apart: it does not kern across its start and end. The HTML standard gives these elements `unicode-bidi: isolate` (15.3.3). | In 800 random layouts 428 had the warning. 66 of them differed, 35 by less than 2 px. In the others the difference adds up, or a line breaks at another place or has another height. All 372 without the warning were exact. |
 | An inline element over several lines with a shadow, or with a gradient and a border, with an edge between two pixels. Chromium shows a part of the shadow or gradient at the edges of its pieces. | 255, in one row or column of pixels |
 | An inline element over several lines with a shadow that is moved both sideways and down, or that has a spread and is moved, if one of these lengths is not a whole number of pixels after all transforms. The corner between the box and the shadow is off. | 103, in a few pixels |
 | An inline element over several lines with a shadow, a gradient or round corners that is turned or skewed. Its pieces are cut with smooth edges here. | not measured |
@@ -251,9 +325,9 @@ These have the styles that a browser gives them, from the [HTML standard, "Rende
 - **A bold font file is needed** for headings, `strong` and `b`. Without it there is BV4005.
 - **An italic font file is needed** for `em`, `i` and the like. Without it there is BV4005. `font-style: normal` needs none.
 - **Bullets and numbers** are not drawn. A list needs `list-style: none`, as the reset sheets of Tailwind and others have it. A list in a list starts with a marker again.
-- **Lines under and through text** are not drawn. They are reported with BV2001, unless there is `text-decoration: none`.
+- **Lines under and through text** are not drawn. They are reported with BV2001, unless there is `text-decoration: none` or `inherit`.
 - **`monospace`** is a font of the computer, so text in `code` or `pre` needs a `font-family` of its own.
-- **`href`** may not be empty, or only spaces: such a link leads to the page itself. Chromium paints `href=""` as visited, in another colour. All other links are painted as not visited, also `#` and the page's own address.
+- **`href`** may not be empty, or only spaces: such a link leads to the page itself. Chromium paints `href=""` as visited, in another colour. All other links are painted as not visited, also `#` and the page's own address. That was recorded in a browser started fresh, as for a render. One that has been to other pages before could paint links to them as visited.
 - **An `h1` is as large in a `section`** as anywhere else. Chromium 161 does the same.
 - **All other tags** are reported with BV3020 and their name. Tables and forms have a layout of their own, and `sub` and `sup` move text up and down.
 
@@ -270,7 +344,8 @@ An `<svg>` is laid out like an `<img>`: as a flex item, as a block and as an abs
 | Around shapes | `<g>`. What is in `<defs>`, `<title>`, `<desc>` and `<metadata>` draws nothing. |
 | As attribute or in `style`, on all of them | `fill`, `stroke`, `fill-opacity`, `stroke-opacity`, `stroke-width`, `color`, `opacity`, `display`, `fill-rule`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray`, `stroke-dashoffset` |
 
-- An attribute loses against `style`. `fill` and the like are taken over from every element around the shape, those of HTML included, and `currentcolor` is taken over as the word.
+- An attribute loses against every rule of a style sheet, `*` too, and those against `style`. A style sheet can also set all of the properties above, such as the `fill-current` of Tailwind. What would move a shape or change its size there is reported: `x`, `r`, `d`, `width`, `transform`, `all` and the like. Other properties that a shape has no use for, such as `margin` or `background`, do nothing. `fill` and the like are taken over from every element around the shape, those of HTML included, and `currentcolor` is taken over as the word.
+- `inherit`, `initial`, `unset` and `revert` work on all of these, as attributes too. `revert` takes away the attribute as well. All colours above can be used, but not `currentcolor` in another colour, such as `color-mix(in srgb, currentcolor, red)` (BV2002): shapes inside would mix it again with their own colour. `calc()` and its like are read for lengths only.
 - Animations (`<animate>`, `<animateTransform>`, `<animateMotion>`, `<set>`) are not played. They are reported with BV3020 inside of shapes and groups, also with `display: none`. In `<defs>` that is so for a `<style>` and for animations that name another element with `href`. A `<style>` is also reported in an `<svg>` that is hidden with `display: none`, or is in an element that is, because it counts for the whole page. Compositions get their movement from the frame number.
 - Other elements are reported with BV3020, other attributes and lengths in other units with BV3021, other properties with BV2001. `transform` in `style` is one of them, except on the `<svg>` itself, and so is `transform-origin`.
 - After a mistake in `d` or `points`, only what comes before it is drawn, as in a browser. That gives a warning (BV3022).
@@ -295,13 +370,17 @@ So the size of the curve alone does not make it safe: the four in the last row a
 
 Every element starts with `box-sizing: border-box`, and the language of the page is `en`. That is how the pages of a Remotion project are, unlike an empty page in a browser. [`page.json`](../fixtures/title-card/reference/linux-x64/values/page.json) has the recorded values.
 
+## The mouse
+
+`:hover` never matches here. When Remotion renders on Linux x86-64, the browser has a mouse at 0,0, though nobody moves one. An element that covers the top left corner of the video is drawn with its `:hover` styles there. In 8 recorded runs a box in that corner had them in all 24 frames, and one in the centre never did. On macOS none has them, and `(hover: hover)` is false on Linux all the same. We do not copy this, and there is no report for it.
+
 ## How it is checked
 
 `pkg/scene/testdata/record_css.mjs` puts values together from pieces, with a fixed seed, and records what Chrome Headless Shell 161.0.8219.4 does with them: whether it takes the value, and the computed colour. The tests compare all of them. Whatever we read, Chromium must take, and each value that Chromium takes and we refuse belongs to a gap named on this page.
 
 `record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/64 px in a few of them, because Chromium rounds some places the other way. `flex-rounding.txt` has 300 rows and columns whose items share space, and all must be exact. All 86 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
 
-`record_breaks.mjs` records where the browser breaks lines in 9,732 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, signs before brackets and low quotes, and random ones. In 4,436 of them the first characters fit on the line, because a hyphen at the start of a line keeps what follows it. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them. `edges.txt` has 150 with elements that start and end with spaces, in boxes that are as wide as a part of their text or a few 1/64 px more or less. `spacing.txt` has 296 with letter spacing on texts such as "1 000" with a narrow space, over line breaks and elements. `fits.txt` has layouts where 1/64 px decides whether a line fits. `inside.txt` has absolute boxes among text that wraps. `inline.txt` has 640 with images in the lines: every `vertical-align` we read, also on a `<br>`, where it changes nothing, and breaks around images, in boxes from the narrowest to the widest width that changes something. `boxes-in-text.txt` has 296 with margins, paddings, borders and `position: relative` on inline elements. `inline-blocks.txt` has 300 with `inline-block` and `inline-flex` in the lines, inside each other and in flex boxes; three of them have something else that we report. `clipped-pictures.txt` has 120 chosen ones with images in inline blocks, most of them with `overflow: hidden`. `boxes-in-words.txt` has 100 with absolute boxes in inline elements with `position: relative`. `spaces.txt` has 1,031 with spaces and line feeds that `white-space` keeps; 62 of them have something that we report, and 54 are off by up to 1/32 px. `content-sizes.txt` has 478 with a `width` or `height` such as `fit-content`, in blocks, flex boxes, lines of text and absolute boxes; five of them have something else that we report. `cases.tsv` has 1,978 texts and 6,162 small pages with `text-transform`. `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
+`record_breaks.mjs` records where the browser breaks lines in 9,732 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, signs before brackets and low quotes, and random ones. In 4,436 of them the first characters fit on the line, because a hyphen at the start of a line keeps what follows it. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them. `edges.txt` has 150 with elements that start and end with spaces, in boxes that are as wide as a part of their text or a few 1/64 px more or less. `spacing.txt` has 296 with letter spacing on texts such as "1 000" with a narrow space, over line breaks and elements. `fits.txt` has layouts where 1/64 px decides whether a line fits. `inside.txt` has absolute boxes among text that wraps. `inline.txt` has 640 with images in the lines: every `vertical-align` we read, also on a `<br>`, where it changes nothing, and breaks around images, in boxes from the narrowest to the widest width that changes something. `boxes-in-text.txt` has 296 with margins, paddings, borders and `position: relative` on inline elements. `inline-blocks.txt` has 300 with `inline-block` and `inline-flex` in the lines, inside each other and in flex boxes; three of them have something else that we report. `clipped-pictures.txt` has 120 chosen ones with images in inline blocks, most of them with `overflow: hidden`. `boxes-in-words.txt` has 100 with absolute boxes in inline elements with `position: relative`. `spaces.txt` has 1,031 with spaces and line feeds that `white-space` keeps; 62 of them have something that we report, and 54 are off by up to 1/32 px. `content-sizes.txt` has 478 with a `width` or `height` such as `fit-content`, in blocks, flex boxes, lines of text and absolute boxes; five of them have something else that we report. `aligned-blocks.txt` has 100 with a block in an inline element that has a `vertical-align`; 52 of them are reported. `boxes-by-blocks.txt` has 100 with absolute boxes beside or in an inline element with a block in it; 70 are reported, and 60 of these would be wrong. `isolates.txt` has 136 with block tags with `display: inline` and elements with `dir`: 59 differ, and all of these have a warning. `cases.tsv` has 1,978 texts and 6,162 small pages with `text-transform`. `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
 
 `record_all_cases.mjs` records `cases-all.tsv`, which has what every character of the first four planes of Unicode does with each of the three values, and 3,760 texts with accents, joiners and variants of emoji in all places: each is as in Chromium or refused. It also has 1,078 names of languages. It was recorded on Linux x86-64.
 
@@ -309,11 +388,19 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `page.txt` has 454 layouts of what can be outermost in a composition, inside elements with the styles that we recorded from the page of a video. It was recorded on Linux x86-64, and the same script gave the same file on arm64. Twelve more boxes in the tests come from that page itself.
 
-`record_tags.mjs` records every computed value of about 110 tags that differs from that of a `<span>`, also in parents of 25 different weights, with styles of their own, with attributes such as `href`, and lists in each other. Each tag must have exactly these values or be refused. `tags.txt` has 360 layouts with the tags above: chosen ones, such as headings in two sections, margins that touch and flex items, and random ones. All of them match. `lists.txt` has 400 with lists without markers, links and italic and small text. Its italic font is another one, so that a wrong choice shows. Eleven of them use `font`, which is not supported yet.
+`record_tags.mjs` records every computed value of about 110 tags that differs from that of a `<span>`, also in parents of 25 different weights, with styles of their own, with attributes such as `href`, and lists in each other. Each tag must have exactly these values or be refused. `tags.txt` has 360 layouts with the tags above: chosen ones, such as headings in two sections, margins that touch and flex items, and random ones. All of them match. `lists.txt` has 400 with lists without markers, links and italic and small text. Its italic font is another one, so that a wrong choice shows.
 
 `record_lists.mjs` records what `list-style` and its parts mean with every pair of 30 words and other pieces, and with random longer values. `record_links.mjs` records which of 48 values of `href` are painted as visited, on five page addresses. `record_kerning.mjs` records whether two letters are kerned where the font size changes between them: only if both sizes are the same 32-bit number. All three were recorded on Linux x86-64, and the same scripts gave the same files on arm64.
 
 `words.txt` comes from the same script as `text.txt`. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border.
+
+`record_keywords.mjs` records what `inherit`, `initial`, `unset` and `revert` change in an element, for 73 properties and six tags, and what short and logical names such as `place-items` and `margin-inline` do with random values. All of them match. `places.txt` has 210 layouts for the ways in which `justify-items` and `justify-self` could move a box. The 56 that we refuse include all in which one moves.
+
+`record_svg_values.mjs` records the same words, sums and 32 colours on a `<rect>` in an `<svg>`, as attributes and in `style`, and 400 random mixes of up to four rules, attributes and `style`. All are as in Chromium or refused, and no painted colour differs by more than 1 of 255. It was recorded on Linux x86-64, and arm64 gave the same file.
+
+`record_values.mjs` puts sums together, right and wrong ones, and records whether the browser takes them and what they give in 25 properties. `sums.txt` has layouts like those of `words.txt` with about half of the lengths as sums, and before them 640 lengths that end on a whole 1/64 px, where the last bit decides. Another 3,000 such layouts were compared once: two boxes in them were off by more than 1/64 px, one by 1/32 px, and the other showed a rule for `0%` that is in the code now.
+
+`check_transforms.mjs` compares pictures of random elements in Chromium: `translate`, `rotate` and `scale` with the same list in `transform`, `translateZ(0)` on whole pixels with no move, and infinite radii with large ones. No pixel may differ by more than 2 of 255.
 
 `reduced.txt` holds small layouts that once differed. Each has to match now, or be refused.
 

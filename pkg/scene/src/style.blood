@@ -3,7 +3,29 @@ namespace bvideo.scene
 
 /// A distance in pixels, or a share of a length that only layout knows.
 @derive(Copy, Eq, Show)
-pub enum Length { Px(f64), Percent(f64) }
+pub enum Length {
+    Px(f64),
+    Percent(f64),
+    /// Both together, from `calc()`, and from `low` to `high` px. `low` is never above `high`.
+    Mixed { px: f32, percent: f32, low: f32, high: f32 },
+}
+
+/// Whether it depends on another length.
+fn Length.is_share(l: Length) -> bool { !(l is .Px(_)) }
+fn Size.is_share(s: Size) -> bool { if s is .Set(length) { length.is_share() } else { false } }
+
+priv fn in_32(x: f64) -> f64 { x.to_f32().to_f64() }
+
+/// The length in px, as a share of `whole` px. Chromium does each step in 32 bits, in another order for a
+/// share alone. Compared with 2,000 to 3,000 lengths of each kind that end on a whole 1/64 px, where the last
+/// bit decides. `testdata/sums.txt` has some of them.
+fn Length.of(l: Length, whole: f64) -> f64 {
+    match l {
+        .Px(px) => px,
+        .Percent(p) => in_32(in_32(whole * in_32(p)) / 100.0),
+        .Mixed { px, percent, low, high } => std.f64.max(low.to_f64(), std.f64.min(high.to_f64(), in_32(in_32(in_32(percent.to_f64() / 100.0) * whole) + px.to_f64()))),
+    }
+}
 
 @derive(Copy, Eq, Show)
 pub enum Size { Auto, Set(Length), Content(ContentSize) }
@@ -88,6 +110,20 @@ pub enum Transform {
     Rotate(f64),
     Skew { x: f64, y: f64 },
     Matrix(bvideo.contract.Transform),
+    /// It moves nothing, but Chromium paints the element on a layer of its own: `translateZ(0)`.
+    Layer,
+}
+
+/// `transform` and the properties that count together with it.
+@derive(Eq, Show)
+pub struct Moves { translate: Option<Transform> = .None, rotate: Option<Transform> = .None, scale: Option<Transform> = .None, list: Vec<Transform> = [] }
+
+/// The order of CSS Transforms 2, section 6.
+fn Moves.in_order(m: Moves) -> Vec<Transform> {
+    let out: Vec<Transform> = []
+    for one in [m.translate, m.rotate, m.scale] { if one is .Some(t) { out.push(t) } }
+    for t in m.list { out.push(t) }
+    out
 }
 
 /// What `white-space` does with spaces and line feeds in a text.
@@ -105,10 +141,13 @@ pub enum KeptSpaces {
 @derive(Eq, Show)
 pub struct TextStyle {
     pub color: bvideo.contract.Color = BLACK
+    /// The same colour as it was written, for `currentcolor` inside of other colours.
+    pub wide: Wide = BLACK_TEXT
     /// In order of preference. Empty means the browser's own choice.
     pub families: Vec<str> = []
     pub size: f64 = 16.0
-    /// Whether an element up to here has a size that is more than a share of its parent's, in `px` or `rem`.
+    /// Whether an element up to here has a size that is more than a share of its parent's: in `px` or `rem`, or a
+    /// `calc()` with a length.
     pub has_size: bool = false
     pub weight: u32 = 400
     pub italic: bool = false
@@ -124,8 +163,6 @@ pub struct TextStyle {
     /// Whether a list item has a marker, by `list-style-type` and by `list-style-image`.
     pub has_marker: bool = true
     pub has_marker_image: bool = false
-    /// Whether this is in a list, at any depth.
-    pub in_list: bool = false
     /// The nearest `lang` attribute. The pages of a Remotion project are in English, as recorded in
     /// `fixtures/title-card/reference/linux-x64/values/page.json`.
     pub language: Option<str> = .Some("en")
@@ -133,12 +170,24 @@ pub struct TextStyle {
     pub shape: ShapeStyle = ShapeStyle {}
 }
 
+/// Up to this size, in px, there are no letters. Chromium counts very small sizes as 0 too, but where that begins has
+/// not been measured. This is a value of our own, not a rule of a browser.
+priv const NO_SIZE: f64 = 0.000001
+
+/// The size that letters are drawn with. Chromium goes no smaller than 6 px while the size is only a share of the
+/// page's own. Then `em` still means the smaller size, but a number or a `%` for `line-height` does not. All
+/// recorded in `testdata/values.tsv`.
+fn TextStyle.letter_size(t: TextStyle) -> f64 { if !t.has_size && t.size > NO_SIZE { std.f64.max(t.size, 6.0) } else { t.size } }
+
+@derive(Eq, Show)
 pub struct Style {
     pub text: TextStyle = TextStyle {}
 
     pub display: Display = .Inline
     /// `display: list-item`, which is a block with a marker.
     pub is_list_item: bool = false
+    /// Whether a property such as `vertical-align` has a value that is not supported. It counts only in a line of text.
+    is_placed_in_line: bool = false
     pub position: Position = .Static
     /// Without an effect on blocks and flex items.
     pub vertical_align: Alignment = .Baseline
@@ -169,6 +218,9 @@ pub struct Style {
     pub align_self: Option<Align> = .None
     /// Whether `align-self` is the word `normal`. That is `stretch`, except for absolute images.
     pub self_is_normal: bool = false
+    /// Whether `justify-items` or `justify-self` would move or shrink boxes in a block layout.
+    pub justifies_items: bool = false
+    pub justifies_self: bool = false
     pub grow: f64 = 0.0
     pub shrink: f64 = 1.0
     /// `Auto` takes the width or height.
@@ -188,12 +240,18 @@ pub struct Style {
     pub background: bvideo.contract.Color = CLEAR
     pub gradient: Option<Gradient> = .None
     pub border: Four<Border> = NO_BORDERS
+    /// What `border` is made from. Children can inherit it.
+    priv sides: Four<Side> = NO_SIDES
+    /// Whether one of the colours was made from `currentcolor`, as in `color-mix()`.
+    priv mixes_current: bool = false
     pub corners: Four<Corner> = SQUARE
     /// The first one is on top.
     pub shadows: Vec<Shadow> = []
     pub opacity: f64 = 1.0
-    /// Empty for `none`.
+    /// Empty for `none`. It has `translate`, `rotate` and `scale` too, in the order in which they count.
     pub transform: Vec<Transform> = []
+    /// What `transform` is made from. Children can inherit it.
+    priv moves: Moves = Moves {}
     pub origin_x: Length = HALF
     pub origin_y: Length = HALF
 }
@@ -206,6 +264,8 @@ priv const ZERO_SIZES: Four<Size> = Four { a: ZERO_SIZE, b: ZERO_SIZE, c: ZERO_S
 priv const AUTO_SIZES: Four<Size> = Four { a: Size.Auto, b: Size.Auto, c: Size.Auto, d: Size.Auto }
 priv const NO_BORDER: Border = Border { width: 0, color: BLACK }
 priv const NO_BORDERS: Four<Border> = Four { a: NO_BORDER, b: NO_BORDER, c: NO_BORDER, d: NO_BORDER }
+priv const NO_SIDE: Side = Side { solid: false, width: 3.0, color: Option.None }
+priv const NO_SIDES: Four<Side> = Four { a: NO_SIDE, b: NO_SIDE, c: NO_SIDE, d: NO_SIDE }
 priv const SHARP: Corner = Corner { x: ZERO, y: ZERO }
 priv const SQUARE: Four<Corner> = Four { a: SHARP, b: SHARP, c: SHARP, d: SHARP }
 

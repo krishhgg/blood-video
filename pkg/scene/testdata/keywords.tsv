@@ -1,0 +1,671 @@
+style	color: rgb(200, 0, 0); font-family: Poppins; font-size: 20px; font-weight: 300; font-kerning: none; line-height: 1.5; letter-spacing: 1px; text-align: right; white-space: nowrap; position: relative; z-index: 3; box-sizing: content-box; width: 50%; height: 2em; min-width: 5px; min-height: 6px; max-width: 70px; max-height: calc(1px + 80%); margin: 1px 2% 3px auto; padding: 5px 6px 7% 8px; inset: 9px auto 10% 11px; border-top: 3px solid rgb(0, 0, 9); border-right: 4px solid; border-bottom: 2.5px solid rgb(0, 9, 0); border-left: 5px hidden rgb(9, 0, 0); border-radius: 1px 2px 3% 4px / 5px; flex: 2 3 40px; flex-direction: column-reverse; flex-wrap: wrap; gap: 3px 4%; justify-content: center; align-content: space-between; align-items: flex-end; align-self: center; justify-items: flex-end; justify-self: flex-start; overflow: hidden; opacity: 0.5; background-color: rgb(0, 0, 90); box-shadow: 1px 2px 3px rgb(7, 8, 9); transform: translate(10%, 2px) scale(2); transform-origin: 1px 20%
+style	color: rgb(0, 100, 0); font-size: 30px; font-weight: 500; font-kerning: normal; line-height: 9px; letter-spacing: 2px; text-align: center; white-space: normal; display: inline; position: relative; z-index: 1; width: 1px; height: 2px; min-width: 3px; min-height: 4px; max-width: 5px; max-height: 6px; margin: 7px; padding: 8px; inset: 9px; border: 1px solid rgb(1, 1, 1); border-radius: 11px; flex: 5 6 7px; flex-direction: row-reverse; flex-wrap: wrap-reverse; gap: 12px; justify-content: flex-end; align-content: flex-end; align-items: baseline; align-self: baseline; justify-items: center; justify-self: center; overflow: visible; opacity: 0.25; background-color: rgb(2, 2, 2); background-image: linear-gradient(rgb(3, 3, 3), rgb(4, 4, 4)); box-shadow: 0 0 1px rgb(1, 1, 1); transform: scale(3); transform-origin: 5px 5px
+style	display: flex; color: rgb(0, 0, 200); font-size: 2em; line-height: 150%; background-image: linear-gradient(90deg, rgb(1, 2, 3), rgb(4, 5, 6) 30%); background-color: rgb(1, 1, 1); font-weight: bold; margin: 1em; border: 1em solid rgb(5, 5, 5)
+style	
+style	font-size: 30px; font-weight: 300; margin: 5px; background: rgb(8, 8, 8); color: rgb(9, 9, 9)
+style	color: rgb(200, 0, 0); border: 2px solid
+style	color: rgb(0, 0, 7); border: 3px solid rgb(1, 1, 1)
+style	border: 7.6px hidden rgb(1, 2, 3)
+style	border-style: solid
+style	border-width: 9px
+style	text-transform: uppercase; white-space: pre-line; vertical-align: 3px
+style	text-transform: lowercase; white-space: pre; vertical-align: top
+style	text-transform: capitalize; white-space: pre-wrap; vertical-align: middle
+style	object-fit: cover; object-position: 25% 10px
+style	object-fit: contain; object-position: 1px 100%
+div	0	1	color: inherit	color: rgb(200, 0, 0)
+div	2	1	color: inherit	color: rgb(0, 0, 200)
+div	3	1	color: inherit	color: rgb(0, 0, 0)
+div	0	1	color: initial	color: rgb(0, 0, 0)
+div	0	1	color: unset	color: rgb(200, 0, 0)
+div	0	1	color: revert	color: rgb(200, 0, 0)
+div	0	1	font-size: inherit	font-size: 20px
+div	2	1	font-size: inherit	font-size: 32px
+div	3	1	font-size: inherit	font-size: 16px
+div	0	1	font-size: initial	font-size: 16px
+div	2	1	font-size: initial	font-size: 16px
+div	3	1	font-size: initial	font-size: 16px
+div	0	1	font-size: unset	font-size: 20px
+div	2	1	font-size: unset	font-size: 32px
+div	3	1	font-size: unset	font-size: 16px
+div	0	1	font-size: revert	font-size: 20px
+div	2	1	font-size: revert	font-size: 32px
+div	3	1	font-size: revert	font-size: 16px
+div	0	1	font-weight: inherit	font-weight: 300
+div	2	1	font-weight: inherit	font-weight: 700
+div	3	1	font-weight: inherit	font-weight: 400
+div	0	1	font-weight: initial	font-weight: 400
+div	0	1	font-weight: unset	font-weight: 300
+div	0	1	font-weight: revert	font-weight: 300
+div	0	1	font-kerning: inherit	font-kerning: none
+div	2	1	font-kerning: inherit	font-kerning: auto
+div	3	1	font-kerning: inherit	font-kerning: auto
+div	0	1	font-kerning: initial	font-kerning: auto
+div	0	1	font-kerning: unset	font-kerning: none
+div	0	1	font-kerning: revert	font-kerning: none
+div	0	1	line-height: inherit	line-height: 45px
+div	2	1	line-height: inherit	line-height: 48px
+div	3	1	line-height: inherit	line-height: normal
+div	0	1	line-height: initial	line-height: normal
+div	0	1	line-height: unset	line-height: 45px
+div	0	1	line-height: revert	line-height: 45px
+div	0	1	letter-spacing: inherit	letter-spacing: 1px
+div	2	1	letter-spacing: inherit	letter-spacing: normal
+div	3	1	letter-spacing: inherit	letter-spacing: normal
+div	0	1	letter-spacing: initial	letter-spacing: normal
+div	0	1	letter-spacing: unset	letter-spacing: 1px
+div	0	1	letter-spacing: revert	letter-spacing: 1px
+div	0	1	text-align: inherit	text-align: right
+div	2	1	text-align: inherit	text-align: start
+div	3	1	text-align: inherit	text-align: start
+div	0	1	text-align: initial	text-align: start
+div	0	1	text-align: unset	text-align: right
+div	0	1	text-align: revert	text-align: right
+div	0	1	white-space: inherit	white-space: nowrap
+div	2	1	white-space: inherit	
+div	3	1	white-space: inherit	
+div	0	1	white-space: initial	
+div	0	1	white-space: unset	white-space: nowrap
+div	0	1	white-space: revert	white-space: nowrap
+div	0	1	display: inherit	display: block
+div	2	1	display: inherit	display: flex
+div	3	1	display: inherit	display: block
+div	0	1	display: initial	
+div	0	1	display: unset	
+div	0	1	display: revert	display: block
+div	0	1	position: inherit	
+div	2	1	position: inherit	position: static
+div	3	1	position: inherit	position: static
+div	0	1	position: initial	position: static
+div	0	1	position: unset	position: static
+div	0	1	position: revert	position: static
+div	0	1	z-index: inherit	z-index: 3
+div	2	1	z-index: inherit	z-index: auto
+div	3	1	z-index: inherit	z-index: auto
+div	0	1	z-index: initial	z-index: auto
+div	0	1	z-index: unset	z-index: auto
+div	0	1	z-index: revert	z-index: auto
+div	0	1	box-sizing: inherit	box-sizing: content-box
+div	2	1	box-sizing: inherit	
+div	3	1	box-sizing: inherit	
+div	0	1	box-sizing: initial	box-sizing: content-box
+div	0	1	box-sizing: unset	box-sizing: content-box
+div	0	1	box-sizing: revert	box-sizing: content-box
+div	0	1	width: inherit	width: 50%
+div	2	1	width: inherit	width: auto
+div	3	1	width: inherit	width: auto
+div	0	1	width: initial	width: auto
+div	0	1	width: unset	width: auto
+div	0	1	width: revert	width: auto
+div	0	1	height: inherit	height: 40px
+div	2	1	height: inherit	height: auto
+div	3	1	height: inherit	height: auto
+div	0	1	height: initial	height: auto
+div	0	1	height: unset	height: auto
+div	0	1	height: revert	height: auto
+div	0	1	min-width: inherit	min-width: 5px
+div	2	1	min-width: inherit	min-width: 0px
+div	3	1	min-width: inherit	min-width: 0px
+div	0	1	min-width: initial	min-width: 0px
+div	0	1	min-width: unset	min-width: 0px
+div	0	1	min-width: revert	min-width: 0px
+div	0	1	min-height: inherit	min-height: 6px
+div	2	1	min-height: inherit	min-height: 0px
+div	3	1	min-height: inherit	min-height: 0px
+div	0	1	min-height: initial	min-height: 0px
+div	0	1	min-height: unset	min-height: 0px
+div	0	1	min-height: revert	min-height: 0px
+div	0	1	max-width: inherit	max-width: 70px
+div	2	1	max-width: inherit	max-width: none
+div	3	1	max-width: inherit	max-width: none
+div	0	1	max-width: initial	max-width: none
+div	0	1	max-width: unset	max-width: none
+div	0	1	max-width: revert	max-width: none
+div	0	1	max-height: inherit	max-height: calc(80% + 1px)
+div	2	1	max-height: inherit	max-height: none
+div	3	1	max-height: inherit	max-height: none
+div	0	1	max-height: initial	max-height: none
+div	0	1	max-height: unset	max-height: none
+div	0	1	max-height: revert	max-height: none
+div	0	1	margin: inherit	margin-top: 1px; margin-right: 2%; margin-bottom: 3px; margin-left: auto
+div	2	1	margin: inherit	margin-top: 32px; margin-right: 32px; margin-bottom: 32px; margin-left: 32px
+div	3	1	margin: inherit	margin-top: 0px; margin-right: 0px; margin-bottom: 0px; margin-left: 0px
+div	0	1	margin: initial	margin-top: 0px; margin-right: 0px; margin-bottom: 0px; margin-left: 0px
+div	0	1	margin: unset	margin-top: 0px; margin-right: 0px; margin-bottom: 0px; margin-left: 0px
+div	0	1	margin: revert	margin-top: 0px; margin-right: 0px; margin-bottom: 0px; margin-left: 0px
+div	0	1	margin-top: inherit	margin-top: 1px
+div	2	1	margin-top: inherit	margin-top: 32px
+div	3	1	margin-top: inherit	margin-top: 0px
+div	0	1	margin-top: initial	margin-top: 0px
+div	0	1	margin-top: unset	margin-top: 0px
+div	0	1	margin-top: revert	margin-top: 0px
+div	0	1	margin-right: inherit	margin-right: 2%
+div	2	1	margin-right: inherit	margin-right: 32px
+div	3	1	margin-right: inherit	margin-right: 0px
+div	0	1	margin-right: initial	margin-right: 0px
+div	0	1	margin-right: unset	margin-right: 0px
+div	0	1	margin-right: revert	margin-right: 0px
+div	0	1	margin-bottom: inherit	margin-bottom: 3px
+div	2	1	margin-bottom: inherit	margin-bottom: 32px
+div	3	1	margin-bottom: inherit	margin-bottom: 0px
+div	0	1	margin-bottom: initial	margin-bottom: 0px
+div	0	1	margin-bottom: unset	margin-bottom: 0px
+div	0	1	margin-bottom: revert	margin-bottom: 0px
+div	0	1	margin-left: inherit	margin-left: auto
+div	2	1	margin-left: inherit	margin-left: 32px
+div	3	1	margin-left: inherit	margin-left: 0px
+div	0	1	margin-left: initial	margin-left: 0px
+div	0	1	margin-left: unset	margin-left: 0px
+div	0	1	margin-left: revert	margin-left: 0px
+div	0	1	padding: inherit	padding-top: 5px; padding-right: 6px; padding-bottom: 7%
+div	2	1	padding: inherit	padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px
+div	3	1	padding: inherit	padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px
+div	0	1	padding: initial	padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px
+div	0	1	padding: unset	padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px
+div	0	1	padding: revert	padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px
+div	0	1	padding-top: inherit	padding-top: 5px
+div	2	1	padding-top: inherit	padding-top: 0px
+div	3	1	padding-top: inherit	padding-top: 0px
+div	0	1	padding-top: initial	padding-top: 0px
+div	0	1	padding-top: unset	padding-top: 0px
+div	0	1	padding-top: revert	padding-top: 0px
+div	0	1	padding-right: inherit	padding-right: 6px
+div	2	1	padding-right: inherit	padding-right: 0px
+div	3	1	padding-right: inherit	padding-right: 0px
+div	0	1	padding-right: initial	padding-right: 0px
+div	0	1	padding-right: unset	padding-right: 0px
+div	0	1	padding-right: revert	padding-right: 0px
+div	0	1	padding-bottom: inherit	padding-bottom: 7%
+div	2	1	padding-bottom: inherit	padding-bottom: 0px
+div	3	1	padding-bottom: inherit	padding-bottom: 0px
+div	0	1	padding-bottom: initial	padding-bottom: 0px
+div	0	1	padding-bottom: unset	padding-bottom: 0px
+div	0	1	padding-bottom: revert	padding-bottom: 0px
+div	0	1	padding-left: inherit	
+div	2	1	padding-left: inherit	padding-left: 0px
+div	3	1	padding-left: inherit	padding-left: 0px
+div	0	1	padding-left: initial	padding-left: 0px
+div	0	1	padding-left: unset	padding-left: 0px
+div	0	1	padding-left: revert	padding-left: 0px
+div	0	1	inset: inherit	right: auto; bottom: 10%; left: 11px
+div	2	1	inset: inherit	top: auto; right: auto; bottom: auto; left: auto
+div	3	1	inset: inherit	top: auto; right: auto; bottom: auto; left: auto
+div	0	1	inset: initial	top: auto; right: auto; bottom: auto; left: auto
+div	0	1	inset: unset	top: auto; right: auto; bottom: auto; left: auto
+div	0	1	inset: revert	top: auto; right: auto; bottom: auto; left: auto
+div	0	1	top: inherit	
+div	2	1	top: inherit	top: auto
+div	3	1	top: inherit	top: auto
+div	0	1	top: initial	top: auto
+div	0	1	top: unset	top: auto
+div	0	1	top: revert	top: auto
+div	0	1	right: inherit	right: auto
+div	2	1	right: inherit	right: auto
+div	3	1	right: inherit	right: auto
+div	0	1	right: initial	right: auto
+div	0	1	right: unset	right: auto
+div	0	1	right: revert	right: auto
+div	0	1	bottom: inherit	bottom: 10%
+div	2	1	bottom: inherit	bottom: auto
+div	3	1	bottom: inherit	bottom: auto
+div	0	1	bottom: initial	bottom: auto
+div	0	1	bottom: unset	bottom: auto
+div	0	1	bottom: revert	bottom: auto
+div	0	1	left: inherit	left: 11px
+div	2	1	left: inherit	left: auto
+div	3	1	left: inherit	left: auto
+div	0	1	left: initial	left: auto
+div	0	1	left: unset	left: auto
+div	0	1	left: revert	left: auto
+div	0	1	border: inherit	border-top-width: 3px; border-top-color: rgb(0, 0, 9); border-right-width: 4px; border-right-color: rgb(0, 100, 0); border-bottom-width: 2px; border-bottom-color: rgb(0, 9, 0); border-left-width: 0px; border-left-style: hidden; border-left-color: rgb(9, 0, 0)
+div	2	1	border: inherit	border-top-width: 32px; border-top-color: rgb(5, 5, 5); border-right-width: 32px; border-right-color: rgb(5, 5, 5); border-bottom-width: 32px; border-bottom-color: rgb(5, 5, 5); border-left-width: 32px; border-left-color: rgb(5, 5, 5)
+div	3	1	border: inherit	border-top-width: 0px; border-top-style: none; border-top-color: rgb(0, 100, 0); border-right-width: 0px; border-right-style: none; border-right-color: rgb(0, 100, 0); border-bottom-width: 0px; border-bottom-style: none; border-bottom-color: rgb(0, 100, 0); border-left-width: 0px; border-left-style: none; border-left-color: rgb(0, 100, 0)
+div	0	1	border: initial	border-top-width: 0px; border-top-style: none; border-top-color: rgb(0, 100, 0); border-right-width: 0px; border-right-style: none; border-right-color: rgb(0, 100, 0); border-bottom-width: 0px; border-bottom-style: none; border-bottom-color: rgb(0, 100, 0); border-left-width: 0px; border-left-style: none; border-left-color: rgb(0, 100, 0)
+div	0	1	border: unset	border-top-width: 0px; border-top-style: none; border-top-color: rgb(0, 100, 0); border-right-width: 0px; border-right-style: none; border-right-color: rgb(0, 100, 0); border-bottom-width: 0px; border-bottom-style: none; border-bottom-color: rgb(0, 100, 0); border-left-width: 0px; border-left-style: none; border-left-color: rgb(0, 100, 0)
+div	0	1	border: revert	border-top-width: 0px; border-top-style: none; border-top-color: rgb(0, 100, 0); border-right-width: 0px; border-right-style: none; border-right-color: rgb(0, 100, 0); border-bottom-width: 0px; border-bottom-style: none; border-bottom-color: rgb(0, 100, 0); border-left-width: 0px; border-left-style: none; border-left-color: rgb(0, 100, 0)
+div	0	1	border-top: inherit	border-top-width: 3px; border-top-color: rgb(0, 0, 9)
+div	2	1	border-top: inherit	border-top-width: 32px; border-top-color: rgb(5, 5, 5)
+div	3	1	border-top: inherit	border-top-width: 0px; border-top-style: none; border-top-color: rgb(0, 100, 0)
+div	0	1	border-top: initial	border-top-width: 0px; border-top-style: none; border-top-color: rgb(0, 100, 0)
+div	0	1	border-top: unset	border-top-width: 0px; border-top-style: none; border-top-color: rgb(0, 100, 0)
+div	0	1	border-top: revert	border-top-width: 0px; border-top-style: none; border-top-color: rgb(0, 100, 0)
+div	0	1	border-right: inherit	border-right-width: 4px; border-right-color: rgb(0, 100, 0)
+div	2	1	border-right: inherit	border-right-width: 32px; border-right-color: rgb(5, 5, 5)
+div	3	1	border-right: inherit	border-right-width: 0px; border-right-style: none; border-right-color: rgb(0, 100, 0)
+div	0	1	border-right: initial	border-right-width: 0px; border-right-style: none; border-right-color: rgb(0, 100, 0)
+div	0	1	border-right: unset	border-right-width: 0px; border-right-style: none; border-right-color: rgb(0, 100, 0)
+div	0	1	border-right: revert	border-right-width: 0px; border-right-style: none; border-right-color: rgb(0, 100, 0)
+div	0	1	border-bottom: inherit	border-bottom-width: 2px; border-bottom-color: rgb(0, 9, 0)
+div	2	1	border-bottom: inherit	border-bottom-width: 32px; border-bottom-color: rgb(5, 5, 5)
+div	3	1	border-bottom: inherit	border-bottom-width: 0px; border-bottom-style: none; border-bottom-color: rgb(0, 100, 0)
+div	0	1	border-bottom: initial	border-bottom-width: 0px; border-bottom-style: none; border-bottom-color: rgb(0, 100, 0)
+div	0	1	border-bottom: unset	border-bottom-width: 0px; border-bottom-style: none; border-bottom-color: rgb(0, 100, 0)
+div	0	1	border-bottom: revert	border-bottom-width: 0px; border-bottom-style: none; border-bottom-color: rgb(0, 100, 0)
+div	0	1	border-left: inherit	border-left-width: 0px; border-left-style: hidden; border-left-color: rgb(9, 0, 0)
+div	2	1	border-left: inherit	border-left-width: 32px; border-left-color: rgb(5, 5, 5)
+div	3	1	border-left: inherit	border-left-width: 0px; border-left-style: none; border-left-color: rgb(0, 100, 0)
+div	0	1	border-left: initial	border-left-width: 0px; border-left-style: none; border-left-color: rgb(0, 100, 0)
+div	0	1	border-left: unset	border-left-width: 0px; border-left-style: none; border-left-color: rgb(0, 100, 0)
+div	0	1	border-left: revert	border-left-width: 0px; border-left-style: none; border-left-color: rgb(0, 100, 0)
+div	0	1	border-width: inherit	border-top-width: 3px; border-right-width: 4px; border-bottom-width: 2px; border-left-width: 5px
+div	2	1	border-width: inherit	border-top-width: 32px; border-right-width: 32px; border-bottom-width: 32px; border-left-width: 32px
+div	3	1	border-width: inherit	border-top-width: 3px; border-right-width: 3px; border-bottom-width: 3px; border-left-width: 3px
+div	0	1	border-width: initial	border-top-width: 3px; border-right-width: 3px; border-bottom-width: 3px; border-left-width: 3px
+div	0	1	border-width: unset	border-top-width: 3px; border-right-width: 3px; border-bottom-width: 3px; border-left-width: 3px
+div	0	1	border-width: revert	border-top-width: 3px; border-right-width: 3px; border-bottom-width: 3px; border-left-width: 3px
+div	0	1	border-style: inherit	border-left-width: 0px; border-left-style: hidden
+div	2	1	border-style: inherit	
+div	3	1	border-style: inherit	border-top-width: 0px; border-top-style: none; border-right-width: 0px; border-right-style: none; border-bottom-width: 0px; border-bottom-style: none; border-left-width: 0px; border-left-style: none
+div	0	1	border-style: initial	border-top-width: 0px; border-top-style: none; border-right-width: 0px; border-right-style: none; border-bottom-width: 0px; border-bottom-style: none; border-left-width: 0px; border-left-style: none
+div	0	1	border-style: unset	border-top-width: 0px; border-top-style: none; border-right-width: 0px; border-right-style: none; border-bottom-width: 0px; border-bottom-style: none; border-left-width: 0px; border-left-style: none
+div	0	1	border-style: revert	border-top-width: 0px; border-top-style: none; border-right-width: 0px; border-right-style: none; border-bottom-width: 0px; border-bottom-style: none; border-left-width: 0px; border-left-style: none
+div	0	1	border-color: inherit	border-top-color: rgb(0, 0, 9); border-right-color: rgb(0, 100, 0); border-bottom-color: rgb(0, 9, 0); border-left-color: rgb(9, 0, 0)
+div	2	1	border-color: inherit	border-top-color: rgb(5, 5, 5); border-right-color: rgb(5, 5, 5); border-bottom-color: rgb(5, 5, 5); border-left-color: rgb(5, 5, 5)
+div	3	1	border-color: inherit	border-top-color: rgb(0, 100, 0); border-right-color: rgb(0, 100, 0); border-bottom-color: rgb(0, 100, 0); border-left-color: rgb(0, 100, 0)
+div	0	1	border-color: initial	border-top-color: rgb(0, 100, 0); border-right-color: rgb(0, 100, 0); border-bottom-color: rgb(0, 100, 0); border-left-color: rgb(0, 100, 0)
+div	0	1	border-color: unset	border-top-color: rgb(0, 100, 0); border-right-color: rgb(0, 100, 0); border-bottom-color: rgb(0, 100, 0); border-left-color: rgb(0, 100, 0)
+div	0	1	border-color: revert	border-top-color: rgb(0, 100, 0); border-right-color: rgb(0, 100, 0); border-bottom-color: rgb(0, 100, 0); border-left-color: rgb(0, 100, 0)
+div	0	1	border-top-width: inherit	border-top-width: 3px
+div	2	1	border-top-width: inherit	border-top-width: 32px
+div	3	1	border-top-width: inherit	border-top-width: 3px
+div	0	1	border-top-width: initial	border-top-width: 3px
+div	0	1	border-top-width: unset	border-top-width: 3px
+div	0	1	border-top-width: revert	border-top-width: 3px
+div	0	1	border-right-style: inherit	
+div	2	1	border-right-style: inherit	
+div	3	1	border-right-style: inherit	border-right-width: 0px; border-right-style: none
+div	0	1	border-right-style: initial	border-right-width: 0px; border-right-style: none
+div	0	1	border-right-style: unset	border-right-width: 0px; border-right-style: none
+div	0	1	border-right-style: revert	border-right-width: 0px; border-right-style: none
+div	0	1	border-bottom-color: inherit	border-bottom-color: rgb(0, 9, 0)
+div	2	1	border-bottom-color: inherit	border-bottom-color: rgb(5, 5, 5)
+div	3	1	border-bottom-color: inherit	border-bottom-color: rgb(0, 100, 0)
+div	0	1	border-bottom-color: initial	border-bottom-color: rgb(0, 100, 0)
+div	0	1	border-bottom-color: unset	border-bottom-color: rgb(0, 100, 0)
+div	0	1	border-bottom-color: revert	border-bottom-color: rgb(0, 100, 0)
+div	0	1	border-left-width: inherit	border-left-width: 5px
+div	2	1	border-left-width: inherit	border-left-width: 32px
+div	3	1	border-left-width: inherit	border-left-width: 3px
+div	0	1	border-left-width: initial	border-left-width: 3px
+div	0	1	border-left-width: unset	border-left-width: 3px
+div	0	1	border-left-width: revert	border-left-width: 3px
+div	0	1	border-radius: inherit	border-top-left-radius: 1px 5px; border-top-right-radius: 2px 5px; border-bottom-right-radius: 3% 5px; border-bottom-left-radius: 4px 5px
+div	2	1	border-radius: inherit	border-top-left-radius: 0px; border-top-right-radius: 0px; border-bottom-right-radius: 0px; border-bottom-left-radius: 0px
+div	3	1	border-radius: inherit	border-top-left-radius: 0px; border-top-right-radius: 0px; border-bottom-right-radius: 0px; border-bottom-left-radius: 0px
+div	0	1	border-radius: initial	border-top-left-radius: 0px; border-top-right-radius: 0px; border-bottom-right-radius: 0px; border-bottom-left-radius: 0px
+div	0	1	border-radius: unset	border-top-left-radius: 0px; border-top-right-radius: 0px; border-bottom-right-radius: 0px; border-bottom-left-radius: 0px
+div	0	1	border-radius: revert	border-top-left-radius: 0px; border-top-right-radius: 0px; border-bottom-right-radius: 0px; border-bottom-left-radius: 0px
+div	0	1	border-top-left-radius: inherit	border-top-left-radius: 1px 5px
+div	2	1	border-top-left-radius: inherit	border-top-left-radius: 0px
+div	3	1	border-top-left-radius: inherit	border-top-left-radius: 0px
+div	0	1	border-top-left-radius: initial	border-top-left-radius: 0px
+div	0	1	border-top-left-radius: unset	border-top-left-radius: 0px
+div	0	1	border-top-left-radius: revert	border-top-left-radius: 0px
+div	0	1	border-top-right-radius: inherit	border-top-right-radius: 2px 5px
+div	2	1	border-top-right-radius: inherit	border-top-right-radius: 0px
+div	3	1	border-top-right-radius: inherit	border-top-right-radius: 0px
+div	0	1	border-top-right-radius: initial	border-top-right-radius: 0px
+div	0	1	border-top-right-radius: unset	border-top-right-radius: 0px
+div	0	1	border-top-right-radius: revert	border-top-right-radius: 0px
+div	0	1	border-bottom-right-radius: inherit	border-bottom-right-radius: 3% 5px
+div	2	1	border-bottom-right-radius: inherit	border-bottom-right-radius: 0px
+div	3	1	border-bottom-right-radius: inherit	border-bottom-right-radius: 0px
+div	0	1	border-bottom-right-radius: initial	border-bottom-right-radius: 0px
+div	0	1	border-bottom-right-radius: unset	border-bottom-right-radius: 0px
+div	0	1	border-bottom-right-radius: revert	border-bottom-right-radius: 0px
+div	0	1	border-bottom-left-radius: inherit	border-bottom-left-radius: 4px 5px
+div	2	1	border-bottom-left-radius: inherit	border-bottom-left-radius: 0px
+div	3	1	border-bottom-left-radius: inherit	border-bottom-left-radius: 0px
+div	0	1	border-bottom-left-radius: initial	border-bottom-left-radius: 0px
+div	0	1	border-bottom-left-radius: unset	border-bottom-left-radius: 0px
+div	0	1	border-bottom-left-radius: revert	border-bottom-left-radius: 0px
+div	0	1	flex: inherit	flex-grow: 2; flex-shrink: 3; flex-basis: 40px
+div	2	1	flex: inherit	flex-grow: 0; flex-shrink: 1; flex-basis: auto
+div	3	1	flex: inherit	flex-grow: 0; flex-shrink: 1; flex-basis: auto
+div	0	1	flex: initial	flex-grow: 0; flex-shrink: 1; flex-basis: auto
+div	0	1	flex: unset	flex-grow: 0; flex-shrink: 1; flex-basis: auto
+div	0	1	flex: revert	flex-grow: 0; flex-shrink: 1; flex-basis: auto
+div	0	1	flex-grow: inherit	flex-grow: 2
+div	2	1	flex-grow: inherit	flex-grow: 0
+div	3	1	flex-grow: inherit	flex-grow: 0
+div	0	1	flex-grow: initial	flex-grow: 0
+div	0	1	flex-grow: unset	flex-grow: 0
+div	0	1	flex-grow: revert	flex-grow: 0
+div	0	1	flex-shrink: inherit	flex-shrink: 3
+div	2	1	flex-shrink: inherit	flex-shrink: 1
+div	3	1	flex-shrink: inherit	flex-shrink: 1
+div	0	1	flex-shrink: initial	flex-shrink: 1
+div	0	1	flex-shrink: unset	flex-shrink: 1
+div	0	1	flex-shrink: revert	flex-shrink: 1
+div	0	1	flex-basis: inherit	flex-basis: 40px
+div	2	1	flex-basis: inherit	flex-basis: auto
+div	3	1	flex-basis: inherit	flex-basis: auto
+div	0	1	flex-basis: initial	flex-basis: auto
+div	0	1	flex-basis: unset	flex-basis: auto
+div	0	1	flex-basis: revert	flex-basis: auto
+div	0	1	flex-direction: inherit	flex-direction: column-reverse
+div	2	1	flex-direction: inherit	flex-direction: row
+div	3	1	flex-direction: inherit	flex-direction: row
+div	0	1	flex-direction: initial	flex-direction: row
+div	0	1	flex-direction: unset	flex-direction: row
+div	0	1	flex-direction: revert	flex-direction: row
+div	0	1	flex-wrap: inherit	flex-wrap: wrap
+div	2	1	flex-wrap: inherit	flex-wrap: nowrap
+div	3	1	flex-wrap: inherit	flex-wrap: nowrap
+div	0	1	flex-wrap: initial	flex-wrap: nowrap
+div	0	1	flex-wrap: unset	flex-wrap: nowrap
+div	0	1	flex-wrap: revert	flex-wrap: nowrap
+div	0	1	gap: inherit	row-gap: 3px; column-gap: 4%
+div	2	1	gap: inherit	row-gap: normal; column-gap: normal
+div	3	1	gap: inherit	row-gap: normal; column-gap: normal
+div	0	1	gap: initial	row-gap: normal; column-gap: normal
+div	0	1	gap: unset	row-gap: normal; column-gap: normal
+div	0	1	gap: revert	row-gap: normal; column-gap: normal
+div	0	1	row-gap: inherit	row-gap: 3px
+div	2	1	row-gap: inherit	row-gap: normal
+div	3	1	row-gap: inherit	row-gap: normal
+div	0	1	row-gap: initial	row-gap: normal
+div	0	1	row-gap: unset	row-gap: normal
+div	0	1	row-gap: revert	row-gap: normal
+div	0	1	column-gap: inherit	column-gap: 4%
+div	2	1	column-gap: inherit	column-gap: normal
+div	3	1	column-gap: inherit	column-gap: normal
+div	0	1	column-gap: initial	column-gap: normal
+div	0	1	column-gap: unset	column-gap: normal
+div	0	1	column-gap: revert	column-gap: normal
+div	0	1	justify-content: inherit	justify-content: center
+div	2	1	justify-content: inherit	justify-content: normal
+div	3	1	justify-content: inherit	justify-content: normal
+div	0	1	justify-content: initial	justify-content: normal
+div	0	1	justify-content: unset	justify-content: normal
+div	0	1	justify-content: revert	justify-content: normal
+div	0	1	align-content: inherit	align-content: space-between
+div	2	1	align-content: inherit	align-content: normal
+div	3	1	align-content: inherit	align-content: normal
+div	0	1	align-content: initial	align-content: normal
+div	0	1	align-content: unset	align-content: normal
+div	0	1	align-content: revert	align-content: normal
+div	0	1	align-items: inherit	align-items: flex-end
+div	2	1	align-items: inherit	align-items: normal
+div	3	1	align-items: inherit	align-items: normal
+div	0	1	align-items: initial	align-items: normal
+div	0	1	align-items: unset	align-items: normal
+div	0	1	align-items: revert	align-items: normal
+div	0	1	align-self: inherit	align-self: center
+div	2	1	align-self: inherit	align-self: auto
+div	3	1	align-self: inherit	align-self: auto
+div	0	1	align-self: initial	align-self: auto
+div	0	1	align-self: unset	align-self: auto
+div	0	1	align-self: revert	align-self: auto
+div	0	1	overflow: inherit	overflow: hidden
+div	2	1	overflow: inherit	
+div	3	1	overflow: inherit	
+div	0	1	overflow: initial	
+div	0	1	overflow: unset	
+div	0	1	overflow: revert	
+div	0	1	opacity: inherit	opacity: 0.5
+div	2	1	opacity: inherit	opacity: 1
+div	3	1	opacity: inherit	opacity: 1
+div	0	1	opacity: initial	opacity: 1
+div	0	1	opacity: unset	opacity: 1
+div	0	1	opacity: revert	opacity: 1
+div	0	1	background: inherit	background-color: rgb(0, 0, 90); background-image: none
+div	2	1	background: inherit	background-color: rgb(1, 1, 1); background-image: linear-gradient(90deg, rgb(1, 2, 3), rgb(4, 5, 6) 30%)
+div	3	1	background: inherit	background-color: rgba(0, 0, 0, 0); background-image: none
+div	0	1	background: initial	background-color: rgba(0, 0, 0, 0); background-image: none
+div	0	1	background: unset	background-color: rgba(0, 0, 0, 0); background-image: none
+div	0	1	background: revert	background-color: rgba(0, 0, 0, 0); background-image: none
+div	0	1	background-color: inherit	background-color: rgb(0, 0, 90)
+div	2	1	background-color: inherit	background-color: rgb(1, 1, 1)
+div	3	1	background-color: inherit	background-color: rgba(0, 0, 0, 0)
+div	0	1	background-color: initial	background-color: rgba(0, 0, 0, 0)
+div	0	1	background-color: unset	background-color: rgba(0, 0, 0, 0)
+div	0	1	background-color: revert	background-color: rgba(0, 0, 0, 0)
+div	0	1	background-image: inherit	background-image: none
+div	2	1	background-image: inherit	background-image: linear-gradient(90deg, rgb(1, 2, 3), rgb(4, 5, 6) 30%)
+div	3	1	background-image: inherit	background-image: none
+div	0	1	background-image: initial	background-image: none
+div	0	1	background-image: unset	background-image: none
+div	0	1	background-image: revert	background-image: none
+div	0	1	box-shadow: inherit	box-shadow: rgb(7, 8, 9) 1px 2px 3px 0px
+div	2	1	box-shadow: inherit	box-shadow: none
+div	3	1	box-shadow: inherit	box-shadow: none
+div	0	1	box-shadow: initial	box-shadow: none
+div	0	1	box-shadow: unset	box-shadow: none
+div	0	1	box-shadow: revert	box-shadow: none
+div	0	1	transform: inherit	transform: translate(10%, 2px) scale(2, 2)
+div	2	1	transform: inherit	transform: none
+div	3	1	transform: inherit	transform: none
+div	0	1	transform: initial	transform: none
+div	0	1	transform: unset	transform: none
+div	0	1	transform: revert	transform: none
+div	0	1	transform-origin: inherit	transform-origin: 1px 20%
+div	2	1	transform-origin: inherit	transform-origin: 50% 50%
+div	3	1	transform-origin: inherit	transform-origin: 50% 50%
+div	0	1	transform-origin: initial	transform-origin: 50% 50%
+div	0	1	transform-origin: unset	transform-origin: 50% 50%
+div	0	1	transform-origin: revert	transform-origin: 50% 50%
+div	0	1	filter: inherit	
+div	2	1	filter: inherit	
+div	3	1	filter: inherit	
+div	0	1	filter: initial	
+div	0	1	filter: unset	
+div	0	1	filter: revert	
+div	0	1	text-transform: inherit	
+div	2	1	text-transform: inherit	
+div	3	1	text-transform: inherit	
+div	0	1	text-transform: initial	
+div	0	1	text-transform: unset	
+div	0	1	text-transform: revert	
+h1	0	3	font-size: INHERIT	font-size: 20px; line-height: 30px; margin-top: 13.4px; margin-bottom: 13.4px
+h1	0	4	font-size: INHERIT	font-size: 20px; line-height: 30px
+h1	0	3	font-weight: INHERIT	font-weight: 300
+h1	0	4	font-weight: INHERIT	
+h1	0	3	margin: INHERIT	margin-top: 1px; margin-right: 2%; margin-bottom: 3px; margin-left: auto
+h1	0	4	margin: INHERIT	margin-top: 1px; margin-right: 2%; margin-bottom: 3px; margin-left: auto
+h1	0	3	margin-top: INHERIT	margin-top: 1px
+h1	0	4	margin-top: INHERIT	margin-top: 1px
+h1	0	3	margin-left: INHERIT	margin-left: auto
+h1	0	4	margin-left: INHERIT	margin-left: auto
+h1	0	3	display: INHERIT	
+h1	0	4	display: INHERIT	
+h5	0	3	font-size: INHERIT	font-size: 20px; line-height: 30px; margin-top: 33.4px; margin-bottom: 33.4px
+h5	0	4	font-size: INHERIT	font-size: 20px; line-height: 30px
+h5	0	3	margin-bottom: INHERIT	margin-bottom: 3px
+h5	0	4	margin-bottom: INHERIT	margin-bottom: 3px
+p	0	3	margin: INHERIT	margin-top: 1px; margin-right: 2%; margin-bottom: 3px; margin-left: auto
+p	0	4	margin: INHERIT	margin-top: 1px; margin-right: 2%; margin-bottom: 3px; margin-left: auto
+p	0	3	margin-bottom: INHERIT	margin-bottom: 3px
+p	0	4	margin-bottom: INHERIT	margin-bottom: 3px
+blockquote	0	3	margin: INHERIT	margin-top: 1px; margin-right: 2%; margin-bottom: 3px; margin-left: auto
+blockquote	0	4	margin: INHERIT	margin-top: 1px; margin-right: 2%; margin-bottom: 3px; margin-left: auto
+blockquote	0	3	margin-left: INHERIT	margin-left: auto
+blockquote	0	4	margin-left: INHERIT	margin-left: auto
+blockquote	0	3	margin-top: INHERIT	margin-top: 1px
+blockquote	0	4	margin-top: INHERIT	margin-top: 1px
+strong	0	3	font-weight: INHERIT	font-weight: 300
+strong	0	4	font-weight: INHERIT	
+strong	0	3	color: INHERIT	
+strong	0	4	color: INHERIT	color: rgb(200, 0, 0); border-top-color: rgb(200, 0, 0); border-right-color: rgb(200, 0, 0); border-bottom-color: rgb(200, 0, 0); border-left-color: rgb(200, 0, 0)
+mark	0	3	color: INHERIT	color: rgb(200, 0, 0); border-top-color: rgb(200, 0, 0); border-right-color: rgb(200, 0, 0); border-bottom-color: rgb(200, 0, 0); border-left-color: rgb(200, 0, 0)
+mark	0	4	color: INHERIT	color: rgb(200, 0, 0); border-top-color: rgb(200, 0, 0); border-right-color: rgb(200, 0, 0); border-bottom-color: rgb(200, 0, 0); border-left-color: rgb(200, 0, 0)
+mark	0	3	background: INHERIT	background-color: rgb(0, 0, 90)
+mark	0	4	background: INHERIT	background-color: rgb(0, 0, 90)
+mark	0	3	background-color: INHERIT	background-color: rgb(0, 0, 90)
+mark	0	4	background-color: INHERIT	background-color: rgb(0, 0, 90)
+mark	0	3	background-image: INHERIT	
+mark	0	4	background-image: INHERIT	
+h1	0	3	font-size: Initial	font-size: 16px; line-height: 24px; margin-top: 10.72px; margin-bottom: 10.72px
+h1	0	4	font-size: Initial	font-size: 16px; line-height: 24px
+h1	0	3	font-weight: Initial	font-weight: 400
+h1	0	4	font-weight: Initial	font-weight: 400
+h1	0	3	margin: Initial	margin-top: 0px; margin-bottom: 0px
+h1	0	4	margin: Initial	margin-top: 0px; margin-right: 0px; margin-bottom: 0px; margin-left: 0px
+h1	0	3	margin-top: Initial	margin-top: 0px
+h1	0	4	margin-top: Initial	margin-top: 0px
+h1	0	3	margin-left: Initial	
+h1	0	4	margin-left: Initial	margin-left: 0px
+h1	0	3	display: Initial	display: inline
+h1	0	4	display: Initial	display: inline
+h5	0	3	font-size: Initial	font-size: 16px; line-height: 24px; margin-top: 26.72px; margin-bottom: 26.72px
+h5	0	4	font-size: Initial	font-size: 16px; line-height: 24px
+h5	0	3	margin-bottom: Initial	margin-bottom: 0px
+h5	0	4	margin-bottom: Initial	margin-bottom: 0px
+p	0	3	margin: Initial	margin-top: 0px; margin-bottom: 0px
+p	0	4	margin: Initial	margin-top: 0px; margin-right: 0px; margin-bottom: 0px; margin-left: 0px
+p	0	3	margin-bottom: Initial	margin-bottom: 0px
+p	0	4	margin-bottom: Initial	margin-bottom: 0px
+blockquote	0	3	margin: Initial	margin-top: 0px; margin-right: 0px; margin-bottom: 0px; margin-left: 0px
+blockquote	0	4	margin: Initial	margin-top: 0px; margin-right: 0px; margin-bottom: 0px; margin-left: 0px
+blockquote	0	3	margin-left: Initial	margin-left: 0px
+blockquote	0	4	margin-left: Initial	margin-left: 0px
+blockquote	0	3	margin-top: Initial	margin-top: 0px
+blockquote	0	4	margin-top: Initial	margin-top: 0px
+strong	0	3	font-weight: Initial	
+strong	0	4	font-weight: Initial	font-weight: 400
+strong	0	3	color: Initial	color: rgb(0, 0, 0); border-top-color: rgb(0, 0, 0); border-right-color: rgb(0, 0, 0); border-bottom-color: rgb(0, 0, 0); border-left-color: rgb(0, 0, 0)
+strong	0	4	color: Initial	color: rgb(0, 0, 0); border-top-color: rgb(0, 0, 0); border-right-color: rgb(0, 0, 0); border-bottom-color: rgb(0, 0, 0); border-left-color: rgb(0, 0, 0)
+mark	0	3	color: Initial	
+mark	0	4	color: Initial	color: rgb(0, 0, 0); border-top-color: rgb(0, 0, 0); border-right-color: rgb(0, 0, 0); border-bottom-color: rgb(0, 0, 0); border-left-color: rgb(0, 0, 0)
+mark	0	3	background: Initial	background-color: rgba(0, 0, 0, 0)
+mark	0	4	background: Initial	background-color: rgba(0, 0, 0, 0)
+mark	0	3	background-color: Initial	background-color: rgba(0, 0, 0, 0)
+mark	0	4	background-color: Initial	background-color: rgba(0, 0, 0, 0)
+mark	0	3	background-image: Initial	
+mark	0	4	background-image: Initial	
+h1	0	3	font-size: unset	font-size: 20px; line-height: 30px; margin-top: 13.4px; margin-bottom: 13.4px
+h1	0	4	font-size: unset	font-size: 20px; line-height: 30px
+h1	0	3	font-weight: unset	font-weight: 300
+h1	0	4	font-weight: unset	
+h1	0	3	margin: unset	margin-top: 0px; margin-bottom: 0px
+h1	0	4	margin: unset	margin-top: 0px; margin-right: 0px; margin-bottom: 0px; margin-left: 0px
+h1	0	3	margin-top: unset	margin-top: 0px
+h1	0	4	margin-top: unset	margin-top: 0px
+h1	0	3	margin-left: unset	
+h1	0	4	margin-left: unset	margin-left: 0px
+h1	0	3	display: unset	display: inline
+h1	0	4	display: unset	display: inline
+h5	0	3	font-size: unset	font-size: 20px; line-height: 30px; margin-top: 33.4px; margin-bottom: 33.4px
+h5	0	4	font-size: unset	font-size: 20px; line-height: 30px
+h5	0	3	margin-bottom: unset	margin-bottom: 0px
+h5	0	4	margin-bottom: unset	margin-bottom: 0px
+p	0	3	margin: unset	margin-top: 0px; margin-bottom: 0px
+p	0	4	margin: unset	margin-top: 0px; margin-right: 0px; margin-bottom: 0px; margin-left: 0px
+p	0	3	margin-bottom: unset	margin-bottom: 0px
+p	0	4	margin-bottom: unset	margin-bottom: 0px
+blockquote	0	3	margin: unset	margin-top: 0px; margin-right: 0px; margin-bottom: 0px; margin-left: 0px
+blockquote	0	4	margin: unset	margin-top: 0px; margin-right: 0px; margin-bottom: 0px; margin-left: 0px
+blockquote	0	3	margin-left: unset	margin-left: 0px
+blockquote	0	4	margin-left: unset	margin-left: 0px
+blockquote	0	3	margin-top: unset	margin-top: 0px
+blockquote	0	4	margin-top: unset	margin-top: 0px
+strong	0	3	font-weight: unset	font-weight: 300
+strong	0	4	font-weight: unset	
+strong	0	3	color: unset	
+strong	0	4	color: unset	color: rgb(200, 0, 0); border-top-color: rgb(200, 0, 0); border-right-color: rgb(200, 0, 0); border-bottom-color: rgb(200, 0, 0); border-left-color: rgb(200, 0, 0)
+mark	0	3	color: unset	color: rgb(200, 0, 0); border-top-color: rgb(200, 0, 0); border-right-color: rgb(200, 0, 0); border-bottom-color: rgb(200, 0, 0); border-left-color: rgb(200, 0, 0)
+mark	0	4	color: unset	color: rgb(200, 0, 0); border-top-color: rgb(200, 0, 0); border-right-color: rgb(200, 0, 0); border-bottom-color: rgb(200, 0, 0); border-left-color: rgb(200, 0, 0)
+mark	0	3	background: unset	background-color: rgba(0, 0, 0, 0)
+mark	0	4	background: unset	background-color: rgba(0, 0, 0, 0)
+mark	0	3	background-color: unset	background-color: rgba(0, 0, 0, 0)
+mark	0	4	background-color: unset	background-color: rgba(0, 0, 0, 0)
+mark	0	3	background-image: unset	
+mark	0	4	background-image: unset	
+h1	0	3	font-size: revert	
+h1	0	4	font-size: revert	font-size: 40px; line-height: 60px
+h1	0	3	font-weight: revert	
+h1	0	4	font-weight: revert	font-weight: 700
+h1	0	3	margin: revert	
+h1	0	4	margin: revert	margin-top: 20.1px; margin-right: 0px; margin-bottom: 20.1px; margin-left: 0px
+h1	0	3	margin-top: revert	
+h1	0	4	margin-top: revert	margin-top: 20.1px
+h1	0	3	margin-left: revert	
+h1	0	4	margin-left: revert	margin-left: 0px
+h1	0	3	display: revert	
+h1	0	4	display: revert	
+h5	0	3	font-size: revert	
+h5	0	4	font-size: revert	font-size: 16.6px; line-height: 24.9px
+h5	0	3	margin-bottom: revert	
+h5	0	4	margin-bottom: revert	margin-bottom: 50.1px
+p	0	3	margin: revert	
+p	0	4	margin: revert	margin-top: 30px; margin-right: 0px; margin-bottom: 30px; margin-left: 0px
+p	0	3	margin-bottom: revert	
+p	0	4	margin-bottom: revert	margin-bottom: 30px
+blockquote	0	3	margin: revert	
+blockquote	0	4	margin: revert	margin-top: 30px; margin-right: 40px; margin-bottom: 30px; margin-left: 40px
+blockquote	0	3	margin-left: revert	
+blockquote	0	4	margin-left: revert	margin-left: 40px
+blockquote	0	3	margin-top: revert	
+blockquote	0	4	margin-top: revert	margin-top: 30px
+strong	0	3	font-weight: revert	
+strong	0	4	font-weight: revert	font-weight: 400
+strong	0	3	color: revert	
+strong	0	4	color: revert	color: rgb(200, 0, 0); border-top-color: rgb(200, 0, 0); border-right-color: rgb(200, 0, 0); border-bottom-color: rgb(200, 0, 0); border-left-color: rgb(200, 0, 0)
+mark	0	3	color: revert	
+mark	0	4	color: revert	color: rgb(0, 0, 0); border-top-color: rgb(0, 0, 0); border-right-color: rgb(0, 0, 0); border-bottom-color: rgb(0, 0, 0); border-left-color: rgb(0, 0, 0)
+mark	0	3	background: revert	
+mark	0	4	background: revert	background-color: rgb(255, 255, 0)
+mark	0	3	background-color: revert	
+mark	0	4	background-color: revert	background-color: rgb(255, 255, 0)
+mark	0	3	background-image: revert	
+mark	0	4	background-image: revert	
+div	5	6	border: inherit	border-top-width: 2px; border-top-color: rgb(0, 0, 7); border-right-width: 2px; border-right-color: rgb(0, 0, 7); border-bottom-width: 2px; border-bottom-color: rgb(0, 0, 7); border-left-width: 2px; border-left-color: rgb(0, 0, 7)
+div	5	6	border-top: inherit	border-top-width: 2px; border-top-color: rgb(0, 0, 7)
+div	5	6	border-color: inherit	border-top-color: rgb(0, 0, 7); border-right-color: rgb(0, 0, 7); border-bottom-color: rgb(0, 0, 7); border-left-color: rgb(0, 0, 7)
+div	5	6	border-top-color: inherit	border-top-color: rgb(0, 0, 7)
+div	7	8	border-width: inherit	border-top-width: 7px; border-right-width: 7px; border-bottom-width: 7px; border-left-width: 7px
+div	3	8	border: initial	border-top-width: 0px; border-top-style: none; border-right-width: 0px; border-right-style: none; border-bottom-width: 0px; border-bottom-style: none; border-left-width: 0px; border-left-style: none
+div	7	9	border-width: inherit	
+div	3	9	border: initial	
+span	10	11	text-transform: inherit	text-transform: uppercase
+span	12	11	text-transform: inherit	text-transform: capitalize
+span	3	11	text-transform: inherit	text-transform: none
+span	10	11	text-transform: initial	text-transform: none
+span	12	11	text-transform: initial	text-transform: none
+span	3	11	text-transform: initial	text-transform: none
+span	10	11	text-transform: unset	text-transform: uppercase
+span	12	11	text-transform: unset	text-transform: capitalize
+span	3	11	text-transform: unset	text-transform: none
+span	10	11	text-transform: revert	text-transform: uppercase
+span	12	11	text-transform: revert	text-transform: capitalize
+span	3	11	text-transform: revert	text-transform: none
+span	10	11	white-space: inherit	white-space: pre-line
+span	12	11	white-space: inherit	white-space: pre-wrap
+span	3	11	white-space: inherit	white-space: normal
+span	10	11	white-space: initial	white-space: normal
+span	12	11	white-space: initial	white-space: normal
+span	3	11	white-space: initial	white-space: normal
+span	10	11	white-space: unset	white-space: pre-line
+span	12	11	white-space: unset	white-space: pre-wrap
+span	3	11	white-space: unset	white-space: normal
+span	10	11	white-space: revert	white-space: pre-line
+span	12	11	white-space: revert	white-space: pre-wrap
+span	3	11	white-space: revert	white-space: normal
+span	10	11	vertical-align: inherit	vertical-align: 3px
+span	12	11	vertical-align: inherit	vertical-align: middle
+span	3	11	vertical-align: inherit	vertical-align: baseline
+span	10	11	vertical-align: initial	vertical-align: baseline
+span	12	11	vertical-align: initial	vertical-align: baseline
+span	3	11	vertical-align: initial	vertical-align: baseline
+span	10	11	vertical-align: unset	vertical-align: baseline
+span	12	11	vertical-align: unset	vertical-align: baseline
+span	3	11	vertical-align: unset	vertical-align: baseline
+span	10	11	vertical-align: revert	vertical-align: baseline
+span	12	11	vertical-align: revert	vertical-align: baseline
+span	3	11	vertical-align: revert	vertical-align: baseline
+span	13	14	object-fit: inherit	object-fit: cover
+span	3	14	object-fit: inherit	object-fit: fill
+span	13	14	object-fit: initial	object-fit: fill
+span	3	14	object-fit: initial	object-fit: fill
+span	13	14	object-fit: unset	object-fit: fill
+span	3	14	object-fit: unset	object-fit: fill
+span	13	14	object-fit: revert	object-fit: fill
+span	3	14	object-fit: revert	object-fit: fill
+span	13	14	object-position: inherit	object-position: 25% 10px
+span	3	14	object-position: inherit	object-position: 50% 50%
+span	13	14	object-position: initial	object-position: 50% 50%
+span	3	14	object-position: initial	object-position: 50% 50%
+span	13	14	object-position: unset	object-position: 50% 50%
+span	3	14	object-position: unset	object-position: 50% 50%
+span	13	14	object-position: revert	object-position: 50% 50%
+span	3	14	object-position: revert	object-position: 50% 50%

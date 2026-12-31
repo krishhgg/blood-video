@@ -99,9 +99,18 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1031 | The development bundler cannot run |
 | BV2001 | CSS property not supported |
 | BV2002 | CSS value not supported |
-| BV2003 | Class on an element, while style sheets are not applied |
+| BV2003 | Class on an element in a frame that has a style sheet that is not read |
 | BV2004 | Classes in a project where no style sheet has a rule, so they have no effect. A warning. |
 | BV2005 | Style sheet in a bundle, while style sheets are not applied |
+| BV2006 | Animation of a style sheet |
+| BV2007 | Transition |
+| BV2008 | Style sheet on another server, not loaded |
+| BV2009 | Too large or too many style sheets, or too much work to find the rules for a frame |
+| BV2010 | Name that a browser does not know. A warning. |
+| BV2011 | Selector not supported, on an element that it might match |
+| BV2012 | At-rule not supported, or its condition is not known |
+| BV2013 | Rule that changes the page around the video |
+| BV2014 | A package can make style sheets that are not seen, so the picture may differ. A warning. |
 | BV3001 | A component threw an error |
 | BV3002 | The project called `cancelRender()` |
 | BV3003 | Part of an API function not supported |

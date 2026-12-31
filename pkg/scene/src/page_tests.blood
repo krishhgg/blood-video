@@ -54,12 +54,13 @@ priv fn operations(html: str) -> Vec<bvideo.contract.Op> {
 /// one shows: if it has text at any depth, and a background, a shadow or a border.
 priv fn split_elements(t: Tree, laid: Laid) -> Vec<u64> {
     let has_text = Vec.filled(laid.boxes.len(), false)
+    let matches = match_all(t, bvideo.css.Styles.new(640, 360), 640, 360, mut Findings { list: [] })
     for i in 0..laid.boxes.len() {
         let at = laid.boxes.len() - 1 - i
         let b = laid.boxes[at]
         if !b.holds_blocks { continue }
         has_text[at] = b.children.any({ child => laid.boxes[child].is_anonymous || has_text[child] })
-        let s = style_of(t.node(b.place), TextStyle {}, false, mut Findings { list: [] })
+        let s = style_of(t.node(b.place), b.place, matches, Style {}, true, mut Findings { list: [] })
         assert !has_text[at] || !laid.found.list.is_empty() || !(is_decorated(s) || s.border != NO_BORDERS)
     }
     [b.place for b in laid.boxes if b.holds_blocks]
@@ -141,7 +142,7 @@ priv fn spots_of(t: Tree, laid: Laid) -> Vec<Vec<Spot>> {
 }
 
 /// The recorded pages stand in a `<body>` or a block of the size of the frame, not in the page of a video.
-priv fn lay_out_in_block(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Laid { lay_out_in(t, images, faces, width, height, Style { display: .Block, position: .Relative }) }
+priv fn lay_out_in_block(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Laid { lay_out_in(t, images, faces, width, height, .MayHaveRules, true) }
 
 priv fn lay_out_page(faces: Vec<Face>, html: str, width: u32, height: u32, in_video: bool = false) -> (Tree, Laid) fails { BadScene } {
     let t = Tree.new()
@@ -389,6 +390,14 @@ test "an <svg> has the size and the place of Chromium" {
     provide { std.sys.Host } { assert compare("svg-boxes.txt")? == (68, 3) }
 }
 
+test "layouts with calc() and its like are as in Chromium" {
+    provide { std.sys.Host } { assert compare("sums.txt")? == (47, 4) }
+}
+
+test "boxes that justify-items and justify-self would move are refused" {
+    provide { std.sys.Host } { assert compare("places.txt")? == (56, 0) }
+}
+
 test "layouts that once differed are as in Chromium or refused" {
     provide { std.sys.Host } { assert compare("reduced.txt")? == (77, 16) }
 }
@@ -619,7 +628,9 @@ test "each element is looked at once for the blocks in inline elements" {
                 for count in [120u64, 240] {
                     let t = Tree.new()
                     t.apply(operations("<div style=\"font-family: 'PT Serif'\">${repeated(level, count)}$inside${repeated("</span>", count)}</div>"))?
-                    let b = build(t, [], fonts, false, Style { display: .Block, position: .Relative }, Findings { list: [] })
+                    let found = Findings { list: [] }
+                    let matches = match_all(t, bvideo.css.Styles.new(640, 360), 640, 360, mut found)
+                    let b = build(t, [], fonts, false, move matches, move found)
                     assert b.holders.steps >= count
                     steps.push(b.holders.steps)
                 }
@@ -778,6 +789,9 @@ test "a class is an error only if a style sheet could have a rule for it" {
     assert codes_of(lay_out(t, [], [], 640, 360)) == ["BV2003", "BV2003", "BV2003"]
     assert codes_of(lay_out(t, [], [], 640, 360, .MayHaveRules)) == ["BV2003", "BV2003", "BV2003"]
     assert codes_of(lay_out(t, [], [], 640, 360, .WithoutRules)) == []
+
+    // A package can make rules, but what is known applies.
+    assert codes_of(lay_out(t, [], [], 640, 360, Sheets.read([("a.css", ".card { width: 1px }")], true, 640, 360))) == []
 
     // A later frame brings a style sheet, where nothing is displayed.
     let base = 10u32

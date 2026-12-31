@@ -1,0 +1,426 @@
+style	
+style	color: rgb(0, 100, 0); font-size: 30px; font-weight: 500; font-kerning: normal; line-height: 9px; letter-spacing: 2px; text-align: center; white-space: normal; display: inline; position: relative; z-index: 1; width: 1px; height: 2px; min-width: 3px; min-height: 4px; max-width: 5px; max-height: 6px; margin: 7px; padding: 8px; inset: 9px; border: 1px solid rgb(1, 1, 1); border-radius: 11px; flex: 5 6 7px; flex-direction: row-reverse; flex-wrap: wrap-reverse; gap: 12px; justify-content: flex-end; align-content: flex-end; align-items: baseline; align-self: baseline; justify-items: center; justify-self: center; overflow: visible; opacity: 0.25; background-color: rgb(2, 2, 2); background-image: linear-gradient(rgb(3, 3, 3), rgb(4, 4, 4)); box-shadow: 0 0 1px rgb(1, 1, 1); transform: scale(3); transform-origin: 5px 5px
+style	color: rgb(200, 0, 0); font-family: Poppins; font-size: 20px; font-weight: 300; font-kerning: none; line-height: 1.5; letter-spacing: 1px; text-align: right; white-space: nowrap; position: relative; z-index: 3; box-sizing: content-box; width: 50%; height: 2em; min-width: 5px; min-height: 6px; max-width: 70px; max-height: calc(1px + 80%); margin: 1px 2% 3px auto; padding: 5px 6px 7% 8px; inset: 9px auto 10% 11px; border-top: 3px solid rgb(0, 0, 9); border-right: 4px solid; border-bottom: 2.5px solid rgb(0, 9, 0); border-left: 5px hidden rgb(9, 0, 0); border-radius: 1px 2px 3% 4px / 5px; flex: 2 3 40px; flex-direction: column-reverse; flex-wrap: wrap; gap: 3px 4%; justify-content: center; align-content: space-between; align-items: flex-end; align-self: center; justify-items: flex-end; justify-self: flex-start; overflow: hidden; opacity: 0.5; background-color: rgb(0, 0, 90); box-shadow: 1px 2px 3px rgb(7, 8, 9); transform: translate(10%, 2px) scale(2); transform-origin: 1px 20%
+style	font-size: 30px; margin: 3px; padding: 4px
+div	0	1	inset-block: auto	top: auto; bottom: auto
+div	0	1	inset-block: calc(1px + 5%) 1em	top: calc(5% + 1px); bottom: 30px
+div	0	1	inset-block: calc(1px + 5%) -4px -4px	-
+div	0	1	inset-block: 3px	top: 3px; bottom: 3px
+div	0	1	inset-block: -4px -4px	top: -4px; bottom: -4px
+div	0	1	inset-block: auto 2rem 1em	-
+div	0	1	inset-block: 2rem	top: 32px; bottom: 32px
+div	0	1	inset-block: auto 1em	top: auto; bottom: 30px
+div	2	1	inset-block: inherit	bottom: 10%
+div	2	1	inset-block: initial	top: auto; bottom: auto
+div	2	1	inset-block: unset	top: auto; bottom: auto
+div	2	1	inset-block: revert	top: auto; bottom: auto
+p	2	3	inset-block: revert	
+div	0	1	inset-block-start: 0	top: 0px
+div	0	1	inset-block-start: -4px -4px	-
+div	0	1	inset-block-start: 2rem	top: 32px
+div	0	1	inset-block-start: auto 0	-
+div	2	1	inset-block-start: inherit	
+div	2	1	inset-block-start: initial	top: auto
+div	2	1	inset-block-start: unset	top: auto
+div	2	1	inset-block-start: revert	top: auto
+p	2	3	inset-block-start: revert	
+div	0	1	inset-block-end: 12.5%	bottom: 12.5%
+div	0	1	inset-block-end: calc(1px + 5%)	bottom: calc(5% + 1px)
+div	0	1	inset-block-end: 0	bottom: 0px
+div	0	1	inset-block-end: calc(1px + 5%)	bottom: calc(5% + 1px)
+div	2	1	inset-block-end: inherit	bottom: 10%
+div	2	1	inset-block-end: initial	bottom: auto
+div	2	1	inset-block-end: unset	bottom: auto
+div	2	1	inset-block-end: revert	bottom: auto
+p	2	3	inset-block-end: revert	
+div	0	1	inset-inline: auto	right: auto; left: auto
+div	0	1	inset-inline: 1em 3px	right: 3px; left: 30px
+div	0	1	inset-inline: 1em 0 auto	-
+div	0	1	inset-inline: 3px	right: 3px; left: 3px
+div	0	1	inset-inline: 12.5% auto	right: auto; left: 12.5%
+div	0	1	inset-inline: auto 2rem auto	-
+div	0	1	inset-inline: auto	right: auto; left: auto
+div	0	1	inset-inline: 3px auto	right: auto; left: 3px
+div	2	1	inset-inline: inherit	right: auto; left: 11px
+div	2	1	inset-inline: initial	right: auto; left: auto
+div	2	1	inset-inline: unset	right: auto; left: auto
+div	2	1	inset-inline: revert	right: auto; left: auto
+p	2	3	inset-inline: revert	
+div	0	1	inset-inline-start: -4px	left: -4px
+div	0	1	inset-inline-start: auto -4px	-
+div	0	1	inset-inline-start: auto	left: auto
+div	0	1	inset-inline-start: 3px 1em	-
+div	2	1	inset-inline-start: inherit	left: 11px
+div	2	1	inset-inline-start: initial	left: auto
+div	2	1	inset-inline-start: unset	left: auto
+div	2	1	inset-inline-start: revert	left: auto
+p	2	3	inset-inline-start: revert	
+div	0	1	inset-inline-end: auto	right: auto
+div	0	1	inset-inline-end: -4px	right: -4px
+div	0	1	inset-inline-end: auto	right: auto
+div	0	1	inset-inline-end: 3px	right: 3px
+div	2	1	inset-inline-end: inherit	right: auto
+div	2	1	inset-inline-end: initial	right: auto
+div	2	1	inset-inline-end: unset	right: auto
+div	2	1	inset-inline-end: revert	right: auto
+p	2	3	inset-inline-end: revert	
+div	0	1	margin-block: auto	margin-top: auto; margin-bottom: auto
+div	0	1	margin-block: 0 auto	margin-top: 0px; margin-bottom: auto
+div	0	1	margin-block: 2rem 0 1em	-
+div	0	1	margin-block: 12.5%	margin-top: 12.5%; margin-bottom: 12.5%
+div	0	1	margin-block: calc(1px + 5%) auto	margin-top: calc(5% + 1px); margin-bottom: auto
+div	0	1	margin-block: 2rem 12.5% 12.5%	-
+div	0	1	margin-block: calc(1px + 5%)	margin-top: calc(5% + 1px); margin-bottom: calc(5% + 1px)
+div	0	1	margin-block: auto auto	margin-top: auto; margin-bottom: auto
+div	2	1	margin-block: inherit	margin-top: 1px; margin-bottom: 3px
+div	2	1	margin-block: initial	margin-top: 0px; margin-bottom: 0px
+div	2	1	margin-block: unset	margin-top: 0px; margin-bottom: 0px
+div	2	1	margin-block: revert	margin-top: 0px; margin-bottom: 0px
+p	2	3	margin-block: revert	margin-top: 30px; margin-bottom: 30px
+div	0	1	margin-block-start: calc(1px + 5%)	margin-top: calc(5% + 1px)
+div	0	1	margin-block-start: 0 -4px	-
+div	0	1	margin-block-start: auto	margin-top: auto
+div	0	1	margin-block-start: auto 2rem	-
+div	2	1	margin-block-start: inherit	margin-top: 1px
+div	2	1	margin-block-start: initial	margin-top: 0px
+div	2	1	margin-block-start: unset	margin-top: 0px
+div	2	1	margin-block-start: revert	margin-top: 0px
+p	2	3	margin-block-start: revert	margin-top: 30px
+div	0	1	margin-block-end: 1em	margin-bottom: 30px
+div	0	1	margin-block-end: 3px	margin-bottom: 3px
+div	0	1	margin-block-end: 1em	margin-bottom: 30px
+div	0	1	margin-block-end: auto	margin-bottom: auto
+div	2	1	margin-block-end: inherit	margin-bottom: 3px
+div	2	1	margin-block-end: initial	margin-bottom: 0px
+div	2	1	margin-block-end: unset	margin-bottom: 0px
+div	2	1	margin-block-end: revert	margin-bottom: 0px
+p	2	3	margin-block-end: revert	margin-bottom: 30px
+div	0	1	margin-inline: auto	margin-right: auto; margin-left: auto
+div	0	1	margin-inline: -4px -4px	margin-right: -4px; margin-left: -4px
+div	0	1	margin-inline: 2rem auto -4px	-
+div	0	1	margin-inline: -4px	margin-right: -4px; margin-left: -4px
+div	0	1	margin-inline: 3px -4px	margin-right: -4px; margin-left: 3px
+div	0	1	margin-inline: auto auto -4px	-
+div	0	1	margin-inline: -4px	margin-right: -4px; margin-left: -4px
+div	0	1	margin-inline: -4px auto	margin-right: auto; margin-left: -4px
+div	2	1	margin-inline: inherit	margin-right: 2%; margin-left: auto
+div	2	1	margin-inline: initial	margin-right: 0px; margin-left: 0px
+div	2	1	margin-inline: unset	margin-right: 0px; margin-left: 0px
+div	2	1	margin-inline: revert	margin-right: 0px; margin-left: 0px
+p	2	3	margin-inline: revert	margin-right: 0px; margin-left: 0px
+div	0	1	margin-inline-start: 12.5%	margin-left: 12.5%
+div	0	1	margin-inline-start: auto -4px	-
+div	0	1	margin-inline-start: auto	margin-left: auto
+div	0	1	margin-inline-start: 1em auto	-
+div	2	1	margin-inline-start: inherit	margin-left: auto
+div	2	1	margin-inline-start: initial	margin-left: 0px
+div	2	1	margin-inline-start: unset	margin-left: 0px
+div	2	1	margin-inline-start: revert	margin-left: 0px
+p	2	3	margin-inline-start: revert	margin-left: 0px
+div	0	1	margin-inline-end: -4px	margin-right: -4px
+div	0	1	margin-inline-end: auto	margin-right: auto
+div	0	1	margin-inline-end: 3px	margin-right: 3px
+div	0	1	margin-inline-end: calc(1px + 5%)	margin-right: calc(5% + 1px)
+div	2	1	margin-inline-end: inherit	margin-right: 2%
+div	2	1	margin-inline-end: initial	margin-right: 0px
+div	2	1	margin-inline-end: unset	margin-right: 0px
+div	2	1	margin-inline-end: revert	margin-right: 0px
+p	2	3	margin-inline-end: revert	margin-right: 0px
+div	0	1	padding-block: 12.5%	padding-top: 12.5%; padding-bottom: 12.5%
+div	0	1	padding-block: 1em calc(1px + 5%)	padding-top: 30px; padding-bottom: calc(5% + 1px)
+div	0	1	padding-block: 12.5% calc(1px + 5%) 1em	-
+div	0	1	padding-block: 3px	padding-top: 3px; padding-bottom: 3px
+div	0	1	padding-block: 3px 12.5%	padding-top: 3px; padding-bottom: 12.5%
+div	0	1	padding-block: 12.5% 3px 12.5%	-
+div	0	1	padding-block: 12.5%	padding-top: 12.5%; padding-bottom: 12.5%
+div	0	1	padding-block: 2rem 2rem	padding-top: 32px; padding-bottom: 32px
+div	2	1	padding-block: inherit	padding-top: 5px; padding-bottom: 7%
+div	2	1	padding-block: initial	padding-top: 0px; padding-bottom: 0px
+div	2	1	padding-block: unset	padding-top: 0px; padding-bottom: 0px
+div	2	1	padding-block: revert	padding-top: 0px; padding-bottom: 0px
+p	2	3	padding-block: revert	padding-top: 0px; padding-bottom: 0px
+div	0	1	padding-block-start: 3px	padding-top: 3px
+div	0	1	padding-block-start: 3px 0	-
+div	0	1	padding-block-start: calc(1px + 5%)	padding-top: calc(5% + 1px)
+div	0	1	padding-block-start: 3px 1em	-
+div	2	1	padding-block-start: inherit	padding-top: 5px
+div	2	1	padding-block-start: initial	padding-top: 0px
+div	2	1	padding-block-start: unset	padding-top: 0px
+div	2	1	padding-block-start: revert	padding-top: 0px
+p	2	3	padding-block-start: revert	padding-top: 0px
+div	0	1	padding-block-end: 1em	padding-bottom: 30px
+div	0	1	padding-block-end: 3px	padding-bottom: 3px
+div	0	1	padding-block-end: 2rem	padding-bottom: 32px
+div	0	1	padding-block-end: 0	padding-bottom: 0px
+div	2	1	padding-block-end: inherit	padding-bottom: 7%
+div	2	1	padding-block-end: initial	padding-bottom: 0px
+div	2	1	padding-block-end: unset	padding-bottom: 0px
+div	2	1	padding-block-end: revert	padding-bottom: 0px
+p	2	3	padding-block-end: revert	padding-bottom: 0px
+div	0	1	padding-inline: 12.5%	padding-right: 12.5%; padding-left: 12.5%
+div	0	1	padding-inline: 0 2rem	padding-right: 32px; padding-left: 0px
+div	0	1	padding-inline: 2rem 1em calc(1px + 5%)	-
+div	0	1	padding-inline: 3px	padding-right: 3px; padding-left: 3px
+div	0	1	padding-inline: 0 2rem	padding-right: 32px; padding-left: 0px
+div	0	1	padding-inline: 3px calc(1px + 5%) 12.5%	-
+div	0	1	padding-inline: 3px	padding-right: 3px; padding-left: 3px
+div	0	1	padding-inline: 3px 1em	padding-right: 30px; padding-left: 3px
+div	2	1	padding-inline: inherit	padding-right: 6px
+div	2	1	padding-inline: initial	padding-right: 0px; padding-left: 0px
+div	2	1	padding-inline: unset	padding-right: 0px; padding-left: 0px
+div	2	1	padding-inline: revert	padding-right: 0px; padding-left: 0px
+p	2	3	padding-inline: revert	padding-right: 0px; padding-left: 0px
+div	0	1	padding-inline-start: 1em	padding-left: 30px
+div	0	1	padding-inline-start: calc(1px + 5%) 2rem	-
+div	0	1	padding-inline-start: 12.5%	padding-left: 12.5%
+div	0	1	padding-inline-start: 12.5% 0	-
+div	2	1	padding-inline-start: inherit	
+div	2	1	padding-inline-start: initial	padding-left: 0px
+div	2	1	padding-inline-start: unset	padding-left: 0px
+div	2	1	padding-inline-start: revert	padding-left: 0px
+p	2	3	padding-inline-start: revert	padding-left: 0px
+div	0	1	padding-inline-end: 3px	padding-right: 3px
+div	0	1	padding-inline-end: 2rem	padding-right: 32px
+div	0	1	padding-inline-end: 2rem	padding-right: 32px
+div	0	1	padding-inline-end: 0	padding-right: 0px
+div	2	1	padding-inline-end: inherit	padding-right: 6px
+div	2	1	padding-inline-end: initial	padding-right: 0px
+div	2	1	padding-inline-end: unset	padding-right: 0px
+div	2	1	padding-inline-end: revert	padding-right: 0px
+p	2	3	padding-inline-end: revert	padding-right: 0px
+div	0	1	inline-size: auto	width: auto
+div	0	1	inline-size: none	-
+div	0	1	inline-size: none	-
+div	0	1	inline-size: none	-
+div	0	1	inline-size: auto	width: auto
+div	0	1	inline-size: none	-
+div	0	1	inline-size: auto	width: auto
+div	0	1	inline-size: auto	width: auto
+div	2	1	inline-size: inherit	width: 50%
+div	2	1	inline-size: initial	width: auto
+div	2	1	inline-size: unset	width: auto
+div	2	1	inline-size: revert	width: auto
+p	2	3	inline-size: revert	
+div	0	1	block-size: auto	height: auto
+div	0	1	block-size: auto	height: auto
+div	0	1	block-size: auto	height: auto
+div	0	1	block-size: calc(1px + 5%)	height: calc(5% + 1px)
+div	0	1	block-size: -1px	-
+div	0	1	block-size: -1px	-
+div	0	1	block-size: -1px	-
+div	0	1	block-size: -1px	-
+div	2	1	block-size: inherit	height: 40px
+div	2	1	block-size: initial	height: auto
+div	2	1	block-size: unset	height: auto
+div	2	1	block-size: revert	height: auto
+p	2	3	block-size: revert	
+div	0	1	min-inline-size: -1px	-
+div	0	1	min-inline-size: -1px	-
+div	0	1	min-inline-size: 12.5%	min-width: 12.5%
+div	0	1	min-inline-size: 1em	min-width: 30px
+div	0	1	min-inline-size: 2rem	min-width: 32px
+div	0	1	min-inline-size: -1px	-
+div	0	1	min-inline-size: -1px	-
+div	0	1	min-inline-size: none	-
+div	2	1	min-inline-size: inherit	min-width: 5px
+div	2	1	min-inline-size: initial	min-width: 0px
+div	2	1	min-inline-size: unset	min-width: 0px
+div	2	1	min-inline-size: revert	min-width: 0px
+p	2	3	min-inline-size: revert	
+div	0	1	min-block-size: auto	min-height: 0px
+div	0	1	min-block-size: calc(1px + 5%)	min-height: calc(5% + 1px)
+div	0	1	min-block-size: -1px	-
+div	0	1	min-block-size: -1px	-
+div	0	1	min-block-size: none	-
+div	0	1	min-block-size: -1px	-
+div	0	1	min-block-size: -1px	-
+div	0	1	min-block-size: -1px	-
+div	2	1	min-block-size: inherit	min-height: 6px
+div	2	1	min-block-size: initial	min-height: 0px
+div	2	1	min-block-size: unset	min-height: 0px
+div	2	1	min-block-size: revert	min-height: 0px
+p	2	3	min-block-size: revert	
+div	0	1	max-inline-size: none	max-width: none
+div	0	1	max-inline-size: 1em	max-width: 30px
+div	0	1	max-inline-size: 3px	max-width: 3px
+div	0	1	max-inline-size: none	max-width: none
+div	0	1	max-inline-size: none	max-width: none
+div	0	1	max-inline-size: none	max-width: none
+div	2	1	max-inline-size: inherit	max-width: 70px
+div	2	1	max-inline-size: initial	max-width: none
+div	2	1	max-inline-size: unset	max-width: none
+div	2	1	max-inline-size: revert	max-width: none
+p	2	3	max-inline-size: revert	
+div	0	1	max-block-size: none	max-height: none
+div	0	1	max-block-size: none	max-height: none
+div	0	1	max-block-size: auto	-
+div	0	1	max-block-size: none	max-height: none
+div	0	1	max-block-size: auto	-
+div	0	1	max-block-size: auto	-
+div	2	1	max-block-size: inherit	max-height: calc(80% + 1px)
+div	2	1	max-block-size: initial	max-height: none
+div	2	1	max-block-size: unset	max-height: none
+div	2	1	max-block-size: revert	max-height: none
+p	2	3	max-block-size: revert	
+div	0	1	flex-flow: wrap	flex-direction: row; flex-wrap: wrap
+div	0	1	flex-flow: row-reverse nowrap	flex-wrap: nowrap
+div	0	1	flex-flow: nowrap column	flex-direction: column; flex-wrap: nowrap
+div	0	1	flex-flow: column-reverse row wrap	-
+div	0	1	flex-flow: column	flex-direction: column; flex-wrap: nowrap
+div	0	1	flex-flow: row-reverse wrap-reverse	
+div	0	1	flex-flow: nowrap nowrap	-
+div	0	1	flex-flow: wrap-reverse column row	-
+div	0	1	flex-flow: nowrap	flex-direction: row; flex-wrap: nowrap
+div	0	1	flex-flow: row-reverse column-reverse	-
+div	0	1	flex-flow: wrap nowrap	-
+div	0	1	flex-flow: column column-reverse wrap-reverse	-
+div	0	1	flex-flow: wrap-reverse	flex-direction: row
+div	0	1	flex-flow: nowrap column-reverse	flex-direction: column-reverse; flex-wrap: nowrap
+div	0	1	flex-flow: nowrap wrap	-
+div	0	1	flex-flow: column-reverse column-reverse nowrap	-
+div	0	1	flex-flow: column	flex-direction: column; flex-wrap: nowrap
+div	0	1	flex-flow: row-reverse nowrap	flex-wrap: nowrap
+div	0	1	flex-flow: column wrap-reverse	flex-direction: column
+div	0	1	flex-flow: row-reverse column column	-
+div	0	1	flex-flow: row-reverse	flex-wrap: nowrap
+div	0	1	flex-flow: column-reverse nowrap	flex-direction: column-reverse; flex-wrap: nowrap
+div	0	1	flex-flow: row-reverse wrap-reverse	
+div	0	1	flex-flow: nowrap row nowrap	-
+div	0	1	flex-flow: wrap	flex-direction: row; flex-wrap: wrap
+div	0	1	flex-flow: wrap-reverse wrap-reverse	-
+div	0	1	flex-flow: column wrap-reverse	flex-direction: column
+div	0	1	flex-flow: nowrap row-reverse wrap-reverse	-
+div	0	1	flex-flow: nowrap	flex-direction: row; flex-wrap: nowrap
+div	0	1	flex-flow: row-reverse nowrap	flex-wrap: nowrap
+div	0	1	flex-flow: column row-reverse	-
+div	0	1	flex-flow: wrap-reverse column-reverse wrap-reverse	-
+div	0	1	flex-flow: column-reverse	flex-direction: column-reverse; flex-wrap: nowrap
+div	0	1	flex-flow: row-reverse column-reverse	-
+div	0	1	flex-flow: wrap-reverse nowrap	-
+div	0	1	flex-flow: wrap-reverse column-reverse column	-
+div	0	1	flex-flow: wrap	flex-direction: row; flex-wrap: wrap
+div	0	1	flex-flow: row column	-
+div	0	1	flex-flow: row nowrap	flex-direction: row; flex-wrap: nowrap
+div	0	1	flex-flow: row nowrap column-reverse	-
+div	2	1	flex-flow: inherit	flex-direction: column-reverse; flex-wrap: wrap
+div	2	1	flex-flow: initial	flex-direction: row; flex-wrap: nowrap
+div	2	1	flex-flow: unset	flex-direction: row; flex-wrap: nowrap
+div	2	1	flex-flow: revert	flex-direction: row; flex-wrap: nowrap
+p	2	3	flex-flow: revert	
+div	0	1	place-content: space-evenly	justify-content: space-evenly; align-content: space-evenly
+div	0	1	place-content: flex-end space-evenly	justify-content: space-evenly
+div	0	1	place-content: flex-end baseline	-
+div	0	1	place-content: flex-end space-evenly flex-end	-
+div	0	1	place-content: space-around	justify-content: space-around; align-content: space-around
+div	0	1	place-content: stretch space-around	justify-content: space-around; align-content: stretch
+div	0	1	place-content: flex-end stretch	justify-content: stretch
+div	0	1	place-content: flex-end space-evenly flex-end	-
+div	0	1	place-content: space-around	justify-content: space-around; align-content: space-around
+div	0	1	place-content: stretch space-around	justify-content: space-around; align-content: stretch
+div	0	1	place-content: flex-end flex-start	justify-content: flex-start
+div	0	1	place-content: flex-end space-evenly flex-start	-
+div	0	1	place-content: center	justify-content: center; align-content: center
+div	0	1	place-content: center center	justify-content: center; align-content: center
+div	0	1	place-content: flex-start stretch	justify-content: stretch; align-content: flex-start
+div	0	1	place-content: flex-end space-around flex-end	-
+div	0	1	place-content: space-evenly	justify-content: space-evenly; align-content: space-evenly
+div	0	1	place-content: flex-end space-evenly	justify-content: space-evenly
+div	0	1	place-content: flex-start center	justify-content: center; align-content: flex-start
+div	0	1	place-content: center center center	-
+div	0	1	place-content: flex-start	justify-content: flex-start; align-content: flex-start
+div	0	1	place-content: center center	justify-content: center; align-content: center
+div	0	1	place-content: center flex-end	align-content: center
+div	0	1	place-content: center flex-start space-evenly	-
+div	2	1	place-content: inherit	justify-content: center; align-content: space-between
+div	2	1	place-content: initial	justify-content: normal; align-content: normal
+div	2	1	place-content: unset	justify-content: normal; align-content: normal
+div	2	1	place-content: revert	justify-content: normal; align-content: normal
+p	2	3	place-content: revert	
+div	0	1	place-items: flex-start	align-items: flex-start; justify-items: flex-start
+div	0	1	place-items: stretch flex-end	align-items: stretch; justify-items: flex-end
+div	0	1	place-items: center stretch	align-items: center; justify-items: stretch
+div	0	1	place-items: auto	-
+div	0	1	place-items: center	align-items: center
+div	0	1	place-items: flex-start flex-start	align-items: flex-start; justify-items: flex-start
+div	0	1	place-items: stretch space-around	-
+div	0	1	place-items: auto	-
+div	0	1	place-items: center	align-items: center
+div	0	1	place-items: stretch stretch	align-items: stretch; justify-items: stretch
+div	0	1	place-items: baseline flex-start	justify-items: flex-start
+div	0	1	place-items: auto	-
+div	0	1	place-items: normal	align-items: normal; justify-items: normal
+div	0	1	place-items: normal stretch	align-items: normal; justify-items: stretch
+div	0	1	place-items: stretch flex-start	align-items: stretch; justify-items: flex-start
+div	0	1	place-items: auto	-
+div	0	1	place-items: baseline	justify-items: baseline
+div	0	1	place-items: baseline stretch	justify-items: stretch
+div	0	1	place-items: normal space-evenly	-
+div	0	1	place-items: auto	-
+div	0	1	place-items: normal	align-items: normal; justify-items: normal
+div	0	1	place-items: stretch baseline	align-items: stretch; justify-items: baseline
+div	0	1	place-items: flex-end flex-start	align-items: flex-end; justify-items: flex-start
+div	0	1	place-items: auto	-
+div	2	1	place-items: inherit	align-items: flex-end; justify-items: flex-end
+div	2	1	place-items: initial	align-items: normal; justify-items: normal
+div	2	1	place-items: unset	align-items: normal; justify-items: normal
+div	2	1	place-items: revert	align-items: normal; justify-items: normal
+p	2	3	place-items: revert	
+div	0	1	place-self: flex-end	align-self: flex-end; justify-self: flex-end
+div	0	1	place-self: flex-start stretch	align-self: flex-start; justify-self: stretch
+div	0	1	place-self: center auto	align-self: center; justify-self: auto
+div	0	1	place-self: baseline normal baseline	-
+div	0	1	place-self: center	align-self: center
+div	0	1	place-self: stretch normal	align-self: stretch; justify-self: normal
+div	0	1	place-self: auto center	align-self: auto
+div	0	1	place-self: center center center	-
+div	0	1	place-self: flex-start	align-self: flex-start; justify-self: flex-start
+div	0	1	place-self: center flex-end	align-self: center; justify-self: flex-end
+div	0	1	place-self: center auto	align-self: center; justify-self: auto
+div	0	1	place-self: center baseline center	-
+div	0	1	place-self: normal	align-self: normal; justify-self: normal
+div	0	1	place-self: baseline stretch	justify-self: stretch
+div	0	1	place-self: auto center	align-self: auto
+div	0	1	place-self: flex-end flex-start normal	-
+div	0	1	place-self: center	align-self: center
+div	0	1	place-self: flex-end stretch	align-self: flex-end; justify-self: stretch
+div	0	1	place-self: auto center	align-self: auto
+div	0	1	place-self: normal normal center	-
+div	0	1	place-self: flex-end	align-self: flex-end; justify-self: flex-end
+div	0	1	place-self: stretch stretch	align-self: stretch; justify-self: stretch
+div	0	1	place-self: center auto	align-self: center; justify-self: auto
+div	0	1	place-self: normal normal flex-start	-
+div	2	1	place-self: inherit	align-self: center; justify-self: flex-start
+div	2	1	place-self: initial	align-self: auto; justify-self: auto
+div	2	1	place-self: unset	align-self: auto; justify-self: auto
+div	2	1	place-self: revert	align-self: auto; justify-self: auto
+p	2	3	place-self: revert	
+div	0	1	justify-items: flex-end	justify-items: flex-end
+div	0	1	justify-items: auto	-
+div	0	1	justify-items: flex-end	justify-items: flex-end
+div	0	1	justify-items: auto	-
+div	0	1	justify-items: center	
+div	0	1	justify-items: auto	-
+div	0	1	justify-items: stretch	justify-items: stretch
+div	0	1	justify-items: auto	-
+div	0	1	justify-items: stretch	justify-items: stretch
+div	0	1	justify-items: auto	-
+div	2	1	justify-items: inherit	justify-items: flex-end
+div	2	1	justify-items: initial	justify-items: normal
+div	2	1	justify-items: unset	justify-items: normal
+div	2	1	justify-items: revert	justify-items: normal
+p	2	3	justify-items: revert	
+div	0	1	justify-self: flex-start	justify-self: flex-start
+div	0	1	justify-self: auto	justify-self: auto
+div	0	1	justify-self: baseline stretch	-
+div	0	1	justify-self: normal	justify-self: normal
+div	0	1	justify-self: auto	justify-self: auto
+div	0	1	justify-self: flex-start flex-end	-
+div	0	1	justify-self: center	
+div	0	1	justify-self: auto	justify-self: auto
+div	0	1	justify-self: flex-start normal	-
+div	0	1	justify-self: stretch	justify-self: stretch
+div	2	1	justify-self: inherit	justify-self: flex-start
+div	2	1	justify-self: initial	justify-self: auto
+div	2	1	justify-self: unset	justify-self: auto
+div	2	1	justify-self: revert	justify-self: auto
+p	2	3	justify-self: revert	
