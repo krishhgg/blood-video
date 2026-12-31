@@ -149,6 +149,12 @@ pub enum TrackFormat {
     H264 { width: u32, height: u32, color: ColorSpace, config: Vec<u8> },
     /// `config` is an AudioSpecificConfig. A packet is one raw AAC frame.
     Aac { sample_rate: u32, channels: u16, config: Vec<u8> },
+    /// `config` is the VP9 Codec Feature Metadata of WebM. A packet is what libvpx gives for one
+    /// shown picture, which may hold hidden pictures before it. It is shown when it is decoded.
+    Vp9 { width: u32, height: u32, color: ColorSpace, config: Vec<u8> },
+    /// `config` is the identification header of RFC 7845, section 5.1. A packet is one Opus packet.
+    /// The track counts in 1/48000 seconds, whatever rate the sound had before.
+    Opus { channels: u16, config: Vec<u8> },
 }
 
 /// When a frame is shown and for how long, in ticks of `1 / timescale` seconds.
@@ -222,12 +228,17 @@ pub fn Picture.check(p: Picture) -> () fails { MediaError } {
 pub fn Track.check(t: Track) -> () fails { MediaError } {
     if t.timescale == 0 || t.timescale.to_u64() > MAX_INT { fail bad("timescale is out of range") }
     match t.format {
-        .H264 { width, height, color, config } => {
+        .H264 { width, height, color, config } | .Vp9 { width, height, color, config } => {
             Picture { format: .Nv12, color, alpha: .Opaque, width, height }.check()?
             if config.is_empty() { fail bad("track has no decoder configuration") }
         },
         .Aac { sample_rate, channels, config } => {
             if sample_rate != t.timescale { fail bad("audio timescale is not the sample rate") }
+            if channels == 0 { fail bad("audio track has no channels") }
+            if config.is_empty() { fail bad("track has no decoder configuration") }
+        },
+        .Opus { channels, config } => {
+            if t.timescale != 48000 { fail bad("the timescale of an Opus track is not 48000") }
             if channels == 0 { fail bad("audio track has no channels") }
             if config.is_empty() { fail bad("track has no decoder configuration") }
         },

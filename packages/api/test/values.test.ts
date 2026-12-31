@@ -2,15 +2,17 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { interpolateColors } from "../src/colors.ts";
 import { Easing } from "../src/easing.ts";
 import { interpolate } from "../src/interpolate.ts";
 import { measureSpring, spring } from "../src/spring.ts";
 import { problem, takeNoted } from "../src/problem.ts";
 import { staticFile } from "../src/static-file.ts";
+import { linearTiming, springTiming } from "../src/transitions.ts";
 import { observe, type Observed, real } from "./fixtures/observe/src/evaluate.ts";
 
 const LIMIT = 1e-6;
-const api = { Easing, interpolate, measureSpring, spring, staticFile };
+const api = { Easing, interpolate, interpolateColors, linearTiming, measureSpring, spring, springTiming, staticFile };
 
 const failed = (value: unknown) => typeof value === "object" && value !== null && "error" in value;
 
@@ -45,6 +47,8 @@ function reason(item: Observed, input: unknown, refused: string[]): string | nul
   if (item.call === "staticFile") return typeof input === "string" && /[!'()*]/.test(input) ? "encoding" : null;
   if (item.call === "spring" && item.vary === "delay" && input === "#NaN") return "delay NaN";
   if (/"(bezier|ease)"/.test(JSON.stringify(item)) && (input === "#NaN" || input === "#undefined")) return "bezier NaN";
+  if (item.call === "interpolateColors" && input === "#NaN" && item.inputRange.length > 1) return "colour at NaN";
+  if (item.call === "interpolateColors" && item.outputRange.includes("hwb(120 10 10)")) return "hwb() without %";
   if (item.call === "interpolate" && [item.options?.["extrapolateLeft"], item.options?.["extrapolateRight"]].includes("bogus")) return "unknown extrapolate";
   return null;
 }
@@ -71,6 +75,8 @@ const NOT_COMPARED: Record<string, Record<string, number>> = {
   "springs60 measureSpring": { "refused: length of a spring that swings": 2150, "refused: length of more than 5 seconds": 44 },
   "springs50 measureSpring": { "refused: length of a spring that swings": 7504, "refused: length of more than 5 seconds": 14 },
   "limits measureSpring": { "refused: length of a spring that swings": 15561, "refused: length of more than 5 seconds": 70 },
+  "colors interpolateColors": { "colour at NaN": 1, "hwb() without %": 1 },
+  "timings timingProgress": { "bezier NaN": 2 },
   "steady spring": { "refused: length of more than 5 seconds": 368 },
   "steady measureSpring": { "refused: length of more than 5 seconds": 1438 },
 };
@@ -175,11 +181,11 @@ test("the quick check of the usual case lets no mistake through", () => {
   }
 });
 
-for (const set of ["development", "heldout", "confirm", "confirm2", "confirm3", "springs", "springs60", "springs50", "limits", "steady"]) {
+for (const set of ["development", "heldout", "confirm", "confirm2", "confirm3", "springs", "springs60", "springs50", "limits", "steady", "colors", "colors2", "timings"]) {
   const file = join(import.meta.dirname, `observed-${set}.json`);
   if (!existsSync(file)) continue;
   const { cases } = JSON.parse(readFileSync(file, "utf8")) as { cases: Observed[] };
-  for (const call of ["easing", "interpolate", "spring", "measureSpring", "staticFile"]) {
+  for (const call of ["easing", "interpolate", "interpolateColors", "spring", "measureSpring", "staticFile", "timingLength", "timingProgress"]) {
     const items = cases.filter((item) => item.call === call);
     if (items.length === 0) continue;
     test(`${call} matches the ${set} set`, (t) => {

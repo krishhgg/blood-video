@@ -2,10 +2,10 @@
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { existsSync, readFileSync, rmSync } from "node:fs";
-import { arch, platform, release } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { REPO } from "./files.mjs";
+import { system } from "./system.mjs";
 import { tree } from "./processes.mjs";
 
 export const FIXTURES = join(REPO, "fixtures");
@@ -32,11 +32,6 @@ export function runningBrowser() {
   if (!main) throw new Error("No browser is running");
   const [, ...flags] = main.command.split(/ (?=--)/);
   return flags.filter((f) => !/^--(user-data-dir|remote-debugging-)/.test(f)).map((f) => f.replace(/ (about:blank|data:).*$/, "").replace(VARIES, "$1=(varies between launches)"));
-}
-
-export function machine() {
-  const os = platform() === "linux" ? readFileSync("/etc/os-release", "utf8").match(/^PRETTY_NAME="?([^"\n]*)/m)?.[1] ?? null : null;
-  return { platform: platform(), arch: arch(), osRelease: release(), linux: os, node: process.version };
 }
 
 /** Opens the one browser that a capture uses for everything. Changes to the folder of the fixtures. */
@@ -81,7 +76,7 @@ export async function openSession() {
       if (!browserFlags.includes("--disable-lcd-text")) throw new Error("The browser runs without --disable-lcd-text");
       return {
         command,
-        ...machine(),
+        ...system(),
         versions: { ...versions, ...versionsOf(packages) },
         browser: execFileSync(browserPath, ["--version"], { encoding: "utf8" }).trim(),
         changedFromRemotionDefaults: ["--disable-lcd-text"],

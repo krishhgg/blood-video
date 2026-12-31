@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./browser-names": "./src/browser-names.ts",
     "./setup": "./src/setup.ts",
     "./jsx-dev-runtime": "./src/jsx-dev-runtime.ts"
   },
@@ -19,8 +20,13 @@
       "react-dom/client": ["createRoot", "hydrateRoot"]
     },
     "googleFont": "./src/google-fonts.ts",
+    "window": { "file": "./src/window.ts", "names": ["addEventListener", "removeEventListener"] },
     "provides": {
-      "remotion": "./src/index.ts"
+      "remotion": "./src/index.ts",
+      "@remotion/transitions": "./src/transitions.ts",
+      "@remotion/transitions/fade": "./src/transitions-fade.ts",
+      "@remotion/transitions/none": "./src/transitions-none.ts",
+      "@remotion/transitions/slide": "./src/transitions-slide.ts"
     }
   },
   "dependencies": {
