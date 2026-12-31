@@ -1,5 +1,5 @@
-/// Turns finished pictures and sound into a WebM file with VP9 and Opus, on Linux. It is the shortest complete use of the encoder, the
-/// muxer and the file writer together.
+/// Turns finished pictures and sound into a WebM file with VP9 and Opus, on Linux. It is the shortest complete use of
+/// `pkg/video_file`.
 namespace bvideo.encode_frames
 
 priv const USAGE: str = r#"Makes a WebM video from raw pictures on standard input.
@@ -36,11 +36,10 @@ priv struct Options { output: str, width: u32, height: u32, rate: timeline.Timeb
 
 priv struct SoundFile { path: str, channels: u16 }
 
-/// The sound on its way through the encoder. Without a file it is silent and has no track.
-/// Needs `defer s.close()` right after `open`.
+/// The sound on its way into the video. Without a file it is silent. Needs `defer s.close()` right after `open`.
 priv linear struct Sound {
     file: Option<std.os.Fd>
-    encoder: bvideo.codecs.OpusEncoder
+    channels: u16
     /// Bytes of one sample of all channels.
     size: u64
     /// Samples of each channel in the file, and how many of them are read.
@@ -49,7 +48,7 @@ priv linear struct Sound {
 }
 
 /// How long the parts took, in nanoseconds, and what the encoder said.
-priv struct Timing { report: bvideo.contract.EncodeReport, encode: u64, store: u64, finish: u64 }
+priv struct Timing { report: bvideo.contract.EncodeReport, add: u64, finish: u64 }
 
 priv fn number(text: str) -> u32 fails { Usage } { std.num.parse_u32(text) catch { std.Malformed { .. } | std.Overflow { .. } => fail Usage {} } }
 
@@ -80,27 +79,23 @@ priv fn next_picture(mut into: std.bytes.Bytes, size: u64) -> bool needs { std.s
     true
 }
 
-priv fn Sound.open(from: Option<SoundFile>) -> Sound needs { bvideo.codecs.OpusLib, std.sys.Fs } fails { BadInput, bvideo.contract.MediaError, std.sys.IoError } {
-    let .Some(SoundFile { path, channels }) = from else {
-        return Sound { file: .None, encoder: bvideo.codecs.OpusEncoder.open(bvideo.codecs.OpusConfig.of(1))?, size: 4, count: 0, at: 0 }
-    }
+priv fn Sound.open(from: Option<SoundFile>) -> Sound needs { std.sys.Fs } fails { BadInput, std.sys.IoError } {
+    let .Some(SoundFile { path, channels }) = from else { return Sound { file: .None, channels: 0, size: 0, count: 0, at: 0 } }
     let size = channels.to_u64() * 4
     let file = std.sys.Fs.open(path, .Read)?
     errdefer std.sys.Fs.close_quiet(move file)
     let bytes = std.sys.Fs.size(file)?
     if bytes == 0 || bytes % size != 0 { fail BadInput { why: "the sound file is empty or ends inside a sample" } }
-    let encoder = bvideo.codecs.OpusEncoder.open(bvideo.codecs.OpusConfig.of(channels))?
-    Sound { file: .Some(move file), encoder, size, count: bytes / size, at: 0 }
+    Sound { file: .Some(move file), channels, size, count: bytes / size, at: 0 }
 }
 
-priv fn Sound.close(move s: Sound) needs { bvideo.codecs.OpusLib, std.sys.Fs } {
-    let Sound { file, encoder, .. } = move s
-    encoder.close()
+priv fn Sound.close(move s: Sound) needs { std.sys.Fs } {
+    let Sound { file, .. } = move s
     if move file is .Some(fd) { std.sys.Fs.close_quiet(move fd) }
 }
 
-/// Encodes up to this many samples of each channel from the start.
-priv fn Sound.encode_to(mut s: Sound, wanted: u64, mut out: Vec<bvideo.contract.Packet>) -> () needs { bvideo.codecs.OpusLib, std.sys.Fs } fails { BadInput, bvideo.contract.MediaError, std.sys.IoError } {
+/// Adds up to this many samples of each channel from the start.
+priv fn Sound.add_to(mut s: Sound, wanted: u64, mut v: bvideo.video_file.VideoFile) -> () needs { bvideo.codecs.OpusLib, std.sys.Fs } fails { BadInput, bvideo.contract.MediaError, std.sys.IoError } {
     let end = std.num.min(wanted, s.count)
     while s.at < end {
         let want = std.num.min(end - s.at, SOUND_PART) * s.size
@@ -110,15 +105,9 @@ priv fn Sound.encode_to(mut s: Sound, wanted: u64, mut out: Vec<bvideo.contract.
                 if std.sys.Fs.read_at(fd, s.at * s.size + data.len(), want - data.len(), mut data)? == 0 { fail BadInput { why: "the sound file became shorter" } }
             }
         }
-        s.encoder.write(samples_of(data), mut out)?
+        v.add_sound(samples_of(data))?
         s.at += want / s.size
     }
-}
-
-priv fn Sound.finish(mut s: Sound, mut out: Vec<bvideo.contract.Packet>) -> () needs { bvideo.codecs.OpusLib, std.sys.Fs } fails { BadInput, bvideo.contract.MediaError, std.sys.IoError } {
-    if s.file.is_none() { return }
-    s.encode_to(s.count, mut out)?
-    s.encoder.finish(mut out)?
 }
 
 priv fn samples_of(data: [u8]) -> Vec<f32> {
@@ -135,59 +124,32 @@ priv fn encode(o: Options) -> Timing needs { bvideo.codecs.OpusLib, bvideo.codec
     let Options { output, width, height, rate, sound: file } = o
     let sound = Sound.open(file)?
     defer sound.close()
-    let e = bvideo.codecs.Vp9Encoder.open(bvideo.codecs.Vp9Config { width, height, rate })?
-    defer e.close()
-    let w = bvideo.file.Writer.create(output, bvideo.webm.Muxer.new())?
-    defer w.close()
+    let v = bvideo.video_file.VideoFile.create(output, bvideo.video_file.VideoConfig { width, height, rate, channels: sound.channels })?
+    defer v.close()
 
     let picture = bvideo.contract.Picture { format: .Rgba8, color: .Srgb, alpha: .Opaque, width, height }
     let stride = width.to_u64() * 4
     let input = std.bytes.Bytes.new()
-    let packets: Vec<bvideo.contract.Packet> = []
-    let sound_packets: Vec<bvideo.contract.Packet> = []
-    let encode_time: u64 = 0
-    let store_time: u64 = 0
+    let add: u64 = 0
     let count: u64 = 0
-    let has_track = false
     while next_picture(mut input, stride * height.to_u64())? {
         let time = bvideo.contract.FrameTime.of(rate, count)?
         let frame = bvideo.contract.Frame.Cpu { frame: bvideo.contract.CpuFrame { picture, planes: [bvideo.contract.Plane { offset: 0, stride }], bytes: std.mem.take(mut input).into_vec() } }
         let start = std.sys.Clock.now()
-        e.encode(frame, time.pts, time.duration, mut packets)?
-        let encoded = std.sys.Clock.now()
+        v.add(frame)?
         // As much sound as there are pictures, so neither waits for long.
         let (ticks, second) = (time.pts.to_u64() + time.duration, time.timescale.to_u64())
         let whole = std.u64.checked_mul(ticks / second, 48000) ?? 0
-        sound.encode_to(whole + ticks % second * 48000 / second, mut sound_packets)?
-        store(e, sound, mut w, mut packets, mut sound_packets, mut has_track)?
-        encode_time += encoded - start
-        store_time += std.sys.Clock.now() - encoded
+        sound.add_to(whole + ticks % second * 48000 / second, mut v)?
+        add += std.sys.Clock.now() - start
         count += 1
     }
     if count == 0 { fail BadInput { why: "the input has no pictures" } }
     // The encoder looks ahead, so it still holds the last pictures.
-    let late = std.sys.Clock.now()
-    let report = e.finish(mut packets)?
     let start = std.sys.Clock.now()
-    encode_time += start - late
-    sound.finish(mut sound_packets)?
-    store(e, sound, mut w, mut packets, mut sound_packets, mut has_track)?
-    w.finish()?
-    Timing { report, encode: encode_time, store: store_time, finish: std.sys.Clock.now() - start }
-}
-
-/// Writes the packets. The encoder knows its track once the first picture has one, and the sound waits for that.
-priv fn store(e: bvideo.codecs.Vp9Encoder, sound: Sound, mut w: bvideo.file.Writer<bvideo.webm.Muxer>, mut packets: Vec<bvideo.contract.Packet>, mut sound_packets: Vec<bvideo.contract.Packet>, mut has_track: bool) -> () needs { std.sys.Fs } fails { bvideo.contract.MediaError } {
-    if packets.is_empty() { return }
-    if !has_track {
-        let _ = w.add_track(e.track()?)?
-        if sound.file.is_some() { let _ = w.add_track(sound.encoder.track())? }
-        has_track = true
-    }
-    for p in packets { w.write(0, p)? }
-    packets.clear()
-    for p in sound_packets { w.write(1, p)? }
-    sound_packets.clear()
+    sound.add_to(sound.count, mut v)?
+    let report = v.finish()?
+    Timing { report, add, finish: std.sys.Clock.now() - start }
 }
 
 /// With two decimals.
@@ -196,8 +158,8 @@ priv fn milliseconds(ns: u64) -> str { "${ns / 1000000}.${ns / 100000 % 10}${ns 
 pub fn main() -> u8 {
     provide { std.sys.Host, bvideo.codecs.OpusLib, bvideo.codecs.Vpx } {
         try {
-            let Timing { report, encode, store, finish } = encode(options(std.os.args())?)?
-            std.sys.Stdio.write_out("${report.encoder}: ${report.frames} pictures, ${report.packets} packets. Encoding ${milliseconds(encode / report.frames)} ms each, storing ${milliseconds(store / report.frames)} ms each, finishing ${milliseconds(finish)} ms.\n")?
+            let Timing { report, add, finish } = encode(options(std.os.args())?)?
+            std.sys.Stdio.write_out("${report.encoder}: ${report.frames} pictures, ${report.packets} packets. Adding ${milliseconds(add / report.frames)} ms each, finishing ${milliseconds(finish)} ms.\n")?
             0
         } catch {
             Usage {} => { std.sys.Stdio.eprintln(USAGE); 2 }
