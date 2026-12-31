@@ -114,6 +114,7 @@ fn apply_declaration(mut c: Cascade, written: str, value: str, m: Matches, sheet
                 if name == "font" { read_font(mut c, mut v, first)? } else { declare(mut c, name, mut v)? }
                 v.finish()?
                 if v.mixes_current && name != "color" { c.style.mixes_current = true }
+                if v.has_new_color && name != "color" { c.style.has_new_color = true }
             }
             if before is .Some(style) { for property in kept { keep_value(bvideo.css.property_name(property), style, mut c.style)? } }
         }
@@ -142,10 +143,9 @@ priv fn Cascade.refuse(c: Cascade, why: Refusal, name: str, value: str, m: Match
 /// printing or macOS, or about lists, tables, grids, floats, animations, transitions and lines, which are reported
 /// by their `display`, `float`, `animation-name`, `transition-duration`, `outline-style` or `text-decoration-line`.
 /// `testdata/check_unseen.mjs` compares pictures.
-priv const UNSEEN: [str; 64] = [
-    "-webkit-font-smoothing", "-webkit-tap-highlight-color", "-webkit-user-drag", "accent-color", "animation-composition", "animation-delay",
-    "animation-direction", "animation-iteration-count", "animation-play-state",
-    "animation-timing-function", "border-collapse", "border-spacing", "break-after", "break-before", "break-inside", "caption-side", "caret-color",
+priv const UNSEEN: [str; 58] = [
+    "-webkit-font-smoothing", "-webkit-tap-highlight-color", "-webkit-user-drag", "accent-color",
+    "border-collapse", "border-spacing", "break-after", "break-before", "break-inside", "caption-side", "caret-color",
     "clear", "cursor", "empty-cells", "grid-area", "grid-auto-columns", "grid-auto-flow", "grid-auto-rows", "grid-column", "grid-column-end",
     "grid-column-start", "grid-row", "grid-row-end", "grid-row-start", "grid-template", "grid-template-areas", "grid-template-columns",
     "grid-template-rows", "list-style-position", "orphans", "outline-color", "outline-offset",

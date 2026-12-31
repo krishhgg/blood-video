@@ -1,0 +1,570 @@
+namespace bvideo.scene
+
+@derive(std.Json)
+priv struct MoveCase { css: str, style: str, property: str, times: Vec<f64>, values: Vec<str> }
+
+/// The style of an element at each of these times, with all that was reported. It is there from the time 0.
+priv fn styles_at(css: str, style: str, times: Vec<f64>, mut found: Findings) -> Vec<Style> fails { BadScene } {
+    let sheets = Sheets.read([("1.css", css.clone())], false, 1280, 720)
+    let t = Tree.new()
+    t.apply(div(0, 1, style))?
+    let out: Vec<Style> = []
+    let before = lay_out(t, [], [], 1280, 720, sheets, true, .Some(0.0)).styled(t)
+    for time in times {
+        let laid = lay_out(t, [], [], 1280, 720, sheets, true, .Some(time), .Some(before))
+        for d in laid.found.list { found.list.push(d.clone()) }
+        for b in laid.boxes { if !b.is_anonymous && b.place != ROOT { out.push(b.style.clone()) } }
+        before = laid.styled(t)
+    }
+    out
+}
+
+/// Whether the property of `got` has this computed value.
+priv fn has_computed(got: Style, property: str, value: str, off: f64) -> bool fails { std.Malformed } {
+    if property == "transform" {
+        let list = value.replace("matrix(", "").replace(")", "")
+        let own = product([1.0, 0.0, 0.0, 1.0, 0.0, 0.0], got.transform, 200.0, 100.0)
+        if value == "none" { return got.transform.is_empty() }
+        let i = 0u64
+        for part in list.split(",") {
+            if (std.num.parse_f64(part.trim())? - own[i]).abs() > 0.001 { return false }
+            i += 1
+        }
+        return i == 6
+    }
+    if property == "font-weight" {
+        let (own, theirs) = (got.text.weight.to_f64(), std.num.parse_f64(value)?)
+        let hundreds: fn(f64) -> (f64, bool) = { x => ((x / 100.0).floor(), x % 100.0 == 0.0) }
+        return (own - theirs).abs() < 1.0 && hundreds(own) == hundreds(theirs)
+    }
+    let c = cascade_from(got.clone(), Units {})
+    let found = Findings { list: [] }
+    let m = Matches { elements: [], texts: Map.new(), page: page_style(), units: Units {} }
+    for first in [true, false] { apply_declaration(mut c, property, value, m, .None, [], first, page_style(), mut found, .None) }
+    let (old, old_wide) = (got.text.color, got.text.wide.clone())
+    if (try { renew_colors(mut c.style, old, old_wide)? }) is .Err(_) { return false }
+    let (own, theirs) = (shown_colors(got), shown_colors(c.style))
+    if !found.list.is_empty() || own.len() != theirs.len() { return false }
+    for i in 0..own.len() { if !is_same_color(own[i], theirs[i], off) { return false } }
+    // With the colours compared, only the rest counts.
+    let same = got.clone()
+    same.text.color = c.style.text.color
+    same.text.wide = c.style.text.wide.clone()
+    same.has_new_color = c.style.has_new_color
+    same.mixes_current = c.style.mixes_current
+    same.background = c.style.background
+    same.border = c.style.border
+    for i in 0..same.shadows.len() { same.shadows[i].color = c.style.shadows[i].color }
+    same.border.a.width = got.border.a.width
+    // Chromium looks for the place on a curve up to a small rest.
+    are_near(seen(same), seen(c.style), if property == "left" { 0.003 } else { 0.0 })
+}
+
+priv fn shown_colors(s: Style) -> Vec<bvideo.contract.Color> {
+    let out = [s.text.color, s.background, s.border.a.color].to_vec()
+    for one in s.shadows { out.push(one.color) }
+    out
+}
+
+/// The same channels, and an alpha that is written the same way: `getComputedStyle` gives it with only as many digits as
+/// 8 bits need.
+priv fn is_same_color(a: bvideo.contract.Color, b: bvideo.contract.Color, off: f64) -> bool {
+    let whole: fn(f32, f32) -> f64 = { x, alpha => if alpha == 0.0 { 0.0 } else { (x.to_f64() / alpha.to_f64() * 255.0).round() } }
+    (a.a.to_f64() - b.a.to_f64()).abs() < 0.004 && (whole(a.r, a.a) - whole(b.r, b.a)).abs() <= off && (whole(a.g, a.a) - whole(b.g, b.a)).abs() <= off && (whole(a.b, a.a) - whole(b.b, b.a)).abs() <= off
+}
+
+test "animations are where they are in Chromium" {
+    provide { std.sys.Host } {
+        let bad: Vec<str> = []
+        let refused: Map<str, u64> = Map.new()
+        let (right, times) = (0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/moves.jsonl")?.lines() {
+            let one: MoveCase = std.json.decode(line)?
+            let found = Findings { list: [] }
+            let styles = styles_at(one.css, one.style, one.times, mut found)?
+            if !found.list.is_empty() {
+                refused.insert(one.property.clone(), (refused.lookup(one.property) ?? 0) + 1)
+                continue
+            }
+            // These colours are no whole ones: 63.75, 191.25, 63.75 and 100.4, 20.2, 0. A style has them rounded, and Chromium
+            // rounds only what comes out between the keyframes. `docs/css.md` says so.
+            let has_fraction: fn(str) -> bool = { css => css.contains("hsl(") || css.contains("rgb(100.4 ") }
+            let off = if has_fraction(one.css) || has_fraction(one.style) { 1.0 } else { 0.0 }
+            let wrong: Vec<str> = []
+            for i in 0..styles.len() { if !has_computed(styles[i], one.property, one.values[i], off)? { wrong.push("${one.times[i]}: ${one.values[i]}") } }
+            if wrong.is_empty() && styles.len() == one.times.len() { right += 1 } else { bad.push("${one.css} ${one.style}: ${std.text.join(wrong, ", ")}") }
+            times += styles.len()
+        }
+        let list = ["$name $n" for (name, n) in refused.entries()]
+        list.sort()
+        if bad.len() > 12 { bad.truncate(12) }
+        assert std.text.join(bad, "\n") == ""
+        // Transforms that do not fit together, pictures that turn into others, colours that Chromium mixes in Oklab because one
+        // of them is a newer form, and an `object-position` of four words.
+        assert "$right right with $times values, refused: ${std.text.join(list, ", ")}" == "1083 right with 11244 values, refused: background-color 16, background-image 4, color 10, object-position 8, transform 130"
+    }
+}
+
+@derive(std.Json)
+priv struct StepCase { keyframes: str, animation: str, values: Vec<f64> }
+
+test "steps before the start and after the end are as in Chromium" {
+    provide { std.sys.Host } {
+        let bad: Vec<str> = []
+        let count = 0u64
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/steps.jsonl")?.lines() {
+            let one: StepCase = std.json.decode(line)?
+            let found = Findings { list: [] }
+            let styles = styles_at("@keyframes a { ${one.keyframes} }", "animation: ${one.animation}", [0.0, 999.0, 1000.0, 1001.0, 9000.0], mut found)?
+            let near = [(styles[i].opacity - one.values[i]).abs() < 0.0001 for i in 0..styles.len()]
+            if near != [true, true, true, true, true] || !found.list.is_empty() { bad.push(line.clone()) }
+            count += 1
+        }
+        if bad.len() > 12 { bad.truncate(12) }
+        assert std.text.join(bad, "\n") == ""
+        assert count == 672
+    }
+}
+
+@derive(std.Json)
+priv struct ExactCase { animation: str, times: Vec<f64>, values: Vec<f64> }
+
+/// The lines whose values are not those of Chromium. Each has its keyframes, its animation, the times and the values.
+priv fn wrong_opacities(cases: Vec<(str, str, Vec<f64>, Vec<f64>)>) -> Vec<str> fails { BadScene } {
+    let bad: Vec<str> = []
+    for (keyframes, animation, times, values) in cases {
+        let found = Findings { list: [] }
+        let styles = styles_at("@keyframes a { $keyframes }", "opacity: 0.05; animation: $animation", times, mut found)?
+        let got = [s.opacity for s in styles]
+        let is_right = got.len() == values.len() && found.list.is_empty()
+        if is_right { for i in 0..got.len() { if (got[i] - values[i]).abs() > 0.0001 { is_right = false } } }
+        if !is_right { bad.push("$keyframes | $animation | $times: $got, not $values") }
+    }
+    bad
+}
+
+test "steps right after a step are as in Chromium" {
+    provide { std.sys.Host } {
+        let lines: Vec<ExactCase> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/exact-steps.jsonl")?.lines() { lines.push(std.json.decode(line)?) }
+        assert lines.len() == 500
+        let bad = wrong_opacities([("from { opacity: 0 } to { opacity: 1 }", one.animation.clone(), one.times.clone(), one.values.clone()) for one in lines])?
+        let count = bad.len()
+        bad.truncate(8)
+        assert "$count\n${std.text.join(bad, "\n")}" == "0\n"
+    }
+}
+
+test "several keyframes at the same place are as in Chromium" {
+    provide { std.sys.Host } {
+        let lines: Vec<StepCase> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/doubles.jsonl")?.lines() { lines.push(std.json.decode(line)?) }
+        assert lines.len() == 600
+        let bad = wrong_opacities([(one.keyframes.clone(), one.animation.clone(), [0.0, 200.0, 499.0, 500.0, 501.0, 800.0, 1000.0], one.values.clone()) for one in lines])?
+        let count = bad.len()
+        bad.truncate(8)
+        assert "$count\n${std.text.join(bad, "\n")}" == "0\n"
+    }
+}
+
+/// The opacity of element 1 in each frame at 30 fps, in thousandths, and `-` where it is not displayed. `changes` are the
+/// frames and what a message for them does. Element 2 is around it.
+priv fn opacities(css: str, frames: u64, changes: Vec<(u64, Vec<bvideo.contract.Op>)>) -> str fails { BadScene } {
+    let sheets = Sheets.read([("1.css", "@keyframes op { from { opacity: 0 } to { opacity: 1 } } @keyframes mid { from { opacity: 0.2 } to { opacity: 0.6 } } @keyframes wide { from { width: 0px } to { width: 100px } } $css")], false, 640, 360)
+    let t = Tree.new()
+    t.apply(all_of([div(0, 2, ""), div(2, 1, ""), [.SetClass { id: 1, class: "a" }]]))?
+    let before: Option<Styled> = .None
+    let out: Vec<str> = []
+    for frame in 0..frames {
+        for (at, ops) in changes { if at == frame { t.apply(ops)? } }
+        let laid = lay_out(t, [], [], 640, 360, sheets, true, .Some(frame.to_f64() * 1000.0 / 30.0), before)
+        assert laid.found.list == []
+        let own = [b.style.opacity for b in laid.boxes if !b.is_anonymous && b.place != ROOT && b.style.width == .Set(.Px(77.0))]
+        out.push(if own.is_empty() { "-" } else { "${(own[0] * 1000.0).round().to_i64()}" })
+        // A frame that is not drawn leads to the same.
+        let kept = style_only(t, [], [], 640, 360, sheets, frame.to_f64() * 1000.0 / 30.0, before)
+        assert kept.order == laid.styled(t).order && laid.uses_time() == kept.elements.values().any({ one => can_move(one.style) || !one.style.motion.is_empty() && !one.style.motion[0].running.is_empty() })
+        before = .Some(if frame % 2 == 0 { move kept } else { laid.styled(t) })
+    }
+    std.text.join(out, " ")
+}
+
+test "an animation goes on, stops and starts again as in Chromium" {
+    // All of it recorded with a time that is set for each frame.
+    let one = ".a { width: 77px !important; animation: op 200ms linear }"
+    assert opacities(one, 8, [])? == "0 167 333 500 667 833 1000 1000"
+    // By a change in frame 3.
+    assert opacities(".a { width: 77px !important }", 11, [(3, [set(1, "animation", "op 200ms linear")])])? == "1000 1000 1000 0 167 333 500 667 833 1000 1000"
+    // Another duration keeps the start, and another name does not.
+    assert opacities(one, 13, [(3, [set(1, "animation-duration", "400ms")])])? == "0 167 333 250 333 417 500 583 667 750 833 917 1000"
+    assert opacities(one, 10, [(3, [set(1, "animation-name", "mid")])])? == "0 167 333 200 267 333 400 467 533 1000"
+    assert opacities(one, 11, [(3, [set(1, "animation-name", "none")]), (4, [set(1, "animation-name", "op")])])? == "0 167 333 1000 0 167 333 500 667 833 1000"
+    assert opacities(one, 7, [(3, [set(1, "animation-name", "none"), set(1, "animation-name", "op")])])? == "0 167 333 500 667 833 1000"
+    assert opacities(one, 7, [(3, [set(1, "animation", "wide 200ms linear, op 200ms linear")])])? == "0 167 333 500 667 833 1000"
+    // Not displayed, by itself or by what is around it.
+    assert opacities(one, 12, [(3, [set(1, "display", "none")]), (5, [set(1, "display", "block")])])? == "0 167 333 - - 0 167 333 500 667 833 1000"
+    assert opacities(one, 12, [(3, [set(2, "display", "none")]), (5, [set(2, "display", "block")])])? == "0 167 333 - - 0 167 333 500 667 833 1000"
+    // Put in another place, it starts again.
+    assert opacities(one, 5, [(2, [.Insert { parent: 0, id: 1, before: 0 }])])? == "0 167 0 167 333"
+    // Paused.
+    assert opacities(one, 10, [(2, [set(1, "animation-play-state", "paused")]), (5, [set(1, "animation-play-state", "running")])])? == "0 167 333 333 333 333 500 667 833 1000"
+    assert opacities("$one .a { animation-play-state: paused }", 10, [(3, [set(1, "animation-play-state", "running")])])? == "0 0 0 0 167 333 500 667 833 1000"
+    let late = ".a { width: 77px !important; opacity: 0.5; animation: op 200ms linear 100ms }"
+    assert opacities(late, 13, [(2, [set(1, "animation-play-state", "paused")]), (5, [set(1, "animation-play-state", "running")])])? == "500 500 500 500 500 500 0 167 333 500 667 833 500"
+}
+
+test "what an animation cannot do is reported" {
+    let reports: fn(str, str) -> Vec<str> = { css, style =>
+        let found = Findings { list: [] }
+        let _ = try styles_at(css, style, [500.0], mut found)
+        ["${d.code} ${d.feature}" for d in found.list]
+    }
+    assert reports("@keyframes a { to { font-size: 40px } }", "animation: a 1s") == ["BV2006 @keyframes a: font-size"]
+    assert reports("@keyframes a { to { border-top-left-radius: calc(infinity * 1px) } }", "animation: a 1s") == ["BV2006 @keyframes a: border-top-left-radius"]
+    assert reports("@keyframes a { to { filter: blur(3px) } }", "animation: a 1s") == ["BV2006 @keyframes a { filter: blur(3px) } (1.css:1)"]
+    assert reports("@keyframes a { to { --x: 1 } }", "animation: a 1s") == ["BV2006 @keyframes a { --x: 1 } (1.css:1)"]
+    assert reports("@keyframes a { from { transform: rotate(9deg) } to { transform: scale(2) } }", "animation: a 1s") == ["BV2006 @keyframes a: transform"]
+    assert reports("@media (hover) { @keyframes a { to { top: 0 } } }", "animation: a 1s") == ["BV2006 @keyframes a"]
+    assert reports("@keyframes a { to { top: 0 } }", "animation: a 1s; animation-composition: add") == ["BV2002 animation-composition: add"]
+    assert reports("@keyframes a { to { text-transform: uppercase } }", "animation: a 1s") == ["BV2006 @keyframes a { text-transform: uppercase } (1.css:1)"]
+    assert reports("@keyframes a { to { vertical-align: 3px } }", "animation: a 1s") == ["BV2006 @keyframes a { vertical-align: 3px } (1.css:1)"]
+    // Mixed in Oklab in a browser, if one of the two has a newer form.
+    let fade = "@keyframes a { from { background-color: #fff } to { background-color: #000 } }"
+    assert reports("@keyframes a { from { color: oklch(0.7 0.15 200) } to { color: #fff } }", "animation: a 1s") == ["BV2006 @keyframes a: color"]
+    assert reports("@keyframes a { to { color: #fff } }", "animation: a 1s; color: oklch(0.7 0.15 200)") == ["BV2006 @keyframes a: color"]
+    assert reports("@keyframes a { from { background-color: currentcolor } to { background-color: #000 } }", "animation: a 1s; color: oklch(0.7 0.15 200)") == ["BV2006 @keyframes a: background-color"]
+    assert reports("@keyframes a { from { background-color: oklch(0.7 0.15 200) } }", "animation: a 1s; background-color: #fff") == ["BV2006 @keyframes a: background-color"]
+    // The colour of the text is another one, as in most projects with Tailwind.
+    assert reports(fade, "animation: a 1s; color: oklch(0.7 0.15 200)") == [] && reports(fade, "animation: a 1s") == []
+    // A colour that is made from that of the text would move with it.
+    assert reports("@keyframes a { from { color: #f00 } to { color: #00f } }", "animation: a 1s; background-color: color-mix(in srgb, currentcolor, red)") == ["BV2006 @keyframes a: color"]
+    // Also if the new colour only looks the same as text, because both are cut to sRGB.
+    assert reports("@keyframes a { from, to { color: color(srgb 1.2 0 0) } }", "animation: a 1s; color: #f00; background-color: color-mix(in srgb, currentcolor, blue)") == ["BV2006 @keyframes a: color"]
+    // It never runs, so nothing in it counts.
+    assert reports("@keyframes a { to { filter: blur(3px) } }", "animation: none") == []
+}
+
+test "currentcolor is the text colour that comes out of all animations" {
+    // Chromium has rgb(128, 0, 128) or a mix of it in the first ones, and black or a mix of it with `!important`.
+    let mixed = "color-mix(in srgb, currentcolor 50%, transparent)"
+    let red_to_blue = "@keyframes c { from { color: #f00 } to { color: #00f } }"
+    let ask: fn(str, str) -> (Vec<str>, bool, str) = { css, style =>
+        let found = Findings { list: [] }
+        let s = match try { styles_at(css, "color: #000; border-top: 1px solid; $style", [500.0], mut found)? } {
+            .Ok(list) => list[0].clone(),
+            .Err(_) => Style {},
+        }
+        (["${d.code} ${d.feature}" for d in found.list], s.background == s.text.color && s.shadows.all({ one => one.color == s.text.color }), "${s.text.color == BLACK}")
+    }
+    let all = "background-color: currentcolor; box-shadow: 0 0 3px"
+    for order in ["c 1s linear, a 1s linear", "a 1s linear, c 1s linear"] {
+        assert ask("$red_to_blue @keyframes a { from, to { $all } }", "animation: $order") == ([], true, "false")
+    }
+    assert ask("@keyframes a { from, to { color: #f00; $all } } div { color: #000 !important }", "animation: a 1s") == ([], true, "true")
+    // What is made from it stops with an error, whichever animation moves the text colour.
+    for (name, value) in [("background-color", mixed.clone()), ("border-top-color", mixed.clone()), ("box-shadow", "0 0 3px $mixed"), ("background-image", "linear-gradient(currentcolor, #fff)")] {
+        let still = "@keyframes a { from, to { $name: $value } }"
+        assert ask("$red_to_blue $still", "animation: c 1s linear, a 1s linear").0 == ["BV2006 @keyframes a: $name"]
+        assert ask("$red_to_blue $still", "animation: a 1s linear, c 1s linear").0 == ["BV2006 @keyframes c: color"]
+        assert ask("@keyframes a { from, to { color: #f00; $name: $value } } div { color: #000 !important }", "animation: a 1s").0 == ["BV2006 @keyframes a: $name"]
+        // Without another text colour nothing is wrong.
+        assert ask(still, "animation: a 1s").0 == []
+        assert ask(red_to_blue, "$name: $value; animation: c 1s linear").0 == ["BV2006 @keyframes c: color"]
+    }
+    for (name, from, to) in [("background-color", "currentcolor", "#fff"), ("border-top-color", "currentcolor", "#fff"), ("box-shadow", "0 0 3px", "0 0 3px #fff")] {
+        let half = "@keyframes a { from { $name: $from } to { $name: $to } }"
+        assert ask("$red_to_blue $half", "animation: c 1s linear, a 1s linear").0 == ["BV2006 @keyframes a: $name"]
+        assert ask("$red_to_blue $half", "animation: a 1s linear, c 1s linear").0 == ["BV2006 @keyframes c: color"]
+        assert ask(half, "animation: a 1s linear").0 == []
+    }
+}
+
+test "an animated transform holds and lifts its element also where it does nothing" {
+    let found = Findings { list: [] }
+    let s = styles_at("@keyframes a { 50%, to { transform: none } } @keyframes b { to { opacity: 1 } }", "animation: a 1s 1s", [500.0, 1500.0, 2500.0], mut found)?
+    assert [(one.is_lifted, one.holds_children) for one in s] == [(true, true), (true, true), (false, false)]
+    let s = styles_at("@keyframes b { to { opacity: 1 } }", "animation: b 1s", [500.0], mut found)?
+    assert [(one.is_lifted, one.holds_children) for one in s] == [(true, false)] && found.list == []
+}
+
+test "an animation that was over from the start lifts its element only by its value" {
+    // Chromium was asked for each: `L` if what has a negative `z-index` in it stays in it, `H` if absolute boxes do.
+    let look: fn(str, str) -> str = { css, style =>
+        let found = Findings { list: [] }
+        match try { styles_at(css, style, [500.0], mut found)? } {
+            .Ok(list) => "${if is_group(list[0]) { "L" } else { "-" }}${if holds_absolutes(list[0]) { "H" } else { "-" }}",
+            .Err(_) => "error",
+        }
+    }
+    let over = ["0s forwards", "0s both", "0s infinite forwards", "1s -5s forwards", "1s -1s forwards", "1s -5s 2 reverse both", "1s 0 forwards", "1s -5s forwards paused"]
+    let later = ["1s -0.999s forwards", "0s forwards 0.2s", "0.001s forwards"]
+    for places in ["from, to", "to", "from", "50%"] {
+        for value in ["transform: none", "translate: none", "rotate: none", "scale: none", "opacity: 1", "translate: 0px", "rotate: 0deg", "scale: 1", "transform: translateX(0)", "filter: none", "backdrop-filter: none", "clip-path: none"] {
+            let css = "@keyframes a { $places { $value } }"
+            // These hold no absolute boxes.
+            let only_lifts = value == "opacity: 1" || value.starts_with("filter") || value.starts_with("backdrop") || value.starts_with("clip")
+            let is_open = places != "from, to" && !value.starts_with("transform") && !only_lifts
+            let shows = is_open || !(value.ends_with("none") || only_lifts)
+            for one in over { assert "$places $value $one ${look(css, "animation: a $one")}" == "$places $value $one ${if shows { "LH" } else { "--" }}" }
+            for one in later { assert "$places $value $one ${look(css, "animation: a $one")}" == "$places $value $one ${if only_lifts { "L-" } else { "LH" }}" }
+            assert look(css, "animation: a 0s") == "--" && look(css, "animation: a 1s -5s") == "--"
+        }
+    }
+}
+
+test "a warning says where a moving box can have other edges in Chromium" {
+    let bounce = "@keyframes a { 0%, 100% { transform: translateY(-25%); animation-timing-function: cubic-bezier(0.8, 0, 1, 1) } 50% { transform: none; animation-timing-function: cubic-bezier(0, 0, 0.2, 1) } }"
+    let look: fn(str, str, str, f64) -> str = { css, style, inner, time =>
+        let sheets = Sheets.read([("1.css", css.clone())], false, 160, 120)
+        let t = Tree.new()
+        if (try { t.apply(operations("<div style=\"width: 60px; height: 40px; background: #00c; $style\">$inner</div>"))? }) is .Err(_) { return "error" }
+        let before = lay_out(t, [], [], 160, 120, sheets, true, .Some(0.0)).styled(t)
+        let laid = lay_out(t, [], [], 160, 120, sheets, true, .Some(time), .Some(before))
+        let list = ["${d.code} ${d.feature}" for d in laid.found.list]
+        for d in paint(move laid, [], [], 160, 120).found.list { list.push("${d.code} ${d.feature}") }
+        std.text.join(list, ", ")
+    }
+    let child: fn(str) -> str = { style => "<div style=\"height: 24px; $style\"></div>" }
+    let warned = "BV5013 transform"
+    // The padding keeps the edges of the children away from those of the box.
+    let at_part = "margin-top: 40px; padding-top: 5px; box-sizing: border-box; animation: a 1s infinite"
+    // Measured in Chromium: the edges are soft with 160 px, and sharp with 161 px, also if the child paints nothing.
+    for (inner, is_sharp) in [("width: 160px; background: #c00", false), ("width: 161px; background: #c00", true), ("width: 161px", true), ("margin-left: -1px", true), ("", false)] {
+        assert "$inner: ${look(bounce, at_part, child(inner), 100.0)}" == "$inner: ${if is_sharp { warned } else { "" }}"
+    }
+    // Only the box itself, or one that is cut off.
+    assert look(bounce, "$at_part; width: 300px", "", 100.0) == ""
+    assert look(bounce, "$at_part; overflow: hidden", child("width: 300px"), 100.0) == ""
+    assert look(bounce, at_part, "<div style=\"position: relative; overflow: hidden\">${child("width: 300px")}</div>", 100.0) == ""
+    // What is in it can be deeper, moved, or cut off by a box that does not hold it.
+    assert look(bounce, at_part, "<div>${child("width: 161px")}</div>", 100.0) == warned
+    assert look(bounce, at_part, child("width: 20px; transform: translateX(150px)"), 100.0) == warned
+    assert look(bounce, at_part, "<div style=\"overflow: hidden; width: 20px\"><div style=\"position: absolute; width: 200px; height: 3px\"></div></div>", 100.0) == warned
+    // The same place without an animation, and one that has arrived at a whole pixel.
+    assert look("", "margin-top: 40px; transform: translateY(-6.4px)", child("width: 300px"), 100.0) == ""
+    assert look(bounce, at_part, child("width: 300px"), 500.0) == ""
+    // Usual ones: a box that slides in and stays inside, and a row that runs to the side in whole pixels.
+    let slide = "@keyframes a { from { transform: translateX(-20px) } to { transform: translateX(0) } }"
+    assert look(slide, "margin-left: 40px; animation: a 1s", child("width: 50px; margin-left: 5px; background: #c00"), 333.0) == ""
+    let run = "@keyframes a { to { translate: -100px } }"
+    assert look(run, "width: 300px; animation: a 1s linear infinite", child("width: 300px; background: #c00"), 500.0) == ""
+    assert look(run, "width: 300px; animation: a 1s linear infinite", child("width: 300px; background: #c00"), 503.0) == warned
+    // Two painted edges on the same line, across the way of the fraction. Measured in Chromium with the first one.
+    let down = "@keyframes a { from { transform: translateY(20px) } to { transform: translateY(0) } }"
+    let side = "@keyframes a { from { transform: translateX(20px) } to { transform: translateX(0) } }"
+    for (style, inner, is_level, is_upright) in [
+        ("", child("width: 50px; background: #c00"), true, true)
+        ("", child("width: 50px; margin-left: 5px; background: #c00"), true, false)
+        ("padding-top: 5px", child("width: 50px; background: #c00"), false, true)
+        ("padding-top: 5px", child("width: 50px; margin-left: 5px; background: #c00"), false, false)
+        ("padding-top: 5px", child("width: 50px"), false, false)
+        ("border: 2px solid red", "", true, true)
+        ("background: none", "<div style=\"display: flex\"><div style=\"width: 20px; height: 9px; background: red\"></div><div style=\"width: 20px; height: 9px; background: lime\"></div></div>", false, true)
+        // Side by side in the direction of the movement they only meet at their corners.
+        ("background: none", "${child("background: red")}${child("background: lime")}", true, false)
+        // The same colour counts too: Chromium has one even area there, and we have a thin seam.
+        ("background: none", "<div style=\"display: flex\"><div style=\"width: 20px; height: 9px; background: red\"></div><div style=\"width: 20px; height: 9px; background: red\"></div></div>", false, true)
+        ("background: none", "${child("background: red")}${child("margin-top: 3px; background: lime")}", false, false)
+        // The same in a box that is moved in it.
+        ("background: none", "<div style=\"transform: translate(3px, 4px); border: 1px solid red; background: blue\">x</div>", true, true)
+        // The same in a box in it that is not moved itself.
+        ("background: none", "<div style=\"margin: 5px; height: 24px; background: blue\"><div style=\"margin-left: 5px; width: 20px; height: 9px; background: red; transform: translate(-5px, 0)\"></div></div>", true, true)
+        ("background: none", "<div style=\"margin: 5px; height: 24px; background: blue\"><div style=\"margin-left: 5px; width: 20px; height: 9px; background: red; transform: translate(-2px, 3px)\"></div></div>", false, false)
+        // A shadow without blur, straight below the box, beside it, and all around it.
+        ("box-shadow: 0 6px 0 #000", "", false, true)
+        ("box-shadow: 6px 0 0 #000", "", true, false)
+        ("box-shadow: 6px 6px 0 #000", "", false, false)
+        ("box-shadow: 0 0 0 3px #000", "", false, false)
+        ("box-shadow: 0 6px 0 transparent", "", false, false)
+        // One that shines through the box, one between two pixels, and blurred ones: in every direction.
+        ("background: none; box-shadow: 0 0 0 3px #000", "", true, true)
+        ("box-shadow: 0 0 0 2.5px #000", "", true, true)
+        ("box-shadow: 0 4px 6px #000", "", true, true)
+        ("box-shadow: 0 4px 6px transparent", "", false, false)
+        ("padding-top: 5px", child("width: 50px; margin-left: 5px; box-shadow: 0 0 6px #000"), true, true)
+        ("", "", false, false)
+    ] {
+        let text = inner.replace(">x<", "><")
+        assert "$style $inner level: ${look(down, "$style; animation: a 1s linear", text, 333.0)}" == "$style $inner level: ${if is_level { warned } else { "" }}"
+        assert "$style $inner upright: ${look(side, "$style; animation: a 1s linear", text, 333.0)}" == "$style $inner upright: ${if is_upright { warned } else { "" }}"
+        assert look(down, "$style; animation: a 1s linear", text, 500.0) == "" && look("", "$style; transform: translate(0.3px, 0.3px)", text, 333.0) == ""
+    }
+    // Something painted in it with a transform of its own. Measured in Chromium with the first two, the scale and the turn.
+    let line = "<div style=\"height: 1px; background: #000; "
+    for (style, inner, is_apart) in [
+        ("", "$line transform: translateY(0.5px)\"></div>", true)
+        ("", "$line translate: 0 0.25px\"></div>", true)
+        ("", "$line transform: translateY(-50%)\"></div>", true)
+        ("", "$line transform: scaleY(1.5)\"></div>", true)
+        ("", "$line transform: rotate(20deg)\"></div>", true)
+        ("", "$line rotate: 180deg\"></div>", true)
+        ("", "<div style=\"transform: translateY(0.5px)\"><div>$line\"></div></div></div>", true)
+        ("", "<div><div style=\"transform: translateY(0.5px)\">$line transform: translateY(1px)\"></div></div></div>", true)
+        ("", "$line\"></div>", false)
+        ("", "$line position: relative; top: 0.5px\"></div>", false)
+        ("", "$line transform: rotate(360deg)\"></div>", false)
+        ("", "$line transform: translateY(1px)\"></div>", false)
+        ("", "$line transform: translateX(-50%)\"></div>", false)
+        ("", "$line transform: none\"></div>", false)
+        ("", "$line transform: scale(0)\"></div>", false)
+        // Nothing is painted there.
+        ("", "<div style=\"height: 1px; transform: translateY(0.5px)\"></div>", false)
+        ("", "$line\"></div><div style=\"height: 1px; transform: translateY(0.5px)\"></div>", false)
+        // Its own transform is the one that moves it.
+        ("background: #000", "", false)
+    ] {
+        let all = "background: none; margin: 40px; $style"
+        for (to, shows) in [("translate(17px, 13px)", is_apart), ("rotate(60deg)", is_apart), ("translate(30px, 20px)", false), ("rotate(180deg)", false), ("translate(0, 0)", false)] {
+            let css = "@keyframes a { from { transform: ${if to.starts_with("rotate") { "rotate(0deg)" } else { "translate(0, 0)" }} } to { transform: $to } }"
+            assert "$to $style $inner: ${look(css, "$all; animation: a 1s linear both", inner, 500.0)}" == "$to $style $inner: ${if shows { warned } else { "" }}"
+            // The same place without an animation, and in a box around the moved one.
+            assert look("", "$all; transform: translate(8.5px, 6.5px)", inner, 500.0) == ""
+        }
+    }
+    // An animation that waits for its start counts, and so does one of the opacity, for this kind only.
+    let still = "background: none; margin: 40px; transform: translate(3.3px, 2.6px)"
+    let shifted = "$line transform: translateY(0.5px)\"></div>"
+    let turn = "@keyframes a { to { transform: translate(17px, 13px) } }"
+    let fade = "@keyframes a { from { opacity: 0.2 } to { opacity: 0.8 } }"
+    for (css, animation, time, shows) in [
+        (turn.clone(), "a 0.2s linear 0.3s", 100.0f64, true), (turn.clone(), "a 0.2s linear 0.3s", 900.0, false)
+        (fade.clone(), "a 0.2s linear 0.3s", 100.0, true), (fade.clone(), "a 1s linear", 500.0, true), (fade.clone(), "a 0.2s linear", 900.0, false)
+        ("@keyframes a { from { color: red } to { color: blue } }", "a 1s linear", 500.0, false)
+    ] {
+        assert "$css $animation $time: ${look(css, "$still; animation: $animation", shifted, time)}" == "$css $animation $time: ${if shows { warned } else { "" }}"
+        assert look(css, "$still; animation: $animation", "$line\"></div>", time) == ""
+    }
+    assert look(fade, "background: none; margin: 40px; transform: translate(3px, 2px); animation: a 1s linear", shifted, 500.0) == ""
+    assert look(fade, "background: none; margin: 40px; animation: a 1s linear", shifted, 500.0) == ""
+    // A border around a background, between two pixels.
+    let framed = "margin: 40px; border: 2px solid red; transform: translate(3.3px, 2.6px); animation: a 1s linear"
+    assert look(fade, framed, "", 500.0) == "" && look(turn, framed, "", 500.0) == warned
+    let moved = "<div style=\"width: 20px; animation: a 1s linear both\">$line\"></div></div>"
+    assert look("@keyframes a { to { transform: translate(17px, 13px) } }", "background: none; margin: 40px; transform: translateY(0.5px)", moved, 500.0) == ""
+}
+
+test "a warning says where a turning element can have other edges in Chromium" {
+    let look: fn(str, str, str, Vec<Face>) -> str = { css, style, inner, fonts =>
+        let sheets = Sheets.read([("1.css", css.clone())], false, 160, 120)
+        let t = Tree.new()
+        if (try { t.apply(operations("<div style=\"width: 60px; height: 40px; background: #00c; $style\">$inner</div>"))? }) is .Err(_) { return "error" }
+        let before = lay_out(t, [ImageFacts { url: "lantern.png", width: 160, height: 120 }], fonts, 160, 120, sheets, true, .Some(0.0)).styled(t)
+        let laid = lay_out(t, [ImageFacts { url: "lantern.png", width: 160, height: 120 }], fonts, 160, 120, sheets, true, .Some(100.0), .Some(before))
+        let list = ["${d.code} ${d.feature}" for d in laid.found.list]
+        for d in paint(move laid, [ImageFacts { url: "lantern.png", width: 160, height: 120 }], fonts, 160, 120).found.list { list.push("${d.code} ${d.feature}") }
+        std.text.join(list, ", ")
+    }
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let part = "<div style=\"margin: 5px; width: 20px; height: 9px; background: red\"></div>"
+        let ring = "border: 4px solid red; border-radius: 50%; background: none"
+        // Each one stands still at the angle that it names. The box is 60 by 40 px at whole pixels, and its middle too.
+        for (style, inner, at_45, at_90) in [
+            (ring.clone(), "", true, false)
+            ("border-radius: 9999px", "", true, false)
+            ("border-radius: 50%; border: 4px solid rgba(255, 0, 0, 0.5); background: none", "", true, false)
+            ("background: none", "<div style=\"margin: 5px; width: 20px; height: 20px; border-radius: 10px; background: red\"></div>", true, false)
+            ("background: none; font-family: Poppins", "a<span style=\"border-radius: 99px; background: red\">b</span>", true, false)
+            ("border-radius: 8px", "", false, false)
+            ("border-radius: 50%; background: none", "", false, false)
+            ("", "", false, false)
+            ("border: 4px solid red", "", true, false)
+            // Its inner edge.
+            ("border: 4px solid red; background: none", "", true, false)
+            ("box-shadow: 0 0 6px #000", "", true, false)
+            ("background: none; box-shadow: 0 0 0 3px #000", "", true, false)
+            // A gradient has an edge inside only if a color changes at once.
+            ("background: linear-gradient(red 50%, blue 50%)", "", true, false)
+            ("background: linear-gradient(red, blue 9px, lime 3px)", "", true, false)
+            ("background: linear-gradient(red 9px, blue 50%)", "", true, false)
+            ("background: linear-gradient(red, blue)", "", false, false)
+            ("background: linear-gradient(45deg, red 10%, blue, lime 60%)", "", false, false)
+            ("background: none", "<div style=\"margin: 5px; height: 9px; background: linear-gradient(red 3px, blue 3px)\"></div>", true, false)
+            ("background: none", "<img src=\"lantern.png\" style=\"display: block; margin: 5px; width: 20px; height: 20px\" />", true, false)
+            // A child is an edge inside. If nothing is painted around it, it is a plain box.
+            ("", part.clone(), true, false)
+            ("background: none", part.clone(), false, false)
+            // Something that is cut off counts there too.
+            ("background: none; overflow: hidden", "<div style=\"margin: 5px; width: 90px; height: 9px; background: red\"></div>", true, false)
+            ("overflow: hidden", "<div style=\"margin: 5px; width: 90px; height: 9px; background: red\"></div>", true, false)
+        ] {
+            for (angle, warns) in [(45u64, at_45), (12, at_45), (90, at_90), (180, false), (270, at_90), (360, false)] {
+                for turn in ["transform: rotate(${angle}deg)", "rotate: ${angle}deg"] {
+                    let all = "margin: 40px; box-sizing: border-box; $style"
+                    assert "$turn $style $inner: ${look("@keyframes a { from, to { $turn } }", "$all; animation: a 1s infinite", inner, fonts)}" == "$turn $style $inner: ${if warns { "BV5013 transform" } else { "" }}"
+                    assert look("", "$all; $turn", inner, fonts) == ""
+                }
+            }
+        }
+        // The same if it is scaled as well.
+        for (inner, report) in [(part.clone(), "BV5013 transform"), ("", "")] {
+            for turn in ["transform: rotate(45deg) scale(0.9)", "rotate: 45deg; scale: 0.9"] { assert look("@keyframes a { from, to { $turn } }", "margin: 40px; animation: a 1s infinite", inner, fonts) == report }
+        }
+        // Without a turn too, as measured in Chromium with a border, one box and three bars. A plain box is the same there.
+        for (style, inner, warns) in [("", part.clone(), true), ("background: none", part.clone(), true), ("border: 4px solid red", "", true), ("", "", false), ("background: none", "<div style=\"height: 9px\"></div>", false), ("background: none", "<div>${part}</div>", true)] {
+            // The last two end on whole pixels.
+            for (scale, shows) in [("0.9", warns), ("1.4", warns), ("1", false), ("0", false), ("0.5", warns), ("2", warns)] {
+                for grow in ["transform: scale($scale)", "scale: $scale"] {
+                    let all = "margin: 40px; box-sizing: border-box; $style"
+                    assert "$grow $style $inner: ${look("@keyframes a { from, to { $grow } }", "$all; animation: a 1s infinite", inner, fonts)}" == "$grow $style $inner: ${if shows { "BV5013 transform" } else { "" }}"
+                    assert look("", "$all; $grow", inner, fonts) == ""
+                }
+            }
+        }
+        // Text in a tilted element, with and without a transform of its own.
+        let words = "font-family: Poppins; background: none"
+        for (inner, shows) in [("River", true), ("<div style=\"line-height: 20px; transform: translateY(-50%)\">River</div>", true), ("<div><span>a</span></div>", true), ("<div></div>", false), ("<div style=\"color: transparent\">River</div>", false)] {
+            for (move_, is_tilted) in [("rotate(3deg)", true), ("rotate(30deg) translateX(5px)", true), ("rotate(180deg)", false), ("translate(0.5px, 0.25px)", false), ("translateX(3px)", false)] {
+                let css = "@keyframes a { from, to { transform: $move_ } }"
+                assert "$move_ $inner: ${look(css, "margin: 40px; $words; animation: a 1s infinite", inner, fonts)}" == "$move_ $inner: ${if shows && is_tilted { "BV5013 transform" } else { "" }}"
+                assert look("", "margin: 40px; $words; transform: $move_", inner, fonts) == ""
+                let faded = look("@keyframes a { from { opacity: 0.2 } to { opacity: 0.8 } }", "margin: 40px; $words; transform: $move_; animation: a 1s infinite", inner, fonts)
+                assert "faded $move_ $inner: $faded" == "faded $move_ $inner: ${if shows && is_tilted { "BV5013 transform" } else { "" }}"
+            }
+        }
+        // Text after a turn by 90, 180 or 270 degrees, if the box or a transform of the text puts it between two pixels.
+        for (own, is_moved) in [("line-height: 20px", false), ("position: relative; top: 12.5px", false), ("transform: translateY(3px)", false), ("transform: translateY(0.5px)", true), ("position: absolute; top: 50%; line-height: 19px; transform: translateY(-50%)", true)] {
+            for (place, is_off) in [("", false), ("translate(3px, 2px)", false), ("translate(0.5px, 0.5px)", true), ("translate(3.3px, 2.6px)", true)] {
+                for (turn, is_turned) in [("rotate(90deg)", true), ("rotate(180deg)", true), ("rotate(270deg)", true), ("rotate(0deg)", false)] {
+                    let all = "position: absolute; left: 40px; top: 40px; width: 90px; height: 50px; $words"
+                    let inner = "<div style=\"$own\">River</div>"
+                    let report = if is_turned && (is_moved || is_off) { "BV5013 transform" } else { "" }
+                    for moves in ["from, to { transform: $place $turn }", "from { opacity: 0.2 } to { opacity: 0.8 }"] {
+                        assert "$moves $place $turn $own: ${look("@keyframes a { $moves }", "$all; transform: $place $turn; animation: a 1s infinite", inner, fonts)}" == "$moves $place $turn $own: $report"
+                    }
+                    assert look("", "$all; transform: $place $turn", inner, fonts) == ""
+                }
+            }
+        }
+        // A gradient with a hard edge differs under a scale and between two pixels too, and a soft one does not. An image is the
+        // same under a scale of its own. Measured in Chromium.
+        let image = "<img src=\"lantern.png\" style=\"display: block; width: 60px; height: 40px; animation: a 1s infinite\" />"
+        for (style, warns) in [("background: linear-gradient(red 50%, blue 50%)", true), ("background: linear-gradient(35deg, red 50%, blue 50%)", true), ("background: linear-gradient(red, blue)", false)] {
+            for (move_, shows) in [("scale(1.1)", warns), ("translate(0.5px, 0.25px)", warns), ("translateX(3px)", false), ("scale(1)", false)] {
+                let css = "@keyframes a { from, to { transform: $move_ } }"
+                assert "$move_ $style: ${look(css, "margin: 40px; $style; animation: a 1s infinite", "", fonts)}" == "$move_ $style: ${if shows { "BV5013 transform" } else { "" }}"
+                assert look(css, "margin: 40px; background: none", image, fonts) == ""
+            }
+        }
+        // A ring that is scaled differs at a quarter turn too.
+        let scaled = "margin: 40px; box-sizing: border-box; $ring; animation: a 1s infinite"
+        assert look("@keyframes a { from, to { transform: rotate(90deg) scale(0.9) } }", scaled, "", fonts) == "BV5013 transform"
+        assert look("@keyframes a { from, to { rotate: 90deg; scale: 0.9 } }", scaled, "", fonts) == "BV5013 transform"
+    }
+}
+
+test "what an animation moves starts no transition" {
+    let sheets = Sheets.read([("1.css", "@keyframes op { from { opacity: 0 } to { opacity: 1 } }")], false, 640, 360)
+    let t = Tree.new()
+    t.apply(div(0, 1, "animation: op 1s linear; transition: all 1s"))?
+    let before: Option<Styled> = .None
+    let out: Vec<str> = []
+    // Nothing is between `auto` and a length.
+    for (frame, width) in [(0u64, "auto"), (1, "auto"), (2, "9px"), (3, "19px"), (4, "19px")] {
+        t.apply([set(1, "width", width)])?
+        let now = lay_out(t, [], [], 640, 360, sheets, true, .Some(frame.to_f64() * 100.0), before).styled(t)
+        if before is .Some(old) { out.push(std.text.join([d.message.split(" changed")[0].clone() for d in now.transitions_from(old)], "; ")) }
+        before = .Some(now)
+    }
+    assert out == ["", "", "width", ""]
+}

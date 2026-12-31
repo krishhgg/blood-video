@@ -1,0 +1,160 @@
+/// Easing functions, by CSS Easing Functions Level 1, and `linear()` from Level 2.
+namespace bvideo.scene
+
+@derive(Eq, Show)
+priv enum Easing {
+    /// `is_word` is for `ease` and the like. In a keyframe Chromium takes them for another easing than the same `cubic-bezier()`: recorded.
+    Curve { x1: f64, y1: f64, x2: f64, y2: f64, is_word: bool }
+    /// `from_start` and `to_end` say whether the first and the last value are there for a part of the time.
+    Steps { count: f64, from_start: bool, to_end: bool }
+    /// Pairs of input and output, with inputs that never go down.
+    Points(Vec<(f64, f64)>)
+}
+
+/// Level 1, section 2.2: `ease`.
+priv const EASE: Easing = Easing.Curve { x1: 0.25, y1: 0.1, x2: 0.25, y2: 1.0, is_word: true }
+
+/// The words of sections 2.1 to 2.3.
+priv fn easing_of(word: str) -> Option<Easing> {
+    .Some(match word {
+        "ease" => EASE,
+        "linear" => .Curve { x1: 0.0, y1: 0.0, x2: 1.0, y2: 1.0, is_word: true },
+        "ease-in" => .Curve { x1: 0.42, y1: 0.0, x2: 1.0, y2: 1.0, is_word: true },
+        "ease-out" => .Curve { x1: 0.0, y1: 0.0, x2: 0.58, y2: 1.0, is_word: true },
+        "ease-in-out" => .Curve { x1: 0.42, y1: 0.0, x2: 0.58, y2: 1.0, is_word: true },
+        "step-start" => .Steps { count: 1.0, from_start: false, to_end: true },
+        "step-end" => .Steps { count: 1.0, from_start: true, to_end: false },
+        _ => return .None,
+    })
+}
+
+/// None if the next value is no easing function. A browser drops the whole declaration if it is a wrong one, so only
+/// simple numbers are taken.
+priv fn take_easing(mut v: Values) -> Option<Easing> fails { BadValue } {
+    if v.is_empty() { return .None }
+    let out = match v.tokens[v.at] {
+        .Word { name, .. } => {
+            let found = easing_of(name)
+            if found.is_some() { v.at += 1 }
+            return found
+        },
+        .Open("cubic-bezier") => {
+            v.at += 1
+            let n: Vec<f64> = []
+            for i in 0..4 {
+                if i > 0 { v.expect(.Comma)? }
+                let .Number { value, .. } = v.next()? else { fail BadValue {} }
+                if i % 2 == 0 && !(value >= 0.0 && value <= 1.0) { fail BadValue {} }
+                n.push(value)
+            }
+            Easing.Curve { x1: n[0], y1: n[1], x2: n[2], y2: n[3], is_word: false }
+        },
+        .Open("steps") => {
+            v.at += 1
+            let .Number { value, whole: true } = v.next()? else { fail BadValue {} }
+            if value < 1.0 { fail BadValue {} }
+            let (from_start, to_end) = if v.take(.Comma) { pick(mut v, [("start", (false, true)), ("end", (true, false)), ("jump-start", (false, true)), ("jump-end", (true, false)), ("jump-both", (false, false)), ("jump-none", (true, true))])? } else { (true, false) }
+            if from_start && to_end && value < 2.0 { fail BadValue {} }
+            Easing.Steps { count: value, from_start, to_end }
+        },
+        .Open("linear") => {
+            v.at += 1
+            read_points(mut v)?
+        },
+        _ => return .None,
+    }
+    v.expect(.Close)?
+    .Some(out)
+}
+
+/// Level 2, section 2.2.1: the outputs with none, one or two inputs each.
+priv fn read_points(mut v: Values) -> Easing fails { BadValue } {
+    let points: Vec<(Option<f64>, f64)> = []
+    while true {
+        let inputs: Vec<f64> = []
+        let output: Option<f64> = .None
+        while at_value(v) && v.tokens[v.at] != .Close {
+            match v.next()? {
+                .Number { value, .. } if output.is_none() => output = .Some(value),
+                // They can also stand before the output, but not on both sides of it.
+                .Percent(p) if inputs.len() < 2 && (output.is_none() || inputs.is_empty() || v.tokens[v.at - 2] is .Percent(_)) => inputs.push(p / 100.0),
+                _ => fail BadValue {},
+            }
+        }
+        let y = output ?? fail BadValue {}
+        let first: Option<f64> = if inputs.is_empty() { .None } else { .Some(inputs[0]) }
+        points.push((first, y))
+        if inputs.len() == 2 { points.push((.Some(inputs[1]), y)) }
+        if !v.take(.Comma) { break }
+    }
+    if points.len() < 2 { fail BadValue {} }
+    let last = points.len() - 1
+    if points[0].0.is_none() { points[0].0 = .Some(0.0) }
+    if points[last].0.is_none() { points[last].0 = .Some(1.0) }
+    let most = points[0].0 ?? 0.0
+    for i in 0..points.len() {
+        if points[i].0 is .Some(x) {
+            most = std.f64.max(most, x)
+            points[i].0 = .Some(most)
+        }
+    }
+    // Those without an input share the room between their neighbours.
+    let out: Vec<(f64, f64)> = []
+    let i = 0u64
+    while i < points.len() {
+        if points[i].0 is .Some(x) {
+            out.push((x, points[i].1))
+            i += 1
+            continue
+        }
+        let end = i
+        while points[end].0.is_none() { end += 1 }
+        let (from, to) = (out[i - 1].0, points[end].0 ?? 1.0)
+        for k in i..end { out.push((from + (to - from) * (k - i + 1).to_f64() / (end - i + 1).to_f64(), points[k].1)) }
+        i = end
+    }
+    .Points(out)
+}
+
+/// The output for an input from 0 to 1. `is_early` is the "before flag" of the step functions.
+priv fn output_of(e: Easing, x: f64, is_early: bool) -> f64 {
+    match e {
+        .Curve { x1, y1, x2, y2, .. } => if (x1 == y1 && x2 == y2) || x <= 0.0 || x >= 1.0 { x } else { on_curve(y1, y2, curve_place(x1, x2, x)) },
+        .Steps { count, from_start, to_end } => {
+            // Section 2.3.1. The input is never below 0 here. In this order, because the sum rounds once more: recorded.
+            let place = x * count
+            let step = (place + if from_start { 0.0 } else { 1.0 }).floor()
+            if is_early && place == place.floor() { step = std.f64.max(step - 1.0, 0.0) }
+            let jumps = count + if from_start == to_end { if to_end { -1.0 } else { 1.0 } } else { 0.0 }
+            std.f64.min(step, jumps) / jumps
+        },
+        .Points(points) => {
+            // Level 2, section 2.2.2: beyond the points, the line of the nearest two goes on.
+            let i = 0u64
+            while i + 2 < points.len() && points[i + 1].0 <= x { i += 1 }
+            let (a, b) = (points[i], points[i + 1])
+            if a.0 == b.0 { return if x < a.0 { a.1 } else { b.1 } }
+            a.1 + (b.1 - a.1) * (x - a.0) / (b.0 - a.0)
+        },
+    }
+}
+
+/// One coordinate of the curve from 0 to 1, by section 2.2.
+priv fn on_curve(first: f64, second: f64, t: f64) -> f64 {
+    let rest = 1.0 - t
+    3.0 * rest * rest * t * first + 3.0 * rest * t * t * second + t * t * t
+}
+
+/// Where on the curve `x` is. It never goes back, so that halving finds the place.
+priv fn curve_place(x1: f64, x2: f64, x: f64) -> f64 {
+    let low = 0.0
+    let high = 1.0
+    for _ in 0..50 {
+        let middle = (low + high) / 2.0
+        let there = on_curve(x1, x2, middle)
+        // So that the middle of an even curve is the middle.
+        if there == x { return middle }
+        if there < x { low = middle } else { high = middle }
+    }
+    (low + high) / 2.0
+}

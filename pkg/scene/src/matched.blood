@@ -20,14 +20,15 @@ priv struct Matches {
     if_above: Findings = Findings { list: [] }
     /// What `rem` and `vw` count from.
     units: Units
-    /// The names of the `@keyframes`, and whether there may be an `@starting-style`.
-    keyframes: Vec<str> = []
+    /// The `@keyframes`, one for each name, and whether there may be an `@starting-style`.
+    keyframes: Vec<bvideo.css.Keyframes> = []
     has_starting_style: bool = false
     /// Custom properties with a type.
     typed: Vec<str> = []
     /// While the style of `html` is worked out. Its own `rem` count from its new size, but in `font-size` from the
     /// initial one: CSS Values and Units Level 4, section 6.1.1.
     is_root: bool = false
+    now: Now = Now { before: Map.new(), values: Map.new() }
 }
 
 priv fn no_winners() -> bvideo.css.Winners { bvideo.css.Winners { wins: [], doubts: [] } }
@@ -54,7 +55,7 @@ priv fn add_elements(t: Tree, around: u64, mut page: bvideo.css.Page) -> Vec<(u6
 
 /// `width` and `height` are those of the video.
 priv fn match_all(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, mut found: Findings) -> Matches {
-    let m = Matches { elements: [no_winners() for _ in 0..t.nodes.len() + 1], inner_lists: inner_lists(t), texts: Map.new(), page: page_style(), units: Units { width: width.to_f64(), height: height.to_f64() }, keyframes: [k.name.clone() for k in styles.keyframes()], has_starting_style: styles.has_starting_style, typed: styles.typed_names() }
+    let m = Matches { elements: [no_winners() for _ in 0..t.nodes.len() + 1], inner_lists: inner_lists(t), texts: Map.new(), page: page_style(), units: Units { width: width.to_f64(), height: height.to_f64() }, keyframes: styles.keyframes(), has_starting_style: styles.has_starting_style, typed: styles.typed_names() }
     let page = bvideo.css.Page.new()
     let outside = add_page(mut page)
     let pairs = add_elements(t, outside.around[PAGE.len() - 1], mut page)
@@ -64,6 +65,7 @@ priv fn match_all(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, m
         for (place, at) in pairs {
             let winners = look_at(t.node(place), m.inner_lists.contains(place), at, styles, page, mut c)?
             keep_texts(styles, winners, mut m.texts)
+            keep_frame_values(styles, winners, t.node(place), place, at, mut c, mut m)?
             m.elements[place] = winners
         }
         true
@@ -95,6 +97,33 @@ priv fn attributes_of(n: Node) -> Vec<bvideo.css.Attribute> {
 priv fn keep_texts(styles: bvideo.css.Styles, w: bvideo.css.Winners, mut texts: Map<u64, bvideo.css.SheetText>) {
     for win in w.wins { if win.from is .Sheet(i) && !texts.contains(i) { texts.insert(i, styles.text(i)) } }
     for doubt in w.doubts { if !texts.contains(doubt.declaration) { texts.insert(doubt.declaration, styles.text(doubt.declaration)) } }
+}
+
+/// Works out the `var()` in the keyframes that this element may have.
+priv fn keep_frame_values(styles: bvideo.css.Styles, w: bvideo.css.Winners, n: Node, place: u64, at: u64, mut c: bvideo.css.Cascader, mut m: Matches) -> () fails { bvideo.css.TooMuchWork } {
+    if m.keyframes.is_empty() { return }
+    for win in w.wins {
+        let (name, value) = match win.from {
+            .Browser(_) => continue,
+            .Inline(i) => (n.style[i].name.clone(), n.style[i].value.clone()),
+            .Sheet(i) => if m.texts.lookup(i) is .Some(text) { (text.name.clone(), text.value.clone()) } else { continue },
+        }
+        if !bvideo.css.is_shared(name, "animation-name") { continue }
+        let text = win.value ?? value
+        for k in m.keyframes {
+            // A name with an escape is not found here, and `animate` reports it then.
+            if !text.contains(k.name) || !k.frames.any({ f => f.declarations.any({ d => bvideo.css.has_variables(d.name, d.value) }) }) { continue }
+            let all: Vec<Vec<Option<str>>> = []
+            for f in k.frames {
+                let own: Vec<Option<str>> = []
+                for d in f.declarations { own.push(c.frame_value(styles, at, d)?) }
+                all.push(own)
+            }
+            let list = m.now.values.lookup(place) ?? []
+            list.push((k.name.clone(), all))
+            m.now.values.insert(place, list)
+        }
+    }
 }
 
 priv fn on_one_line(text: str) -> str { std.text.join([w.clone() for w in text.split_whitespace()], " ") }

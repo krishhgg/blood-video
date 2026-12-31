@@ -47,6 +47,7 @@ fn apply_keyword(mut c: Cascade, name: str, keyword: Keyword, parent: Style) -> 
         copy_value(name, parent, mut c.style)?
         if !is_inherited(name) && follows_color(name, parent) && c.style.text.wide != parent.text.wide { fail BadValue {} }
         if !is_inherited(name) && parent.mixes_current && follows_color(name, parent) { c.style.mixes_current = true }
+        if parent.has_new_color && has_colors(name) { c.style.has_new_color = true }
     } else {
         copy_value(name, initial_style(), mut c.style)?
     }
@@ -209,13 +210,13 @@ priv fn copy_border(name: str, from: Four<Side>, mut to: Four<Side>) -> () fails
 }
 
 /// Every property that `Style` has a value for, without those that stand for several.
-priv const EVERY: [str; 84] = [
+priv const EVERY: [str; 90] = [
     "color", "font-size", "font-family", "font-weight", "font-style", "list-style-type", "list-style-image", "font-kerning", "line-height", "letter-spacing", "text-align", "text-transform", "white-space", "vertical-align", "display", "position", "z-index", "box-sizing", "width", "height", "min-width", "min-height", "max-width", "max-height",
     "margin-top", "margin-right", "margin-bottom", "margin-left", "padding-top", "padding-right", "padding-bottom", "padding-left", "top", "right", "bottom", "left",
     "border-top-width", "border-top-style", "border-top-color", "border-right-width", "border-right-style", "border-right-color", "border-bottom-width", "border-bottom-style", "border-bottom-color", "border-left-width", "border-left-style", "border-left-color",
     "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius", "flex-direction", "flex-wrap", "flex-grow", "flex-shrink", "flex-basis", "row-gap", "column-gap",
     "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "overflow", "object-fit", "object-position", "opacity", "background-color", "background-image", "box-shadow", "transform", "transform-origin", "translate", "rotate", "scale",
-    "transition-property", "transition-duration", "transition-delay", "transition-behavior", "animation-name", "animation-duration", "animation-fill-mode",
+    "transition-property", "transition-duration", "transition-delay", "transition-behavior", "animation-name", "animation-duration", "animation-fill-mode", "animation-delay", "animation-iteration-count", "animation-direction", "animation-play-state", "animation-timing-function", "animation-composition",
 ]
 
 priv fn is_supported_shorthand(name: str) -> bool {

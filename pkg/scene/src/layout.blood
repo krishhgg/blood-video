@@ -427,10 +427,19 @@ pub struct Laid {
 ///
 /// A transition that could start is an error, unless `compares_frames` says that the caller looks at every frame and the
 /// one before it with [[Styled.transitions_from]].
-pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets = .MayHaveRules, compares_frames: bool = false) -> Laid {
-    let laid = lay_out_in(t, images, faces, width, height, sheets, false)
+///
+/// An animation of a style sheet needs `time`, the time of the frame in ms, and `before`, what [[Laid.styled]] gave for
+/// the frame before. Only frame 0 has none. Without `time` it is an error.
+pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets = .MayHaveRules, compares_frames: bool = false, time: Option<f64> = .None, before: Option<Styled> = .None) -> Laid {
+    let laid = lay_out_in(t, images, faces, width, height, sheets, false, time, before)
     if !compares_frames { laid.report_transitions() }
     laid
+}
+
+/// What [[Laid.styled]] gives, for a frame that is not drawn. It places nothing, and reports nothing.
+pub fn style_only(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets, time: f64, before: Option<Styled> = .None) -> Styled {
+    let (built, outside) = build_in(t, images, faces, width, height, sheets, false, .Some(time), before)
+    styled_of(built.boxes, outside, t)
 }
 
 priv fn match_with(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, mut found: Findings) -> Matches {
@@ -438,8 +447,9 @@ priv fn match_with(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, 
     match_all(t, styles, width, height, mut found)
 }
 
-/// With `in_block` the element around the tree is a plain block, as in many recorded pages.
-priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets, in_block: bool) -> Laid {
+/// The boxes of a frame before they have places, and the styles around the video. With `in_block` the element around the
+/// tree is a plain block, as in many recorded pages.
+priv fn build_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets, in_block: bool, time: Option<f64>, before: Option<Styled>) -> (Builder, Vec<Style>) {
     let first = Findings { list: [] }
     let own = with_embedded(t, sheets, faces, width, height, mut first)
     let matches = if own is .Some(styles) { match_with(t, styles, width, height, mut first) } else {
@@ -449,8 +459,15 @@ priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u3
         }
     }
     let outside = std.mem.take(mut matches.outside)
+    matches.now.time = time
+    if before is .Some(last) { matches.now.before = last.running_in(t) }
     if in_block { matches.page = Style { text: matches.page.text.clone(), display: .Block, position: .Relative } }
-    let Builder { boxes, found, matches: Matches { if_above, .. }, .. } = build(t, images, faces, !(sheets is .MayHaveRules) && !t.has_sheet(), move matches, move first)
+    (build(t, images, faces, !(sheets is .MayHaveRules) && !t.has_sheet(), move matches, move first), outside)
+}
+
+priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets, in_block: bool, time: Option<f64> = .None, before: Option<Styled> = .None) -> Laid {
+    let (built, outside) = build_in(t, images, faces, width, height, sheets, in_block, time, before)
+    let Builder { boxes, found, matches: Matches { if_above, .. }, .. } = move built
     let n = boxes.len()
     let (letters, looks) = (0u64, 0u64)
     for b in boxes {

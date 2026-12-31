@@ -21,7 +21,7 @@ priv fn finish(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, x: i64, y: i64,
         is_split: l.is_uncertain[at]
     }
     let s = boxes[at].style
-    let inner = if s.position != .Static || !s.transform.is_empty() { own } else { area }
+    let inner = if holds_absolutes(s) { own } else { area }
     if boxes[at].content == .Lines { shift_elements(boxes, at, mut l) }
     for child in boxes[at].children {
         let inner = if boxes[child].holder == 0 { inner } else { area_in_line(boxes, at, boxes[child].holder, x, y, mut l)? }

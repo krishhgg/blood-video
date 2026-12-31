@@ -1,14 +1,15 @@
 namespace bvideo.scene
 
-/// Equal but for numbers, which `getComputedStyle` cuts to six digits.
-priv fn are_near(a: str, b: str) -> bool {
+/// Equal but for numbers, which `getComputedStyle` cuts to six digits. `least` is a
+/// difference that does not count.
+priv fn are_near(a: str, b: str, least: f64 = 0.0) -> bool {
     let (x, y) = ([w.clone() for w in a.split(" ")], [w.clone() for w in b.split(" ")])
     if x.len() != y.len() { return false }
     for i in 0..x.len() {
         if x[i] == y[i] { continue }
         if x[i].ends_with(",") != y[i].ends_with(",") { return false }
         let (.Ok(m), .Ok(n)) = (try std.num.parse_f64(x[i].replace(",", "")), try std.num.parse_f64(y[i].replace(",", ""))) else { return false }
-        if !near(m, n) { return false }
+        if !near(m, n) && !((m - n).abs() < least) { return false }
     }
     true
 }
@@ -223,7 +224,8 @@ test "every property is inherited as it was written, also from what layout makes
         for alone in [
             "font-family: Page", "font-style: italic", "list-style-type: none", "list-style-image: none", "border-top-style: solid", "border-right-width: 3px", "border-right-color: red"
             "border-bottom-width: 3px", "border-bottom-style: solid", "border-left-style: solid", "border-left-color: red", "justify-items: center", "justify-self: center", "translate: 1px", "rotate: 2deg", "scale: 3"
-            "transition-property: opacity", "transition-duration: 1s", "transition-delay: 1s", "transition-behavior: allow-discrete", "animation-name: a", "animation-duration: 1s", "animation-fill-mode: both", "transition: opacity 1s", "animation: a 1s both"
+            "transition-property: opacity", "transition-duration: 1s", "transition-delay: 1s", "transition-behavior: allow-discrete", "animation-name: a", "animation-duration: 1s", "animation-fill-mode: both"
+            "animation-delay: 1s", "animation-iteration-count: 2", "animation-direction: reverse", "animation-play-state: paused", "animation-timing-function: linear", "animation-composition: replace", "transition: opacity 1s", "animation: a 1s both"
         ] {
             let name = alone[..alone.find(":") ?? 0].clone()
             rows.push(("div", alone.clone(), "$name: inherit"))
@@ -256,7 +258,7 @@ test "every property is inherited as it was written, also from what layout makes
             }
         }
         assert std.text.join(bad, ", ") == ""
-        assert rows.len() == 301 && EVERY.all({ name => names.contains(name) })
+        assert rows.len() == 307 && EVERY.all({ name => names.contains(name) })
     }
 }
 

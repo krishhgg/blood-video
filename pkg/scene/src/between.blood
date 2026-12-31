@@ -1,0 +1,305 @@
+/// Values between two others, for animations. CSS Values and Units Level 4, section 3, and what the module of each
+/// property says under "Animation type".
+namespace bvideo.scene
+
+priv fn mix(a: f64, b: f64, p: f64) -> f64 { a * (1.0 - p) + b * p }
+
+/// Sets a property of `to` to the value at `p` on the way from that of `a` to that of `b`. Values with nothing between
+/// them change in the middle. `colors_move` says whether the text colour is animated too. Fails if a browser has a value
+/// there that we do not compute.
+priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, mut to: Style) fails { BadValue, UnknownProperty } {
+    // `currentcolor` is the text colour that comes out of all animations and of what is `!important`: recorded. `a` and `b` can
+    // have been read with another one.
+    let is_other = colors_move || a.text.wide != to.text.wide || b.text.wide != to.text.wide
+    if has_colors(name) || name == "color" {
+        // A style does not say which of its colours is made from that of the text.
+        if is_other && name != "color" && (a.mixes_current || b.mixes_current) { fail BadValue {} }
+        // Colours of the newer forms are mixed in Oklab: CSS Color Level 4, section 12.1.
+        if (is_new(name, a) || is_new(name, b)) && !is_same(name, a, b) { fail BadValue {} }
+        if name != "color" {
+            to.mixes_current = to.mixes_current || a.mixes_current || b.mixes_current || is_half_current(name, a, b)
+            to.has_new_color = to.has_new_color || a.has_new_color || b.has_new_color
+        }
+    }
+    match name {
+        // What `em` means in all other values would change too.
+        "font-size" => if a.text.size != b.text.size || a.text.size != to.text.size { fail BadValue {} },
+        "display" => if a.display != b.display || a.display != to.display || a.is_list_item != to.is_list_item { fail BadValue {} },
+        "background-image" => {
+            if a.gradient != b.gradient || (is_other && (has_stop(a, a.text.color) || has_stop(b, b.text.color))) { fail BadValue {} }
+            to.gradient = a.gradient.clone()
+        },
+        "color" => {
+            to.text.color = mix_color(a.text.color, b.text.color, p)
+            to.text.wide = if a.text.wide == b.text.wide { a.text.wide.clone() } else { wide_from(to.text.color) }
+        },
+        "font-weight" => to.text.weight = whole_weight(mix(a.text.weight.to_f64(), b.text.weight.to_f64(), p)),
+        "letter-spacing" => to.text.letter_spacing = mix(a.text.letter_spacing, b.text.letter_spacing, p),
+        "line-height" => to.text.line_height = match (a.text.line_height, b.text.line_height) {
+            (.Times(x), .Times(y)) => .Times(std.f64.max(mix(x, y, p), 0.0)),
+            (.Px(x), .Px(y)) => .Px(std.f64.max(mix(x, y, p), 0.0)),
+            (x, y) => if p < 0.5 { x } else { y },
+        },
+        "z-index" => to.layer = match (a.layer, b.layer) {
+            (.Some(x), .Some(y)) => .Some((mix(x.to_f64(), y.to_f64(), p) + 0.5).floor().to_i64()),
+            (x, y) => if p < 0.5 { x } else { y },
+        },
+        "width" => to.width = mix_size(a.width, b.width, p, true)?,
+        "height" => to.height = mix_size(a.height, b.height, p, true)?,
+        "min-width" => to.min_width = mix_size(a.min_width, b.min_width, p, true)?,
+        "min-height" => to.min_height = mix_size(a.min_height, b.min_height, p, true)?,
+        "max-width" => to.max_width = mix_size(a.max_width, b.max_width, p, true)?,
+        "max-height" => to.max_height = mix_size(a.max_height, b.max_height, p, true)?,
+        "flex-basis" => to.basis = mix_size(a.basis, b.basis, p, true)?,
+        "margin-top" => to.margin.a = mix_size(a.margin.a, b.margin.a, p, false)?,
+        "margin-right" => to.margin.b = mix_size(a.margin.b, b.margin.b, p, false)?,
+        "margin-bottom" => to.margin.c = mix_size(a.margin.c, b.margin.c, p, false)?,
+        "margin-left" => to.margin.d = mix_size(a.margin.d, b.margin.d, p, false)?,
+        "top" => to.inset.a = mix_size(a.inset.a, b.inset.a, p, false)?,
+        "right" => to.inset.b = mix_size(a.inset.b, b.inset.b, p, false)?,
+        "bottom" => to.inset.c = mix_size(a.inset.c, b.inset.c, p, false)?,
+        "left" => to.inset.d = mix_size(a.inset.d, b.inset.d, p, false)?,
+        "padding-top" => to.padding.a = mix_length(a.padding.a, b.padding.a, p, true)?,
+        "padding-right" => to.padding.b = mix_length(a.padding.b, b.padding.b, p, true)?,
+        "padding-bottom" => to.padding.c = mix_length(a.padding.c, b.padding.c, p, true)?,
+        "padding-left" => to.padding.d = mix_length(a.padding.d, b.padding.d, p, true)?,
+        "row-gap" => if a.has_row_gap && b.has_row_gap {
+            to.row_gap = mix_length(a.row_gap, b.row_gap, p, true)?
+            to.has_row_gap = true
+        } else { copy_value(name, (if p < 0.5 { a } else { b }), mut to)? },
+        "column-gap" => if a.has_column_gap && b.has_column_gap {
+            to.column_gap = mix_length(a.column_gap, b.column_gap, p, true)?
+            to.has_column_gap = true
+        } else { copy_value(name, (if p < 0.5 { a } else { b }), mut to)? },
+        "flex-grow" => to.grow = std.f64.max(mix(a.grow, b.grow, p), 0.0),
+        "flex-shrink" => to.shrink = std.f64.max(mix(a.shrink, b.shrink, p), 0.0),
+        "opacity" => to.opacity = std.f64.clamp(mix(a.opacity, b.opacity, p), 0.0, 1.0),
+        "background-color" => {
+            to.background_is_current = a.background_is_current && b.background_is_current
+            if is_other && a.background_is_current != b.background_is_current { fail BadValue {} }
+            to.background = mix_color(a.background, b.background, p)
+        },
+        "border-top-left-radius" => to.corners.a = mix_corner(a.corners.a, b.corners.a, p)?,
+        "border-top-right-radius" => to.corners.b = mix_corner(a.corners.b, b.corners.b, p)?,
+        "border-bottom-right-radius" => to.corners.c = mix_corner(a.corners.c, b.corners.c, p)?,
+        "border-bottom-left-radius" => to.corners.d = mix_corner(a.corners.d, b.corners.d, p)?,
+        "border-top-width" | "border-top-color" => to.sides.a = mix_side(a.sides.a, b.sides.a, a.text.color, name, p, is_other, to.sides.a)?,
+        "border-right-width" | "border-right-color" => to.sides.b = mix_side(a.sides.b, b.sides.b, a.text.color, name, p, is_other, to.sides.b)?,
+        "border-bottom-width" | "border-bottom-color" => to.sides.c = mix_side(a.sides.c, b.sides.c, a.text.color, name, p, is_other, to.sides.c)?,
+        "border-left-width" | "border-left-color" => to.sides.d = mix_side(a.sides.d, b.sides.d, a.text.color, name, p, is_other, to.sides.d)?,
+        "box-shadow" => to.shadows = mix_shadows(a.shadows, b.shadows, p, is_other)?,
+        "transform" => {
+            to.moves.list = mix_transforms(a.moves.list, b.moves.list, p)?
+            to.transform = to.moves.in_order()
+        },
+        // CSS Transforms Level 2, section 5: `none` is the function that does nothing.
+        "translate" => {
+            to.moves.translate = mix_alone(a.moves.translate, b.moves.translate, p)?
+            to.transform = to.moves.in_order()
+        },
+        "rotate" => {
+            to.moves.rotate = mix_alone(a.moves.rotate, b.moves.rotate, p)?
+            to.transform = to.moves.in_order()
+        },
+        "scale" => {
+            to.moves.scale = mix_alone(a.moves.scale, b.moves.scale, p)?
+            to.transform = to.moves.in_order()
+        },
+        "object-position" => {
+            to.fit_x = mix_length(a.fit_x, b.fit_x, p, false)?
+            to.fit_y = mix_length(a.fit_y, b.fit_y, p, false)?
+        },
+        "transform-origin" => {
+            to.origin_x = mix_length(a.origin_x, b.origin_x, p, false)?
+            to.origin_y = mix_length(a.origin_y, b.origin_y, p, false)?
+        },
+        _ => copy_value(name, (if p < 0.5 { a } else { b }), mut to)?,
+    }
+}
+
+/// Whether one of two colours is `currentcolor` and the other one is not, so that what is between them is made from it.
+priv fn is_half_current(name: str, a: Style, b: Style) -> bool {
+    let differs: fn(Side, Side) -> bool = { x, y => x.color.is_none() != y.color.is_none() }
+    match name {
+        "background-color" => a.background_is_current != b.background_is_current,
+        "box-shadow" => {
+            let at: fn(Vec<Shadow>, u64) -> bool = { list, i => i < list.len() && list[i].is_current }
+            for i in 0..std.num.max(a.shadows.len(), b.shadows.len()) { if at(a.shadows, i) != at(b.shadows, i) { return true } }
+            false
+        },
+        "border-top-color" => differs(a.sides.a, b.sides.a),
+        "border-right-color" => differs(a.sides.b, b.sides.b),
+        "border-bottom-color" => differs(a.sides.c, b.sides.c),
+        "border-left-color" => differs(a.sides.d, b.sides.d),
+        _ => false,
+    }
+}
+
+/// Whether the property has a colour in its value, apart from `color`.
+priv fn has_colors(name: str) -> bool { name.starts_with("background") || name == "box-shadow" || (name.starts_with("border") && (name.ends_with("-color") || !name.ends_with("-width") && !name.ends_with("-style") && !name.ends_with("-radius"))) }
+
+/// Whether a colour of the property can be one of the newer forms. In doubt it is.
+priv fn is_new(name: str, s: Style) -> bool {
+    let has_new_text = !s.text.wide.is_old
+    if name == "color" { return has_new_text }
+    let uses_text = match name {
+        "background-color" => s.background_is_current,
+        "box-shadow" => s.shadows.any({ one => one.is_current }),
+        _ => true,
+    }
+    s.has_new_color || (uses_text && has_new_text)
+}
+
+priv fn is_same(name: str, a: Style, b: Style) -> bool {
+    match name {
+        "color" => a.text.wide == b.text.wide,
+        "background-color" => a.background == b.background,
+        "box-shadow" => a.shadows == b.shadows,
+        "background-image" => a.gradient == b.gradient,
+        _ => a.sides == b.sides && a.text.wide == b.text.wide,
+    }
+}
+
+/// A browser goes on with 437.5. Here a weight only chooses between fonts, by comparing it with whole hundreds: CSS Fonts
+/// Level 4, section 5.2. So this is a whole number between the same hundreds.
+priv fn whole_weight(weight: f64) -> u32 {
+    let low = std.f64.clamp(weight, 1.0, 1000.0).floor()
+    (if low < weight && low % 100.0 == 0.0 && low < 1000.0 { low + 1.0 } else { low }).to_u32()
+}
+
+/// What `currentcolor` means, after the text colour has changed. `old` is what it was.
+priv fn renew_colors(mut s: Style, old: bvideo.contract.Color, old_wide: Wide) fails { BadValue } {
+    let color = s.text.color
+    // Two colours outside of sRGB can look the same as text and mix differently. A gradient does not keep which of its colours was this one.
+    if (color != old || s.text.wide != old_wide) && (s.mixes_current || has_stop(s, old)) { fail BadValue {} }
+    // Also if it did not change: a keyframe can have a colour of its own that does not count.
+    if s.background_is_current { s.background = color }
+    for i in 0..s.shadows.len() { if s.shadows[i].is_current { s.shadows[i].color = color } }
+    let sides = s.sides
+    s.border = Four { a: border_of(sides.a, color), b: border_of(sides.b, color), c: border_of(sides.c, color), d: border_of(sides.d, color) }
+}
+
+/// With `is_extent` it cannot get below 0, whatever the easing does.
+priv fn mix_length(a: Length, b: Length, p: f64, is_extent: bool) -> Length fails { BadValue } {
+    if a == b { return a }
+    // `calc(infinity * 1px)`, which only a radius can be. We do not know which number a browser counts with there.
+    for one in [a, b] { if one is .Px(px) && !px.is_finite() { fail BadValue {} } }
+    let least = if is_extent { 0.0 } else { no_least() }
+    if a is .Px(x) && b is .Px(y) { return .Px(std.f64.max(mix(x, y, p), least)) }
+    if a is .Percent(x) && b is .Percent(y) { return .Percent(std.f64.max(mix(x, y, p), least)) }
+    let (x, y) = (px_and_percent(a, least)?, px_and_percent(b, least)?)
+    // Also where nothing of the share is left, a browser counts it as one: recorded.
+    let (px, percent) = (mix(x.0, y.0, p), mix(x.1, y.1, p))
+    if px == 0.0 { return .Percent(std.f64.max(percent, least)) }
+    .Mixed { px: px.to_f32(), percent: percent.to_f32(), low: least.to_f32(), high: no_most().to_f32() }
+}
+
+/// The px and the percent of a length without limits of its own.
+priv fn px_and_percent(l: Length, least: f64) -> (f64, f64) fails { BadValue } {
+    match l {
+        .Px(px) => (px, 0.0),
+        .Percent(p) => (0.0, p),
+        .Mixed { px, percent, low, high } => {
+            if low.to_f64() > least || high.is_finite() { fail BadValue {} }
+            (px.to_f64(), percent.to_f64())
+        },
+    }
+}
+
+/// Nothing is between a length and `auto`.
+priv fn mix_size(a: Size, b: Size, p: f64, is_extent: bool) -> Size fails { BadValue } {
+    if a is .Set(x) && b is .Set(y) { return .Set(mix_length(x, y, p, is_extent)?) }
+    if p < 0.5 { a } else { b }
+}
+
+priv fn mix_corner(a: Corner, b: Corner, p: f64) -> Corner fails { BadValue } { Corner { x: mix_length(a.x, b.x, p, true)?, y: mix_length(a.y, b.y, p, true)? } }
+
+/// CSS Color Level 4, sections 12.1 and 12.3: colours of the old forms are mixed in sRGB, multiplied with their alpha.
+/// Our colours are multiplied already. Chromium has whole channels again after it: recorded.
+priv fn mix_color(a: bvideo.contract.Color, b: bvideo.contract.Color, p: f64) -> bvideo.contract.Color {
+    if a == b { return a }
+    // In 32 bits and with channels up to 255, which decides where the exact value is in the middle of two whole ones.
+    let part = p.to_f32()
+    let between: fn(f32, f32, f32) -> f32 = { x, y, part => x * (1.0 - part) + y * part }
+    let sum = between(a.a, b.a, part)
+    let alpha = if sum > 1.0 { 1.0f32 } else { sum }
+    if !(alpha > 0.0) { return CLEAR }
+    let out: Vec<u8> = []
+    for (x, y) in [(a.r, b.r), (a.g, b.g), (a.b, b.b)] {
+        out.push(channel((between(whole_channel(x, a.a) * a.a, whole_channel(y, b.a) * b.a, part) / alpha).to_f64()))
+    }
+    bvideo.contract.Color.from_srgb8(out[0], out[1], out[2], alpha)
+}
+
+/// A channel from 0 to 255 without its alpha.
+priv fn whole_channel(x: f32, alpha: f32) -> f32 { if alpha > 0.0 { channel((x / alpha * 255.0).to_f64()).to_f32() } else { 0.0 } }
+
+priv fn mix_side(a: Side, b: Side, current: bvideo.contract.Color, name: str, p: f64, colors_move: bool, to: Side) -> Side fails { BadValue } {
+    if name.ends_with("-width") { return Side { width: std.f64.max(mix(a.width, b.width, p), 0.0), ..to } }
+    if a.color == b.color { return Side { color: a.color, ..to } }
+    if colors_move && (a.color.is_none() || b.color.is_none()) { fail BadValue {} }
+    Side { color: .Some(mix_color(a.color ?? current, b.color ?? current, p)), ..to }
+}
+
+/// CSS Backgrounds and Borders Level 3, section 6.1: the shorter list gets shadows that cannot be seen.
+priv fn mix_shadows(a: Vec<Shadow>, b: Vec<Shadow>, p: f64, colors_move: bool) -> Vec<Shadow> fails { BadValue } {
+    let none = Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 0.0, color: CLEAR }
+    let out: Vec<Shadow> = []
+    for i in 0..std.num.max(a.len(), b.len()) {
+        let (x, y) = (a.get(i) ?? none, b.get(i) ?? none)
+        if colors_move && x.is_current != y.is_current { fail BadValue {} }
+        out.push(Shadow { x: mix(x.x, y.x, p), y: mix(x.y, y.y, p), blur: std.f64.max(mix(x.blur, y.blur, p), 0.0), spread: mix(x.spread, y.spread, p), color: mix_color(x.color, y.color, p), is_current: x.is_current && y.is_current })
+    }
+    out
+}
+
+/// CSS Transforms Level 1, section 11: functions of the same kind one by one, and a list that ends early goes on with
+/// functions that do nothing. Lists that do not fit would need their matrices.
+priv fn mix_transforms(a: Vec<Transform>, b: Vec<Transform>, p: f64) -> Vec<Transform> fails { BadValue } {
+    if a == b { return a.clone() }
+    let out: Vec<Transform> = []
+    for i in 0..std.num.max(a.len(), b.len()) {
+        let x = a.get(i) ?? nothing_like(b[i])?
+        let y = b.get(i) ?? nothing_like(a[i])?
+        out.push(match (x, y) {
+            (.Translate { x: ax, y: ay }, .Translate { x: bx, y: by }) => .Translate { x: mix_length(ax, bx, p, false)?, y: mix_length(ay, by, p, false)? },
+            (.Scale { x: ax, y: ay }, .Scale { x: bx, y: by }) => .Scale { x: mix(ax, bx, p), y: mix(ay, by, p) },
+            (.Rotate(s), .Rotate(t)) => .Rotate(mix(s, t, p)),
+            (.Skew { x: ax, y: ay }, .Skew { x: bx, y: by }) => {
+                // `skewX()` and `skewY()` are not of one kind.
+                if ax * by != 0.0 || ay * bx != 0.0 { fail BadValue {} }
+                Transform.Skew { x: mix(ax, bx, p), y: mix(ay, by, p) }
+            },
+            _ => {
+                if x != y { fail BadValue {} }
+                x
+            },
+        })
+    }
+    out
+}
+
+/// `translate`, `rotate` and `scale` have one function each.
+priv fn mix_alone(a: Option<Transform>, b: Option<Transform>, p: f64) -> Option<Transform> fails { BadValue } {
+    let list: fn(Option<Transform>) -> Vec<Transform> = { one => if one is .Some(t) { [t] } else { [] } }
+    let out = mix_transforms(list(a), list(b), p)?
+    if out.is_empty() { .None } else { .Some(out[0]) }
+}
+
+/// A colour that was mixed, as if somebody had written it.
+priv fn wide_from(c: bvideo.contract.Color) -> Wide {
+    let part: fn(f32, f32) -> Option<f64> = { x, alpha => .Some(if alpha == 0.0 { 0.0 } else { (x / alpha).to_f64() }) }
+    Wide { space: .Srgb, x: [part(c.r, c.a), part(c.g, c.a), part(c.b, c.a)], alpha: .Some(c.a.to_f64()), is_old: true }
+}
+
+/// The function of the same kind that changes nothing.
+priv fn nothing_like(t: Transform) -> Transform fails { BadValue } {
+    match t {
+        .Translate { .. } => .Translate { x: ZERO, y: ZERO },
+        .Scale { .. } => .Scale { x: 1.0, y: 1.0 },
+        .Rotate(_) => .Rotate(0.0),
+        .Skew { .. } => .Skew { x: 0.0, y: 0.0 },
+        .Layer => .Layer,
+        .Matrix(_) => fail BadValue {},
+    }
+}

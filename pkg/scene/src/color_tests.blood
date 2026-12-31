@@ -306,6 +306,34 @@ test "deep colours do not overflow the stack" {
     assert color_of("rgb(from red calc(1000 * 1000 * 1000 * 1000) g b)").is_none()
 }
 
+/// With commas `rgb()` and `rgba()` have an alpha in 8 bits. It can be seen in a gradient that does not move, because
+/// one colour alone gets a byte anyway.
+test "alpha has 8 bits only in rgb() and rgba() with commas" {
+    provide { std.sys.Host } {
+        let wrong: Vec<str> = []
+        let (bytes, exact) = (0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/still-alphas.tsv")?.lines() {
+            let p = line.split("\t")
+            if p.len() != 3 || p[0] == "color" { continue }
+            let .Some(c) = color_of(p[0]) else {
+                wrong.push(line.clone())
+                continue
+            }
+            let own = c.a.to_f64() * 255.0
+            // The browser's value is the mean of 16,384 pixels.
+            if (own - std.num.parse_f64(p[1])?).abs() > 0.05 || p[2] != "0" { wrong.push("$line: $own") }
+            if (own - own.round()).abs() < 0.001 { bytes += 1 } else { exact += 1 }
+        }
+        assert std.text.join(wrong, "\n") == ""
+        assert (bytes, exact) == (79, 96)
+    }
+    // `color-mix()` takes the alpha as it was kept: 0.301961 and 0.3 in Chromium.
+    for (c, alpha) in [("rgba(255, 0, 0, .3)", 77.0f64 / 255.0), ("rgba(255, 0, 0, 30%)", 77.0 / 255.0), ("rgb(255 0 0 / .3)", 0.3), ("hsla(0, 100%, 50%, .3)", 0.3)] {
+        let .Some(mixed) = wide_of("color-mix(in srgb, $c, $c)", BLACK_TEXT) else { return assert false }
+        assert ((mixed.alpha ?? 0.0) - alpha).abs() < 0.000001
+    }
+}
+
 test "every name is a colour, and parts of names are not" {
     assert NAMED.split(" ").len() == 2 * 148
     for bad in ["", "ed", "f0f8ff", "ff0000", "red ", "white ff", "00ffff"] { assert named_color_of(bad).is_none() }

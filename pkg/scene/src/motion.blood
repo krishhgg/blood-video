@@ -1,5 +1,5 @@
-/// Transitions and animations of style sheets. They run by the clock of the browser and not by the frame, so they are
-/// errors, but only where one would really run. By CSS Transitions Level 1 and CSS Animations Level 1.
+/// What `transition` and `animation` say, and where a transition would start. Transitions run by the clock of the browser
+/// and not by the frame, so they are errors, but only where one would really run. By CSS Transitions Level 1 and CSS Animations Level 1.
 namespace bvideo.scene
 
 /// What an element says about them. `Style` has none of it for the initial values.
@@ -13,15 +13,29 @@ priv struct Motion {
     /// `animation-name`, with an empty text for `none`.
     animations: Vec<str> = [""]
     animation_durations: Vec<f64> = [0.0]
-    /// Whether `animation-fill-mode` is anything but `none`.
-    fills: Vec<bool> = [false]
+    animation_delays: Vec<f64> = [0.0]
+    /// `animation-iteration-count`, which can be infinite.
+    counts: Vec<f64> = [1.0]
+    fills: Vec<Fill> = [Fill.None]
+    turns: Vec<Turn> = [Turn.Normal]
+    pauses: Vec<bool> = [false]
+    easings: Vec<Easing> = [EASE]
+    /// The animations that the element has in this frame, and the properties that they have moved.
+    running: Vec<Running> = []
+    moved: Vec<str> = []
+    /// The properties of those that wait for their start and give no value yet.
+    waiting: Vec<str> = []
+    /// Whether one was reported, because there was no time.
+    is_animated: bool = false
     /// The declaration that a report about a transition names.
     by: str = ""
 }
 
-/// The parts of `transition` and of `animation` that can decide whether something moves. The others are in `UNSEEN`.
+/// The parts of `transition` and of `animation`. `transition-timing-function` is in `UNSEEN`.
 priv const TRANSITION: [str; 4] = ["transition-property", "transition-duration", "transition-delay", "transition-behavior"]
-priv const ANIMATION: [str; 3] = ["animation-name", "animation-duration", "animation-fill-mode"]
+priv const ANIMATION: [str; 9] = [
+    "animation-name", "animation-duration", "animation-fill-mode", "animation-delay", "animation-iteration-count", "animation-direction", "animation-play-state", "animation-timing-function", "animation-composition",
+]
 
 priv fn motion_of(s: Style) -> Motion { if s.motion.is_empty() { Motion {} } else { s.motion[0].clone() } }
 
@@ -39,6 +53,11 @@ priv fn copy_motion(name: str, from: Style, mut to: Style) -> () fails { Unknown
         "animation-name" => m.animations = a.animations.clone(),
         "animation-duration" => m.animation_durations = a.animation_durations.clone(),
         "animation-fill-mode" => m.fills = a.fills.clone(),
+        "animation-delay" => m.animation_delays = a.animation_delays.clone(),
+        "animation-iteration-count" => m.counts = a.counts.clone(),
+        "animation-direction" => m.turns = a.turns.clone(),
+        "animation-play-state" => m.pauses = a.pauses.clone(),
+        "animation-timing-function" => m.easings = a.easings.clone(),
         // Only its initial value is supported.
         _ => {},
     }
@@ -58,12 +77,33 @@ priv fn declare_motion(mut s: Style, name: str, mut v: Values) -> () fails { Bad
         "animation-name" => m.animations = read_list(mut v, { mut v => read_animation_name(mut v)? })?,
         "animation-duration" => m.animation_durations = read_list(mut v, { mut v => if v.take_word("auto") { 0.0 } else { read_duration(mut v)? } })?,
         "animation-fill-mode" => m.fills = read_list(mut v, { mut v => pick(mut v, FILLS)? })?,
+        "animation-delay" => m.animation_delays = read_list(mut v, { mut v => read_seconds(mut v)? })?,
+        "animation-iteration-count" => m.counts = read_list(mut v, { mut v => read_count(mut v)? })?,
+        "animation-direction" => m.turns = read_list(mut v, { mut v => pick(mut v, TURNS)? })?,
+        "animation-play-state" => m.pauses = read_list(mut v, { mut v => pick(mut v, PAUSES)? })?,
+        "animation-timing-function" => m.easings = read_list(mut v, { mut v => take_easing(mut v)? ?? fail BadValue {} })?,
+        "animation-composition" => { let _ = read_list(mut v, { mut v => pick(mut v, [("replace", true)])? })? },
         _ => fail UnknownProperty {},
     }
     keep_motion(mut s, move m)
 }
 
-priv const FILLS: [(str, bool); 4] = [("none", false), ("forwards", true), ("backwards", true), ("both", true)]
+priv const FILLS: [(str, Fill); 4] = [("none", Fill.None), ("forwards", Fill.Forwards), ("backwards", Fill.Backwards), ("both", Fill.Both)]
+priv const TURNS: [(str, Turn); 4] = [("normal", Turn.Normal), ("reverse", Turn.Reverse), ("alternate", Turn.Alternate), ("alternate-reverse", Turn.AlternateReverse)]
+priv const PAUSES: [(str, bool); 2] = [("running", false), ("paused", true)]
+
+/// Whether the next token is one of these words.
+priv fn at_word<T: std.Copy>(v: Values, choices: [(str, T)]) -> bool {
+    if v.is_empty() { return false }
+    if v.tokens[v.at] is .Word { name, .. } { choices.any({ one => name == one.0 }) } else { false }
+}
+
+priv fn read_count(mut v: Values) -> f64 fails { BadValue } {
+    if v.take_word("infinite") { return std.f64.INFINITY }
+    let .Number { value, .. } = v.next()? else { fail BadValue {} }
+    if value < 0.0 { fail BadValue {} }
+    value
+}
 
 priv fn read_list<T>(mut v: Values, read: (mut Values) -> T fails E) -> Vec<T> fails E {
     let out: Vec<T> = []
@@ -75,11 +115,47 @@ priv fn read_list<T>(mut v: Values, read: (mut Values) -> T fails E) -> Vec<T> f
 }
 
 priv fn read_seconds(mut v: Values) -> f64 fails { BadValue } {
+    let (time, is_time) = read_time(mut v, 0)?
+    if !is_time { fail BadValue {} }
+    time
+}
+
+/// A time in seconds, or a number, and which of both it is. With the sums and products of `calc()`: CSS Values and Units
+/// Level 4, section 10.
+priv fn read_time(mut v: Values, depth: u64) -> (f64, bool) fails { BadValue } {
     match v.next()? {
-        .Dimension { number, unit: "s" } => number,
-        .Dimension { number, unit: "ms" } => number / 1000.0,
+        .Dimension { number, unit: "s" } => (number, true),
+        .Dimension { number, unit: "ms" } => (number / 1000.0, true),
+        .Number { value, .. } if depth > 0 => (value, false),
+        .Open(name) if (name == "calc" || (name == "" && depth > 0)) && depth < MAX_BRACKETS => {
+            let sum = time_product(mut v, depth + 1)?
+            while !v.take(.Close) {
+                let sign = if v.take(.Plus) { 1.0 } else if v.take(.Minus) { -1.0 } else { fail BadValue {} }
+                let next = time_product(mut v, depth + 1)?
+                if next.1 != sum.1 { fail BadValue {} }
+                sum.0 += sign * next.0
+            }
+            if !sum.0.is_finite() { fail BadValue {} }
+            sum
+        },
         _ => fail BadValue {},
     }
+}
+
+priv fn time_product(mut v: Values, depth: u64) -> (f64, bool) fails { BadValue } {
+    let out = read_time(mut v, depth)?
+    while true {
+        if v.take(.Star) {
+            let next = read_time(mut v, depth)?
+            if out.1 && next.1 { fail BadValue {} }
+            out = (out.0 * next.0, out.1 || next.1)
+        } else if v.take(.Slash) {
+            let next = read_time(mut v, depth)?
+            if next.1 || next.0 == 0.0 { fail BadValue {} }
+            out.0 /= next.0
+        } else { return out }
+    }
+    out
 }
 
 priv fn read_duration(mut v: Values) -> f64 fails { BadValue } {
@@ -110,45 +186,8 @@ priv fn read_animation_name(mut v: Values) -> str fails { BadValue } {
     read_name(mut v)?
 }
 
-/// CSS Easing Functions Level 1. What is inside of the functions does not matter here, but a browser drops the whole
-/// declaration if it is wrong, so only simple numbers are taken.
-priv fn take_easing(mut v: Values) -> bool fails { BadValue } {
-    for word in ["ease", "linear", "ease-in", "ease-out", "ease-in-out", "step-start", "step-end"] { if v.take_word(word) { return true } }
-    if v.is_empty() { return false }
-    match v.tokens[v.at] {
-        .Open("cubic-bezier") => {
-            v.at += 1
-            for i in 0..4 {
-                if i > 0 { v.expect(.Comma)? }
-                let .Number { value, .. } = v.next()? else { fail BadValue {} }
-                if i % 2 == 0 && !(value >= 0.0 && value <= 1.0) { fail BadValue {} }
-            }
-        },
-        .Open("steps") => {
-            v.at += 1
-            let .Number { value, whole: true } = v.next()? else { fail BadValue {} }
-            if value < 2.0 { fail BadValue {} }
-            if v.take(.Comma) { let _ = pick(mut v, [("start", true), ("end", true), ("jump-start", true), ("jump-end", true), ("jump-both", true), ("jump-none", true)])? }
-        },
-        .Open("linear") => {
-            v.at += 1
-            let stops = 0u64
-            while true {
-                let .Number { .. } = v.next()? else { fail BadValue {} }
-                for _ in 0..2 { if !v.is_empty() && v.tokens[v.at] is .Percent(_) { v.at += 1 } }
-                stops += 1
-                if !v.take(.Comma) { break }
-            }
-            if stops < 2 { fail BadValue {} }
-        },
-        _ => return false,
-    }
-    v.expect(.Close)?
-    true
-}
-
 /// Whether the next token is a time.
-priv fn at_time(v: Values) -> bool { !v.is_empty() && v.tokens[v.at] is .Dimension { .. } }
+priv fn at_time(v: Values) -> bool { !v.is_empty() && v.tokens[v.at] is .Dimension { .. } | .Open("calc") }
 
 /// CSS Transitions Level 1, section 2.5. The first time is the duration, and the second one the delay.
 priv fn read_transition(mut v: Values, mut m: Motion) -> () fails { BadValue } {
@@ -165,7 +204,7 @@ priv fn read_transition(mut v: Values, mut m: Motion) -> () fails { BadValue } {
             if at_time(v) {
                 if times.len() == 2 { fail BadValue {} }
                 times.push(if times.is_empty() { read_duration(mut v)? } else { read_seconds(mut v)? })
-            } else if !has_easing && take_easing(mut v)? {
+            } else if !has_easing && take_easing(mut v)? is .Some(_) {
                 has_easing = true
             } else if !has_behavior && v.take_word("normal") {
                 has_behavior = true
@@ -194,58 +233,57 @@ priv fn read_transition(mut v: Values, mut m: Motion) -> () fails { BadValue } {
 
 /// CSS Animations Level 1, section 4.10. A word that another part can have goes there first.
 priv fn read_animation(mut v: Values, mut m: Motion) -> () fails { BadValue } {
-    let names: Vec<str> = []
-    let durations: Vec<f64> = []
-    let fills: Vec<bool> = []
+    let out = Motion { animations: [], animation_durations: [], animation_delays: [], counts: [], fills: [], turns: [], pauses: [], easings: [] }
     while true {
         let name: Option<str> = .None
-        let fill: Option<bool> = .None
+        let fill: Option<Fill> = .None
+        let turn: Option<Turn> = .None
+        let pause: Option<bool> = .None
+        let count: Option<f64> = .None
+        let easing: Option<Easing> = .None
         let times: Vec<f64> = []
-        let (has_easing, has_count, has_direction, has_state) = (false, false, false, false)
         let start = v.at
         while at_value(v) {
             if at_time(v) {
                 if times.len() == 2 { fail BadValue {} }
                 times.push(if times.is_empty() { read_duration(mut v)? } else { read_seconds(mut v)? })
-            } else if !has_easing && take_easing(mut v)? {
-                has_easing = true
-            } else if !has_count && v.tokens[v.at] is .Number { value, .. } && value >= 0.0 {
-                v.at += 1
-                has_count = true
-            } else if !has_count && v.take_word("infinite") {
-                has_count = true
-            } else if !has_direction && ["normal", "reverse", "alternate", "alternate-reverse"].any({ word => v.tokens[v.at] is .Word { name, .. } && name == word }) {
-                v.at += 1
-                has_direction = true
-            } else if !has_state && (v.take_word("running") || v.take_word("paused")) {
-                has_state = true
-            } else if fill.is_none() && FILLS.any({ one => v.tokens[v.at] is .Word { name, .. } && name == one.0 }) {
-                fill = .Some(pick(mut v, FILLS)?)
-            } else {
+                continue
+            }
+            if easing.is_none() {
+                easing = take_easing(mut v)?
+                if easing.is_some() { continue }
+            }
+            let is_count = v.tokens[v.at] is .Number { .. } | .Word { name: "infinite", .. }
+            if count.is_none() && is_count { count = .Some(read_count(mut v)?) } else if turn.is_none() && at_word(v, TURNS) { turn = .Some(pick(mut v, TURNS)?) } else if pause.is_none() && at_word(v, PAUSES) { pause = .Some(pick(mut v, PAUSES)?) } else if fill.is_none() && at_word(v, FILLS) { fill = .Some(pick(mut v, FILLS)?) } else {
                 if name.is_some() { fail BadValue {} }
                 name = .Some(read_animation_name(mut v)?)
             }
         }
         if v.at == start { fail BadValue {} }
-        names.push(name ?? "")
-        durations.push(times.get(0) ?? 0.0)
-        fills.push(fill ?? false)
+        out.animations.push(name ?? "")
+        out.animation_durations.push(times.get(0) ?? 0.0)
+        out.animation_delays.push(times.get(1) ?? 0.0)
+        out.counts.push(count ?? 1.0)
+        out.fills.push(fill ?? .None)
+        out.turns.push(turn ?? .Normal)
+        out.pauses.push(pause ?? false)
+        out.easings.push(move (easing ?? EASE.clone()))
         if v.is_empty() { break }
         v.expect(.Comma)?
     }
-    m.animations = names
-    m.animation_durations = durations
-    m.fills = fills
+    m = Motion { properties: m.properties.clone(), durations: m.durations.clone(), delays: m.delays.clone(), ..out }
 }
 
 /// Whether an animation of the element does something. Recorded: without its `@keyframes` it does nothing, and with 0 s
 /// only if it fills.
-priv fn is_animated(s: Style, keyframes: Vec<str>) -> bool {
+priv fn is_animated(s: Style, m: Matches, allows_classes: bool) -> bool {
     if s.motion.is_empty() { return false }
-    let m = s.motion[0]
-    for i in 0..m.animations.len() {
-        let is_long = m.animation_durations[i % m.animation_durations.len()] > 0.0 || m.fills[i % m.fills.len()]
-        if is_long && !m.animations[i].is_empty() && keyframes.contains(m.animations[i]) { return true }
+    let own = s.motion[0]
+    for i in 0..own.animations.len() {
+        let name = own.animations[i]
+        let is_long = own.animation_durations[i % own.animation_durations.len()] > 0.0 || own.fills[i % own.fills.len()] != .None
+        // A sheet that is not known can have the `@keyframes`.
+        if is_long && !name.is_empty() && (!allows_classes || m.keyframes.any({ k => k.name == name })) { return true }
     }
     false
 }
@@ -325,15 +363,16 @@ priv fn shadows_differ(a: Vec<Shadow>, b: Vec<Shadow>) -> bool {
 /// The properties of an element for which a browser starts a transition, if its style was `before`.
 priv fn started(before: Style, after: Style) -> Vec<str> {
     if !can_move(after) { return [] }
-    [name.clone() for name in changes_between(before, after) if after.motion[0].moves(name)]
+    // Section 3: what an animation moves is no change.
+    let is_moved: fn(Style, str) -> bool = { s, name => !s.motion.is_empty() && s.motion[0].moved.any({ one => bvideo.css.is_shared(one, name) }) }
+    [name.clone() for name in changes_between(before, after) if after.motion[0].moves(name) && !is_moved(before, name) && !is_moved(after, name)]
 }
 
-/// Reports an animation that runs, and notes which declaration a transition comes from. With `MayHaveRules` there can be
-/// `@keyframes` that are not known.
-priv fn look_at_motion(n: Node, place: u64, m: Matches, allows_classes: bool, mut s: Style, mut found: Findings) {
-    let known = m.keyframes.clone()
-    if !allows_classes { for name in s.motion[0].animations { known.push(name.clone()) } }
-    if is_animated(s, known) {
+/// Moves the element to where its animations are, or reports them if there is no time. Notes which declaration a
+/// transition comes from. With `MayHaveRules` there can be `@keyframes` that are not known.
+priv fn look_at_motion(n: Node, place: u64, m: Matches, parent: Style, allows_classes: bool, mut s: Style, mut found: Findings) {
+    if m.now.time is .Some(time) && allows_classes { animate(n, place, m, parent, time, mut s, mut found) } else if is_animated(s, m, allows_classes) {
+        s.motion[0].is_animated = true
         found.error("BV2006", declaration_text("animation", "animation-name", n, m.elements[place], m), "an animation of a style sheet is not supported, because it runs by the clock of the browser", n.source, "Compute the values from useCurrentFrame().")
     }
     if !can_move(s) { return }
@@ -401,11 +440,21 @@ fn Laid.report_transitions(mut l: Laid) {
     for (by, source) in l.moving() { l.found.error("BV2007", by, "a transition is not supported, because it runs by the clock of the browser", source, "Compute the values from useCurrentFrame(), or remove the transition.") }
 }
 
-/// Keeps the styles of a frame for `transitions_from`. `t` is the tree that was laid out.
-pub fn Laid.styled(l: Laid, t: Tree) -> Styled {
-    let kept = Styled { elements: Map.new(), order: [], outside: l.outside.clone() }
+/// Whether an element of the frame has an animation, or a transition that a change could start. Then the frames before
+/// this one count, from frame 0 on.
+pub fn Laid.uses_time(l: Laid) -> bool {
+    let is_moving: fn(Style) -> bool = { s => can_move(s) || (!s.motion.is_empty() && (s.motion[0].is_animated || !s.motion[0].running.is_empty())) }
+    if l.outside.any({ s => is_moving(s) }) { return true }
+    l.boxes.any({ b => is_moving(b.style) || b.computed.any({ s => is_moving(s) }) || b.paragraph.looks.any({ look => is_moving(look.style) }) })
+}
+
+/// Keeps the styles of a frame for the next one. `t` is the tree that was laid out.
+pub fn Laid.styled(l: Laid, t: Tree) -> Styled { styled_of(l.boxes, l.outside, t) }
+
+fn styled_of(boxes: Vec<LayoutBox>, outside: Vec<Style>, t: Tree) -> Styled {
+    let kept = Styled { elements: Map.new(), order: [], outside: outside.clone() }
     let since = moves_of(t)
-    for b in l.boxes {
+    for b in boxes {
         if !b.is_anonymous && b.place != ROOT {
             kept.elements.insert(b.place, Kept { since: since[b.place], style: own_style(b), source: b.source.clone() })
             kept.order.push(b.place)
@@ -418,6 +467,17 @@ pub fn Laid.styled(l: Laid, t: Tree) -> Styled {
         }
     }
     kept
+}
+
+/// The animations of the elements that are still where they were.
+fn Styled.running_in(s: Styled, t: Tree) -> Map<u64, Vec<Running>> {
+    let out: Map<u64, Vec<Running>> = Map.new()
+    let since = moves_of(t)
+    for (place, kept) in s.elements.entries() {
+        if place >= since.len() || since[place] != kept.since || kept.style.motion.is_empty() { continue }
+        if !kept.style.motion[0].running.is_empty() { out.insert(place, kept.style.motion[0].running.clone()) }
+    }
+    out
 }
 
 /// For each place, the number of the last insertion of the node or of anything around it.

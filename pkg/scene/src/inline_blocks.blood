@@ -171,8 +171,8 @@ priv fn as_block(move s: Style, around: TextStyle, has_line: bool, source: Optio
         ""
     }
     if !reason.is_empty() { found.error("BV5001", IN_ELEMENT, reason, source, BLOCK_FIX) }
-    let Style { text, position, inset, layer, opacity, .. } = move s
-    Style { text, display: .Block, position, inset, layer, opacity }
+    let Style { text, position, inset, layer, opacity, is_lifted, .. } = move s
+    Style { text, display: .Block, position, inset, layer, opacity, is_lifted }
 }
 
 const IN_ELEMENT: str = "a block in an inline element"

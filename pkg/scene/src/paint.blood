@@ -33,6 +33,7 @@ priv struct Site {
 pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Painted {
     let Laid { boxes, placed, lines, found, .. } = move laid
     let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], numbers: Map.new(), shown: [], is_shown: Set.new(), cut_by: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
+    p.insides = look_inside(p, [moves_by_animation(b.style) for b in p.boxes])
     p.context(images, faces, 0)
     if !fits_a_message(p.commands, p.resources.len()) { p.refuse(0, "page", "there is too much on it for one frame", "Draw fewer elements or less text at the same time.") }
     let Painter { commands, resources, shown, cut_by, found, work, .. } = move p
@@ -81,6 +82,8 @@ priv struct Painter {
     layers: u64 = 0
     /// Parts, texts and pieces of lines that were looked at.
     work: u64 = 0
+    /// What is in each box, if one is moved, see `look_inside`.
+    insides: Vec<HeldIn> = []
 }
 
 /// The largest scale at which we saw Chromium draw a box, of 30 px. At ten times that it draws nothing.
@@ -133,10 +136,10 @@ priv const NEXT_TO_NOTHING: i64 = 4
 priv fn part_of(l: Length, size: f64) -> f64 { l.of(size) }
 
 /// Whether absolute boxes inside refer to this box.
-priv fn holds_absolutes(s: Style) -> bool { s.position != .Static || !s.transform.is_empty() }
+priv fn holds_absolutes(s: Style) -> bool { s.position != .Static || !s.transform.is_empty() || s.holds_children }
 
 /// Whether a box and all that is in it are painted as one group.
-priv fn is_group(s: Style) -> bool { s.opacity < 1.0 || !s.transform.is_empty() }
+priv fn is_group(s: Style) -> bool { s.opacity < 1.0 || !s.transform.is_empty() || s.is_lifted }
 
 priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
     let out = [Site { x: 0, y: 0, clips: [], is_turned: false } for _ in boxes]
@@ -360,6 +363,7 @@ fn Painter.enter(mut p: Painter, at: u64) -> u64 {
         }
         p.commands.push(.PushTransform { matrix: m, pure_scale: p.is_pure_scale(at) })
         p.maps.push(map)
+        note_part_of_a_pixel(mut p, at)
     }
     if s.opacity < 1.0 {
         p.commands.push(.PushLayer { opacity: f(s.opacity) })
@@ -657,6 +661,18 @@ priv fn without_ends(s: bvideo.contract.RoundedRect, part: Fragment, more: f32) 
     let before = if part.is_first { FAR } else { 0.0 }
     let after = if part.is_last { FAR } else { 0.0 }
     bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: s.rect.x - before, y: s.rect.y - more, width: s.rect.width + before + after, height: s.rect.height + 2.0 * more }, radii: ALMOST_SQUARE }
+}
+
+/// Whether a color changes at once somewhere. Also true where that depends on the size of the box.
+priv fn has_hard_edge(g: Gradient) -> bool {
+    let last = Length.Percent(0.0)
+    for i in 0..g.stops.len() {
+        let Some(at) = g.stops[i].at else { continue }
+        let is_after = if at is .Percent(to) && last is .Percent(from) { to > from } else if at is .Px(to) && last is .Px(from) { to > from } else { false }
+        if i > 0 && !is_after { return true }
+        last = at
+    }
+    false
 }
 
 priv fn is_opaque_gradient(g: Gradient) -> bool { g.stops.all { stop => is_opaque(stop.color) } }
@@ -1281,4 +1297,242 @@ fn Painter.items(mut p: Painter, at: u64, parts: Vec<u64>) -> Vec<LineItem> {
     }
     out.sort_by { a, b => a.baseline.cmp(b.baseline).then(a.part.cmp(b.part)) }
     out
+}
+
+// Where a moving element can look different in Chromium: a warning, because we do not know the rules of Chromium there. What was
+// measured is in `docs/css.md`.
+
+/// Whether an animation of a style sheet gives the element one of these, or waits to do so. Chromium draws it in the same way during the
+/// delay. A transition that starts is an error.
+priv fn is_animated_in(s: Style, names: Vec<str>) -> bool { !s.motion.is_empty() && !s.transform.is_empty() && names.any({ name => s.motion[0].moved.contains(name) || s.motion[0].waiting.contains(name) }) }
+
+priv fn moves_by_animation(s: Style) -> bool { is_animated_in(s, ["transform", "translate", "rotate", "scale"]) }
+
+/// What is in a box.
+@derive(Copy)
+priv struct HeldIn {
+    /// Whether the box is moved, by whatever it is.
+    is_moved: bool
+    /// Whether an animation changes its opacity, and it has a transform.
+    is_fading: bool = false
+    /// How far what is in it reaches, before its own transform.
+    reach: Extent = NOWHERE
+    /// Whether two painted edges lie on the same upright line, and on the same level one.
+    shares_x: bool = false
+    shares_y: bool = false
+    /// Whether something painted has corners that reach half its size.
+    has_round: bool = false
+    /// Whether a shadow in it was off when it moved, see [[is_soft_shadow]].
+    has_shadow: bool = false
+    /// Whether a box in it cuts off something.
+    has_cut: bool = false
+    /// Whether it has text that shows something.
+    has_text: bool = false
+    /// Whether text in it has a transform of its own that is more than a move by whole pixels.
+    has_moved_text: bool = false
+    /// Whether it has an image.
+    has_image: bool = false
+    /// Whether it has a gradient in which a colour changes at once.
+    has_hard: bool = false
+    /// Whether something painted in it has a transform of its own that is more than a move by whole pixels. The one of the box
+    /// itself does not count, and one of a box between the two does.
+    has_shift: bool = false
+    /// Whether something is painted in it, and not only by the box itself.
+    has_paint: bool = false
+    /// How many painted boxes there are. A border counts as one more.
+    painted: u64 = 0
+}
+
+/// Whether a shadow moves in Chromium in another way than here: a blurred one, one under a box that lets it shine through,
+/// and one whose edges are not on whole pixels. `docs/css.md` has what was measured. The others count only as edges.
+priv fn is_soft_shadow(s: Style, c: Shadow) -> bool {
+    if c.color.a == 0.0 || (c.blur == 0.0 && c.x == 0.0 && c.y == 0.0 && c.spread == 0.0) { return false }
+    c.blur > 0.0 || !is_opaque(s.background) || is_part(c.x) || is_part(c.y) || is_part(c.spread)
+}
+
+/// Whether a corner of a box of this size is round up to the middle of its shorter side, as in a circle.
+priv fn is_round_to_half(s: Style, w: f64, h: f64) -> bool {
+    let half = std.f64.min(w, h) / 2.0
+    half > 0.0 && [s.corners.a, s.corners.b, s.corners.c, s.corners.d].any({ c => part_of(c.x, w) >= half && part_of(c.y, h) >= half })
+}
+
+priv const NOWHERE: Extent = Extent { left: 1e12, top: 1e12, right: -1e12, bottom: -1e12 }
+
+/// The area around both. `NOWHERE` adds nothing.
+priv fn around_both(a: Extent, b: Extent) -> Extent { Extent { left: std.f64.min(a.left, b.left), top: std.f64.min(a.top, b.top), right: std.f64.max(a.right, b.right), bottom: std.f64.max(a.bottom, b.bottom) } }
+
+/// A painted edge, in 1/64 px. Edges of different groups are in different coordinates. A group is a box with a transform and what
+/// is in it.
+@derive(Copy)
+priv struct PaintedEdge { group: u64, is_level: bool, line: i64, from: i64, to: i64 }
+
+priv fn add_edges(group: u64, a: Extent, mut out: Vec<PaintedEdge>) {
+    let units: fn(f64) -> i64 = { v => std.f64.clamp((v * 64.0).round(), -1.0e15, 1.0e15).to_i64() }
+    let (left, top, right, bottom) = (units(a.left), units(a.top), units(a.right), units(a.bottom))
+    if left >= right || top >= bottom { return }
+    for line in [left, right] { out.push(PaintedEdge { group, is_level: false, line, from: top, to: bottom }) }
+    for line in [top, bottom] { out.push(PaintedEdge { group, is_level: true, line, from: left, to: right }) }
+}
+
+/// Looks at each box, line and edge once. `moved` says for each box whether it is moved. Empty if none is.
+priv fn look_inside(p: Painter, moved: Vec<bool>) -> Vec<HeldIn> {
+    let fading = [is_animated_in(b.style, ["opacity"]) for b in p.boxes]
+    if !moved.any({ is_moved => is_moved }) && !fading.any({ is_fading => is_fading }) { return [] }
+    let out = [HeldIn { is_moved: moved[i], is_fading: fading[i] } for i in 0..moved.len()]
+    // Every box comes after the one around it.
+    let order: Vec<u64> = [0]
+    let group: Vec<u64> = [0 for _ in p.boxes]
+    let around: Vec<u64> = [0 for _ in p.boxes]
+    let next = 0u64
+    let edges: Vec<PaintedEdge> = []
+    while next < order.len() {
+        let at = order[next]
+        next += 1
+        for child in p.boxes[at].children {
+            around[child] = at
+            group[child] = if p.boxes[child].style.transform.is_empty() { group[at] } else { child }
+            order.push(child)
+        }
+        let s = p.boxes[at].style
+        if is_decorated(s) || p.boxes[at].content is .Image { .. } {
+            let (x, y, w, h) = p.edges(at)
+            let area = Extent { left: x, top: y, right: x + w, bottom: y + h }
+            out[at].has_round = is_round_to_half(s, w, h)
+            out[at].has_shadow = s.shadows.any({ c => is_soft_shadow(s, c) })
+            out[at].painted = 1
+            out[at].has_image = p.boxes[at].content is .Image { .. }
+            out[at].has_hard = if s.gradient is .Some(g) { has_hard_edge(g) } else { false }
+            add_edges(group[at], area, mut edges)
+            // A shadow without blur has edges too. One that lies exactly under the box shows nothing.
+            for c in s.shadows {
+                if c.blur > 0.0 || c.color.a == 0.0 || (c.x == 0.0 && c.y == 0.0 && c.spread == 0.0) { continue }
+                add_edges(group[at], Extent { left: x + c.x - c.spread, top: y + c.y - c.spread, right: x + w + c.x + c.spread, bottom: y + h + c.y + c.spread }, mut edges)
+            }
+            // The inner edge of a border.
+            if s.border.a.width > 0 || s.border.b.width > 0 || s.border.c.width > 0 || s.border.d.width > 0 {
+                let (left, top, wide, high) = p.padding_box(at)
+                let inner = Extent { left: left.to_f64(), top: top.to_f64(), right: (left + wide).to_f64(), bottom: (top + high).to_f64() }
+                add_edges(group[at], inner, mut edges)
+                out[at].painted += 1
+                // The background goes up to the outer edge too.
+                if s.background.a > 0.0 || s.gradient.is_some() { add_edges(group[at], area, mut edges) }
+            }
+        }
+        out[at].has_text = p.lines[at].pieces.any({ one => one.color.a > 0.0 && !one.text.trim_view().is_empty() })
+        for one in p.lines[at].fragments {
+            let look = p.boxes[at].paragraph.looks[one.look].style
+            if !is_decorated(look) { continue }
+            let place = p.place_of(at, one)
+            out[at].has_round = out[at].has_round || is_round_to_half(look, place.right - place.left, place.bottom - place.top)
+            out[at].has_shadow = out[at].has_shadow || look.shadows.any({ c => is_soft_shadow(look, c) })
+            out[at].painted += 1
+            out[at].has_paint = true
+            out[at].has_hard = out[at].has_hard || (if look.gradient is .Some(g) { has_hard_edge(g) } else { false })
+            add_edges(group[at], place, mut edges)
+        }
+        // For the group around it, a box with a transform is one that lies where the transform puts it.
+        if group[at] == at && next > 1 && (is_decorated(s) || p.boxes[at].content is .Image { .. }) {
+            let (x, y, w, h) = p.edges(at)
+            add_edges(group[around[at]], mapped(numbers_of(p.matrix(at)), Extent { left: x, top: y, right: x + w, bottom: y + h }), mut edges)
+        }
+    }
+    edges.sort_by { a, b => a.group.cmp(b.group).then(a.is_level.cmp(b.is_level)).then(a.line.cmp(b.line)).then(a.from.cmp(b.from)) }
+    let farthest = 0i64
+    for i in 0..edges.len() {
+        let one = edges[i]
+        let is_same = i > 0 && edges[i - 1].group == one.group && edges[i - 1].is_level == one.is_level && edges[i - 1].line == one.line
+        if is_same && one.from < farthest { if one.is_level { out[one.group].shares_y = true } else { out[one.group].shares_x = true } }
+        farthest = if is_same { std.num.max(farthest, one.to) } else { one.to }
+    }
+    order.reverse()
+    for at in order {
+        let (x, y) = (p.sites[at].x, p.sites[at].y)
+        for one in p.lines[at].pieces {
+            let (left, top) = ((x + one.x).to_f64() / 64.0, (y + one.line).to_f64() / 64.0)
+            out[at].reach = around_both(out[at].reach, Extent { left, top, right: left + one.width.to_f64() / 64.0, bottom: top })
+        }
+        for one in p.lines[at].fragments { out[at].reach = around_both(out[at].reach, p.place_of(at, one)) }
+        for child in p.boxes[at].children {
+            let s = p.boxes[child].style
+            // An absolute box can leave a box with `overflow: hidden` that is not its containing block.
+            let area = if s.clips && holds_absolutes(s) { p.reach(child) } else { around_both(p.reach(child), out[child].reach) }
+            let (is_x, is_y) = (out[child].shares_x, out[child].shares_y)
+            if !s.transform.is_empty() {
+                let m = numbers_of(p.matrix(child))
+                area = mapped(m, area)
+                // One without a size shows nothing.
+                let is_more = (m[0] - 1.0).abs() > 0.000001 || m[1].abs() > 0.000001 || m[2].abs() > 0.000001 || (m[3] - 1.0).abs() > 0.000001 || is_part(m[4]) || is_part(m[5])
+                if is_more && m[0] * m[3] != m[1] * m[2] {
+                    out[at].has_shift = out[at].has_shift || out[child].painted > 0
+                    out[at].has_moved_text = out[at].has_moved_text || out[child].has_text
+                }
+                // A turned one can have its edges in both directions.
+                if m[1] != 0.0 || m[2] != 0.0 {
+                    is_x = is_x || is_y
+                    is_y = is_x
+                }
+            }
+            out[at].reach = around_both(out[at].reach, area)
+            out[at].shares_x = out[at].shares_x || is_x
+            out[at].shares_y = out[at].shares_y || is_y
+            out[at].has_round = out[at].has_round || out[child].has_round
+            out[at].has_shadow = out[at].has_shadow || out[child].has_shadow
+            out[at].has_cut = out[at].has_cut || out[child].has_cut
+            out[at].has_text = out[at].has_text || out[child].has_text
+            out[at].has_moved_text = out[at].has_moved_text || out[child].has_moved_text
+            out[at].has_image = out[at].has_image || out[child].has_image
+            out[at].has_hard = out[at].has_hard || out[child].has_hard
+            out[at].has_shift = out[at].has_shift || out[child].has_shift
+            out[at].has_paint = out[at].has_paint || out[child].painted > 0
+            out[at].painted += out[child].painted
+        }
+        if p.boxes[at].style.clips && out[at].reach.left <= out[at].reach.right {
+            let (left, top, w, h) = p.edges(at)
+            let inside = out[at].reach
+            if inside.left < left || inside.top < top || inside.right > left + w || inside.bottom > top + h { out[at].has_cut = true }
+        }
+    }
+    out
+}
+
+priv fn numbers_of(m: bvideo.contract.Transform) -> [f64; 6] { [m.a.to_f64(), m.b.to_f64(), m.c.to_f64(), m.d.to_f64(), m.e.to_f64(), m.f.to_f64()] }
+
+/// Warns for a box that is moved and stands at a part of a pixel. To call when its transform is open.
+priv fn note_part_of_a_pixel(mut p: Painter, at: u64) {
+    if at >= p.insides.len() || !(p.insides[at].is_moved || p.insides[at].is_fading) { return }
+    let inside = p.insides[at]
+    let m = p.map()
+    let (x, y, w, h) = p.edges(at)
+    // The numbers of a quarter turn are exact, but not always those of several transforms in each other.
+    let (is_upright, is_quarter) = (m[1].abs() < 0.000001 && m[2].abs() < 0.000001, m[0].abs() < 0.000001 && m[3].abs() < 0.000001)
+    let is_tilted = !is_upright && !is_quarter
+    // After a quarter turn the upright edges of the box are level ones in the picture.
+    let (across, across_from, down, down_from) = if is_quarter { (m[1], m[5], m[2], m[4]) } else { (m[0], m[4], m[3], m[5]) }
+    let is_off_x = is_tilted || is_part(x * across + across_from) || is_part((x + w) * across + across_from)
+    let is_off_y = is_tilted || is_part(y * down + down_from) || is_part((y + h) * down + down_from)
+    let is_scaled = (m[0] * m[0] + m[1] * m[1] - 1.0).abs() > 0.000001 || (m[2] * m[2] + m[3] * m[3] - 1.0).abs() > 0.000001
+    let is_round = inside.has_round && (is_tilted || (is_quarter && is_scaled))
+    let is_cut = is_tilted && inside.has_cut
+    let is_off = is_off_x || is_off_y
+    let has_shift = inside.has_shift && is_off
+    // Chromium draws upright text on whole pixels, and turned text where it stands.
+    let is_turned = is_quarter || m[0] < 0.0 || m[3] < 0.0
+    let has_turned_text = is_turned && !is_tilted && (inside.has_moved_text || (is_off && inside.has_text))
+    let has_text = has_turned_text || (is_tilted && inside.has_text)
+    let has_inner = is_tilted && (inside.has_image || inside.painted > 1)
+    // Measured for the scale of the element itself, not for one around it. What is flat shows nothing.
+    let own = numbers_of(p.matrix(at))
+    let is_grown = (own[0] * own[0] + own[1] * own[1] - 1.0).abs() > 0.000001 || (own[2] * own[2] + own[3] * own[3] - 1.0).abs() > 0.000001
+    let has_grown = inside.is_moved && is_grown && own[0] * own[3] != own[1] * own[2] && (inside.has_paint || inside.painted > 1 || inside.has_hard)
+    let has_hard = inside.has_hard && (is_off || has_grown)
+    if !is_off && !is_round && !has_grown && !has_turned_text { return }
+    let area = mapped(m, inside.reach)
+    let reaches_out = !p.boxes[at].style.clips && inside.reach.left <= inside.reach.right && (area.left < p.page.left || area.right > p.page.right) && is_off
+    // With only the opacity animated, a border around a background stayed above the line.
+    let shares = inside.is_moved && ((is_off_x && inside.shares_x) || (is_off_y && inside.shares_y))
+    if !reaches_out && !shares && !is_round && !inside.has_shadow && !is_cut && !has_shift && !has_hard && !has_text && !has_inner && !has_grown { return }
+    let how = if !inside.is_moved { "changes the opacity of this element, which is turned or stands between two pixels" } else if is_tilted || (has_turned_text && !is_off && !is_round && !has_grown) { "turns this element" } else if is_round && !reaches_out && !shares && !is_off { "turns and scales this element" } else if has_grown && (!is_off || (!reaches_out && !shares && !inside.has_shadow && !has_shift)) { "scales this element" } else { "moves this element by a part of a pixel" }
+    let why = if reaches_out { "something in it reaches out of the picture on the left or right" } else if shares { "two painted edges in it lie on the same line, such as a border around a background" } else if inside.has_shadow { "there is a shadow in it" } else if is_round { "there is a circle or a round border in it" } else if is_cut { "a box in it cuts off something" } else if has_shift { "something painted in it has a transform of its own that is not a move by whole pixels" } else if has_hard { "there is a gradient with a hard edge in it" } else if has_turned_text { "text in it stands between two pixels after a turn by 90, 180 or 270 degrees" } else if has_text { "there is text in it" } else if !has_inner { "something is painted in it, such as a border or a box" } else { "something is painted in it that has edges inside, such as an image or a box on a box" }
+    let fix = if reaches_out { "Give the element `overflow: hidden`, or keep what is in it inside of the picture." } else if is_tilted || is_round || has_grown || !is_off { "Compare this frame with a browser." } else { "Compare this frame with a browser. If you see a difference, move the element by whole pixels." }
+    p.found.warning("BV5013", "transform", "an animation $how, and $why, so the picture may differ. Look at the edges in it: they can be sharper or have another colour in Chromium", p.boxes[at].source.clone(), fix)
 }
