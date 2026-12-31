@@ -529,7 +529,7 @@ fn Painter.is_moved_whole(p: Painter) -> bool {
 /// Whether a box counts with its exact place for the backdrop around it, and not with its place in whole pixels.
 fn Painter.counts_exactly(p: Painter, at: u64) -> bool {
     let s = p.boxes[at].style
-    if s.gradient.is_some() || !s.shadows.is_empty() || p.boxes[at].content is .Image { .. } { return true }
+    if s.gradient.is_some() || s.mask.is_some() || !s.shadows.is_empty() || p.boxes[at].content is .Image { .. } { return true }
     let wide = [side for side in [s.border.a, s.border.b, s.border.c, s.border.d] if side.width > 0]
     // One side alone is a box in one colour too.
     !wide.is_empty() && !(wide.len() == 1 && is_opaque(wide[0].color) && s.corners == SQUARE && s.background.a == 0.0)
@@ -552,15 +552,17 @@ fn Painter.has_loose_end(p: Painter, at: u64) -> bool {
     let (pane, box, own) = (extent_of(p.pane(at).rect), extent_of(p.painted_box(at)), p.raw(at, Edges {}, Edges {}))
     let larger = (pane.right > box.right, pane.bottom > box.bottom)
     if larger == (false, false) || p.boxes[at].style.clips { return false }
+    // A text already counts if it ends after the whole pixels, also inside of the exact box.
+    let room = Extent { right: std.f64.min(own.right, box.right), bottom: std.f64.min(own.bottom, box.bottom), ..own }
     // A clear shadow counts like one that can be seen.
-    if ends_later(p.reach(at), own, larger) && p.boxes[at].style.shadows.any({ c => c.color.a == 0.0 }) || p.has_text_outside(at, own) { return true }
+    if ends_later(p.reach(at), own, larger) && p.boxes[at].style.shadows.any({ c => c.color.a == 0.0 }) || p.has_text_outside(at, room) { return true }
     let next = p.boxes[at].children.clone()
     while (try next.pop()).ok() is .Some(child) {
         let s = p.boxes[child].style
         // It has coordinates of its own.
         if !s.transform.is_empty() { return true }
         let area = p.reach(child)
-        if p.counts_exactly(child) && ends_later(outward(area), box, larger) || (s.opacity == 0.0 || !is_decorated(s) && !(p.boxes[child].content is .Image { .. })) && ends_later(area, own, larger) || p.has_text_outside(child, own) { return true }
+        if p.counts_exactly(child) && ends_later(outward(area), box, larger) || (s.opacity == 0.0 || !is_decorated(s) && !(p.boxes[child].content is .Image { .. })) && ends_later(area, own, larger) || p.has_text_outside(child, room) { return true }
         for inner in p.boxes[child].children { next.push(inner) }
     }
     false
