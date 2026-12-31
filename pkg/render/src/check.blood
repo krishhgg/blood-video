@@ -52,6 +52,9 @@ struct Worker {
     sheets: bvideo.scene.Sheets = .MayHaveRules
     /// Whether each frame is compared with the one before it, for the transitions that a browser would start.
     compares: bool = false
+    /// Whether the script looks for listeners that change something each time they are called. Only not in frames that a check has looked at,
+    /// or that another worker looks at. A place that forgets to say so takes longer and hides nothing.
+    compares_events: bool = true
     /// The styles of the last frame, if this worker needed them.
     before: Option<bvideo.scene.Styled> = .None
     /// What a browser would animate since the last frame because a script asked for a size.
@@ -208,6 +211,8 @@ fn Worker.check(mut w: Worker, mut js: Script, job: Job, k: u64, from: u32, mut 
         let is_own = job.is_checked(k, n)
         // A transition can start before the first frame that is wanted, and still run in it.
         let is_early = k == 0 && n < job.first
+        // What the script finds in an early frame, it says again in all later ones.
+        w.compares_events = is_own || is_early
         let early: Vec<Found> = []
         let is_made = false
         let failure: Option<bvideo.js.Error> = try {

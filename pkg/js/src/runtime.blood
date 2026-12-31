@@ -326,9 +326,10 @@ pub fn Runtime.compositions(mut rt: Runtime, props: str, composition: Option<str
     output_text(rt.host)
 }
 
-/// Evaluates one frame of a composition. `props` is JSON. Waits like [[Runtime.render]].
-pub fn Runtime.evaluate(mut rt: Runtime, composition: str, props: str, frame: u32, time_ms: f64) -> Evaluation needs { Engine } fails { Error } {
-    check(rt.host, Engine.evaluate(rt.host, std.bytes.of_str(composition), std.bytes.of_str(props), frame, time_ms))?
+/// Evaluates one frame of a composition. `props` is JSON. Waits like [[Runtime.render]]. Without `compares` the writing API does the same
+/// work, but does not look for listeners that change something each time. Only for a frame that was made with it before, without an error.
+pub fn Runtime.evaluate(mut rt: Runtime, composition: str, props: str, frame: u32, time_ms: f64, compares: bool = true) -> Evaluation needs { Engine } fails { Error } {
+    check(rt.host, Engine.evaluate(rt.host, std.bytes.of_str(composition), std.bytes.of_str(props), frame, time_ms, if compares { 1 } else { 0 }))?
     let raw = Vec.filled<u8>(Engine.diagnostics_len(rt.host), 0)
     let _ = Engine.diagnostics_read(rt.host, mut raw)
     let raw_details = Vec.filled<u8>(Engine.details_len(rt.host), 0)

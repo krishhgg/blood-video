@@ -30,6 +30,8 @@ fn Easel.close(move e: Easel) {
 /// Draws the frames of worker `k`, until one fails or nobody wants them any more.
 priv fn draw_part(job: Job, k: u64, sink: std.sync.Sink<Result<bvideo.contract.CpuFrame, Stopped>>) needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } {
     let w = new_worker(job.pictures)
+    // The check has done it, in the same frames.
+    w.compares_events = false
     w.sheets = job.project.sheets_for(job.video)
     let at: Option<u32> = .Some(if job.builds_up() { 0 } else { (job.first.to_u64() + k).to_u32() })
     let result: Result<(), Stopped> = try {

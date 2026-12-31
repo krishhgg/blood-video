@@ -355,4 +355,20 @@ test("every frame hears resize, whichever frames were asked for, and what timers
   }
   const heard = await viewer(await open(script))("Heard", 6);
   assert.deepEqual([heard.text, errors(heard.diagnostics)], ["heard 14", ["BV3008"]]);
+  // Without the comparison all is done as often and every message has the same bytes. Only nobody says what is wrong.
+  for (const scene of ["Same", "Heard", "Counts"]) {
+    // Only one bundle at a time can live in a realm.
+    const [ones, others] = [await engines(t), await engines(t)];
+    for (const [index, [engine, realm]] of ones.entries()) {
+      const [looks, trusts] = [await load(realm, FOLLOWS + script), await load(others[index]![1], FOLLOWS + script)];
+      for (let frame = 0; frame <= 7; frame++) {
+        const request = { kind: "frame", composition: scene, props: "{}", frame } as const;
+        // A host that says nothing gets the comparison.
+        const [one, other] = [await ask(looks, frame % 2 === 0 ? request : { ...request, compares: true }), await ask(trusts, { ...request, compares: false })];
+        assert.ok(one.status === "frame" && other.status === "frame");
+        assert.deepEqual([...other.bytes], [...one.bytes], `${engine}, ${scene}, frame ${frame}`);
+        assert.deepEqual(errors(other.diagnostics), [], `${engine}, ${scene}, frame ${frame}`);
+      }
+    }
+  }
 });

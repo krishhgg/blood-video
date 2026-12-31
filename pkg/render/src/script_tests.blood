@@ -5,7 +5,7 @@ namespace bvideo.render
 /// moment, and `say(text)` makes a warning. `fonts.push(own)` loads the font "Own".
 fn asking(build: str, body: str) -> str {
     r#"let built = false, total = 0;
-    bloodVideo.connect({ compositions: () => [], waitingFor: () => [], evaluate({ frame }) {
+    bloodVideo.connect({ compositions: () => [], waitingFor: () => [], evaluate({ frame, compares }) {
         const diagnostics = [], fonts = [];
         let writer = new bloodVideo.SceneWriter(frame);
         const ask = (id) => { const changes = writer.finish(); writer = new bloodVideo.SceneWriter(frame); return bloodVideo.sizes(changes, id, JSON.stringify(fonts)); };
@@ -230,5 +230,25 @@ test "a script asks whether a browser takes a rule, also while it loads" {
 test "a script cannot ask for a rule if the time stands still" {
     provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
         assert told("say(typeof bloodVideo.rule)", "", film(1)?, 1)? == "BV3001 undefined 0\n"
+    }
+}
+
+test "frames that were checked are drawn without looking for listeners again" {
+    // A question has its own stand-in for the worker, so once with one and once without.
+    let build = box(1, [("position", "absolute"), ("width", "16px"), ("height", "16px")])
+    for (asks, time) in [("ask(1);", bvideo.js.Time.FollowsVideo), ("", .FollowsVideo), ("", .Stops)] {
+        let body = "writer.setStyle(1, 'background-color', compares ? 'rgb(200, 0, 0)' : 'rgb(9, 0, 0)'); $asks"
+        for workers in [1u64, 4] {
+            provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+                let dir = std.test.TempDir.new()?
+                defer dir.close_quiet()
+                let (bundle, out) = (dir.join("bundle")?, dir.join("out")?)
+                write_bundle(bundle, std.bytes.of_str(asking(build, body)), [])?
+                let p = open_project(bundle)?
+                defer Project.close(move p)
+                assert stored(p, Composition { width: 16, height: 16, time, ..film(8)? }, 0, 7, workers, out)?.is_empty()
+                for n in 0u32..8 { assert red_of(out, n)? == 9 }
+            }
+        }
     }
 }

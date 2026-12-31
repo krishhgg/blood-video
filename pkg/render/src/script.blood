@@ -61,7 +61,8 @@ fn Script.uses_time(js: Script) -> bool needs { bvideo.js.Engine } { js.rt.uses_
 /// the message of the frame has only the changes after the last question.
 fn Worker.evaluate(mut w: Worker, mut js: Script, job: Job, n: u32, mut found: Vec<Found>) -> bvideo.js.Evaluation needs { bvideo.js.Engine } fails { bvideo.js.Error } {
     let time_ms = n.to_f64() * 1000.0 / job.video.fps
-    let .Some(helper) = js.helper else { return js.rt.evaluate(job.video.id, job.props, n, time_ms)? }
+    let .Some(helper) = js.helper else { return js.rt.evaluate(job.video.id, job.props, n, time_ms, w.compares_events)? }
+    let compares = w.compares_events // From here on, `w` is the stand-in.
     // The images, the fonts and the time of the last question can be other ones.
     w.sizes = .None
     std.sync.Shared.with_mutex(helper.page, { mut page =>
@@ -70,7 +71,7 @@ fn Worker.evaluate(mut w: Worker, mut js: Script, job: Job, n: u32, mut found: V
         page.time = time_of(job, n)
         std.mem.swap(mut page.w, mut w)
     })
-    let out = try js.rt.evaluate(job.video.id, job.props, n, time_ms)
+    let out = try js.rt.evaluate(job.video.id, job.props, n, time_ms, compares)
     std.sync.Shared.with_mutex(helper.page, { mut page =>
         std.mem.swap(mut page.w, mut w)
         page.is_lent = false

@@ -80,6 +80,8 @@ fn Worker.go_over(mut w: Worker, mut js: Script, job: Job, n: u32) -> () needs {
 /// The frames of worker `k`. After an error in any frame, only those before it still matter.
 priv fn save_part(job: Job, k: u64, folder: str, failed: std.sync.Atomic<u64>) -> Option<(u32, Stopped)> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } {
     let w = new_worker(job.pictures)
+    // The check has done it, in the same frames.
+    w.compares_events = false
     let first = if job.builds_up() { 0 } else { (job.first.to_u64() + k).to_u32() }
     w.sheets = job.project.sheets_for(job.video)
     let at: Option<u32> = .Some(first)

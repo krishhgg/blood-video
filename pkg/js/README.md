@@ -22,13 +22,13 @@ bloodVideo.connect({
   // `composition` and `overrides` are only there if the caller gives them.
   compositions({ props, composition, overrides }) {},
   // { made: true, ops: Uint8Array, diagnostics: [], fonts: [], stack: null }, or a promise of it while still waiting
-  evaluate({ composition, frame, props }) {},
+  evaluate({ composition, frame, props, compares }) {},
   // Labels of what is pending, for the error if a frame never becomes ready
   waitingFor() {},
 });
 ```
 
-`ops` is one SceneOps message. The host does not look inside it. `diagnostics` holds plain objects and comes out as a JSON array. A `toJSON` counts as in `JSON.stringify`, but not if it comes from `Array.prototype` or `Object.prototype`, so a project cannot remove reports or fonts with it. `stack` is the text of the stack if the project threw. `props` is an object that the host makes from JSON text. Frames can come in any order, so the tree after a frame must depend only on that frame. A `WeakRef` always keeps its target, and a `FinalizationRegistry` never calls back, because both would otherwise show what earlier frames did to memory. What a `WeakRef` holds counts toward the memory limit until the `WeakRef` itself is gone, at the latest until the runtime closes.
+`ops` is one SceneOps message. The host does not look inside it. `diagnostics` holds plain objects and comes out as a JSON array. A `toJSON` counts as in `JSON.stringify`, but not if it comes from `Array.prototype` or `Object.prototype`, so a project cannot remove reports or fonts with it. `stack` is the text of the stack if the project threw. `props` is an object that the host makes from JSON text. `compares` is the last argument of `Runtime.evaluate`, `true` if it is left out. `false` tells the writing API that a check has made this frame before, so it need not look again whether [a listener for `resize`](../../packages/api/README.md#resize) does the same each time. Frames can come in any order, so the tree after a frame must depend only on that frame. A `WeakRef` always keeps its target, and a `FinalizationRegistry` never calls back, because both would otherwise show what earlier frames did to memory. What a `WeakRef` holds counts toward the memory limit until the `WeakRef` itself is gone, at the latest until the runtime closes.
 
 **A module can read the props of the render while it loads**, if the caller gives them before the load:
 
