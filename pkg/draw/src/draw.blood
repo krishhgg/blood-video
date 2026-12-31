@@ -125,7 +125,7 @@ priv enum Step {
     PushClip { shape: Shape, outside: u64 },
     PopClip,
     /// The steps from here to `end` draw on a layer.
-    PushLayer { area: Area, weight: u32, plain: bool, filters: Vec<bvideo.contract.Filter>, masked: bool, end: u64 },
+    PushLayer { area: Area, weight: u32, plain: bool, filters: Vec<bvideo.contract.Filter>, masked: bool, mixed: Option<Mixed>, end: u64 },
     PopLayer,
     /// Ends a layer that is a mask, and keeps it for the next one that is `masked`.
     KeepLayer,
@@ -324,6 +324,14 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                 // Not in CSS either.
                 groups[groups.len() - 1].root = false
             },
+            .PushBlend { mode, opacity } => {
+                if begin.filters > 0 || is_in_backdrop(list, i) { fail Error.Unsupported { command: i, why: "a blend mode in a blur, a drop shadow or a backdrop is not drawn" } }
+                if has_backdrop(list, i) { fail Error.Unsupported { command: i, why: "a backdrop in an element with a blend mode is not drawn" } }
+                begin_group(mut groups, mut steps, opacity, [], i, fences, w, h)
+                groups[groups.len() - 1].real = true
+                groups[groups.len() - 1].mixed = .Some(Mixed { mode, opacity: opacity.to_f64() })
+            },
+            .PopBlend => end_group(mut groups, mut steps, list, matrix, fences, w, h)?,
             .PopLayer => {
                 if counted.pop() ?? false {
                     let boxes = extra.pop() ?? 0
@@ -458,7 +466,7 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
             .UseMask => {
                 if (try groups.pop()) is .Ok(mask) {
                     if mask.seen > 0 {
-                        steps[mask.step] = Step.PushLayer { area: mask.area, weight: 256, plain: true, filters: [], masked: false, end: steps.len() }
+                        steps[mask.step] = Step.PushLayer { area: mask.area, weight: 256, plain: true, filters: [], masked: false, mixed: .None, end: steps.len() }
                         steps.push(Step.KeepLayer)
                     }
                     masks.push((mask.step, if mask.seen > 0 { mask.area } else { NO_AREA }, mask.depth))
@@ -478,7 +486,7 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                 end_group(mut groups, mut steps, list, matrix, fences, w, h)?
                 if steps.len() == start { steps.truncate(step) } else if steps[step] is .PushLayer { end, .. } {
                     // Both are there on the same rows.
-                    steps[step] = Step.PushLayer { area, weight: 256, plain: true, filters: [], masked: false, end }
+                    steps[step] = Step.PushLayer { area, weight: 256, plain: true, filters: [], masked: false, mixed: .None, end }
                 }
             },
             .FillPath { path, rule, smooth, paint } => {
@@ -589,14 +597,14 @@ priv fn prepare_part(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
 }
 
 priv fn new_group(opacity: f32, filters: Vec<bvideo.contract.Filter>, command: u64, step: u64, room: Area, fences: u64) -> Group {
-    Group { opacity, real: !filters.is_empty(), filters: filters.clone(), root: true, command, step, room, fences, masked: false, split: false, faint: false, area: NO_AREA, seen: 0, last: (0, 0), depth: 0 }
+    Group { opacity, real: !filters.is_empty(), filters: filters.clone(), root: true, command, step, room, fences, masked: false, mixed: .None, split: false, faint: false, area: NO_AREA, seen: 0, last: (0, 0), depth: 0 }
 }
 
 priv fn begin_group(mut groups: Vec<Group>, mut steps: Vec<Step>, opacity: f32, filters: Vec<bvideo.contract.Filter>, command: u64, fences: Vec<Fence>, width: u32, height: u32) {
     let faint = opacity < 0.0004 || (groups.len() > 0 && groups[groups.len() - 1].faint)
     groups.push(Group { faint, split: filters.is_empty() && groups.len() > 0 && groups[groups.len() - 1].split, ..new_group(opacity, filters, command, steps.len(), room_of(fences, fences.len(), width, height), fences.len()) })
     // Does nothing until `close` fills it in.
-    steps.push(Step.PushLayer { area: NO_AREA, weight: 0, plain: true, filters: [], masked: false, end: steps.len() })
+    steps.push(Step.PushLayer { area: NO_AREA, weight: 0, plain: true, filters: [], masked: false, mixed: .None, end: steps.len() })
 }
 
 /// Ends the innermost group, and counts it for the one around it.
@@ -658,7 +666,7 @@ priv fn close(mut steps: Vec<Step>, g: Group, list: bvideo.contract.DisplayList,
         return 0
     }
     if g.real || g.masked || g.seen > 1 {
-        steps[g.step] = Step.PushLayer { area: g.area, weight, plain: is_plain(around, g.area, height, false), filters: g.filters.clone(), masked: g.masked, end: steps.len() }
+        steps[g.step] = Step.PushLayer { area: g.area, weight, plain: is_plain(around, g.area, height, false), filters: g.filters.clone(), masked: g.masked, mixed: g.mixed, end: steps.len() }
         steps.push(Step.PopLayer)
         return g.depth + 1
     }
@@ -732,10 +740,10 @@ priv fn draw_band(plan: Plan, steps: Vec<Step>, album: Album, shadows: Vec<Shado
     let at = 0u64
     while at < steps.len() {
         match steps[at] {
-            .PushLayer { area, weight, plain, filters, masked, end } => {
+            .PushLayer { area, weight, plain, filters, masked, mixed, end } => {
                 // Nothing of it is on these rows.
                 if area.bottom <= top || area.top >= top + count { at = end } else {
-                    layers.push(Open { bytes: Vec.filled<u8>(rows.len(), 0), area, weight, plain, filters: filters.clone(), masked, clips: clips.len() })
+                    layers.push(Open { bytes: Vec.filled<u8>(rows.len(), 0), area, weight, plain, filters: filters.clone(), masked, mixed, clips: clips.len() })
                 }
             },
             .KeepLayer => if (try layers.pop()) is .Ok(mask) { masks.push(move mask) },
@@ -762,7 +770,7 @@ priv fn end_layer(mut rows: [u8], layer: Open, clips: Vec<Mask>, base: u64, widt
         let span = clipped(Span { from: a.left, to: a.right, full_from: a.left, full_to: a.right }, clips, base, y - top, width, mut s.coverage)
         let start = (y - top) * width * 4
         for k in span.from * 4..span.to * 4 { s.colors[k] = layer.bytes[start + k] }
-        if layer.filters.is_empty() && !layer.masked { blend_layer(mut rows, start, mut s.colors, layer.weight, s.coverage, span, layer.plain) } else {
+        if layer.mixed is .Some(m) { mix(mut rows, start, s.colors, layer.weight, s.coverage, span, m) } else if layer.filters.is_empty() && !layer.masked { blend_layer(mut rows, start, mut s.colors, layer.weight, s.coverage, span, layer.plain) } else {
             change_colors(mut s.colors, layer.filters, span)
             // What a filter or a mask made is drawn like a picture that is not upright.
             fade(mut s.colors, layer.weight, span, false)

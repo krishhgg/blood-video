@@ -15,7 +15,7 @@ Keep one `Drawer` for a video, so that repeated glyphs are drawn once and pictur
 
 ## What it draws
 
-Every command of the display list: solid fills, linear and radial gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images, opacity layers, groups with the functions of `filter`, filled paths, and lines along paths with or without dashes. Boxes and paths can both have gradients. These parts are refused with `Unsupported`: a StrokePath that is at most 1 px wide on the surface under a transform that stretches (see [Thin lines](#thin-lines)), paths with `smooth: false`, a radial gradient whose focus is almost on its circle (see [Gradients of paths](#gradients-of-paths)), and a gradient in Oklab with some colours outside of sRGB (see [Gradients of boxes](#gradients-of-boxes-and-in-oklab)).
+Every command of the display list: solid fills, linear and radial gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images, opacity layers, seven blend modes, groups with the functions of `filter`, filled paths, and lines along paths with or without dashes. Boxes and paths can both have gradients. These parts are refused with `Unsupported`: a StrokePath that is at most 1 px wide on the surface under a transform that stretches (see [Thin lines](#thin-lines)), paths with `smooth: false`, a radial gradient whose focus is almost on its circle (see [Gradients of paths](#gradients-of-paths)), and a gradient in Oklab with some colours outside of sRGB (see [Gradients of boxes](#gradients-of-boxes-and-in-oklab)).
 
 A transform whose determinant is 0 flattens everything to a line. Nothing is drawn under it, and a clip under it hides everything. This also holds for the transforms inside it, and for transforms that flatten only together, because their numbers become too small for an `f64`. A transform that is almost flat can still colour a few pixels, because heights are rounded to 1/4 px.
 
@@ -202,6 +202,38 @@ For several round boxes inside each other the bounds were written down before th
 These drawings and the 106 above were compared again with the same recordings after the rules for letters and round corners had changed. 30 of the 96 are different now, 24 of them with a text, and the same 15 miss the bounds. All together 12,307 pixels differ, and not 12,421. A round box with 4 around a square box around one with 11 got worse: on whole pixels, with one fill, 44 pixels differ and not 32, by at most 26 steps and not 14.
 
 **Where these rules come from.** What ends a backdrop: the [Backdrop Root](https://drafts.csswg.org/filter-effects-2/#BackdropRoot) of Filter Effects 2, and each entry was tried in Chromium. All other rules were read from recordings, each against other forms: how round clips cut the contents and the result, the whole pixels of the box, the mirror at its edges and its place under a scale, the opacity that counts twice, and the picture of the contents that is moved. That moving has 16 places between two pixels: we recorded the values at .2, .4, .6 and .8 first. That scaled images often have 16 such places is general knowledge, source unknown, and gave the idea. 29 more places then confirmed it, on Linux arm64 and x86-64.
+
+### Blend modes
+
+[The contract](contracts/display-list.md#blend-modes) has the rules for `mix-blend-mode`: which elements end the group, and the order with filter, mask and opacity. An element with a mode always gets a surface of its own, also around one drawing. In the numbers from 0 to 255, with `u(x) = (x + 255) >> 8`:
+
+1. Each byte of the surface, alpha too, is multiplied by `w = round(255 * opacity)`: `s = u(s * w)`. Then it is multiplied by what the clips cover, in the same way.
+2. The formula of the mode is counted on colours that are multiplied by their alpha. `multiply`, `overlay`, `difference`, `darken` and `lighten` divide with `u`, and `screen` is `s + d - round(s * d / 255)`.
+3. `luminosity` is counted in floating point and rounded once.
+
+These parts are refused: a mode inside of a `blur()`, a `drop-shadow()` or a backdrop, and a backdrop inside of an element with a mode.
+
+**Flat colours.** `capture_blend_colors.mjs` records pairs of flat colours, with and without an alpha and an opacity. The roundings of the first five modes were chosen from a first set on Linux x86-64. In a second one (seed 4811) all 48,000 values of `screen`, `multiply`, `overlay` and `difference` are equal. Of the 18,000 of `luminosity`, 42 are one step off, and none is further off. `darken` and `lighten` came later. Their rounding was written down before their first recording, after that of `difference`, and all 2,400 values are equal. The test has 2,800 pairs (seed 4821). Chromium on Linux arm64 rounds in another way.
+
+**Whole drawings.** `node pkg/draw/testdata/capture_filters.mjs blends` records 206 drawings on Linux x86-64. 161 are within 2 steps, and the SSIM is never below 0.999. Two texts that the page cuts off, with `screen` and with `difference`, are up to 48 steps off.
+
+**400 random ones** (`BLENDS=1`, seed 4840) were recorded and judged once. The bounds were written down before: an SSIM of at least 0.99, 2 steps for opaque flat boxes, 40 for a drawing with a text, a round corner, a turn or a blur, and 5 for all others. We expected at most 20 outside of the steps, and 16 of 389 are. The other 11 are refused, because they have a blur in a turned element.
+
+| Random drawings | Number | Within 2 steps | Outside | Largest step | Lowest SSIM |
+| --- | --- | --- | --- | --- | --- |
+| `screen` | 67 | 50 | 2 | 13 | 0.9995 |
+| `multiply` | 60 | 45 | 3 | 16 | 0.9989 |
+| `luminosity` | 46 | 25 | 6 | 17 | 0.9994 |
+| `overlay` | 65 | 40 | 1 | 35 | 0.9985 |
+| `difference` | 53 | 31 | 2 | 44 | 0.9988 |
+| `darken` | 39 | 25 | 1 | 27 | 0.9993 |
+| `lighten` | 59 | 39 | 1 | 16 | 0.9996 |
+| All with a text | 131 | 73 | 1 | 44 | 0.9994 |
+| All without a text | 258 | 182 | 15 | 35 | 0.9985 |
+
+The 15 without a text that are outside all have a scaled image. Scaled images also differ in single rows and columns without a mode, see [Known differences](#known-differences). An earlier set for the first five modes (seed 4820), which also had clip paths, missed its own expectation: 17 of 393 were outside, by up to 62 steps, and at most 15 were expected.
+
+**Where these rules come from.** The formulas and what a group is: [Compositing 1](https://www.w3.org/TR/compositing-1/). That renderers divide by 255 with a few usual short forms is general knowledge, source unknown. We tried these forms, and the recording chose. Read from recordings: which elements end the group, the surface around a single drawing, and that the clips count before the mode.
 
 ### Clips
 

@@ -77,6 +77,10 @@ pub enum Filter {
     DropShadow { offset: Point, deviation: f32, color: Color },
 }
 
+/// A value of the CSS property `mix-blend-mode`. The formulas are those of https://www.w3.org/TR/compositing-1/#blending.
+@derive(Copy, Eq, Show)
+pub enum BlendMode { Screen, Multiply, Luminosity, Overlay, Difference, Darken, Lighten }
+
 /// Drawn in order, later over earlier. Pushes and pops form one stack and must nest.
 @derive(Eq, Show)
 pub enum Command {
@@ -92,6 +96,10 @@ pub enum Command {
     PopLayer,
     /// Draws the contents to a clear surface, then composites it once. The clips around it cover the result once.
     PushGroup,
+    /// An element with the CSS property `mix-blend-mode`. Its contents are drawn to a clear surface, and that is mixed once with
+    /// what the surface around it has so far.
+    PushBlend { mode: BlendMode, opacity: f32 },
+    PopBlend,
     FillRect { rect: Rect, color: Color },
     FillRoundedRect { shape: RoundedRect, color: Color },
     /// The short form of `FillPaint` for a linear gradient with `Mix.Premultiplied` and `Spread.Pad`. Its offsets may lie
@@ -213,7 +221,7 @@ pub fn DisplayList.decode(bytes: [u8]) -> DisplayList fails { Error } {
 }
 
 @derive(Copy, Eq)
-priv enum Scope { Transform, Clip, Layer, Filter, Mask, Masked, Backdrop }
+priv enum Scope { Transform, Clip, Layer, Blend, Filter, Mask, Masked, Backdrop }
 
 /// Rules that both directions check, so nothing can be written that cannot be read.
 priv struct Rules { open: Vec<Scope>, used: u64 }
@@ -233,6 +241,11 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
             s.push(.Layer, at)?
         },
         .PushGroup => s.push(.Layer, at)?,
+        .PushBlend { opacity, .. } => {
+            if !(opacity >= 0.0 && opacity <= 1.0) { fail invalid(at, "opacity is outside 0 to 1") }
+            s.push(.Blend, at)?
+        },
+        .PopBlend => s.pop(.Blend, at)?,
         .PopTransform => s.pop(.Transform, at)?,
         .PopClip => s.pop(.Clip, at)?,
         .PopLayer => s.pop(.Layer, at)?,
@@ -573,6 +586,12 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
             put_shape(mut out, shape)?
         },
         .PopClip => out.push_u16_le(4),
+        .PushBlend { mode, opacity } => {
+            out.push_u16_le(14)
+            out.push_byte(match mode { .Screen => 1, .Multiply => 2, .Luminosity => 3, .Overlay => 4, .Difference => 5, .Darken => 6, .Lighten => 7 })
+            put_f32(mut out, opacity)?
+        },
+        .PopBlend => out.push_u16_le(15),
         .PushLayer { opacity } => {
             out.push_u16_le(5)
             put_f32(mut out, opacity)?
@@ -744,6 +763,20 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
         2 => Command.PopTransform,
         3 => Command.PushClip { shape: get_shape(mut r)? },
         4 => Command.PopClip,
+        14 => {
+            let mode = match get_u8(mut r)? {
+                1 => BlendMode.Screen,
+                2 => BlendMode.Multiply,
+                3 => BlendMode.Luminosity,
+                4 => BlendMode.Overlay,
+                5 => BlendMode.Difference,
+                6 => BlendMode.Darken,
+                7 => BlendMode.Lighten,
+                _ => fail invalid(at, "unknown blend mode"),
+            }
+            Command.PushBlend { mode, opacity: get_f32(mut r)? }
+        },
+        15 => Command.PopBlend,
         5 => Command.PushLayer { opacity: get_f32(mut r)? },
         6 => Command.PopLayer,
         8 => Command.PushGroup,

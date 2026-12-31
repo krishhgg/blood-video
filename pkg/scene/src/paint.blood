@@ -383,8 +383,8 @@ priv fn begin_of_group(commands: Vec<bvideo.contract.Command>) -> Option<u64> {
     while at > 0 {
         at -= 1
         match commands[at] {
-            .PopLayer | .PopFilter | .PopMask | .PopBackdrop => inner += 1,
-            .PushLayer { .. } | .PushGroup | .PushFilter { .. } | .PushMask | .PushBackdrop { .. } => { if inner == 0 { return .Some(at + 1) }; inner -= 1 },
+            .PopLayer | .PopBlend | .PopFilter | .PopMask | .PopBackdrop => inner += 1,
+            .PushLayer { .. } | .PushGroup | .PushBlend { .. } | .PushFilter { .. } | .PushMask | .PushBackdrop { .. } => { if inner == 0 { return .Some(at + 1) }; inner -= 1 },
             _ => {},
         }
     }

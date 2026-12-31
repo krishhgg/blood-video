@@ -57,6 +57,10 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
     let word = part.split(" ")
     let v = [(std.num.parse_f64(w) ?? 0.0).to_f32() for w in word[1..word.len()]]
     match word[0] {
+        "blend" => {
+            add(mut s, .PushBlend { mode: match word[1] { "screen" => .Screen, "multiply" => .Multiply, "luminosity" => .Luminosity, "overlay" => .Overlay, "darken" => .Darken, "lighten" => .Lighten, _ => .Difference }, opacity: v[1] })
+            open.push(.PopBlend)
+        },
         "whole" => {
             add(mut s, .PushGroup)
             open.push(.PopLayer)

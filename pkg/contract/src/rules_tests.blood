@@ -635,6 +635,18 @@ test "a backdrop has a box, functions and an opacity" {
     for (commands, want) in cases { assert "$commands: ${list_verdict([], commands)?}" == "$commands: $want" }
 }
 
+test "an element that is mixed has a mode, an opacity and its own end" {
+    let blend: fn(f32) -> Command = { opacity => .PushBlend { mode: .Luminosity, opacity } }
+    assert list_verdict([], [blend(1.0), blend(0.0), .PopBlend, .PopBlend])? == "ok"
+    assert list_verdict([], [blend(1.5), .PopBlend])? == "opacity is outside 0 to 1"
+    assert list_verdict([], [blend(1.0), .PopLayer])? == "pop does not match the last push"
+    assert list_verdict([], [.PushGroup, .PopBlend])? == "pop does not match the last push"
+    // The mode comes after the number of the command.
+    let bytes = finish_message(raw_display([], [blend(1.0), .PopBlend])?)?
+    for mode in 1u8..=7 { assert display_error(patched(bytes, 34, mode)) == .None }
+    for mode in [0u8, 8, 255] { assert reason(display_error(patched(bytes, 34, mode))) == "unknown blend mode" }
+}
+
 test "filters have functions with amounts in range" {
     assert list_verdict([], [.PushFilter { functions: [.Brightness { amount: 0.0 }, .Grayscale { amount: 1.0 }, .Saturate { amount: 40.0 }, .Blur { deviation: 0.0 }] }, .PopFilter])? == "ok"
     assert list_verdict([], [.PushFilter { functions: [] }, .PopFilter])? == "a filter has no function"

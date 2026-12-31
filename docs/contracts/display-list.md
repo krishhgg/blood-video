@@ -64,6 +64,8 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 | 5 | PushLayer | `opacity: f32` |
 | 6 | PopLayer | |
 | 8 | PushGroup | |
+| 14 | PushBlend | `mode: u8`, 1 Screen, 2 Multiply, 3 Luminosity, 4 Overlay, 5 Difference, 6 Darken or 7 Lighten, `opacity: f32` |
+| 15 | PopBlend | |
 | 32 | FillRect | `rect: Rect`, `color: Color` |
 | 33 | FillRoundedRect | `shape: RoundedRect`, `color: Color` |
 | 34 | FillLinearGradient | `shape: RoundedRect`, `start: Point`, `end: Point`, `stops: Stop[]` |
@@ -86,11 +88,12 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 
 Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–127 text, 128–159 filters and effects. The rest are unassigned.
 
-- **Stacks.** Transforms, clips, layers, filters, masks and backdrops share one stack. Each pop must match the last push still open, all pushes are closed at the end, and at most 1024 are open at once.
+- **Stacks.** Transforms, clips, layers, blend modes, filters, masks and backdrops share one stack. Each pop must match the last push still open, all pushes are closed at the end, and at most 1024 are open at once.
 - **PushTransform** applies to a point before the transforms already on the stack. All shapes, clips included, use the current transform. `pure_scale` says that the element is only scaled, and then what is in it is put together first. [Pure scales](#pure-scales) has the condition and the rule.
 - **PushClip** intersects with the clips already open. Its edges are anti-aliased. [drawing.md](../drawing.md#drawing-like-chromium) says how the edges of a clip that is a box are rounded. That depends on whether more than one PushTransform is open, and not on what their product looks like. Chromium loses digits after each transform, and a backend that multiplies them exactly does not. So a side near the middle of two quarters can go the other way, also after moves that cancel each other out. `unsure_clip_steps` says so for any number of open transforms. Two clips that cover a pixel partly either become one clip first, or their coverage is multiplied. [Clips inside each other](#clips-inside-each-other) says which.
 - **PushLayer** draws its contents to a clear surface, then composites that once with `opacity`, from 0 to 1. The transforms and clips that are open around it hold as for any other command. With an opacity of 1 it changes nothing, not even the rounding. If a layer holds only one FillRect, FillRoundedRect, FillLinearGradient, FillPaint, FillRing, FillPath, StrokePath, FillTiles, DrawImage or TileImage, a backend may give the opacity directly to it. Each of them colours a pixel at most once, so this can only round to another step of 255. DrawGlyphs always needs the layer, because letters can overlap. [drawing.md](../drawing.md#opacity) has the rules of Chromium, which `pkg/draw` follows.
 - **PushGroup** draws its contents to a clear surface too, and composites that once, always and without an opacity. PopLayer ends it. The clips that are open around it cover the result once, instead of each drawing in it. If only one drawing can be seen in it, it needs no surface, as with a [pure scale](#pure-scales). A writer sends it for [layers in a round box](#layers-with-repeated-gradients).
+- **PushBlend** and **PopBlend** hold an element with the CSS property `mix-blend-mode`. [Blend modes](#blend-modes) has the rule.
 - **FillLinearGradient.** A `Stop` is `offset: f32` and `color: Color`. `start` has offset 0 and `end` has offset 1. There are at least two stops, and offsets never decrease. They may be outside 0 to 1. Colours are interpolated premultiplied, and the first and last colours continue outside the stops. If `start` equals `end`, the last colour fills the shape. Else it is the short form of a FillPaint with a Linear paint, `spread` pad and `mix` 2, and has the same bytes.
 - **FillPaint** colours the box `shape` with a `Paint`, and with the same edges as a FillRoundedRect. The points and circles of the paint do not depend on `shape`, because CSS counts them from another box than the one it paints if there is a border. [Gradients](#gradients) has the rules.
 - **FillTiles** fills the box `rect` with copies of `tile`, each painted with `paint`. `paint` is meant for the copy at `tile`, in the same space. [Repeated gradients](#repeated-gradients) has the rules.
@@ -134,6 +137,32 @@ What is drawn between PushMask and UseMask is the mask, and what is drawn betwee
 - **The mask counts by its alpha,** and its colours do not matter. It is drawn to a clear surface like anything else, with the rounding and the dither of what is in it. Where nothing is drawn, nothing of the content is seen. So a mask without a drawing hides everything.
 - **The rounding.** The content is drawn to a clear surface of its own. Each of its bytes is multiplied by the alpha of the mask, `round(byte * alpha / 255)`. Then it is blended to the nearest step, `color + round(there * (255 - alpha) / 255)`, like a [filter](#filters).
 - **CSS.** `mask-image` is one linear gradient over the border box of the element. Chromium also cuts each drawing of the content at that box. So the writer puts a PushClip with the box right after the UseMask, and an edge between two pixels counts twice. The order is filter, then mask, then opacity: the PushMask of an element comes inside of its PushTransform and PushLayer and around its PushFilter.
+
+## Blend modes
+
+The contents of a PushBlend are drawn to a clear surface, like those of a PushLayer. At its PopBlend that surface is mixed once with what the surface around it has so far, with `mode` and `opacity`, from 0 to 1. The formulas are those of [Compositing 1](https://www.w3.org/TR/compositing-1/#blending). Where there is nothing below, the contents stay as they are. The transforms and clips that are open around it hold as for any other command. There is always a surface, also with one drawing in it.
+
+**What an element mixes with** is what its stacking context has drawn before it, and nothing further out. In a list, that is the surface of the innermost PushLayer with an opacity below 1, PushGroup, PushFilter, PushMask, UseMask, PushBlend or [pure scale](#pure-scales) that is still open, or the page. In CSS more things end it than there are surfaces in a list. So for each element that has such a child in its own stacking context, the writer puts a PushGroup around its contents, with its own background and border in it, if it has one of these and gets no such surface by itself:
+
+| Ends it | Does not end it |
+|---|---|
+| any value of `transform`, `translate`, `rotate` or `scale` but `none`, also one that does nothing | a box without any of these, `position: relative` without `z-index`, `opacity: 1` |
+| `z-index` with a `position`; `position: fixed` and `sticky` | `overflow: hidden`, also with round corners |
+| `opacity` below 1, `filter`, `backdrop-filter`, `clip-path`, a mask, an own `mix-blend-mode` | the value `none` of these |
+| `isolation: isolate`, `perspective`, `transform-style: preserve-3d` | `backface-visibility: hidden` |
+| `contain` with `paint` or `layout` | `contain: size` |
+| `will-change` with `transform`, `translate`, `opacity`, `filter`, `clip-path`, `perspective`, `isolation` or `mix-blend-mode` | `will-change` with `left`, `top`, `z-index`, `color`, `contents` or `scroll-position` |
+| an animation of `transform`, `opacity` or `filter` | an animation of `color` or `left` |
+
+Each entry was recorded on Linux x86-64. An element without a child with a mode gets no PushGroup for this, so nothing changes for it.
+
+**The page.** The colour of `html`, or that of `body` if `html` has none, belongs to what an element on the page mixes with. Without either there is nothing below, and white comes under the finished page. So the writer sends that colour as the first drawing, and no white in its place.
+
+**The order on one element** is filter, clip path, mask, and then the mode together with the opacity. So PushBlend stands where a PushLayer would, and takes its `opacity`. An element with a mode never gets a PushLayer too.
+
+**In an SVG** fewer things end it, also recorded on Linux x86-64: `opacity` below 1, `filter`, `mask`, `clip-path`, `isolation: isolate`, an own mode, `will-change: opacity` and an animation of `opacity`. A `transform` does not, as an attribute or in `style`, and neither do a plain `<g>`, `<a>`, `<use>`, an inner `<svg>` or the outer `<svg>` itself. So an element in an SVG can mix with what lies behind the whole SVG. A PushTransform for a transform in an SVG is no pure scale, because that would make a group. The mode counts only in `style`: an attribute `mix-blend-mode` does nothing.
+
+**Errors by name,** from the writer: all other modes, `background-blend-mode`, and a mode in an SVG that the writer cannot draw this way. `pkg/draw` refuses a PushBlend inside of a `blur()`, a `drop-shadow()` or a PushBackdrop, and a PushBackdrop inside of a PushBlend.
 
 ## Backdrops
 
