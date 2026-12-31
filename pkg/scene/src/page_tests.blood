@@ -298,6 +298,33 @@ test "random flex boxes are as in Chromium" {
     provide { std.sys.Host } { assert compare("flex.txt")? == (23, 4) }
 }
 
+/// The box of the last element in a box of 200x100, below a block that is 10 px high, in 1/64 px.
+priv fn below_a_block(html: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, BadScene, font.Malformed, font.Unsupported } {
+    let (boxes, codes) = page("<div style=\"width: 200px; height: 100px; font-family: Poppins; font-size: 16px\"><div style=\"height: 10px\"></div>$html</div>", 640, 360, faces()?)?
+    if !codes.is_empty() { return std.text.join(codes, " ") }
+    let Option.Some((x, y, w, h)) = boxes[boxes.len() - 1] else { return "-" }
+    "$x,$y,$w,$h"
+}
+
+test "shares of a height in lines are as in Chromium, also beside a block" {
+    provide { std.sys.Host } {
+        // The refused ones have absolute boxes whose place depends on the text.
+        assert compare("shares-images.txt", faces()?)? == (55, 0)
+        assert compare("shares-inline.txt", faces()?)? == (19, 0)
+        // From the same recorder, with the seed 71.
+        for (style, wanted) in [
+            ("height: 50%", "0,640,4266,3200"), ("max-height: 50%", "0,640,4266,3200"),
+            ("height: 25%; width: 30px; position: relative; bottom: 50%", "0,-2560,1920,1600"),
+        ] {
+            assert "$style: ${below_a_block("<img src=\"lantern.png\" style=\"$style\"/>")?}" == "$style: $wanted"
+        }
+        for (html, wanted) in [
+            ("<span style=\"position: relative; bottom: 50%\"><span style=\"position: relative; top: 50%\">AV</span></span>", "0,704,1383,1472"),
+            ("AV<span style=\"position: relative; top: 50%\">AV</span>", "1383,3904,1383,1472"),
+        ] { assert below_a_block(html)? == wanted }
+    }
+}
+
 test "layouts with every other word are as in Chromium" {
     provide { std.sys.Host } { assert compare("words.txt")? == (51, 6) }
 }
