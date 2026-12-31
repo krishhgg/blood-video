@@ -23,7 +23,7 @@ test "the same transitions start as in Chromium" {
         }
         if bad.len() > 12 { bad.truncate(12) }
         assert bad == []
-        assert "$right $refused" == "1338 208"
+        assert "$right $refused" == "1482 208"
     }
 }
 
@@ -214,4 +214,25 @@ test "the reports do not depend on the workers and the order of the frames" {
     let first = reports_of(frames, frames, 1, false)?
     assert [i for i in 0..frames if !first[i].is_empty()] == [12, 16, 26, 44, 48]
     for (size, workers, backwards) in [(30u64, 2u64, false), (7, 3, false), (1, 8, false), (5, 1, true), (4, 8, true)] { assert reports_of(frames, size, workers, backwards)? == first }
+}
+
+test "a `::before` and an `::after` start transitions like an element" {
+    // The changes of one class recorded in Chromium, also that a part which was not there starts none.
+    let css = ".a::before, .a::after { content: ''; display: block; height: 1px; width: 1px } .a::before { transition: all 1s } .a::after { transition: all 2s } .b::before { width: 5px } .c::after { width: 5px } .d::before { content: none }"
+    let box: fn(str) -> Vec<bvideo.contract.Op> = { class => all_of([div(0, 1, ""), [.SetClass { id: 1, class: class.clone() }]]) }
+    let (before, after) = ("BV2007 .a::before { transition: all 1s } (1.css:1): width", "BV2007 .a::after { transition: all 2s } (1.css:1): width")
+    for (from, to, wanted) in [("a", "a", ""), ("a", "a b", before.clone()), ("a", "a c", after.clone()), ("a", "a b c", "$before; $after"), ("a b", "a", before.clone()), ("a d", "a b", ""), ("a", "a b d", ""), ("", "a", ""), ("a", "", "")] {
+        assert "$from > $to: ${starts(css, box(from), [.SetClass { id: 1, class: to.clone() }])?}" == "$from > $to: $wanted"
+        // More elements, so that the parts get other places.
+        let more = all_of([div(0, 2, ""), div(2, 3, ""), [.SetClass { id: 1, class: to.clone() }]])
+        assert "$from > $to: ${starts(css, box(from), more)?}" == "$from > $to: $wanted"
+    }
+}
+
+test "no transition starts from or to a size that follows from the contents" {
+    let changes: fn(str, str) -> str = { a, b => std.text.join(changes_between(styled(a), styled(b)), " ") }
+    for word in ["auto", "fit-content", "min-content", "max-content"] {
+        assert changes("width: $word", "width: 40px") == "" && changes("height: 40px", "height: $word") == ""
+    }
+    assert changes("width: fit-content", "width: min-content") == "" && changes("width: 40px", "width: 50%") == "width"
 }

@@ -18,9 +18,9 @@ priv struct Apart {
     has_tie: bool = false
 }
 
-/// Whether a running animation of its transform or its opacity keeps it apart. `will-change`, `translateZ()` and an animation of its
-/// filter do the same in Chromium. They are not read, and whoever adds one has to add it here. Inline elements have no box, so they
-/// do not get here.
+/// Whether a running animation of its transform or its opacity keeps it apart. `will-change` does the same in
+/// Chromium and has a warning of its own, see `warn_of_will_change`. So do `translateZ()` and an animation of its filter. They are not
+/// read, and whoever adds one has to add it here. Inline elements have no box, so they do not get here.
 priv fn is_kept_apart(s: Style) -> bool { s.is_drawn_apart }
 
 /// `rotate(360deg)` does not give an exact 0.
@@ -67,6 +67,8 @@ fn Painter.look_at_row(mut p: Painter, baseline: f64) {
 fn Painter.look_at_turn(mut p: Painter, at: u64) {
     let apart = p.apart.pop() ?? return
     let s = p.boxes[at].style
+    // Then it has the warning of `will-change`, which comes with any turn or scale and says more.
+    if s.will_change.draws || s.will_change.draws_parts { return }
     if apart.has_tie && s.opacity > 0.0 {
         p.is_tie_told = true
         p.found.warning("BV5013", "animation", "a line of scaled text in an element with an animation of its transform or opacity lies exactly between two rows of pixels, so the picture may differ. The line can be one row higher or lower than in a browser", p.boxes[at].source.clone(), "Compare this frame with a browser. If you see a difference, move the text by a tenth of a pixel.")

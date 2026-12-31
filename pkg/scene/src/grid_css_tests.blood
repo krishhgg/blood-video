@@ -29,3 +29,48 @@ test "the values of a grid are read as Chromium reads them" {
         assert (same, missed.len()) == (201, 99)
     }
 }
+
+/// The codes of what is reported in the middle of an animation with these keyframes.
+priv fn moved_codes(frames: str, style: str) -> str fails { BadScene } {
+    let reports = Findings { list: [] }
+    let _ = styles_at("@keyframes a { $frames }", "$style; animation: a 1s linear", [500.0], mut reports)?
+    std.text.join([d.code.clone() for d in reports.list], " ")
+}
+
+/// Code and name of what the layout of this page reports.
+priv fn named_reports(html: str) -> str fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations(html))?
+    std.text.join(["${d.code} ${d.feature}" for d in lay_out(t, [], [], 640, 360).found.list], " ")
+}
+
+test "a grid, isolation and will-change are inherited and stand in keyframes" {
+    let found = Findings { list: [] }
+    let grid = "grid-template-columns: 10px 1fr; grid-template-rows: 5px; grid-auto-columns: 3px; grid-auto-rows: 4px; grid-area: 1 / 2 / 3 / 4; justify-items: center; justify-self: end; justify-content: start; align-items: center"
+    let parent = styled("$grid; isolation: isolate; will-change: opacity")
+    let own = child_of("$grid; isolation: isolate; will-change: opacity", "grid-template-columns: inherit; grid-template-rows: inherit; grid-auto-columns: inherit; grid-auto-rows: inherit; grid-row-start: inherit; grid-column-start: inherit; grid-row-end: inherit; grid-column-end: inherit; justify-items: inherit; justify-self: inherit; justify-content: inherit; align-items: inherit; isolation: inherit; will-change: inherit", mut found)
+    assert grid_values(own) == grid_values(parent) && own.justify_items == .Center
+    assert own.isolates && own.will_change == parent.will_change && own.will_change.isolates
+    // They are not inherited by themselves.
+    let none = child_of("$grid; isolation: isolate; will-change: opacity", "", mut found)
+    assert none.grid == Grid {} && !none.isolates && none.will_change == WillChange {} && none.justify_items == .Normal
+    assert found.list == []
+    assert moved_codes("from { grid-template-columns: 10px } to { grid-template-columns: 30px }", "display: grid")? == "BV2006"
+    assert moved_codes("from { grid-template-columns: 10px } to { grid-template-columns: 10px }", "display: grid")? == ""
+    // A browser ignores these two in a keyframe.
+    assert moved_codes("from { will-change: opacity } to { will-change: opacity }", "")? == "BV2006" && moved_codes("to { isolation: isolate }", "")? == "BV2006"
+    assert moved_codes("to { isolation: isolate; opacity: 0 }", "isolation: isolate")? == ""
+}
+
+test "aspect-ratio and container-type are reported where nothing is recorded" {
+    for (name, css) in [("aspect-ratio", "aspect-ratio: 2"), ("container-type", "container-type: inline-size")] {
+        assert named_reports("<div style=\"display: grid; $css\"></div>")? == "BV5001 $name"
+        assert named_reports("<div style=\"display: grid\"><div style=\"$css\"></div></div>")? == "BV5001 $name"
+        assert named_reports("<div style=\"width: fit-content; $css\"></div>")? == "BV5001 $name"
+        assert named_reports("<div style=\"height: min-content; $css\"></div>")? == "BV5001 $name"
+        // The line around it needs a font.
+        assert named_reports("<div><span style=\"display: inline-block; $css\"></span></div>")? == "BV5001 $name BV4004 font-family"
+        assert named_reports("<div style=\"width: 50px; $css\"></div>")? == ""
+        assert named_reports("<div style=\"display: grid; position: relative\"><div style=\"position: absolute; left: 0; top: 0; width: 5px; $css\"></div></div>")? == ""
+    }
+}

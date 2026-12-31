@@ -189,8 +189,8 @@ fn Worker.step(mut w: Worker, mut js: Script, job: Job, n: u32, mut found: Vec<F
 fn Worker.look(mut w: Worker, mut js: Script, job: Job, n: u32, mut found: Vec<Found>) -> Option<bvideo.scene.Painted> needs { bvideo.js.Engine, std.sys.Fs } fails { bvideo.js.Error } {
     let .Some(fonts) = w.step(mut js, job, n, mut found)? else { return .None }
     try { w.load_fonts(job.project, move fonts)? } catch { Stopped { list } => for f in list { found.push(at_frame(n, f.diagnostic.clone())) } }
-    w.classes.look(w.tree, n, w.sheets)
     let laid = bvideo.scene.lay_out(w.tree, job.project.images, w.faces, job.video.width, job.video.height, w.sheets, job.builds_up(), time_of(job, n), w.before)
+    w.classes.look(w.tree, n, w.sheets, laid.own_sheets)
     if !job.builds_up() && laid.uses_time() { w.needs_start = true }
     if job.builds_up() { for d in w.follow(laid.styled(w.tree)) { if w.compares { found.push(at_frame(n, say_why(job.project, d))) } } }
     let painted = bvideo.scene.paint(move laid, job.project.images, w.faces, job.video.width, job.video.height)

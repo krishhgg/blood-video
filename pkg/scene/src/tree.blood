@@ -119,6 +119,15 @@ pub fn Tree.node(t: Tree, place: u64) -> view Node { t.nodes[place] }
 /// How many nodes there are, the root included.
 pub fn Tree.len(t: Tree) -> u64 { t.nodes.len() - t.free.len() }
 
+/// Adds a node that no message knows, as the first or the last child of an element. Gives its place.
+fn Tree.add_child(mut t: Tree, parent: u64, move node: Node, is_first: bool) -> u64 {
+    let place = t.nodes.len()
+    t.nodes.push(move node)
+    let after = if is_first { t.nodes[parent].first } else { NONE }
+    link(mut t, place, parent, after)
+    place
+}
+
 /// Whether an element brings a style sheet that is not read, also where nothing is displayed.
 fn Tree.has_sheet(t: Tree) -> bool {
     // A removed node is an empty text until its place is used again.
@@ -128,10 +137,19 @@ fn Tree.has_sheet(t: Tree) -> bool {
 /// Whether there is a `<style>`, see `with_embedded`.
 fn Tree.has_style(t: Tree) -> bool { t.nodes.any({ n => n.kind == .Element && n.text == "style" }) }
 
-/// The places of the children, in order.
+/// The element for what a script has put into `document.head`. The writing API sends it before everything of the video,
+/// and refuses a `<head>` in the video itself.
+fn Tree.head(t: Tree) -> Option<u64> {
+    let first = t.nodes[ROOT].first
+    if first != NONE && t.nodes[first].kind == .Element && t.nodes[first].text == "head" { .Some(first) } else { .None }
+}
+
+/// The places of the children, in order. [[Tree.head]] is not among those of the root, because it is no part of the video:
+/// it is not drawn, and no selector counts it.
 pub fn Tree.children(t: Tree, place: u64) -> Vec<u64> {
     let out: Vec<u64> = []
     let at = t.nodes[place].first
+    if place == ROOT && t.head() is .Some(head) { at = t.nodes[head].after }
     while at != NONE {
         out.push(at)
         at = t.nodes[at].after
@@ -291,6 +309,11 @@ priv fn insert(mut t: Tree, parent_id: u32, id: u32, before_id: u32) -> () fails
         }
     }
     if t.nodes[node].parent == NONE { t.loose -= 1 } else { unlink(mut t, node) }
+    link(mut t, node, parent, after)
+}
+
+/// Puts a node without a parent before the child `after`, or at the end if that is `NONE`.
+priv fn link(mut t: Tree, node: u64, parent: u64, after: u64) {
     let before = if after == NONE { t.nodes[parent].last } else { t.nodes[after].before }
     t.insertions += 1
     t.nodes[node].since = t.insertions

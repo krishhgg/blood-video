@@ -468,3 +468,18 @@ test "a transition is an error only if a value changes from one frame to the nex
         }
     }
 }
+
+test "the warning about style sheets of a package knows the rules of a <style>" {
+    // The name in the comment is why the project counts as one that makes style sheets.
+    let build = "writer.create(1, 'style', null); writer.createText(2, '.known { color: red }'); writer.insert(2, 1, 0); writer.insert(1, 0, 0); writer.create(3, 'div', null); writer.setClass(3, 'known unknown'); writer.insert(3, 0, 0); // insertRule\n"
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        write_bundle(dir.path(), std.bytes.of_str(scripted(build, "")), [])?
+        let p = open_project(dir.path())?
+        defer Project.close(move p)
+        let found = looked(p, film(2)?, 0, 1, 1)?
+        assert short(found) == ["BV2014 style sheets -/0"]
+        assert found[0].diagnostic.message.ends_with("for the classes unknown")
+    }
+}

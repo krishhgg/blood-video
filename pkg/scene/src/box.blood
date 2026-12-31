@@ -263,14 +263,17 @@ priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move
     let was_inline = style.display.is_in_line()
     style.display = style.display.out_of_line()
     if style.is_list_item && (style.text.has_marker || style.text.has_marker_image) {
-        b.found.error("BV5001", "<${n.text}> with a list marker", "bullets and numbers of lists are not supported", n.source, "Give the list `list-style: none`, and write the bullet or the number as text.")
+        b.found.error("BV5001", "${shown_name(n)} with a list marker", "bullets and numbers of lists are not supported", n.source, "Give the list `list-style: none`, and write the bullet or the number as text.")
     }
-    let content = if n.text == "img" { image_content(n, images, mut b.found) } else { content_of(style.display) }
+    let content = if n.text == "img" { with_ratio(image_content(n, images, mut b.found), style.ratio) } else { content_of(style.display) }
     if style.align_content.is_some() && content == .Blocks {
         b.found.error("BV5001", "align-content", "it is supported only in a flex box or a grid", n.source, "Add `display: flex`, or remove it.")
     }
     let p = b.boxes[parent].style
     let (is_in_flex, is_in_grid) = (b.boxes[parent].content == .Flex, b.boxes[parent].content == .Grid)
+    if style.ratio.is_some() { refuse_ratio(style, content, n, mut b.found) }
+    if style.contained != .No { refuse_container(style, content, n, mut b.found) }
+    if style.ratio.is_some() || style.contained != .No { refuse_together(style, content, was_inline, is_in_grid, n, mut b.found) }
     if style.is_button && content == .Grid { b.found.error("BV5001", "display: grid", "it is not supported on a <button>", n.source, "Put the grid on an element in the button.") }
     if (style.names_start && content == .Flex && is_reversed(style)) || (style.self_names_start && is_in_flex && is_reversed(p)) {
         b.found.error("BV5001", "start or end in a reversed flex box", "`start` and `end` are supported only without `row-reverse`, `column-reverse` and `wrap-reverse`", n.source, "Use `flex-start` or `flex-end`. In a reversed flex box they are on the other side.")
@@ -284,7 +287,7 @@ priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move
     if moves && moves_items(style.justify_self) {
         b.found.error("BV5001", "justify-self", "it is supported only for the items of a grid, and where it does nothing, as on a flex item", n.source, "Use margins or `justify-content` to move the box, or remove it. `place-self` sets it too.")
     }
-    let isolated = style.clips || was_inline || style.is_button || style.position == .Absolute || is_in_flex || is_in_grid
+    let isolated = style.clips || was_inline || style.contained != .No || style.is_button || style.position == .Absolute || is_in_flex || is_in_grid
     let at = b.boxes.len()
     let holds_blocks = std.mem.take(mut b.holds_blocks)
     let block = if b.boxes[parent].holds_blocks { b.boxes[parent].block } else { parent }
@@ -292,6 +295,20 @@ priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move
     b.boxes[parent].children.push(at)
     b.boxes.push(LayoutBox { place, is_anonymous: false, owner: at, was_inline, holds_blocks, block, is_item: (is_in_flex || is_in_grid) && style.position != .Absolute, is_decorated: is_decorated(style), source: n.source.clone(), style, content, isolated, children: [], inline: [], paragraph: Paragraph {} })
     at
+}
+
+/// Reports what an `aspect-ratio` or a `container-type` stands together with where nothing is recorded.
+priv fn refuse_together(s: Style, content: Content, was_inline: bool, is_in_grid: bool, n: Node, mut found: Findings) {
+    let name = if s.ratio.is_some() { "aspect-ratio" } else { "container-type" }
+    let is_image = content is .Image { .. }
+    if content == .Grid || (is_in_grid && s.position != .Absolute) {
+        found.error("BV5001", name, "it is not supported on a grid or on one of its items", n.source, "Put it on an element inside of the item, or give the item a height.")
+    } else if was_inline && s.position != .Absolute && !is_image {
+        found.error("BV5001", name, "it is not supported on an element in a line of text", n.source, "Set `display: block` or `display: flex` on it.")
+    }
+    if s.width is .Content(_) || s.height is .Content(_) {
+        found.error("BV5001", name, "it is not supported together with `fit-content`, `min-content` or `max-content` as a size", n.source, "Give the element a length instead, or remove the `$name`.")
+    }
 }
 
 priv fn content_of(d: Display) -> Content { match d { .Flex => .Flex, .Grid => .Grid, _ => .Blocks } }

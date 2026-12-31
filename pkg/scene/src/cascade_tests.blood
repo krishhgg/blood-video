@@ -3,7 +3,10 @@ namespace bvideo.scene
 @derive(std.Json)
 priv struct PageNode { parent: Option<u64>, tag: str, class: Option<str>, id: Option<str>, style: Option<str>, text: Option<str> = .None }
 @derive(std.Json)
-priv struct CascadeCase { css: Vec<str>, nodes: Vec<PageNode>, values: Vec<str> }
+priv struct CascadeCase { css: Vec<str>, nodes: Vec<PageNode>, values: Vec<str>, parts: Option<Vec<PagePart>> = .None }
+/// A `::before` or `::after` of the element at `of`.
+@derive(std.Json)
+priv struct PagePart { of: u64, part: str, content: str, values: str }
 
 priv fn tree_of(nodes: Vec<PageNode>) -> Tree fails { BadScene } {
     let ops: Vec<bvideo.contract.Op> = []
@@ -37,6 +40,16 @@ priv fn changes(a: str, b: str) -> str {
     out
 }
 
+/// What is not the same in the recorded values.
+priv fn difference(style: Style, tag: str, values: str) -> str {
+    let list = declarations(values)
+    for d in mut list { if d.value == "?" { d.value = match style.display { .None => "none", .Block => "block", .Inline => "inline", .Flex => "flex", .InlineBlock => "inline-block", .InlineFlex => "inline-flex", .Grid => "grid", .InlineGrid => "inline-grid" } } }
+    let found = Findings { list: [] }
+    let wanted = plain_style(Node { style: list, ..element(tag, [], "") }, Style {}, false, mut found)
+    if !found.list.is_empty() { return "unread ${found.list}" }
+    if are_near(seen(style), seen(wanted)) { "" } else { "is ${changes(seen(style), seen(wanted))}" }
+}
+
 /// Compares the computed styles of whole pages. Gives how many elements had a report instead, by the first one.
 priv fn compare_cascade(file: str) -> (str, Vec<(str, u64)>) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad, BadScene } {
     let bad: Vec<str> = []
@@ -63,8 +76,6 @@ priv fn compare_cascade(file: str) -> (str, Vec<(str, u64)>) needs { std.sys.Fs 
             let found = Findings { list: [] }
             let up = one.nodes[i].parent
             let style = style_of(t.nodes[i + 1], i + 1, m, (if up is .Some(p) { got[p] } else { m.page }), true, mut found)
-            let list = declarations(one.values[i])
-            for d in mut list { if d.value == "?" { d.value = match style.display { .None => "none", .Block => "block", .Inline => "inline", .Flex => "flex", .InlineBlock => "inline-block", .InlineFlex => "inline-flex" } } }
             unknown[i] = !found.list.is_empty() || (up is .Some(p) && unknown[p])
             if unknown[i] {
                 let code = if found.list.is_empty() { "below" } else { found.list[0].code }
@@ -72,12 +83,32 @@ priv fn compare_cascade(file: str) -> (str, Vec<(str, u64)>) needs { std.sys.Fs 
                 got.push(move style)
                 continue
             }
-            let wanted = plain_style(Node { style: list, ..element(one.nodes[i].tag, [], "") }, Style {}, false, mut found)
-            if !found.list.is_empty() { bad.push("unread ${found.list}") }
-            if !are_near(seen(style), seen(wanted)) { bad.push("element $i ${changes(seen(style), seen(wanted))}\n${std.text.join(one.css, "\n")}\n${std.json.encode(one.nodes)}\n${one.values[i]}") }
+            let other = difference(style, one.nodes[i].tag, one.values[i])
+            if other != "" { bad.push("element $i $other\n${std.text.join(one.css, "\n")}\n${std.json.encode(one.nodes)}\n${one.values[i]}") }
             // Its children can take over what the box around it made of it.
             if style.display == .Inline && one.values[i].contains("display: ?") { style.display = .Block }
             got.push(move style)
+        }
+        // Only one of the files has them.
+        let parts = one.parts ?? continue
+        let whole = if m.with_parts is .Some(with_parts) { with_parts.clone() } else { t.clone() }
+        let what = "${std.text.join(one.css, "\n")}\n${std.json.encode(one.nodes)}"
+        let count = [n.id for n in whole.nodes if n.text.starts_with("#")].len()
+        if count != parts.len() { bad.push("$count parts instead of ${parts.len()}\n$what") }
+        for p in parts {
+            elements += 1
+            let children = whole.children(p.of + 1)
+            let place = children[if p.part == "::before" { 0u64 } else { children.len() - 1 }]
+            let text = std.text.join([whole.node(child).text.clone() for child in whole.children(place)], "")
+            if !whole.node(place).text.starts_with("#${p.part[2..]}") || text != (bvideo.css.strings_of(p.content) ?? "?") { bad.push("${p.part} of ${p.of} has $text\n$what") }
+            let found = Findings { list: [] }
+            let style = style_of(whole.node(place), place, m, got[p.of], true, mut found)
+            if !found.list.is_empty() || unknown[p.of] {
+                refused.insert("parts", (refused.lookup("parts") ?? 0) + 1)
+                continue
+            }
+            let other = difference(style, "span", p.values)
+            if other != "" { bad.push("${p.part} of ${p.of} $other\n$what\n${p.values}") }
         }
     }
     if bad.len() > 12 { bad.truncate(12) }
@@ -108,6 +139,14 @@ test "whole pages with style elements have the computed styles of Chromium" {
         let (bad, refused) = compare_cascade("pkg/scene/testdata/embedded.jsonl")?
         assert bad == ""
         assert std.text.join(["${name} $n" for (name, n) in refused], ", ") == "BV2012 28, below 10, page 26, elements 428"
+    }
+}
+
+test "::before and ::after have the content and the computed styles of Chromium" {
+    provide { std.sys.Host } {
+        let (bad, refused) = compare_cascade("pkg/scene/testdata/parts.jsonl")?
+        assert bad == ""
+        assert std.text.join(["${name} $n" for (name, n) in refused], ", ") == "BV2001 10, BV2002 3, below 6, page 90, parts 4, elements 414"
     }
 }
 
@@ -210,7 +249,14 @@ test "every rule that could change something is reported" {
     // Without its `@keyframes` it does nothing, and a transition is reported between two frames: see `motion_tests.blood`.
     assert sheet_reports(".a { animation: b 2s linear; transition: opacity 1s } @keyframes b { to { top: 0 } }")? == "BV2006 .a { animation: b 2s linear } (1.css:1)"
     assert sheet_reports("@media (hover) {\n  .a,\n  .b { color: red; top: 0 } }")? == "BV2012 @media (hover) (1.css:2)"
-    assert sheet_reports(".a::after { content: \"x\" }")? == "BV2011 .a::after { content: \"x\" } (1.css:1)"
+    // The parts themselves are not read here.
+    assert sheet_reports(".a::after { content: \"x\"; filter: blur(1px) } .a::before { content: \"\" \"\" }")? == ""
+    assert sheet_reports(".a::after { content: attr(id) }")? == "BV2002 .a::after { content: attr(id) } (1.css:1)"
+    assert sheet_reports(".a::after { content: \"a\" / \"b\" } .a::before { content: url(a.png) \"b\" }")? == "BV2002 .a::before { content: url(a.png) \"b\" } (1.css:1); BV2002 .a::after { content: \"a\" / \"b\" } (1.css:1)"
+    assert sheet_reports(".a::after { content: \"x\" } .a::after { content: none }")? == ""
+    // Of a page around the video, and of one line of a text.
+    assert sheet_reports("body::after { content: \"x\" }")? == "BV2011 body::after { content: \"x\" } (1.css:1)"
+    assert sheet_reports(".a::first-line { color: red }")? == "BV2011 .a::first-line { color: red } (1.css:1)"
     // The page around the video.
     assert sheet_reports("body { background: red !important }")? == "BV2013 body { background: red } (1.css:1)"
     assert sheet_reports("html { background: red }")? == "BV2013 html { background: red } (1.css:1)"

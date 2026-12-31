@@ -38,6 +38,9 @@ pub struct BadValue {}
 /// The tokens of one value, read from left to right.
 pub struct Values { priv tokens: Vec<Token>, priv at: u64, priv units: Units }
 
+/// Whether one of the units counts from the size of a container.
+fn Values.asks_container(v: Values) -> bool { v.tokens.any({ t => t is .Dimension { unit, .. } && unit.starts_with("cq") }) }
+
 priv fn is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
 priv fn is_name_start(b: u8) -> bool { (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '_' || b >= 0x80 }
 priv fn is_name(b: u8) -> bool { is_name_start(b) || is_digit(b) || b == '-' }

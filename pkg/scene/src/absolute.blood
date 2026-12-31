@@ -153,6 +153,7 @@ priv fn place_absolute(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at:
     let free = std.num.max(area.width - (left ?? 0) - (right ?? 0), 0) - margin.across()
     let align = s.align_self ?? Align.Stretch
     let height: Option<i64> = .None
+    let is_stretched = s.align_self.is_some() && !s.self_is_normal && align == .Stretch
     // `normal` is `start` for an image, see CSS Box Alignment 3, section 6.2.2.
     if top.is_some() && bottom.is_some() && (!is_image || (s.align_self.is_some() && !s.self_is_normal)) && s.height == .Auto && align == .Stretch {
         height = .Some(fit_height(s, std.num.max(area.height - (top ?? 0) - (bottom ?? 0), 0) - margin.down(), .Some(area.height), down))
@@ -160,9 +161,17 @@ priv fn place_absolute(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at:
     let width: Option<i64> = if is_image {
         .None
     } else if set_width is .Some(w) {
-        .Some(fit_width(s, w, .Some(area.width), across))
-    } else if left.is_some() && right.is_some() && s.width == .Auto {
-        .Some(fit_width(s, free, .Some(area.width), across))
+        // Recorded: with a ratio and a height, even a width of its own is no less than the contents need.
+        let least = 0i64
+        let known = if is_stretched && height is .Some(h) { Option.Some(h - down) } else { height_for(boxes, parent, at, .Some(area.height), area.width) }
+        if s.ratio.is_some() && s.min_width == .Auto && !s.clips && known is .Some(own) { least = widths_of(boxes, faces, at, .Some(own), mut l)?.0 + across }
+        if s.ratio.is_some() && s.min_width == .Auto && !s.clips && known.is_none() && height is .Some(h) && widths_of(boxes, faces, at, .Some(h - down), mut l)?.0 + across > w {
+            // Recorded: some boxes get as wide as the contents then, and some do not.
+            l.found.error("BV5001", "aspect-ratio", "it is not supported with `top`, `bottom` and a width that is too small for the contents", boxes[at].source, "Remove the `bottom`, or give the box `min-width: 0`.")
+        }
+        .Some(fit_width(s, std.num.max(w, least), .Some(area.width), across))
+    } else if left.is_some() && right.is_some() && s.width == .Auto && (s.ratio.is_none() || outer(s.height, .Some(area.height), s.border_box, down).is_none()) {
+        .Some(fit_free_width(s, free, .Some(area.width), .Some(area.height), across, down))
     } else {
         let inner = if height is .Some(h) { Option.Some(h - down) } else { height_for(boxes, parent, at, .Some(area.height), area.width) }
         let widths = child_widths(boxes, faces, at, inner, .Some(area.height), .Some(area.width), mut l)?
@@ -173,8 +182,12 @@ priv fn place_absolute(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at:
             let room = if boxes[parent].content == .Flex { space_alone(boxes[parent].style, start, p.width - p.border.across() - p.padding.across(), s.align_self, area) } else { area.width - (start - area.x) }
             free = std.num.max(room, 0) - margin.across()
         }
-        .Some(fit_width(s, by_contents(if s.width is .Content(fit) { fit } else { .Room }, widths, free), .Some(area.width), across))
+        let fitting = by_contents(if s.width is .Content(fit) { fit } else { .Room }, widths, free)
+        // Recorded: a width from a known height is not cut by the limits of that height once more, if the contents need it.
+        .Some(if inner.is_some() { fit_width(s, fitting, .Some(area.width), across) } else { fit_free_width(s, fitting, .Some(area.width), .Some(area.height), across, down) })
     }
+    // Recorded: a ratio counts more than the space between `top` and `bottom`, which only gave the width. Not if `align-self` says `stretch`.
+    if s.ratio.is_some() && !is_image && !is_stretched { height = .None }
     let done = flow(boxes, faces, at, Space { width, height, base: area.width, base_height: .Some(area.height) }, true, mut l)?
 
     if boxes[parent].content == .Grid && ((left.is_none() && right.is_none()) || (top.is_none() && bottom.is_none()) || s.place != Style {}.place) {

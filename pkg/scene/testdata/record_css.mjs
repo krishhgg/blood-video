@@ -122,8 +122,68 @@ for (const word of special) {
   for (const value of [word, word.toUpperCase(), `${word} Foo`, `Foo ${word}`, `${word}, Arial`, `Arial, ${word}`, `Arial, ${word} Foo`, `"${word}"`, `"${word}" Foo`]) cases.set(`font-family\t${value}`, ["font-family", value]);
 }
 for (const [name, value] of [["line-height", "-1"], ["box-shadow", "0 0 -1px red"], ...["baseline", "middle", "super", "sub", "text-top", "text-bottom", "top", "bottom", "MIDDLE", "3.5px", "-1em", "25%", "0", "7", "auto", "center", "normal", "top left"].map((v) => ["vertical-align", v])]) cases.set(`${name}\t${value}`, [name, value]);
+// The other parts of a background, and all of them together.
+const share = () => pick([`${number()}px`, `${number()}%`, "0", "auto", "2em", "calc(10% - 3px)"]);
+const picture = () => pick(["none", "linear-gradient(red, blue)"]);
+const size = () => pick(["cover", "contain", some(1, 3, share, " ")]);
+const repeat = () => some(1, 2, () => pick(["repeat", "no-repeat", "space", "round", "repeat-x", "repeat-y"]), " ");
+const layer = () => shuffled([picture, () => some(1, 2, place, " ") + pick(["", "", ` / ${size()}`]), repeat, () => pick(names), () => pick(["scroll", "fixed", "border-box", "padding-box border-box"])].filter(() => below(2))).map((make) => make()).join(" ") || "none";
+for (const [name, make] of [["background-size", size], ["background-position", () => some(1, 4, place, " ")], ["background-position-x", place], ["background-position-y", place], ["background-repeat", repeat], ["background", layer], ["background-size", () => some(2, 2, size, ", ")]]) {
+  for (let i = 0; i < 120; i++) {
+    const value = make();
+    cases.set(`${name}\t${value}`, [name, value]);
+  }
+}
+// Sums of numbers and of angles.
+const sum = (one) => () => pick([`calc(${one()} * ${number()})`, `calc(${number()} * ${one()})`, `calc(${one()} + ${one()})`, `calc(${one()} - (${one()} / 4))`, `calc(${one()} / ${pick(["2", "0.5", one()])})`, `calc(${one()})`, `calc(${number()} * -1)`]);
+const [turned, times, shares] = [sum(angle), sum(number), sum(percent)];
+for (const [name, make] of [["transform", () => `${pick(["rotate", "skewX", "skewY"])}(${turned()})`], ["transform", () => `scale(${pick([times, shares])()})`], ["background-image", () => `linear-gradient(${turned()}, red, blue)`], ["z-index", times], ["opacity", () => pick([times, shares])()], ["flex-grow", times], ["flex-shrink", times], ["animation-iteration-count", times]]) {
+  for (let i = 0; i < 40; i++) {
+    const value = make();
+    cases.set(`${name}\t${value}`, [name, value]);
+  }
+}
+// A background that only the letters show.
+const cut = () => shuffled([() => "text", () => pick(["border-box", "padding-box", "text", "content-box"]), picture, repeat, () => pick(names)].filter((_, i) => i === 0 || below(3) === 0)).map((make) => make()).join(" ");
+for (const [name, make] of [["background", cut], ["background-clip", () => some(1, 2, word("text", "border-box", "padding-box", "border"), pick([" ", ", "]))], ["-webkit-text-fill-color", color]]) {
+  for (let i = 0; i < 40; i++) {
+    const value = make();
+    cases.set(`${name}\t${value}`, [name, value]);
+  }
+}
 const source = readFileSync(new URL("../src/color.blood", import.meta.url), "utf8");
 for (const name of source.match(/NAMED: str = "(.*)"/)[1].split(" ").filter((_, i) => i % 2 === 0)) cases.set(`color\t${name}`, ["color", name]);
+// Ratios.
+for (const value of ["auto", "1", "16/9", "16 / 9", "0.4", "1.5/2.5", "0", "0/1", "1/0", "-1", "1/-1", "1/", "/1", "1 1", "1/2/3", "1px", "50%", "none", "auto 1", "1 auto", "auto 2/3", "2/3 auto", "auto auto", "1 / auto", "calc(1 + 1)", "calc(16 / 9)", "calc(2 * 8)/calc(3 * 3)", "calc(-1)", "calc(-1)/2", "max(1, 2)/3", "1e3/1e-3", "calc(1px)", "calc(10px / 2px)", "+2/3", ".5", "2/3 1"]) {
+  cases.set(`aspect-ratio\t${value}`, ["aspect-ratio", value]);
+}
+// Containers.
+const types = ["normal", "inline-size", "size", "INLINE-SIZE", "block-size", "none", "auto", "scroll-state", "size scroll-state", "inline-size scroll-state", "size inline-size", "inline-size, size", ""];
+const known = ["none", "a", "card-header", "a b", "a a", "none a", "a none", "a, b", "and", "or", "not", "NOT", "a or", "default", "auto", "normal", "size", "'a'", "1a", "--a", "\\31 a", "revert-layer"];
+for (const value of types) cases.set(`container-type\t${value}`, ["container-type", value]);
+for (const value of known) cases.set(`container-name\t${value}`, ["container-name", value]);
+for (const value of [...known, ...known.flatMap((name) => types.slice(0, 8).map((type) => `${name} / ${type}`)), "/ size", "a /", "a/size", "a / size / size", "size / a"]) cases.set(`container\t${value}`, ["container", value]);
+// Shapes that cut an element.
+const reach = () => pick([length(), length(), "closest-side", "farthest-side", "closest-corner"]);
+const middle = () => pick(["", "", ` at ${some(1, 3, place, " ")}`]);
+const shapes = [
+  () => `inset(${some(1, 5, length, " ")}${pick(["", ` round ${some(1, 4, length, " ")}`, ` round ${some(1, 4, length, " ")} / ${some(1, 4, length, " ")}`])})`,
+  () => `circle(${pick(["", reach()])}${middle()})`, () => `ellipse(${pick(["", some(1, 3, reach, " ")])}${middle()})`,
+];
+for (const make of shapes) {
+  for (let i = 0; i < 120; i++) {
+    const value = make();
+    cases.set(`clip-path\t${value}`, ["clip-path", value]);
+  }
+}
+for (const value of ["none", "inset(0)", "INSET(5PX)", "inset(50%)", "inset()", "inset(auto)", "inset(1px, 2px)", "inset(1px round)", "inset(round 1px)", "inset(1px round 2px round 3px)", "inset(0) border-box", "inset(0) content-box", "border-box", "content-box", "circle(at)", "circle(5px at left 5px top 6px)", "circle(5px) circle(5px)", "circle(5px", "polygon(0 0, 5px 5px, 0 5px)", 'path("M0 0")', "url(#a)", "rect(0 5px 5px 0)", "xywh(0 0 5px 5px)", "auto", "none none", "5px"]) cases.set(`clip-path\t${value}`, ["clip-path", value]);
+// The older property for a rectangle.
+const edge = () => pick(["auto", "0", "1", "10%", "1em", length(), length()]);
+for (let i = 0; i < 150; i++) {
+  const value = `rect(${Array.from({ length: pick([3, 4, 4, 4, 4, 4, 5]) }, edge).join(pick([", ", ", ", " "]))})`;
+  cases.set(`clip\t${value}`, ["clip", value]);
+}
+for (const value of ["auto", "none", "rect(0, 0, 0, 0)", "RECT(0 0 0 0)", "rect(1px, 1px, 1px, 1px)", "rect(1px 2px, 3px 4px)", "rect(1px, 2px 3px, 4px)", "rect(1px, 2px, 3px, 4px,)", "rect()", "rect(0, 0, 0, 0) auto", "auto auto", "inset(0)", "rect(calc(1px + 2px), 0, 0, 0)", "rect(calc(1px + 1%), 0, 0, 0)"]) cases.set(`clip\t${value}`, ["clip", value]);
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage();
 await page.setContent("<!doctype html><body></body>");
