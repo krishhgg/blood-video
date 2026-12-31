@@ -368,23 +368,28 @@ priv fn read_alignment(mut v: Values, em: f64) -> Alignment fails { BadValue } {
     .Raised(read_length(mut v, em)?)
 }
 
-/// `visible` or `hidden`. The others are refused, and `out` remembers it.
+/// `clip` is refused, and `out` remembers it.
 priv fn read_overflow(mut v: Values, mut out: Overflow) -> () fails { BadValue } {
     out = .Refused
-    out = pick(mut v, [("visible", Overflow.Visible), ("hidden", .Hidden)])?
+    out = pick(mut v, [("visible", Overflow.Visible), ("hidden", .Hidden), ("auto", .Auto), ("scroll", .Scroll)])?
 }
 
-/// Works out `clips` and `shows_overflow`. If only one direction is hidden, a browser makes the other one `auto`, and the box can scroll: CSS Overflow 3, section 3.1.
+/// Works out `clips` and `shows_overflow`. If only one direction is `visible`, it is `auto`: CSS Overflow 3, section 3.1. Whether the
+/// contents of a box with `auto` or `scroll` fit is only known after the layout, see [[Painter.check_scrolling]].
 priv fn join_overflow(mut s: Style, m: Matches, mut found: Findings, source: Option<bvideo.contract.SourcePos>) {
-    s.clips = s.overflow_x == .Hidden && s.overflow_y == .Hidden
+    // What is not declared is `visible` too, but not for an image.
     s.shows_overflow = s.overflow_x == .Visible && s.overflow_y == .Visible
-    if m.is_free { return }
-    let (hidden, other) = match (s.overflow_x, s.overflow_y) {
-        (.Hidden, .Visible | .Usual) => ("overflow-x", "overflow-y"),
-        (.Visible | .Usual, .Hidden) => ("overflow-y", "overflow-x"),
-        _ => return,
+    let (x, y) = (s.overflow_x, s.overflow_y)
+    if m.whose != .Inside {
+        s.clips = x == .Hidden && y == .Hidden
+        if m.whose == .Free || s.clips || (is_shown(x) && is_shown(y)) || x == .Refused || y == .Refused { return }
+        found.error("BV2002", if x == .Hidden { "overflow-x: hidden" } else if y == .Hidden { "overflow-y: hidden" } else { "overflow: auto" }, "with this, the page around the video could scroll, and that is not supported", source, "Use `overflow: hidden` to cut off what is outside of the box in both directions.")
+        return
     }
-    found.error("BV2002", "$hidden: hidden", "without `$other: hidden`, a browser makes a box that scrolls, and that is not supported", source, "Use `overflow: hidden` to cut off what is outside of the box in both directions.")
+    if x == .Refused || y == .Refused { return }
+    if is_shown(x) && !is_shown(y) { s.overflow_x = .Auto }
+    if is_shown(y) && !is_shown(x) { s.overflow_y = .Auto }
+    s.clips = !is_shown(s.overflow_x)
 }
 
 /// The value that belongs to the next word.

@@ -74,7 +74,7 @@ priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, 
         keep_texts(styles, w, mut m.texts)
         free = drop_free(mut w, m, parent, free, at == last, mut found)
         m.is_root = at == 0
-        m.is_free = at < last
+        m.whose = if at < last { .Free } else { .Inside }
         let style = style_outside(n, w, parent, mut m, mut found)
         if at == 0 { m.units.rem = style.text.size }
         // The root is always a block, and so is what is absolute or in a flex box. Children can take that over.
@@ -87,7 +87,7 @@ priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, 
         parent = move style
     }
     m.is_root = false
-    m.is_free = true
+    m.whose = .Free
     m.page = move parent
     for place in [o.head, o.script] {
         let w = look_at(outside_node(0, width, height), false, place, styles, page, mut c)?
@@ -104,7 +104,7 @@ priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, 
         let style = style_outside(n, own, body, mut m, mut found)
         if if is_away { comes_back(style) } else { shows(style) } { report_page(w, m, true, "this rule also applies to empty elements that the page has beside the video, and that is not supported", mut found) }
     }
-    m.is_free = false
+    m.whose = .Inside
 }
 
 priv fn style_outside(n: Node, w: bvideo.css.Winners, parent: Style, mut m: Matches, mut found: Findings) -> Style {

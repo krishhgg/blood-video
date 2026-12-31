@@ -31,8 +31,9 @@ priv struct Site {
 
 /// Paints a page in a frame of this size, in pixels. `images` and `faces` are those of `lay_out`.
 pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Painted {
-    let Laid { boxes, placed, lines, found } = move laid
+    let Laid { boxes, placed, lines, ends, found, .. } = move laid
     let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], numbers: Map.new(), shown: [], is_shown: Set.new(), cut_by: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
+    p.check_scrolling(ends)
     p.has_nested_fixed = p.nests_fixed(0, false)
     p.context(images, faces, 0)
     if !fits_a_message(p.commands, p.resources.len()) { p.refuse(0, "page", "there is too much on it for one frame", "Draw fewer elements or less text at the same time.") }
@@ -1404,4 +1405,125 @@ fn Painter.items(mut p: Painter, at: u64, parts: Vec<u64>) -> Vec<LineItem> {
     }
     out.sort_by { a, b => a.baseline.cmp(b.baseline).then(a.part.cmp(b.part)) }
     out
+}
+
+/// Finds the boxes with `overflow: auto` or `scroll` that could scroll. `ends` is where the contents of each box end.
+fn Painter.check_scrolling(mut p: Painter, ends: Vec<i64>) {
+    for at in 0..p.boxes.len() {
+        let s = p.boxes[at].style
+        if !can_scroll(s.overflow_x) && !can_scroll(s.overflow_y) { continue }
+        let (is_wide, is_high) = p.is_too_large(at, ends)
+        let is_over = (is_wide && can_scroll(s.overflow_x)) || (is_high && can_scroll(s.overflow_y))
+        if !is_over {
+            // Recorded: what reaches out at the start of the box counts for Chromium's picture even where it is `hidden`.
+            let back = p.ends_first(at)
+            if (is_wide && back.0) || (is_high && back.1) { p.refuse(at, if s.overflow_x == .Scroll || s.overflow_y == .Scroll { "overflow: scroll" } else { "overflow: auto" }, "the contents may reach out of the box at the side where a reversed flex box ends, and a browser then draws them in another way than with `hidden`", "Use `overflow: hidden` in both directions, or make the box as large as the contents.") }
+            continue
+        }
+        p.refuse(at, if s.overflow_x == .Scroll || s.overflow_y == .Scroll { "overflow: scroll" } else { "overflow: auto" }, "the contents may reach out of the box, and then a browser can show a scroll bar or a scrolled place", "Use `overflow: hidden` in both directions to cut the contents off, or make the box as large as they are.")
+    }
+}
+
+/// Whether the contents of a flex box end at the left, and at the top, because it is reversed in that direction.
+fn Painter.ends_first(p: Painter, at: u64) -> (bool, bool) {
+    let s = p.boxes[at].style
+    let is_flex = p.boxes[at].content == .Flex
+    let (main, cross) = (is_flex && s.direction.reverse, is_flex && s.wrap == .Reverse)
+    if s.direction.column { (cross, main) } else { (main, cross) }
+}
+
+/// Whether what is in a box reaches out of it so that it could scroll in x and in y: CSS Overflow 3, section 2.2. It
+/// does not reach that far everywhere where this says so. In each direction only what sticks out at the end can be reached
+/// by scrolling: at the right and the bottom, and in a flex box that is reversed in that direction at the left or the top.
+fn Painter.is_too_large(p: Painter, at: u64, ends: Vec<i64>) -> (bool, bool) {
+    let placed = p.placed[at]
+    let (is_flex, back) = (p.boxes[at].content == .Flex, p.ends_first(at))
+    let (border, inner) = (p.raw(at, placed.border, Edges {}), p.raw(at, placed.border, placed.padding))
+    // The lower padding comes after the contents.
+    let is_high = !is_flex && ends[at] > placed.height - placed.border.bottom - placed.padding.bottom
+    let is_wide = false
+    let look: fn(Extent, Extent, (bool, bool)) -> (bool, bool) = { e, room, back => (if back.0 { e.left < room.left } else { e.right > room.right }, if back.1 { e.top < room.top } else { e.bottom > room.bottom }) }
+    if p.boxes[at].content == .Lines {
+        let (wide, high) = look(p.text_extent(at, ends), inner, back)
+        is_wide = is_wide || wide
+        is_high = is_high || high
+    }
+    for child in p.boxes[at].children {
+        let all = p.reach_out(child, at, ends)
+        if !is_nothing(all) {
+            let (wide, high) = look(all, border, back)
+            is_wide = is_wide || wide
+            is_high = is_high || high
+        }
+        if p.boxes[child].style.position.is_out() { continue }
+        // Margins and the padding after them count too. A transform does not move them, and `position: relative` neither.
+        let (x, y) = (p.sites[at].x + p.placed[child].x - p.placed[child].shift_x, p.sites[at].y + p.placed[child].y - p.placed[child].shift_y)
+        let margin = margins(p.boxes[child].style, placed.width - placed.border.across() - placed.padding.across())
+        let outer = in_pixels(x - std.num.max(margin.left, 0), y - std.num.max(margin.top, 0), x + p.placed[child].width + std.num.max(margin.right, 0), y + p.placed[child].height + std.num.max(margin.bottom, 0))
+        let (wide, high) = look(outer, inner, back)
+        is_wide = is_wide || wide
+        // In a block the lower margins can join, and `ends` knows how far they reach.
+        is_high = is_high || (high && is_flex)
+    }
+    (is_wide, is_high)
+}
+
+/// How far a box and what is in it reach inside of `at`, as Chromium counts it: a rectangle around everything in an element, and
+/// that rectangle with the transform of the element. What is empty after its transform does not count, and neither does what an
+/// inner box cuts off. But a box without a height counts with its width as soon as something in it is not empty. CSS Overflow 3, section 2.2, leaves open what happens to a transform in another one. Recorded.
+fn Painter.reach_out(p: Painter, one: u64, at: u64, ends: Vec<i64>) -> Extent {
+    let all = Extent { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }
+    if p.is_cut_by(one, at) {
+        if p.boxes[one].content == .Lines && !p.boxes[one].style.clips { all = p.text_extent(one, ends) }
+    }
+    for child in p.boxes[one].children { all = around_both(all, p.reach_out(child, at, ends)) }
+    if p.is_cut_by(one, at) {
+        let own = p.raw(one, Edges {}, Edges {})
+        all = if is_nothing(all) { own } else { around(all, own) }
+    }
+    if p.boxes[one].style.transform.is_empty() { return all }
+    let m = p.matrix(one)
+    mapped([m.a.to_f64(), m.b.to_f64(), m.c.to_f64(), m.d.to_f64(), m.e.to_f64(), m.f.to_f64()], all)
+}
+
+priv fn is_nothing(a: Extent) -> bool { a.left >= a.right || a.top >= a.bottom }
+
+/// A rectangle around two. An empty one does not count.
+priv fn around_both(a: Extent, b: Extent) -> Extent {
+    if is_nothing(b) { return a }
+    if is_nothing(a) { return b }
+    around(a, b)
+}
+
+priv fn around(a: Extent, b: Extent) -> Extent {
+    Extent { left: std.f64.min(a.left, b.left), top: std.f64.min(a.top, b.top), right: std.f64.max(a.right, b.right), bottom: std.f64.max(a.bottom, b.bottom) }
+}
+
+/// Whether `at` is the innermost box that cuts this one off.
+fn Painter.is_cut_by(p: Painter, child: u64, at: u64) -> bool {
+    let clips = p.sites[child].clips
+    clips.len() > 0 && clips[clips.len() - 1] == at
+}
+
+/// What the lines of a box fill. Letters may be higher than their line.
+fn Painter.text_extent(p: Painter, at: u64, ends: Vec<i64>) -> Extent {
+    let (x, y) = (p.sites[at].x, p.sites[at].y)
+    let (left, top, right, bottom) = (0i64, 0i64, 0i64, ends[at])
+    for piece in p.lines[at].pieces {
+        left = std.num.min(left, piece.x)
+        top = std.num.min(top, piece.baseline - piece.ascent)
+        right = std.num.max(right, piece.x + piece.width)
+        bottom = std.num.max(bottom, piece.baseline + piece.descent)
+    }
+    for f in p.lines[at].fragments {
+        left = std.num.min(left, f.x)
+        top = std.num.min(top, f.y)
+        right = std.num.max(right, f.x + f.width)
+        bottom = std.num.max(bottom, f.y + f.height)
+    }
+    in_pixels(x + left, y + top, x + right, y + bottom)
+}
+
+priv fn in_pixels(left: i64, top: i64, right: i64, bottom: i64) -> Extent {
+    Extent { left: left.to_f64() / 64.0, top: top.to_f64() / 64.0, right: right.to_f64() / 64.0, bottom: bottom.to_f64() / 64.0 }
 }

@@ -50,10 +50,16 @@ pub fn Display.out_of_line(d: Display) -> Display { match d { .Inline | .InlineB
 /// `overflow` in one direction. `Usual` if it is not declared: that is `visible`, but an image is cut off then, because browsers
 /// have a rule of their own for it. `Refused` is reported where it is read.
 @derive(Copy, Eq, Show)
-priv enum Overflow { Usual, Visible, Hidden, Refused }
+priv enum Overflow { Usual, Visible, Hidden, Auto, Scroll, Refused }
 
 /// The same for whatever is no image.
 fn box_overflow(o: Overflow) -> Overflow { if o == .Visible { .Usual } else { o } }
+
+/// Whether nothing is cut off in this direction, if it is no image.
+priv fn is_shown(o: Overflow) -> bool { o == .Usual || o == .Visible }
+
+/// Whether somebody could scroll in this direction if the contents were larger.
+priv fn can_scroll(o: Overflow) -> bool { o == .Auto || o == .Scroll }
 
 @derive(Copy, Eq, Show)
 pub enum Position { Static, Relative, Absolute, Fixed }
@@ -237,7 +243,7 @@ pub struct Style {
     pub row_gap: Length = ZERO
     pub column_gap: Length = ZERO
 
-    /// Whether it is `hidden` in both directions.
+    /// Whether it cuts off what is outside of its padding box, in both directions.
     pub clips: bool = false
     priv overflow_x: Overflow = .Usual
     priv overflow_y: Overflow = .Usual

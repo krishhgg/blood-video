@@ -19,6 +19,9 @@ pub struct Placed {
     pub height: i64 = 0
     pub border: Edges = Edges {}
     pub padding: Edges = Edges {}
+    /// How far `position: relative` moved it. `x` and `y` have that in them.
+    pub shift_x: i64 = 0
+    pub shift_y: i64 = 0
 }
 
 /// The space that a box gets.
@@ -73,6 +76,9 @@ priv struct Layout {
     columns: Vec<u64>
     /// What is in the boxes that hold text.
     lines: Vec<Lines>
+    /// Where the contents of each box end, from the top of its border box. In a block it is the lowest end of a child with its lower
+    /// margin, which need not be the last one. Recorded in `testdata/scroll-sides.jsonl`.
+    ends: Vec<i64>
     found: Findings
 }
 
@@ -226,6 +232,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     if write {
         l.placed[at].height = height
         l.is_uncertain[at] = boxes[at].holds_blocks && (boxes[at].has_lines || is_flat || top.sum() != 0 || bottom.sum() != 0)
+        l.ends[at] = inside.y + (filled.lowest ?? (filled.height + std.num.max(filled.bottom.sum(), 0)))
         // Its height counts in the parent.
         check_reach(boxes, at, width + frame.across() + margin.left.abs() + margin.right.abs(), mut l)
     }
@@ -285,6 +292,8 @@ priv struct Filled {
     is_through: bool = false
     baseline: Option<i64> = .None
     last: Option<i64> = .None
+    /// In a block, the lowest end of a child, with its lower margin.
+    lowest: Option<i64> = .None
 }
 
 priv fn scaled(length: i64, from: i64, to: i64) -> i64 { if from == 0 { 0 } else { limit(length.to_f64() * to.to_f64() / from.to_f64()) } }
@@ -333,7 +342,7 @@ priv fn fit_image(s: Style, is_limited: bool, width: i64, base: Option<i64>, fra
 
 /// Puts the children below each other. With `holds` the margin above the first one stays inside.
 priv fn stack(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, holds: bool, write: bool, mut l: Layout) -> Filled fails { TooComplex } {
-    let y = 0i64
+    let (y, lowest) = (0i64, 0i64)
     let reach = 0i64
     let top = Strut {}
     let strut = Strut {}
@@ -369,6 +378,8 @@ priv fn stack(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
         if baseline.is_none() { baseline = done.baseline.map({ move b => inside.y + place + b }) }
         if done.last is .Some(b) { last = .Some(inside.y + place + b) }
         if above is .Some(margin) && !done.is_through && margin != strut.sum() { refuse_empty(boxes[at], write, mut l) }
+        // One with nothing but margins counts with all that join, if that is lower than its place.
+        lowest = std.num.max(lowest, if done.is_through { std.num.max(place, y + strut.join(done.bottom).sum()) } else { place + done.height + done.bottom.sum() })
         if done.is_through {
             if (boxes[at].holds_blocks || boxes[child].holds_blocks) && above.is_none() { above = .Some(strut.sum()) }
             strut = strut.join(done.bottom)
@@ -382,7 +393,7 @@ priv fn stack(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
     }
     if above is .Some(margin) && margin != strut.sum() { refuse_empty(boxes[at], write, mut l) }
     if write { check_reach(boxes, at, reach, mut l) }
-    Filled { height: y, top: if is_first { strut } else { top }, bottom: strut, is_through: is_first, baseline, last }
+    Filled { height: y, top: if is_first { strut } else { top }, bottom: strut, is_through: is_first, baseline, last, lowest: .Some(lowest) }
 }
 
 /// In an inline element, Chromium places an empty block now above and now below the margins that collapse there.
@@ -396,6 +407,7 @@ pub struct Laid {
     priv boxes: Vec<LayoutBox>
     pub placed: Vec<Placed>
     pub lines: Vec<Lines>
+    priv ends: Vec<i64>
     pub found: Findings
     /// How many steps the layout took, see `spend`.
     priv work: u64
@@ -430,7 +442,7 @@ priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u3
     let most = std.num.max((n + looks + letters / STEP) * WORK_PER_BOX, LEAST_WORK)
     let empty: Vec<(Space, Outcome)> = []
     let l = Layout {
-        placed: Vec.filled(n, Placed {}), measured: Vec.filled(n, move empty), widths: Vec.filled(n, .None), heights: Vec.filled(n, .None), is_uncertain: Vec.filled(n, false), columns: Vec.filled(n, 0), lines: [Lines {} for _ in 0..n]
+        placed: Vec.filled(n, Placed {}), measured: Vec.filled(n, move empty), widths: Vec.filled(n, .None), heights: Vec.filled(n, .None), is_uncertain: Vec.filled(n, false), columns: Vec.filled(n, 0), lines: [Lines {} for _ in 0..n], ends: Vec.filled(n, 0)
         work: most, found: move found
     }
     let w = limited(width.to_i64() * PX)
@@ -446,8 +458,8 @@ priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u3
     if !done {
         l.found.error("BV5002", "layout", "flex boxes are nested in a way that takes too long to lay out", .None, "Use fewer flex boxes inside each other.")
     }
-    let Layout { placed, lines, found, work, .. } = move l
-    Laid { boxes, placed, lines, found, work: most - work }
+    let Layout { placed, lines, ends, found, work, .. } = move l
+    Laid { boxes, placed, lines, ends, found, work: most - work }
 }
 
 /// Where a line starts that leaves `free` empty.

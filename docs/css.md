@@ -111,7 +111,7 @@ Where the standard leaves something open, or Chromium 161 does something else, w
 | `box-sizing` | `border-box`, which every element starts with, and `content-box` |
 | `border`, its sides, and `-width`, `-style`, `-color` of each | styles `solid`, `none`, `hidden` |
 | `border-radius` and its corners | length, `%`, two radii with `/`, and an infinite radius. We draw 10,000,000 px for an infinite one. That is our own number. It does not change the shape if the other corners are infinite too, or 0. Next to any other radius, also a finite one of that size, an infinite one is reported. |
-| `overflow`, `overflow-x`, `overflow-y`, `overflow-inline`, `overflow-block` | `visible`, `hidden`, the same in both directions. An image without `overflow` cuts off what `object-fit` moves out of its content box, and with `visible` it shows it, also at round corners. |
+| `overflow`, `overflow-x`, `overflow-y`, `overflow-inline`, `overflow-block` | `visible`, `hidden`, and `auto` and `scroll` as long as the contents fit into the box. An image without `overflow` cuts off what `object-fit` moves out of its content box, and with `visible` it shows it, also at round corners. |
 | `z-index` | `auto`, integer |
 | `flex-direction`, `flex-wrap`, `flex-grow`, `flex-shrink`, `flex-basis`, `flex`, `flex-flow` | all but content sizes such as `max-content` |
 | `gap`, `row-gap`, `column-gap` | length, `%`, `normal` |
@@ -278,6 +278,7 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 |---|---|
 | Sides of a border with different colours, together with round corners, translucent colours, or a rotation, scale or skew of the element or of one around it | Use one colour. |
 | Round corners on a border whose sides have different widths, or whose curves do not fit into the box | Use one width, and a smaller radius. |
+| `overflow: auto` and `scroll`, if the contents are larger than the box in that direction. A browser could show a scroll bar or a scrolled place. This also counts for `overflow-x: hidden` alone, which makes the other direction `auto`. In a reversed flex box a direction that is `hidden` counts too if the other one is not, because Chromium draws the contents in another way there. Margins, padding and the full height of the letters count, so it is reported for a few boxes that a browser does not scroll. | Use `overflow: hidden` in both directions, or make the box larger. |
 | Content of a box with `overflow: hidden` that is thinner than half a pixel, if it has both a border and round corners, or if a box ends exactly at its edge under a scale or rotation | Round its size to whole pixels. |
 | A gradient under a translucent border | Make the border opaque, or put the gradient on an element inside. |
 | An element that is scaled so far that it reaches more than 300 million pixels, a scale of more than 10 million, and a skew of 90 degrees. Chromium draws nothing from some size on, and we do not know the exact limit. | Use smaller scales. |
@@ -366,7 +367,9 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `record_keywords.mjs` records what `inherit`, `initial`, `unset` and `revert` change in an element, for 73 properties and six tags, and what short and logical names such as `place-items` and `margin-inline` do with random values. All of them match. `places.txt` has 210 layouts for the ways in which `justify-items` and `justify-self` could move a box. The 56 that we refuse include all in which one moves.
 
-`record_overflow.mjs` records what every pair of values of `overflow-x` and `overflow-y` becomes, and what 600 random parents and elements get. If only one of the two is `hidden`, the browser makes the other one `auto` and the box can scroll, so that is an error.
+`record_overflow.mjs` records what every pair of values of `overflow-x` and `overflow-y` becomes, and what 600 random parents and elements get. If only one of the two is `hidden`, the browser makes the other one `auto`.
+
+`record_scrolling.mjs` records random boxes with `auto` or `scroll` in one or both directions: whether their contents are larger than the box, and whether the picture is the same with `hidden`. The browser there hides scroll bars. In a picture that Remotion 4.0.550 rendered on Linux arm64, `scroll` and `auto` kept no room for a bar and showed none either, also with `scrollbar-width: thin` and with a width in `::-webkit-scrollbar`. `scrollbar-gutter: stable` kept 15 px free, and it is an error. `scrolling.jsonl` has 300 such boxes from Chromium 161 on x86-64. `record_scroll_sides.mjs` records to which sides 663 boxes can be scrolled, in blocks and in flex boxes of every direction, and all are as in Chromium. In each direction only the end can be reached: the right and the bottom, or the left and the top in a flex box that is reversed there. Another 4,000 random boxes with new seeds were compared once, after the last change, 1,192 of them with a part that has no height or no width: none that can scroll was drawn without a report. 73 others were reported without need.
 
 `record_values.mjs` puts sums together, right and wrong ones, and records whether the browser takes them and what they give in 25 properties. `sums.txt` has layouts like those of `words.txt` with about half of the lengths as sums, and before them 640 lengths that end on a whole 1/64 px, where the last bit decides. Another 3,000 such layouts were compared once: two boxes in them were off by more than 1/64 px, one by 1/32 px, and the other showed a rule for `0%` that is in the code now.
 
