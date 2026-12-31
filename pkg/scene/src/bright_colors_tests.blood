@@ -96,6 +96,15 @@ test "a colour above its alpha in a layer has a warning" {
             let html = "<div style=\"font-family: 'Poppins'; width: 90px; height: 30px; $style\">$inner</div>"
             assert "$html ${painted_reports(fonts, html)?}" == "$html ${if wanted { ["BV5013 opacity"].to_vec() } else { [] }}"
         }
+        // At round corners a gradient over such a colour makes a layer without an opacity. An opaque border has none there.
+        let shade = "linear-gradient(rgb(0 0 0 / 0%), rgb(0 255 0 / 10%))"
+        for (style, wanted) in [
+            ("background: $shade $bright; border-radius: 9px", true), ("background: $shade $bright", false), ("background-color: $bright; border-radius: 9px", false), ("background: $shade $plain; border-radius: 9px", false)
+            ("background: $shade oklch(60.6% 0.25 292.717); border-radius: 9px", false), ("background: linear-gradient(#000, #0f0) $bright; border-radius: 9px", false), ("background: $shade $bright; border-radius: 9px; border: 2px solid #000", false)
+        ] {
+            let html = "<div style=\"width: 90px; height: 30px; $style\"></div>"
+            assert "$html ${painted_reports(fonts, html)?}" == "$html ${if wanted { ["BV5013 background-image"].to_vec() } else { [] }}"
+        }
     }
 }
 
