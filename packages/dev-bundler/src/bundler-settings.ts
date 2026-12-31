@@ -23,24 +23,39 @@ const HARMLESS = /^(node:)?(path|url|os|fs|util)$/;
 const REQUIRED = "#required";
 /** The modules of Remotion that have `Config`. */
 const CONFIG = /^@remotion\/cli(\/config)?$/;
+/** Its name in a text that is no import, as esbuild prints it. */
+const CONFIG_TEXT = /(?<!\b(?:from|import)\s*)["'`]@remotion\/cli(?:\/config)?["'`]/;
+/** `const { Config } = require(…)` or `const cli = require(…)` as a statement of its own, at the start of a line. */
+const CONFIG_REQUIRE = /^([ \t]*)(?:const|let|var)(?:\s+([A-Za-z_$][\w$]*)|\s*(\{[\w$\s,:]*\}))\s*=\s*require\(\s*(["'])(@remotion\/cli(?:\/config)?)\4\s*\)(?=[ \t]*(?:;|$|\/[/*]))/gm;
 const MADE_UP = "blood-video-config";
 const WHOLE = "_whole";
 const POSTCSS = /^(postcss\.config\.[cm]?[jt]s|\.postcssrc(\..+)?)$/;
+
+/**
+ * The same as imports, which esbuild follows to each use. Every other character keeps its place, but for a line that goes on after
+ * a declaration without any spare place.
+ */
+const withImports = (code: string) => code.replace(CONFIG_REQUIRE, (all: string, indent: string, whole: string | undefined, names: string | undefined, quote: string, path: string) => {
+  const statement = `${indent}import${whole === undefined ? names!.replace(/\s*:\s*/g, " as ") : `*as ${whole} `}from${quote}${path}${quote}`;
+  const lines = all.split("\n").length - statement.split("\n").length;
+  return statement + "\n".repeat(Math.max(lines, 0)) + " ".repeat(Math.max(all.length - statement.length - lines, 0));
+});
 
 const configLoader = (path: string) => (CODE.test(path) ? loaderOf(path) : "js");
 
 /**
  * The code of the project that the config is made of, by file, and what it takes that cannot be read. esbuild follows the imports,
  * and nothing of it runs. `others` are more names that it
- * imports from the module of Config, each as its file writes it.
+ * imports from the module of Config, each as its file writes it. Without `followsRequire`, what require() gives is not followed.
  */
-async function read(root: string, config: string, others: ReadonlyMap<string, string> = new Map()): Promise<{ files: Map<string, string>; unknown: string[]; publicFolders: Diagnostic[]; publicFolder: PublicFolder | null; settings: SettingUse[]; unread: Diagnostic[] }> {
+async function read(root: string, config: string, others: ReadonlyMap<string, string> = new Map(), followsRequire = true): Promise<{ files: Map<string, string>; unknown: string[]; publicFolders: Diagnostic[]; publicFolder: PublicFolder | null; settings: SettingUse[]; unread: Diagnostic[] }> {
   const files = new Map<string, string>();
   const unknown = new Set<string>();
   const publicFolders: Diagnostic[] = [];
   let publicFolder: PublicFolder | null = null;
   const settings: SettingUse[] = [];
   const unread: Diagnostic[] = [];
+  let hasRequire = false;
   // No code of a project has this name. So wherever it is in the output, the code uses Config there.
   const name = `config_${randomUUID().replaceAll("-", "")}`;
   const follow: esbuild.Plugin = {
@@ -50,7 +65,7 @@ async function read(root: string, config: string, others: ReadonlyMap<string, st
         if (kind === "entry-point" || pluginData === FOLLOWING) return undefined;
         const external = { path, external: true };
         if (namespace === MADE_UP || HARMLESS.test(path)) return external;
-        // What require() and import() give cannot be followed.
+        // What import() gives cannot be followed, and nor can require() but for its plain forms, which are imports by now.
         if (CONFIG.test(path)) return kind === "import-statement" ? { path: "config", namespace: MADE_UP } : { ...external, warnings: [{ text: "", detail: MADE_UP }] };
         const isBuiltin = path.startsWith("node:") || builtinModules.includes(path);
         const found = isBuiltin ? null : await build.resolve(path, { kind, importer, resolveDir, pluginData: FOLLOWING });
@@ -69,7 +84,9 @@ async function read(root: string, config: string, others: ReadonlyMap<string, st
         try {
           const contents = readable(readFileSync(path, "utf8"));
           files.set(file, contents);
-          return { contents, loader: configLoader(path) };
+          const followed = followsRequire ? withImports(contents) : contents;
+          hasRequire ||= followed !== contents;
+          return { contents: followed, loader: configLoader(path) };
         } catch {
           unknown.add(`takes in ${file}, which cannot be read`);
           return { contents: "" };
@@ -101,7 +118,12 @@ async function read(root: string, config: string, others: ReadonlyMap<string, st
     const uses = usesOf(config, files, name, output, JSON.parse(map) as SourceMapPayload);
     const { found, only } = otherPublicFolders(root, uses);
     publicFolders.push(...found);
-    for (const { detail, location } of warnings) if (detail === MADE_UP && location) publicFolders.push(uncertainFolder(positionOf(location)));
+    for (const { detail, location } of warnings) if (detail === MADE_UP && location) publicFolders.push(uncertainConfig(positionOf(location)));
+    // Another way to load it, such as with createRequire() or require() under another name.
+    if (!warnings.some(({ detail }) => detail === MADE_UP) && CONFIG_TEXT.test(await withoutComments(output))) {
+      const places = [...files].map(([file, code]) => locate(file, code, CONFIG_TEXT)?.at);
+      publicFolders.push(uncertainConfig(places.find((at) => at !== undefined) ?? { file: config, line: 1, column: 1 }));
+    }
     for (const { id, location } of warnings) if (/^(unsupported-(dynamic-import|require-call)|indirect-require)$/.test(id)) unknown.add(`loads something in ${location?.file}:${location?.line}, and it cannot be told what`);
     if (only !== null && publicFolders.length === 1 && (await startsStatement(output, name))) publicFolder = only;
     settings.push(...(await settingUses(output, name, uses)));
@@ -117,7 +139,9 @@ async function read(root: string, config: string, others: ReadonlyMap<string, st
       // A name in quotes can go on in the next line.
       more.set(missing, /^["']/.test(written) && !(written.length > 1 && written.endsWith(written.charAt(0))) ? missing : written);
     }
-    if (more.size > others.size) return read(root, config, more);
+    if (more.size > others.size) return read(root, config, more, followsRequire);
+    // An import can stand only outside of functions and blocks, and nothing can change what it gives.
+    if (hasRequire) return read(root, config, new Map(), false);
     // The bundle does not need the config, so that is no error here.
     for (const { location } of errors) unknown.add(`needs ${location?.file ?? config}, which has an error`);
     // Nobody can tell what is code there.
@@ -141,10 +165,16 @@ const uncertainFolder = (at: SourcePosition): Diagnostic => ({
   severity: "warning",
 });
 
-/** Config itself is passed on, or used in another way than for a call of a setting. */
+/** Config itself is passed on, used in another way than for a call of a setting, or loaded in a way that is not followed. */
 const uncertainConfig = (at: SourcePosition): Diagnostic => ({
-  ...uncertainFolder(at),
-  message: "it cannot be told what is set with Config here. public/ is used, and other settings may be missing in this report",
+  ...problem(
+    "ignoredSettings",
+    "Config",
+    "it cannot be told what is set with Config here. Any setting may be missing in this report, also one that would make another film, and public/ is used as the public folder",
+    'Take it with `import { Config } from "@remotion/cli/config"`, and call every setting on Config itself, outside of conditions and functions.',
+    at,
+  ),
+  severity: "warning",
 });
 
 const SPACE = /(?:\s|\/\*[^]*?\*\/|\/\/.*\n)*/.source;
