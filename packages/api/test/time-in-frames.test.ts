@@ -353,6 +353,12 @@ test("a listener for resize may put off its work with a timer, and then has to d
       useEffect(() => { const run = make(set, id); window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []);
       return h("p", null, useCurrentFrame() + " " + n);
     };
+    const size = (putOff) => () => {
+      const [size, setSize] = useState({ width: 0, height: 0 });
+      const id = useRef(0);
+      useResize(() => putOff(id, () => setSize({ width: window.innerWidth, height: window.innerHeight })));
+      return h("p", null, useCurrentFrame() + " " + size.width + "x" + size.height);
+    };
     let inModule = 0;
     const scenes = {
       // At 30 frames in a second it is put off before it runs, in every frame.
@@ -363,6 +369,13 @@ test("a listener for resize may put off its work with a timer, and then has to d
       WidthOfOwn: own((set) => { let id; const measure = () => set(window.innerWidth); return () => { clearTimeout(id); id = setTimeout(measure, 10); }; }),
       WidthNotStopped: own((set) => () => { setTimeout(() => set(window.innerWidth), 50); }),
       WidthOnce: own((set) => { let waits = false; return () => { if (waits) return; waits = true; requestAnimationFrame(() => { waits = false; set(window.innerWidth); }); }; }),
+      // The usual ones: a new object with both sizes, by a timer or an animation frame, and with or without stopping the last one.
+      SizeTimer: size((id, run) => { clearTimeout(id.current); id.current = setTimeout(run, 10); }),
+      SizeTimerNotStopped: size((id, run) => { setTimeout(run, 100); }),
+      // The next event comes after 33 ms, so this one never gets to its work.
+      SizeNeverAtRest: size((id, run) => { clearTimeout(id.current); id.current = setTimeout(run, 100); }),
+      SizeFrame: size((id, run) => { cancelAnimationFrame(id.current); id.current = requestAnimationFrame(run); }),
+      SizeFrameNotStopped: size((id, run) => { requestAnimationFrame(run); }),
       // Two timers of one listener, and neither is late because the other one was looked at.
       Two: own((set) => { let [a, b] = [0, 0]; const got = { a: 0, b: 0 }; const show = () => set(got.a + "," + got.b); return () => { clearTimeout(a); clearTimeout(b); a = setTimeout(() => { got.a = window.innerWidth; show(); }, 10); b = setTimeout(() => { got.b = window.innerHeight; show(); }, 30); }; }),
       TwoFrames: own((set) => { let [a, b] = [0, 0]; const got = { a: 0, b: 0 }; return () => { cancelAnimationFrame(a); cancelAnimationFrame(b); a = requestAnimationFrame(() => { got.a = window.innerWidth; }); b = requestAnimationFrame(() => { got.b = window.innerHeight; set(got.a + "," + got.b); }); }; }),
@@ -385,7 +398,7 @@ test("a listener for resize may put off its work with a timer, and then has to d
       AllInClosure: own((set) => { let k = 0, id; const show = () => set(k); return () => { clearTimeout(id); k++; id = setTimeout(show, 10); }; }),
       CountsBeforeItWaits: own((set) => { let k = 0, waits = false; return () => { k++; if (waits) return; waits = true; requestAnimationFrame(() => { waits = false; set(k); }); }; }),
     };`);
-  const same = { Long: "6 0", Width: "6 6", WidthInFrame: "6 6", WidthOfOwn: "6 6", WidthNotStopped: "6 6", WidthOnce: "6 6", Two: "6 6,4", TwoFrames: "6 6,4", TwoListeners: "6 6,6" };
+  const same = { SizeTimer: "6 6x4", SizeTimerNotStopped: "6 6x4", SizeFrame: "6 6x4", SizeFrameNotStopped: "6 6x4", SizeNeverAtRest: "6 0x0", Long: "6 0", Width: "6 6", WidthInFrame: "6 6", WidthOfOwn: "6 6", WidthNotStopped: "6 6", WidthOnce: "6 6", Two: "6 6,4", TwoFrames: "6 6,4", TwoListeners: "6 6,6" };
   for (const [scene, wanted] of Object.entries(same)) {
     // A new realm for each: the time does not go back.
     for (const [engine, realm] of await engines(t)) {

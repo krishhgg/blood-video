@@ -125,6 +125,33 @@ test("a frame is the same, whichever frames were asked for before it", async () 
   assert.deepEqual([alone.tree, alone.errors, alone.text], [last!.tree, [], "21"]);
 });
 
+test("a listener for resize may measure an element later, by a timer or an animation frame, and with or without stopping the last one", async () => {
+  const script = await scriptOf(`
+    const measures = (putOff) => () => {
+      const frame = useCurrentFrame();
+      const ref = useRef(null), id = useRef(0);
+      const [size, setSize] = useState({ width: 0, height: 0 });
+      useEffect(() => {
+        const listener = () => putOff(id, () => setSize({ width: ref.current.offsetWidth, height: ref.current.getBoundingClientRect().height }));
+        window.addEventListener("resize", listener);
+        return () => window.removeEventListener("resize", listener);
+      }, []);
+      return h("p", { ref }, frame + " " + size.width + "x" + size.height);
+    };
+    const scenes = {
+      Timer: measures((id, run) => { clearTimeout(id.current); id.current = setTimeout(run, 10); }),
+      TimerNotStopped: measures((id, run) => { setTimeout(run, 100); }),
+      Frame: measures((id, run) => { cancelAnimationFrame(id.current); id.current = requestAnimationFrame(run); }),
+      FrameNotStopped: measures((id, run) => { requestAnimationFrame(run); }),
+    };`);
+  for (const scene of ["Timer", "TimerNotStopped", "Frame", "FrameNotStopped"]) {
+    for (const realm of [bareRealm(), await quickJsRealm()]) {
+      const { text, errors } = await (await open(script, HOST, realm))(scene, 6);
+      assert.deepEqual([text, errors], ["6 7x4.25", []], scene);
+    }
+  }
+});
+
 test("an element that is not in the page has no size, and the layout is not asked", async () => {
   const script = await scriptOf(`
     const scenes = { Gone: () => {
