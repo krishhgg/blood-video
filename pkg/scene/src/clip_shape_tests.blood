@@ -334,3 +334,41 @@ test "in an animation the shape of the frame counts" {
     let changes: fn(str, str) -> str = { a, b => std.text.join(changes_between(styled("clip: $a"), styled("clip: $b")), " ") }
     assert changes("rect(0, 0, 0, 0)", "rect(0, 9px, 9px, 0)") == "clip" && changes("auto", "rect(0, 0, 0, 0)") == "" && changes("rect(auto, 0, 0, 0)", "rect(0, 0, 0, 0)") == ""
 }
+
+/// Whether one painted page has a warning about a shape.
+priv fn is_warned(html: str) -> bool fails { BadScene } { painted_reports([], html)?.any({ text => text == "BV5013 clip-path" }) }
+
+test "a shape between two pixels that reaches out of a group around it is warned about" {
+    let around: fn(str, str, str) -> str = { outer, inner, more => "<div style=\"position: relative; width: 400px; height: 95px; $outer\"><div style=\"position: absolute; left: 0; top: 0; width: 202px; height: 220px; background-color: #00f; $inner\"></div>$more</div>" }
+    let shape = "clip-path: inset(39.6px 27.2px)"
+    for (outer, inner, more, wanted) in [
+        ("transform: scale(2); transform-origin: 0 0", "$shape", "", true), ("opacity: 0.7", "$shape", "", true), ("filter: brightness(1.4)", "$shape", "", true)
+        // As large as the shape, by itself or by what is in it.
+        ("transform: scale(2); transform-origin: 0 0; height: 300px", "$shape", "", false), ("opacity: 0.7; height: 300px", "$shape", "", false), ("opacity: 0.7", "$shape", "<div style=\"height: 300px\"></div>", false)
+        // Nothing else has an area, or something has.
+        ("opacity: 0.7; height: 0", "$shape", "", false), ("opacity: 0.7; height: 0", "$shape", "<div style=\"position: absolute; left: 500px; top: 0; width: 30px; height: 30px\"></div>", true)
+        // On whole pixels, and after the scale.
+        ("opacity: 0.7", "clip-path: inset(20px)", "", false), ("transform: scale(1.3); transform-origin: 0 0", "clip-path: inset(21px)", "", true), ("transform: scale(2); transform-origin: 0 0", "clip-path: inset(20.5px)", "", false)
+        // No group that does it.
+        ("", "$shape", "", false), ("transform: translate(3px, 2px)", "$shape", "", false), ("transform: rotate(90deg)", "$shape", "", false), ("mask-image: linear-gradient(#000, #000)", "$shape", "", false)
+        // The element can be turned itself. Its own opacity is not around it.
+        ("opacity: 0.7", "transform: rotate(90deg); $shape", "", true), ("", "opacity: 0.7; $shape", "", false)
+        // An upright polygon, and one without an upright or a level side.
+        ("opacity: 0.7", "clip-path: polygon(10.3px 10.3px, 150.4px 10.3px, 150.4px 190.6px, 10.3px 190.6px)", "", true), ("opacity: 0.7", "clip-path: polygon(10.3px 10.4px, 150.3px 60.2px, 60.6px 200.4px)", "", false)
+    ] { assert "$outer / $inner / $more: ${is_warned(around(outer, inner, more))?}" == "$outer / $inner / $more: $wanted" }
+}
+
+test "a shape with an opacity or a mask is warned about if an absolute box in it is placed from further out" {
+    let kid = "<div style=\"position: absolute; left: 5px; top: 5px; width: 50px; height: 50px\"></div>"
+    let (shape, mask) = ("clip-path: inset(39.6px 27.2px)", "mask-image: linear-gradient(#000, #000)")
+    for (style, inside, wanted) in [
+        ("$shape; $mask", kid.clone(), true), ("$shape; opacity: 0.4", kid.clone(), true), ("$shape; $mask", "<div style=\"opacity: 0.5\">$kid</div>", true)
+        ("$shape; $mask; position: relative", kid.clone(), false), ("$shape; $mask", "<div style=\"position: relative\">$kid</div>", false), ("$shape; $mask", "", false), ("$shape; $mask", "<div style=\"height: 50px\"></div>", false)
+        ("$shape", kid.clone(), false), ("$shape; filter: brightness(1.2)", kid.clone(), false)
+        // On whole pixels it does not matter, but a round edge is never on them.
+        ("clip-path: inset(20px); $mask", kid.clone(), false), ("clip-path: inset(20px round 30px); $mask", kid.clone(), true)
+    ] {
+        let html = "<div style=\"position: relative; width: 600px; height: 300px\"><div style=\"width: 202px; height: 220px; background-color: #00f; $style\">$inside</div></div>"
+        assert "$style / $inside: ${is_warned(html)?}" == "$style / $inside: $wanted"
+    }
+}

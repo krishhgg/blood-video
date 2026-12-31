@@ -77,6 +77,8 @@ priv struct Painter {
     glasses: Vec<(Option<Extent>, bool)> = []
     /// The open `clip-path`s.
     outlines: Vec<OpenOutline> = []
+    /// The open groups in which the edge of a shape can lie elsewhere if it reaches out of them.
+    small_groups: Vec<SmallGroup> = []
     /// How often something was painted that can be seen.
     seen: u64 = 0
 }
@@ -97,6 +99,10 @@ priv struct Extent { left: f64, top: f64, right: f64, bottom: f64 }
 /// where the group for its contents begins, if they need one.
 @derive(Copy)
 priv struct OpenOutline { is_unsure: bool, has_backdrop: bool, group: Option<u64> }
+
+/// The box of a group, the map from its coordinates to the page, and whether there was a warning about a shape in it.
+@derive(Copy)
+priv struct SmallGroup { at: u64, map: [f64; 6], is_named: bool }
 
 /// `is_thin` if a clip in it is thinner than half a pixel, but shows a whole one.
 @derive(Copy)
@@ -286,6 +292,7 @@ fn Painter.enter(mut p: Painter, at: u64) -> u64 {
         p.commands.push(.PushTransform { matrix: m, pure_scale: p.is_pure_scale(at) })
         p.maps.push(map)
     }
+    if p.moves_edges(at) { p.small_groups.push(SmallGroup { at, map: p.map(), is_named: false }) }
     if !s.backdrop.is_empty() {
         p.open_backdrop(at)
         p.layers += 1
@@ -306,7 +313,10 @@ fn Painter.enter(mut p: Painter, at: u64) -> u64 {
     }
     if !s.clip.is_empty() {
         let (x, y, w, h) = p.exact(at)
+        // Its own group is not around it.
+        let own: Option<SmallGroup> = if p.moves_edges(at) { (try p.small_groups.pop()).ok() } else { .None }
         p.open_outline(at, s.clip[0].outline(x, y, w, h))
+        if own is .Some(group) { p.small_groups.push(group) }
     }
     if !s.filters.is_empty() {
         p.open_filter(at, s.filters)
@@ -341,11 +351,14 @@ fn Painter.open_outline(mut p: Painter, at: u64, outline: Outline) {
     p.cut_by.push(CutBy { feature: "clip-path", source: p.boxes[at].source.clone() })
     p.layers += 1
     let (is_unsure, cuts_parts) = (false, true)
+    // A polygon without an upright or a level side was the same in Chromium.
+    let (area, has_edges) = (EVERYWHERE, true)
     match outline {
         .Rounded(shape) => {
             let o = shape.rect
             let (left, top) = (o.x.to_f64(), o.y.to_f64())
-            let is_between = ends_between_pixels(mapped(m, Extent { left, top, right: left + o.width.to_f64(), bottom: top + o.height.to_f64() }))
+            area = mapped(m, Extent { left, top, right: left + o.width.to_f64(), bottom: top + o.height.to_f64() })
+            let is_between = ends_between_pixels(area)
             let is_square = shape.radii == SQUARE_RADII
             is_unsure = is_between
             // On whole pixels it does not matter how often it cuts.
@@ -360,9 +373,15 @@ fn Painter.open_outline(mut p: Painter, at: u64, outline: Outline) {
             path.push(.Close)
             let o = box_around(path).rect
             let (left, top) = (o.x.to_f64(), o.y.to_f64())
-            is_unsure = is_scaled || ends_between_pixels(mapped(m, Extent { left, top, right: left + o.width.to_f64(), bottom: top + o.height.to_f64() }))
+            area = mapped(m, Extent { left, top, right: left + o.width.to_f64(), bottom: top + o.height.to_f64() })
+            is_unsure = is_scaled || ends_between_pixels(area)
+            has_edges = has_straight_side(points)
             p.commands.push(.PushClipOutline { path, rule: if is_even_odd { .EvenOdd } else { .NonZero } })
         },
+    }
+    if has_edges && ends_between_pixels(area) { p.warn_of_small_group(at, area) }
+    if cuts_parts && (p.boxes[at].style.opacity < 1.0 || p.boxes[at].style.mask.is_some()) && !holds_absolutes(p.boxes[at].style) && p.lets_out(at) {
+        p.found.warning("BV5013", "clip-path", "this element also has an opacity or a mask, and an absolute box in it is placed from an element further out, so the picture may differ. Look at the edges of the shape", p.boxes[at].source.clone(), "Give the element `position: relative`, and place the absolute box from there.")
     }
     // Chromium then cuts all that is in the shape once. Otherwise it cuts each drawing by itself, also under a turn, a move with a
     // scale, or a scale further out. See docs/drawing.md, "What a clip path cuts at once". A filter is a group already.
@@ -370,6 +389,65 @@ fn Painter.open_outline(mut p: Painter, at: u64, outline: Outline) {
     let in_group = cuts_parts && s.filters.is_empty() && (s.opacity < 1.0 || s.mask.is_some() || p.is_pure_scale(at))
     if in_group { p.layers += 1 }
     p.outlines.push(OpenOutline { is_unsure, has_backdrop: false, group: if in_group { .Some(p.commands.len()) } else { .None } })
+}
+
+/// Whether a side of a polygon is upright or level.
+priv fn has_straight_side(points: Vec<bvideo.contract.Point>) -> bool {
+    let last = points[points.len() - 1]
+    for point in points {
+        if point != last && (point.x == last.x || point.y == last.y) { return true }
+        last = point
+    }
+    false
+}
+
+/// Whether the edges of a shape further in can lie elsewhere in Chromium if the shape reaches out of this group. Measured on Linux
+/// arm64: docs/drawing.md, "What a clip path cuts at once".
+fn Painter.moves_edges(p: Painter, at: u64) -> bool {
+    let s = p.boxes[at].style
+    s.opacity < 1.0 || !s.filters.is_empty() || !s.backdrop.is_empty() || s.is_lifted || (!s.transform.is_empty() && p.is_pure_scale(at))
+}
+
+/// `area` is the box around the shape of `at`, on the page.
+fn Painter.warn_of_small_group(mut p: Painter, at: u64, area: Extent) {
+    if p.small_groups.is_empty() { return }
+    let last = p.small_groups.len() - 1
+    let group = p.small_groups[last]
+    let seen = both(area, p.page)
+    if group.is_named || seen.left >= seen.right || seen.top >= seen.bottom { return }
+    // The box around all else in the group. Boxes without an area do not count.
+    let others: Option<Extent> = .None
+    let next: Vec<(u64, [f64; 6])> = [(group.at, group.map)]
+    while (try next.pop()).ok() is .Some((box, map)) {
+        if p.placed[box].width > 0 && p.placed[box].height > 0 {
+            let one = mapped(map, p.raw(box, Edges {}, Edges {}))
+            let all = if others is .Some(o) { Extent { left: std.f64.min(o.left, one.left), top: std.f64.min(o.top, one.top), right: std.f64.max(o.right, one.right), bottom: std.f64.max(o.bottom, one.bottom) } } else { one }
+            if all.left <= seen.left && all.top <= seen.top && all.right >= seen.right && all.bottom >= seen.bottom { return }
+            others = .Some(all)
+        }
+        for child in p.boxes[box].children {
+            if child == at { continue }
+            let inner = if p.boxes[child].style.transform.is_empty() { map } else {
+                let t = p.matrix(child)
+                times(map, [t.a.to_f64(), t.b.to_f64(), t.c.to_f64(), t.d.to_f64(), t.e.to_f64(), t.f.to_f64()])
+            }
+            next.push((child, inner))
+        }
+    }
+    if others is .None { return }
+    p.small_groups[last].is_named = true
+    p.found.warning("BV5013", "clip-path", "an edge of the shape lies between two pixels here, and the shape reaches out of an element around it that has an opacity, a filter, a scale or an animation, so the picture may differ. Look at the edges of the shape. Other shapes in that element can have this too", p.boxes[at].source.clone(), "Make the element around it as large as the shape, or let the shape end on whole pixels.")
+}
+
+/// Whether an absolute box in this one is placed from a box further out.
+fn Painter.lets_out(p: Painter, at: u64) -> bool {
+    let next = p.boxes[at].children.clone()
+    while (try next.pop()).ok() is .Some(child) {
+        let s = p.boxes[child].style
+        if s.position == .Absolute { return true }
+        if !holds_absolutes(s) { for one in p.boxes[child].children { next.push(one) } }
+    }
+    false
 }
 
 fn Painter.close_outline(mut p: Painter, at: u64) {
@@ -483,6 +561,7 @@ fn Painter.leave(mut p: Painter, at: u64, before: u64) {
         return
     }
     while p.open.len() > p.base { p.close_clip() }
+    if p.moves_edges(at) { p.small_groups.truncate(p.small_groups.len() - 1) }
     if !s.filters.is_empty() {
         p.commands.push(.PopFilter)
         p.layers -= 1
