@@ -83,7 +83,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1010 | `import.meta`. Only `import.meta.env` in a file below `node_modules` is a warning instead: it is `undefined`. There is one for each installed package, at the first place. A workspace package that is linked into `node_modules` has its files elsewhere, so there it is an error. |
 | BV1011 | Top-level `await` |
 | BV1012 | JSX runtime other than React's |
-| BV1013 | Tailwind source that is not compiled, such as `@tailwind base` or `@import "tailwindcss"` |
+| BV1013 | Tailwind source that is not compiled: a stylesheet for Tailwind 3, `@plugin` or `@config`, or what Tailwind 4 itself refuses |
 | BV1014 | `url(/…)` in CSS. Only the path of a file from the project's folder works, such as `url(/src/a.png)`. It is refused too if `public/` has the same path, if the path has a `%`, or if `remotion.config.ts` sets a public folder that is not used or takes in something that is not read here, because then it is not known which file is meant. |
 | BV1015 | React major version that we do not support |
 | BV1016 | Bundler override in `remotion.config.ts` or a file of the project that it imports. It is not applied. A warning if the config takes in something that is not read here, and the project has settings for PostCSS. Also `setPublicDir` if its folder is not used: because the call may not run or is not the only one, or because the folder has the whole project in it. A warning if it cannot be told which folder it is, for example because the path is computed or `Config` is passed on, and if the folder does not exist. |
@@ -94,6 +94,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1021 | The project's own code asks for something that only a browser has, such as `typeof window`, `"fetch" in globalThis` or `globalThis.matchMedia`. It is not here, so the code for a browser does not run. A warning, but the picture may differ. |
 | BV1022 | A `react-is` older than 19 in the bundle. It takes no element of React 19 for an element. A warning, but the picture may differ. It names the packages whose files in the bundle import it. The code that needs it may have been dropped. Not reported if only `hoist-non-react-statics` 3.3.2 imports it, in one of the 24 releases from 16.7.0 to 18.3.1: on React 19.3.1 it copied the same statics as with `react-is` 19.3.1 between all pairs of a class, a function, `memo`, `forwardRef` and `memo(forwardRef())`. |
 | BV1023 | Source text left out of the bundle's source map, because the source maps that the file carries in itself cannot be cut out. A warning, once for each file |
+| BV1025 | The project has another version of Tailwind than the bundler, and the rules of the two differ. A warning, but the picture may differ |
 | BV1030 | File of the bundle missing or changed, or a bundle from another version |
 | BV1031 | The development bundler cannot run |
 | BV2001 | CSS property not supported |
@@ -106,7 +107,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3003 | Part of an API function not supported |
 | BV3004 | Prop of a component not supported |
 | BV3005 | Event that never happens |
-| BV3006 | Use of a DOM element through a ref |
+| BV3006 | Use of a DOM element through a ref. If the time follows the video, only of a part that is not supported or whose result is not certain |
 | BV3007 | Part of the browser that does not exist |
 | BV3008 | Value that differs between runs, such as the time, a random number, or what a listener for `resize` has counted. An error in the project's own code. A warning if an npm package asks for it: the picture may differ. |
 | BV3009 | Nothing is left that could finish the frame |
@@ -144,11 +145,15 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV5011 | Frame that cannot be drawn |
 | BV5012 | Picture that cannot be read |
 | BV5013 | Drawn, but the picture may differ. A warning, and its message says what to look at. [css.md](../css.md#painting) says for each use how far it can be off |
-| BV6005 | This version has no H.264 encoder for this system |
+| BV6005 | This version cannot write a video of this kind on this system |
 | BV6020 | The output cannot be written |
 | BV6021 | Stopped by the user |
 | BV6022 | The thread of a worker cannot be started |
+| BV6023 | Argument of the render command that is wrong, not known or not followed. An error if another film would come out. A warning if it is the same film. |
 | BV7001 | Sound not supported |
+| BV7003 | Setting of a sound that is not supported or not valid, named in the feature. If the output is a folder of pictures, it is part of the one warning BV7001 |
+| BV7004 | Sound file that cannot be read, because it is damaged or cut off |
+| BV7005 | Sound file in a format, or with a property, that is not supported yet. The message names it |
 | BV9001 | Message larger than the contract allows |
 | BV9002 | Scene message does not fit the element tree |
 | BV9003 | The development bundler contradicts itself |
