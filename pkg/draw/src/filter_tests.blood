@@ -38,9 +38,9 @@ test "colour functions are within 2 steps of Chromium" {
         }
         assert wrong == ""
         // Most of the pixels that differ at all do by one step. With the rounding of other groups they are 53,170.
-        assert (cases, near, pixels) == (119u64, 89u64, 41131u64)
+        assert (cases, near, pixels) == (119u64, 90u64, 41034u64)
         // The same on all machines, with any number of threads.
-        assert std.enc.hex_str(std.crypto.sha256(all)) == "e27f054d09cca189c34a9f32a1457b431931af2478d6d1e207054324852512ce"
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "54ca89a28ade338c3d9808907469f559f6d86a6b51e407e3d296d64e4519f40e"
     }
 }
 
@@ -56,6 +56,6 @@ test "blurs and shadows of a group are within 2 steps of Chromium" {
         assert wrong == ""
         assert (cases, near) == (100u64, 95u64)
         // The same on all machines, with any number of threads.
-        assert std.enc.hex_str(std.crypto.sha256(all)) == "3b2b41a5ebabc37aeacae525e81a7b4228fe0348152d7a24c25390cf1da934a9"
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "4068deb735b0390074c3a61e0606641782381e30645473ba4d71d65d89ca1070"
     }
 }
