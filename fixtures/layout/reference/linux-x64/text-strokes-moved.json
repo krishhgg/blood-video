@@ -23,12 +23,12 @@
       "path": "root.1",
       "tag": "div",
       "display": "block",
-      "box": { "x": 10, "y": 8, "width": 350.734375, "height": 160 },
+      "box": { "x": 10, "y": 8, "width": 195.6875, "height": 160 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "transform": "matrix(0.15, 0, 0, 0.15, 0, 0)",
       "transformOrigin": "0px 0px",
-      "paintedBounds": { "x": 10, "y": 8, "width": 52.61015701293945, "height": 24 },
+      "paintedBounds": { "x": 10, "y": 8, "width": 29.353126525878906, "height": 24 },
       "text": [
         {
           "node": 0,
@@ -37,15 +37,13 @@
             {
               "x": 10,
               "y": -24,
-              "width": 350.734375,
+              "width": 195.6875,
               "height": 224,
               "baseline": 144,
-              "text": "Tiny",
+              "text": "Ty",
               "glyphs": [
                 { "index": 0, "text": "T", "x": 10, "width": 94.5625 },
-                { "index": 1, "text": "i", "x": 104.546875, "width": 47.21875 },
-                { "index": 2, "text": "n", "x": 151.75, "width": 107.859375 },
-                { "index": 3, "text": "y", "x": 259.59375, "width": 101.140625 }
+                { "index": 1, "text": "y", "x": 104.546875, "width": 101.140625 }
               ]
             }
           ]
@@ -56,29 +54,27 @@
       "path": "root.2",
       "tag": "div",
       "display": "block",
-      "box": { "x": 154, "y": 6, "width": 250.609375, "height": 100 },
+      "box": { "x": 95, "y": 6, "width": 130.3125, "height": 100 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "transform": "matrix(0.3, 0, 0, 0.3, 0, 0)",
       "transformOrigin": "0px 0px",
-      "paintedBounds": { "x": 154, "y": 6, "width": 75.18281555175781, "height": 30 },
+      "paintedBounds": { "x": 95, "y": 6, "width": 39.09375, "height": 30 },
       "text": [
         {
           "node": 0,
           "font": { "family": "\"PT Serif\"", "weight": "700", "size": 100, "lineHeight": 100, "letterSpacing": 0, "kerning": "auto", "ascent": 104, "descent": 29 },
           "lines": [
             {
-              "x": 154,
+              "x": 95,
               "y": -11,
-              "width": 250.609375,
+              "width": 130.3125,
               "height": 133,
               "baseline": 93,
-              "text": "Grow",
+              "text": "Go",
               "glyphs": [
-                { "index": 0, "text": "G", "x": 154, "width": 70.90625 },
-                { "index": 1, "text": "r", "x": 224.890625, "width": 43.109375 },
-                { "index": 2, "text": "o", "x": 267.984375, "width": 58.21875 },
-                { "index": 3, "text": "w", "x": 326.1875, "width": 78.421875 }
+                { "index": 0, "text": "G", "x": 95, "width": 70.90625 },
+                { "index": 1, "text": "o", "x": 165.890625, "width": 59.421875 }
               ]
             }
           ]
@@ -187,29 +183,29 @@
       "path": "root.6",
       "tag": "div",
       "display": "block",
-      "box": { "x": 40, "y": 232, "width": 74.984375, "height": 34 },
+      "box": { "x": 30, "y": 248, "width": 74.984375, "height": 34 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "transform": "matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, 0)",
       "transformOrigin": "0px 0px",
-      "paintedBounds": { "x": 15.958369255065918, "y": 232, "width": 77.06359100341797, "height": 77.0635986328125 },
+      "paintedBounds": { "x": 5.958369255065918, "y": 248, "width": 77.06359100341797, "height": 77.0635986328125 },
       "text": [
         {
           "node": 0,
           "font": { "family": "Poppins", "weight": "700", "size": 34, "lineHeight": 34, "letterSpacing": 0, "kerning": "auto", "ascent": 36, "descent": 12 },
           "lines": [
             {
-              "x": 40,
-              "y": 225,
+              "x": 30,
+              "y": 241,
               "width": 74.984375,
               "height": 48,
-              "baseline": 261,
+              "baseline": 277,
               "text": "Side",
               "glyphs": [
-                { "index": 0, "text": "S", "x": 40, "width": 20.921875 },
-                { "index": 1, "text": "i", "x": 60.90625, "width": 10.046875 },
-                { "index": 2, "text": "d", "x": 70.9375, "width": 23.09375 },
-                { "index": 3, "text": "e", "x": 94.015625, "width": 20.96875 }
+                { "index": 0, "text": "S", "x": 30, "width": 20.921875 },
+                { "index": 1, "text": "i", "x": 50.90625, "width": 10.046875 },
+                { "index": 2, "text": "d", "x": 60.9375, "width": 23.09375 },
+                { "index": 3, "text": "e", "x": 84.015625, "width": 20.96875 }
               ]
             }
           ]
@@ -220,29 +216,29 @@
       "path": "root.7",
       "tag": "div",
       "display": "block",
-      "box": { "x": 150, "y": 228, "width": 109.84375, "height": 40 },
+      "box": { "x": 135, "y": 244, "width": 109.84375, "height": 40 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "transform": "matrix(0, 1, -1, 0, 0, 0)",
       "transformOrigin": "0px 0px",
-      "paintedBounds": { "x": 110, "y": 228, "width": 40, "height": 109.84375 },
+      "paintedBounds": { "x": 95, "y": 244, "width": 40, "height": 109.84375 },
       "text": [
         {
           "node": 0,
           "font": { "family": "\"PT Serif\"", "weight": "700", "size": 40, "lineHeight": 40, "letterSpacing": 0, "kerning": "auto", "ascent": 42, "descent": 11 },
           "lines": [
             {
-              "x": 150,
-              "y": 221,
+              "x": 135,
+              "y": 237,
               "width": 109.84375,
               "height": 53,
-              "baseline": 263,
+              "baseline": 279,
               "text": "Down",
               "glyphs": [
-                { "index": 0, "text": "D", "x": 150, "width": 29.453125 },
-                { "index": 1, "text": "o", "x": 179.4375, "width": 23.296875 },
-                { "index": 2, "text": "w", "x": 202.71875, "width": 31.375 },
-                { "index": 3, "text": "n", "x": 234.078125, "width": 25.765625 }
+                { "index": 0, "text": "D", "x": 135, "width": 29.453125 },
+                { "index": 1, "text": "o", "x": 164.4375, "width": 23.296875 },
+                { "index": 2, "text": "w", "x": 187.71875, "width": 31.375 },
+                { "index": 3, "text": "n", "x": 219.078125, "width": 25.765625 }
               ]
             }
           ]
@@ -253,29 +249,27 @@
       "path": "root.8",
       "tag": "div",
       "display": "block",
-      "box": { "x": 80, "y": 8, "width": 350.734375, "height": 160 },
+      "box": { "x": 50, "y": 8, "width": 195.6875, "height": 160 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "transform": "matrix(0.15, 0, 0, 0.15, 0, 0)",
       "transformOrigin": "0px 0px",
-      "paintedBounds": { "x": 80, "y": 8, "width": 52.61015319824219, "height": 24 },
+      "paintedBounds": { "x": 50, "y": 8, "width": 29.353126525878906, "height": 24 },
       "text": [
         {
           "node": 0,
           "font": { "family": "Poppins", "weight": "700", "size": 160, "lineHeight": 160, "letterSpacing": 0, "kerning": "auto", "ascent": 168, "descent": 56 },
           "lines": [
             {
-              "x": 80,
+              "x": 50,
               "y": -24,
-              "width": 350.734375,
+              "width": 195.6875,
               "height": 224,
               "baseline": 144,
-              "text": "Tiny",
+              "text": "Ty",
               "glyphs": [
-                { "index": 0, "text": "T", "x": 80, "width": 94.5625 },
-                { "index": 1, "text": "i", "x": 174.546875, "width": 47.21875 },
-                { "index": 2, "text": "n", "x": 221.75, "width": 107.859375 },
-                { "index": 3, "text": "y", "x": 329.59375, "width": 101.140625 }
+                { "index": 0, "text": "T", "x": 50, "width": 94.5625 },
+                { "index": 1, "text": "y", "x": 144.546875, "width": 101.140625 }
               ]
             }
           ]
@@ -286,29 +280,27 @@
       "path": "root.9",
       "tag": "div",
       "display": "block",
-      "box": { "x": 234, "y": 6, "width": 250.609375, "height": 100 },
+      "box": { "x": 155, "y": 6, "width": 130.3125, "height": 100 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "transform": "matrix(0.3, 0, 0, 0.3, 0, 0)",
       "transformOrigin": "0px 0px",
-      "paintedBounds": { "x": 234, "y": 6, "width": 75.18280029296875, "height": 30 },
+      "paintedBounds": { "x": 155, "y": 6, "width": 39.09375, "height": 30 },
       "text": [
         {
           "node": 0,
           "font": { "family": "\"PT Serif\"", "weight": "700", "size": 100, "lineHeight": 100, "letterSpacing": 0, "kerning": "auto", "ascent": 104, "descent": 29 },
           "lines": [
             {
-              "x": 234,
+              "x": 155,
               "y": -11,
-              "width": 250.609375,
+              "width": 130.3125,
               "height": 133,
               "baseline": 93,
-              "text": "Grow",
+              "text": "Go",
               "glyphs": [
-                { "index": 0, "text": "G", "x": 234, "width": 70.90625 },
-                { "index": 1, "text": "r", "x": 304.890625, "width": 43.109375 },
-                { "index": 2, "text": "o", "x": 347.984375, "width": 58.21875 },
-                { "index": 3, "text": "w", "x": 406.1875, "width": 78.421875 }
+                { "index": 0, "text": "G", "x": 155, "width": 70.90625 },
+                { "index": 1, "text": "o", "x": 225.890625, "width": 59.421875 }
               ]
             }
           ]
@@ -417,29 +409,29 @@
       "path": "root.13",
       "tag": "div",
       "display": "block",
-      "box": { "x": 195, "y": 232, "width": 74.984375, "height": 34 },
+      "box": { "x": 235, "y": 248, "width": 74.984375, "height": 34 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "transform": "matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, 0)",
       "transformOrigin": "0px 0px",
-      "paintedBounds": { "x": 170.9583740234375, "y": 232, "width": 77.06358337402344, "height": 77.0635986328125 },
+      "paintedBounds": { "x": 210.9583740234375, "y": 248, "width": 77.0635986328125, "height": 77.0635986328125 },
       "text": [
         {
           "node": 0,
           "font": { "family": "Poppins", "weight": "700", "size": 34, "lineHeight": 34, "letterSpacing": 0, "kerning": "auto", "ascent": 36, "descent": 12 },
           "lines": [
             {
-              "x": 195,
-              "y": 225,
+              "x": 235,
+              "y": 241,
               "width": 74.984375,
               "height": 48,
-              "baseline": 261,
+              "baseline": 277,
               "text": "Side",
               "glyphs": [
-                { "index": 0, "text": "S", "x": 195, "width": 20.921875 },
-                { "index": 1, "text": "i", "x": 215.90625, "width": 10.046875 },
-                { "index": 2, "text": "d", "x": 225.9375, "width": 23.09375 },
-                { "index": 3, "text": "e", "x": 249.015625, "width": 20.96875 }
+                { "index": 0, "text": "S", "x": 235, "width": 20.921875 },
+                { "index": 1, "text": "i", "x": 255.90625, "width": 10.046875 },
+                { "index": 2, "text": "d", "x": 265.9375, "width": 23.09375 },
+                { "index": 3, "text": "e", "x": 289.015625, "width": 20.96875 }
               ]
             }
           ]
@@ -450,29 +442,29 @@
       "path": "root.14",
       "tag": "div",
       "display": "block",
-      "box": { "x": 305, "y": 228, "width": 109.84375, "height": 40 },
+      "box": { "x": 195, "y": 244, "width": 109.84375, "height": 40 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "transform": "matrix(0, 1, -1, 0, 0, 0)",
       "transformOrigin": "0px 0px",
-      "paintedBounds": { "x": 265, "y": 228, "width": 40, "height": 109.84375 },
+      "paintedBounds": { "x": 155, "y": 244, "width": 40, "height": 109.84375 },
       "text": [
         {
           "node": 0,
           "font": { "family": "\"PT Serif\"", "weight": "700", "size": 40, "lineHeight": 40, "letterSpacing": 0, "kerning": "auto", "ascent": 42, "descent": 11 },
           "lines": [
             {
-              "x": 305,
-              "y": 221,
+              "x": 195,
+              "y": 237,
               "width": 109.84375,
               "height": 53,
-              "baseline": 263,
+              "baseline": 279,
               "text": "Down",
               "glyphs": [
-                { "index": 0, "text": "D", "x": 305, "width": 29.453125 },
-                { "index": 1, "text": "o", "x": 334.4375, "width": 23.296875 },
-                { "index": 2, "text": "w", "x": 357.71875, "width": 31.375 },
-                { "index": 3, "text": "n", "x": 389.078125, "width": 25.765625 }
+                { "index": 0, "text": "D", "x": 195, "width": 29.453125 },
+                { "index": 1, "text": "o", "x": 224.4375, "width": 23.296875 },
+                { "index": 2, "text": "w", "x": 247.71875, "width": 31.375 },
+                { "index": 3, "text": "n", "x": 279.078125, "width": 25.765625 }
               ]
             }
           ]
@@ -483,12 +475,12 @@
       "path": "root.15",
       "tag": "div",
       "display": "block",
-      "box": { "x": 330, "y": 8, "width": 350.734375, "height": 160 },
+      "box": { "x": 330, "y": 8, "width": 195.6875, "height": 160 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "transform": "matrix(0.15, 0, 0, 0.15, 0, 0)",
       "transformOrigin": "0px 0px",
-      "paintedBounds": { "x": 330, "y": 8, "width": 52.61016845703125, "height": 24 },
+      "paintedBounds": { "x": 330, "y": 8, "width": 29.353118896484375, "height": 24 },
       "text": [
         {
           "node": 0,
@@ -497,15 +489,13 @@
             {
               "x": 330,
               "y": -24,
-              "width": 350.734375,
+              "width": 195.6875,
               "height": 224,
               "baseline": 144,
-              "text": "Tiny",
+              "text": "Ty",
               "glyphs": [
                 { "index": 0, "text": "T", "x": 330, "width": 94.5625 },
-                { "index": 1, "text": "i", "x": 424.546875, "width": 47.21875 },
-                { "index": 2, "text": "n", "x": 471.75, "width": 107.859375 },
-                { "index": 3, "text": "y", "x": 579.59375, "width": 101.140625 }
+                { "index": 1, "text": "y", "x": 424.546875, "width": 101.140625 }
               ]
             }
           ]
@@ -516,29 +506,27 @@
       "path": "root.16",
       "tag": "div",
       "display": "block",
-      "box": { "x": 474, "y": 6, "width": 250.609375, "height": 100 },
+      "box": { "x": 415, "y": 6, "width": 130.3125, "height": 100 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "transform": "matrix(0.3, 0, 0, 0.3, 0, 0)",
       "transformOrigin": "0px 0px",
-      "paintedBounds": { "x": 474, "y": 6, "width": 75.18280029296875, "height": 30 },
+      "paintedBounds": { "x": 415, "y": 6, "width": 39.09375, "height": 30 },
       "text": [
         {
           "node": 0,
           "font": { "family": "\"PT Serif\"", "weight": "700", "size": 100, "lineHeight": 100, "letterSpacing": 0, "kerning": "auto", "ascent": 104, "descent": 29 },
           "lines": [
             {
-              "x": 474,
+              "x": 415,
               "y": -11,
-              "width": 250.609375,
+              "width": 130.3125,
               "height": 133,
               "baseline": 93,
-              "text": "Grow",
+              "text": "Go",
               "glyphs": [
-                { "index": 0, "text": "G", "x": 474, "width": 70.90625 },
-                { "index": 1, "text": "r", "x": 544.890625, "width": 43.109375 },
-                { "index": 2, "text": "o", "x": 587.984375, "width": 58.21875 },
-                { "index": 3, "text": "w", "x": 646.1875, "width": 78.421875 }
+                { "index": 0, "text": "G", "x": 415, "width": 70.90625 },
+                { "index": 1, "text": "o", "x": 485.890625, "width": 59.421875 }
               ]
             }
           ]
@@ -647,29 +635,29 @@
       "path": "root.20",
       "tag": "div",
       "display": "block",
-      "box": { "x": 360, "y": 232, "width": 74.984375, "height": 34 },
+      "box": { "x": 350, "y": 248, "width": 74.984375, "height": 34 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "transform": "matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, 0)",
       "transformOrigin": "0px 0px",
-      "paintedBounds": { "x": 335.9583740234375, "y": 232, "width": 77.0635986328125, "height": 77.0635986328125 },
+      "paintedBounds": { "x": 325.9583740234375, "y": 248, "width": 77.0635986328125, "height": 77.0635986328125 },
       "text": [
         {
           "node": 0,
           "font": { "family": "Poppins", "weight": "700", "size": 34, "lineHeight": 34, "letterSpacing": 0, "kerning": "auto", "ascent": 36, "descent": 12 },
           "lines": [
             {
-              "x": 360,
-              "y": 225,
+              "x": 350,
+              "y": 241,
               "width": 74.984375,
               "height": 48,
-              "baseline": 261,
+              "baseline": 277,
               "text": "Side",
               "glyphs": [
-                { "index": 0, "text": "S", "x": 360, "width": 20.921875 },
-                { "index": 1, "text": "i", "x": 380.90625, "width": 10.046875 },
-                { "index": 2, "text": "d", "x": 390.9375, "width": 23.09375 },
-                { "index": 3, "text": "e", "x": 414.015625, "width": 20.96875 }
+                { "index": 0, "text": "S", "x": 350, "width": 20.921875 },
+                { "index": 1, "text": "i", "x": 370.90625, "width": 10.046875 },
+                { "index": 2, "text": "d", "x": 380.9375, "width": 23.09375 },
+                { "index": 3, "text": "e", "x": 404.015625, "width": 20.96875 }
               ]
             }
           ]
@@ -680,29 +668,29 @@
       "path": "root.21",
       "tag": "div",
       "display": "block",
-      "box": { "x": 470, "y": 228, "width": 109.84375, "height": 40 },
+      "box": { "x": 455, "y": 244, "width": 109.84375, "height": 40 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "transform": "matrix(0, 1, -1, 0, 0, 0)",
       "transformOrigin": "0px 0px",
-      "paintedBounds": { "x": 430, "y": 228, "width": 40, "height": 109.84375 },
+      "paintedBounds": { "x": 415, "y": 244, "width": 40, "height": 109.84375 },
       "text": [
         {
           "node": 0,
           "font": { "family": "\"PT Serif\"", "weight": "700", "size": 40, "lineHeight": 40, "letterSpacing": 0, "kerning": "auto", "ascent": 42, "descent": 11 },
           "lines": [
             {
-              "x": 470,
-              "y": 221,
+              "x": 455,
+              "y": 237,
               "width": 109.84375,
               "height": 53,
-              "baseline": 263,
+              "baseline": 279,
               "text": "Down",
               "glyphs": [
-                { "index": 0, "text": "D", "x": 470, "width": 29.453125 },
-                { "index": 1, "text": "o", "x": 499.4375, "width": 23.296875 },
-                { "index": 2, "text": "w", "x": 522.71875, "width": 31.375 },
-                { "index": 3, "text": "n", "x": 554.078125, "width": 25.765625 }
+                { "index": 0, "text": "D", "x": 455, "width": 29.453125 },
+                { "index": 1, "text": "o", "x": 484.4375, "width": 23.296875 },
+                { "index": 2, "text": "w", "x": 507.71875, "width": 31.375 },
+                { "index": 3, "text": "n", "x": 539.078125, "width": 25.765625 }
               ]
             }
           ]
@@ -713,29 +701,27 @@
       "path": "root.22",
       "tag": "div",
       "display": "block",
-      "box": { "x": 400, "y": 8, "width": 350.734375, "height": 160 },
+      "box": { "x": 370, "y": 8, "width": 195.6875, "height": 160 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "transform": "matrix(0.15, 0, 0, 0.15, 0, 0)",
       "transformOrigin": "0px 0px",
-      "paintedBounds": { "x": 400, "y": 8, "width": 52.61016845703125, "height": 24 },
+      "paintedBounds": { "x": 370, "y": 8, "width": 29.353118896484375, "height": 24 },
       "text": [
         {
           "node": 0,
           "font": { "family": "Poppins", "weight": "700", "size": 160, "lineHeight": 160, "letterSpacing": 0, "kerning": "auto", "ascent": 168, "descent": 56 },
           "lines": [
             {
-              "x": 400,
+              "x": 370,
               "y": -24,
-              "width": 350.734375,
+              "width": 195.6875,
               "height": 224,
               "baseline": 144,
-              "text": "Tiny",
+              "text": "Ty",
               "glyphs": [
-                { "index": 0, "text": "T", "x": 400, "width": 94.5625 },
-                { "index": 1, "text": "i", "x": 494.546875, "width": 47.21875 },
-                { "index": 2, "text": "n", "x": 541.75, "width": 107.859375 },
-                { "index": 3, "text": "y", "x": 649.59375, "width": 101.140625 }
+                { "index": 0, "text": "T", "x": 370, "width": 94.5625 },
+                { "index": 1, "text": "y", "x": 464.546875, "width": 101.140625 }
               ]
             }
           ]
@@ -746,29 +732,27 @@
       "path": "root.23",
       "tag": "div",
       "display": "block",
-      "box": { "x": 554, "y": 6, "width": 250.609375, "height": 100 },
+      "box": { "x": 475, "y": 6, "width": 130.3125, "height": 100 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "transform": "matrix(0.3, 0, 0, 0.3, 0, 0)",
       "transformOrigin": "0px 0px",
-      "paintedBounds": { "x": 554, "y": 6, "width": 75.18280029296875, "height": 30 },
+      "paintedBounds": { "x": 475, "y": 6, "width": 39.09375, "height": 30 },
       "text": [
         {
           "node": 0,
           "font": { "family": "\"PT Serif\"", "weight": "700", "size": 100, "lineHeight": 100, "letterSpacing": 0, "kerning": "auto", "ascent": 104, "descent": 29 },
           "lines": [
             {
-              "x": 554,
+              "x": 475,
               "y": -11,
-              "width": 250.609375,
+              "width": 130.3125,
               "height": 133,
               "baseline": 93,
-              "text": "Grow",
+              "text": "Go",
               "glyphs": [
-                { "index": 0, "text": "G", "x": 554, "width": 70.90625 },
-                { "index": 1, "text": "r", "x": 624.890625, "width": 43.109375 },
-                { "index": 2, "text": "o", "x": 667.984375, "width": 58.21875 },
-                { "index": 3, "text": "w", "x": 726.1875, "width": 78.421875 }
+                { "index": 0, "text": "G", "x": 475, "width": 70.90625 },
+                { "index": 1, "text": "o", "x": 545.890625, "width": 59.421875 }
               ]
             }
           ]
@@ -877,29 +861,29 @@
       "path": "root.27",
       "tag": "div",
       "display": "block",
-      "box": { "x": 515, "y": 232, "width": 74.984375, "height": 34 },
+      "box": { "x": 555, "y": 248, "width": 74.984375, "height": 34 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "transform": "matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, 0)",
       "transformOrigin": "0px 0px",
-      "paintedBounds": { "x": 490.9583740234375, "y": 232, "width": 77.0635986328125, "height": 77.0635986328125 },
+      "paintedBounds": { "x": 530.9583740234375, "y": 248, "width": 77.0635986328125, "height": 77.0635986328125 },
       "text": [
         {
           "node": 0,
           "font": { "family": "Poppins", "weight": "700", "size": 34, "lineHeight": 34, "letterSpacing": 0, "kerning": "auto", "ascent": 36, "descent": 12 },
           "lines": [
             {
-              "x": 515,
-              "y": 225,
+              "x": 555,
+              "y": 241,
               "width": 74.984375,
               "height": 48,
-              "baseline": 261,
+              "baseline": 277,
               "text": "Side",
               "glyphs": [
-                { "index": 0, "text": "S", "x": 515, "width": 20.921875 },
-                { "index": 1, "text": "i", "x": 535.90625, "width": 10.046875 },
-                { "index": 2, "text": "d", "x": 545.9375, "width": 23.09375 },
-                { "index": 3, "text": "e", "x": 569.015625, "width": 20.96875 }
+                { "index": 0, "text": "S", "x": 555, "width": 20.921875 },
+                { "index": 1, "text": "i", "x": 575.90625, "width": 10.046875 },
+                { "index": 2, "text": "d", "x": 585.9375, "width": 23.09375 },
+                { "index": 3, "text": "e", "x": 609.015625, "width": 20.96875 }
               ]
             }
           ]
@@ -910,29 +894,29 @@
       "path": "root.28",
       "tag": "div",
       "display": "block",
-      "box": { "x": 625, "y": 228, "width": 109.84375, "height": 40 },
+      "box": { "x": 515, "y": 244, "width": 109.84375, "height": 40 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "transform": "matrix(0, 1, -1, 0, 0, 0)",
       "transformOrigin": "0px 0px",
-      "paintedBounds": { "x": 585, "y": 228, "width": 40, "height": 109.84375 },
+      "paintedBounds": { "x": 475, "y": 244, "width": 40, "height": 109.84375 },
       "text": [
         {
           "node": 0,
           "font": { "family": "\"PT Serif\"", "weight": "700", "size": 40, "lineHeight": 40, "letterSpacing": 0, "kerning": "auto", "ascent": 42, "descent": 11 },
           "lines": [
             {
-              "x": 625,
-              "y": 221,
+              "x": 515,
+              "y": 237,
               "width": 109.84375,
               "height": 53,
-              "baseline": 263,
+              "baseline": 279,
               "text": "Down",
               "glyphs": [
-                { "index": 0, "text": "D", "x": 625, "width": 29.453125 },
-                { "index": 1, "text": "o", "x": 654.4375, "width": 23.296875 },
-                { "index": 2, "text": "w", "x": 677.71875, "width": 31.375 },
-                { "index": 3, "text": "n", "x": 709.078125, "width": 25.765625 }
+                { "index": 0, "text": "D", "x": 515, "width": 29.453125 },
+                { "index": 1, "text": "o", "x": 544.4375, "width": 23.296875 },
+                { "index": 2, "text": "w", "x": 567.71875, "width": 31.375 },
+                { "index": 3, "text": "n", "x": 599.078125, "width": 25.765625 }
               ]
             }
           ]

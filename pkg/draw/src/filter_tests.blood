@@ -38,9 +38,9 @@ test "colour functions are within 2 steps of Chromium" {
         }
         assert wrong == ""
         // Most of the pixels that differ at all do by one step. With the rounding of other groups they are 53,170.
-        assert (cases, near, pixels) == (119u64, 89u64, 41131u64)
+        assert (cases, near, pixels) == (119u64, 90u64, 41034u64)
         // The same on all machines, with any number of threads.
-        assert std.enc.hex_str(std.crypto.sha256(all)) == "e27f054d09cca189c34a9f32a1457b431931af2478d6d1e207054324852512ce"
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "54ca89a28ade338c3d9808907469f559f6d86a6b51e407e3d296d64e4519f40e"
     }
 }
 
@@ -56,7 +56,7 @@ test "blurs and shadows of a group are within 2 steps of Chromium" {
         assert wrong == ""
         assert (cases, near) == (100u64, 95u64)
         // The same on all machines, with any number of threads.
-        assert std.enc.hex_str(std.crypto.sha256(all)) == "3b2b41a5ebabc37aeacae525e81a7b4228fe0348152d7a24c25390cf1da934a9"
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "4068deb735b0390074c3a61e0606641782381e30645473ba4d71d65d89ca1070"
     }
 }
 
@@ -70,9 +70,9 @@ test "groups with a mask are within 2 steps of Chromium" {
             if d.largest <= 2 { near += 1 } else if !NOT_EXACT.any({ n => name.contains(n) }) || d.largest > 40 || d.ssim < 0.999 { wrong.push("$name: ${d.pixels} px, ${d.largest}, ${d.ssim}\n") }
         }
         assert wrong == ""
-        assert (cases, near, pixels) == (106u64, 82u64, 51523u64)
+        assert (cases, near, pixels) == (106u64, 85u64, 51510u64)
         // The same on all machines, with any number of threads.
-        assert std.enc.hex_str(std.crypto.sha256(all)) == "e02d0cb1904a8efa0403eb0dedd11736d49a05e6bd442da8ac49d23bd9a1dce1"
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "8646cdd927419a58f2bc4b420e9bc8b76f977e0cbb0d068a5162245485436da9"
     }
 }
 
@@ -88,8 +88,8 @@ test "texts with a background in their letters are near Chromium" {
             if d.largest > 58 || d.ssim < 0.999 { wrong.push("$name: ${d.pixels} px, ${d.largest}, ${d.ssim}\n") }
         }
         assert wrong == ""
-        assert (cases, pixels, largest) == (52u64, 12311u64, 58u32)
+        assert (cases, pixels, largest) == (52u64, 12045u64, 27u32)
         // The same on all machines, with any number of threads.
-        assert std.enc.hex_str(std.crypto.sha256(all)) == "d9821768ca91826a9ab83e799341977cf486f7e4b56f78e041cea6f32a629b02"
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "42f39d6f7f54f558d31103f12979626113bd18dfb9fa0f1a54e9f24ec5fb3ff5"
     }
 }
