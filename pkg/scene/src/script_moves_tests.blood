@@ -5,8 +5,8 @@ namespace bvideo.scene
 priv fn moved_by_script(style: str, moves: Vec<bvideo.contract.ScriptMove>, sheet: str = "") -> str fails { BadScene } {
     let t = Tree.new()
     t.apply(operations("<div style=\"position: absolute; left: 60.328px; top: 40.6px; width: 111.344px; height: 71.7px; background: #f00; $style\"></div>"))?
-    t.apply([.SetAnimations { id: 1, moves }])?
-    let laid = lay_out(t, [], [], 640, 360, Sheets.read([("1.css", sheet)], false, false), false, .Some(500.0))
+    t.apply([.SetAnimations { id: 1, moves: moves.clone() }])?
+    let laid = lay_out(t, [], [], 640, 360, Sheets.read([("1.css", sheet.clone())], false, 640, 360), false, .Some(0.0))
     let painted = paint(move laid, [], [], 640, 360)
     let out: Vec<str> = []
     for command in painted.list.commands {
@@ -21,12 +21,12 @@ priv fn moved_by_script(style: str, moves: Vec<bvideo.contract.ScriptMove>, shee
     std.text.join(out, ", ")
 }
 
-priv fn move_of(name: str, values: Vec<str>, is_over: bool = false) -> Vec<bvideo.contract.ScriptMove> { [bvideo.contract.ScriptMove { name, is_over, values }] }
+priv fn move_of(name: str, values: Vec<str>, is_over: bool = false) -> Vec<bvideo.contract.ScriptMove> { [bvideo.contract.ScriptMove { name: name.clone(), is_over, values: values.clone() }] }
 
 test "an animation of a script counts like one of a style sheet" {
     for (now, from, to) in [("scale(1)", "scale(0.5)", "scale(1.5)"), ("rotate(0deg)", "rotate(-20deg)", "rotate(20deg)"), ("translate(0px, 0px)", "translate(-8px, -8px)", "translate(8px, 8px)"), ("scale(1.13)", "scale(1)", "scale(1.26)"), ("translate(10.4px, 3.7px)", "translate(0px, 0px)", "translate(20.8px, 7.4px)")] {
         let script = moved_by_script("transform: $now", move_of("transform", [from.clone(), to.clone()]))?
-        let sheet = moved_by_script("animation: a 1s linear", [], "@keyframes a { from { transform: $from } to { transform: $to } }")?
+        let sheet = moved_by_script("animation: a 1s linear -0.5s", [], "@keyframes a { from { transform: $from } to { transform: $to } }")?
         assert "$now $script" == "$now $sheet"
     }
 }
@@ -35,7 +35,7 @@ test "a script animation that passes a scale or a turn rounds the size of its bo
     // In Chromium the box is 1 px narrower and higher then: `testdata/script-pictures.tsv`.
     let plain = moved_by_script("transform: scale(1)", [])?
     let passing = moved_by_script("transform: scale(1)", move_of("transform", ["scale(0.5)", "scale(1.5)"]))?
-    assert plain.contains("112 71") && passing.contains("111 72")
+    assert plain.contains("112.0 71.0") && passing.contains("111.0 72.0")
     // One that stays there, one that only moves, one of another property, and one that is over.
     for moves in [move_of("transform", ["scale(1)", "scale(1)"]), move_of("transform", ["translate(-8px, -8px)", "translate(8px, 8px)"]), move_of("opacity", ["1", "1"]), move_of("transform", ["scale(0.5)", "scale(1)"], true)] { assert "${moved_by_script("transform: scale(1)", moves)?}" == plain }
 }
