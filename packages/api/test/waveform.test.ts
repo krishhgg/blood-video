@@ -51,7 +51,11 @@ test("visualizeAudioWaveform() at its limits", () => {
   near(wave({ normalize: true }), [-0.860139867233, 0.906759911488, -0.953379969638, 1], "normalize");
   near(wave({ windowInSeconds: 5 }), [0, 0.0159200000179, -0.383679999995, 0], "a window larger than the sound");
   near(wave({ frame: 100, normalize: true }), [0, 0, 0, 0], "behind the sound");
-  for (const nothing of [{ frame: NaN }, { frame: Infinity }, { frame: undefined as never }, { fps: 0 }, { windowInSeconds: Infinity }, { numberOfSamples: 0 }, { numberOfSamples: -1 }]) assert.deepEqual(wave(nothing), [], JSON.stringify(nothing));
+  for (const nothing of [{ frame: NaN }, { frame: Infinity }, { frame: undefined as never }, { fps: 0 }, { fps: undefined as never }, { windowInSeconds: Infinity }, { windowInSeconds: undefined as never }, { numberOfSamples: undefined as never }, { numberOfSamples: NaN }, { numberOfSamples: 0 }, { numberOfSamples: -1 }]) assert.deepEqual(wave(nothing), [], JSON.stringify(nothing));
+  // Neither a far frame nor a long window walks through what is not there. One step for each sample would never end, or take seconds.
+  for (const frame of [9.1e13, 1e15, -1e15]) near(wave({ frame, normalize: true }), [0, 0, 0, 0], `frame ${frame}`);
+  const long = wave({ windowInSeconds: 1e9, numberOfSamples: 3 });
+  assert.ok(Math.abs(long[1]! * Math.floor(1e12 / 3) - 499.5) < 1e-3 && long[0] === 0 && long[2] === 0, `a long window: ${long}`);
   // Recorded: a sample that is NaN spoils its own value only, also with normalize.
   const broken = sound({ kind: "noise", length: 1000, amp: 1, seed: 5 });
   broken[185] = NaN;
@@ -61,6 +65,8 @@ test("visualizeAudioWaveform() at its limits", () => {
 
   assert.throws(() => wave({ numberOfSamples: 41 }), /cannot make 41 values of 0.04 s/);
   for (const channel of [2, -1, 0.5, "1" as never]) assert.throws(() => wave({ channel }), /counted from 0/);
+  assert.throws(() => wave({ dataOffsetInSeconds: NaN }), /dataOffsetInSeconds is NaN/);
+  assert.throws(() => wave({}, { ...both, sampleRate: undefined as never }), /sampleRate is undefined/);
   assert.throws(() => wave({ numberOfSamples: 2.5 }), /whole number/);
   assert.throws(() => wave({}, JSON.parse(JSON.stringify(both))), /lost its length/);
   assert.throws(() => wave({}, null as never), /needs audioData/);

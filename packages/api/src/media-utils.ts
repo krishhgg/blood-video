@@ -123,6 +123,8 @@ export function visualizeAudioWaveform({ audioData, frame, fps, windowInSeconds,
   if (typeof channel !== "number" || !(channel in channels)) throw new TypeError(`visualizeAudioWaveform() got channel ${String(channel)}, but the sound has ${channels.length}, counted from 0`);
   const samples: ArrayLike<number> = channels[channel]!;
   if (typeof samples?.length !== "number") throw new TypeError(`visualizeAudioWaveform() needs a list of samples in channelWaveforms[${channel}]. A Float32Array that went through JSON has lost its length.`);
+  // These two were not recorded. Without them no window is known.
+  if (!Number.isFinite(audioData.sampleRate) || !Number.isFinite(dataOffsetInSeconds)) throw new TypeError(`visualizeAudioWaveform() needs numbers, but audioData.sampleRate is ${String(audioData.sampleRate)} and dataOffsetInSeconds is ${String(dataOffsetInSeconds)}`);
   // Docs: this throws.
   if (windowInSeconds * audioData.sampleRate < numberOfSamples) throw new RangeError(`visualizeAudioWaveform() cannot make ${numberOfSamples} values of ${windowInSeconds} s with ${audioData.sampleRate} samples per second. Make windowInSeconds larger or numberOfSamples smaller.`);
   if (numberOfSamples % 1 !== 0 && Number.isFinite(numberOfSamples)) throw new RangeError(`visualizeAudioWaveform() needs a whole number as numberOfSamples, but got ${numberOfSamples}`);
@@ -133,12 +135,13 @@ export function visualizeAudioWaveform({ audioData, frame, fps, windowInSeconds,
   // Recorded: a value has the same number of samples as every other, and what is left at the end does not count.
   const size = Math.floor((end - from) / numberOfSamples);
   const values: number[] = [];
-  // Recorded: an empty list for a place or a window that is no finite number, and if the rounding leaves less than one sample for each value.
+  // Recorded: an empty list if a number for the place or the window is missing or not finite, and if the rounding leaves less than one sample for each value.
   if (!Number.isFinite(from) || !Number.isFinite(end) || size === 0) return values;
   for (let i = 0; i < numberOfSamples; i++) {
     let sum = 0;
-    // Recorded: what lies outside the sound is silent, and counts.
-    for (let at = from + i * size; at < from + (i + 1) * size; at++) sum += Math.abs(samples[at] ?? 0);
+    // Recorded: what lies outside the sound is silent, and counts. Only the part inside is walked, because a window can be much longer.
+    const last = Math.min(from + (i + 1) * size, samples.length);
+    for (let at = Math.max(from + i * size, 0); at < last; at++) sum += Math.abs(samples[at]!);
     // Recorded: the average size of the samples, below 0 and above 0 in turn, whatever sign the samples have.
     values.push(i % 2 === 0 ? 0 - sum / size : sum / size);
   }

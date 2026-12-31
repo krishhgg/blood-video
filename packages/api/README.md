@@ -134,11 +134,11 @@ Anything else in this table's right column is reported when it is used. Other na
 
 ### A line for a voice
 
-`visualizeAudioWaveform()` and `createSmoothSvgPath()` follow the documentation and what version 4.0.552 returned for sounds and points made for the purpose. The rule was fixed first. Then 2,000 calls with new random sounds and 500 curves through new random points were recorded once: all were the same to 12 digits. The test in the repository has 120 other calls. In 31 of them another order of the steps puts the window one sample beside the recorded one.
+`visualizeAudioWaveform()` and `createSmoothSvgPath()` follow the documentation and what version 4.0.552 returned for sounds and points made for the purpose. The rule was fixed first. Then 2,000 calls with new random sounds and 500 curves through new random points were recorded once: all were the same to 12 digits. The test in the repository has 120 other calls.
 
 - The window is cut into `numberOfSamples` parts of the same length, and a value is the average size of the samples in its part. **The sign only alternates:** the first value is below 0, the second above, whatever the sound does. So it is in Remotion.
 - What is before or behind the sound is silent.
-- **The list can be empty** if you ask for as many values as the window has samples, because the rounding can leave one sample less. It is also empty for a `frame` that is no finite number. Both are as in Remotion.
+- **The list can be empty** if you ask for as many values as the window has samples, because the rounding can leave one sample less. It is also empty, without a message, if `frame`, `fps`, `windowInSeconds` or `numberOfSamples` is missing or no finite number, for an `fps` of 0, and for a `numberOfSamples` of 0 or less. All this is as in Remotion.
 - A `numberOfSamples` that is not whole is an error. Remotion puts a `NaN` at the end.
 - `createSmoothSvgPath()` refuses points that are no finite numbers. Remotion writes `NaN` into the path. The last digits of our numbers can differ from Remotion's.
 
