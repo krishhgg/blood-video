@@ -747,6 +747,37 @@ priv fn filled(warnings: u64, errors: u64) -> Vec<bvideo.contract.Diagnostic> {
     found.list
 }
 
+test "new colours are painted as in Chromium, also with an alpha" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // Each colour on white and on black, 4 px wide, as `testdata/record_colors.mjs` recorded them.
+        let html = "<div id=\"root\">"
+        let wanted: Vec<str> = []
+        let see_through = 0u64
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/colors.tsv")?.lines() {
+            let p = line.split("\t")
+            if p[0] != "" { continue }
+            let .Some(c) = color_of(p[1]) else { continue }
+            if c.a > 0.0 && c.a < 1.0 { see_through += 1 }
+            for (ground, pixel) in [("#fff", p[3].clone()), ("#000", p[4].clone())] {
+                let at = wanted.len()
+                html.push("<div style=\"position: absolute; left: ${at % 160 * 4}px; top: ${at / 160 * 4}px; background-color: $ground\"><div style=\"width: 4px; height: 4px; background-color: ${p[1]}\"></div></div>")
+                wanted.push("${p[1]} $pixel")
+            }
+        }
+        assert "${wanted.len() / 2} $see_through" == "473 77"
+        let .Ok(pixels) = draw_page([], [], [], "$html</div>", 640, 360, "")? else { return assert false }
+        let far: Vec<str> = []
+        for at in 0..wanted.len() {
+            let from = ((at / 160 * 4 + 1) * 640 + at % 160 * 4 + 1) * 4
+            let pixel = hex_color(wanted[at][wanted[at].len() - 6..wanted[at].len()].clone())?.numbers()
+            for i in 0..3u64 {
+                if (pixels[from + i].to_i64() - (pixel[i] * 255.0).round().to_i64()).abs() > 1 { far.push("${wanted[at]}: ${pixels[from + i]}") }
+            }
+        }
+        assert far == []
+    }
+}
+
 test "a frame with too many reports says that some are missing" {
     // Nothing is missing yet.
     for (warnings, errors) in [(255u64, 0u64), (0, 255), (100, 155)] {

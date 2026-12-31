@@ -17,7 +17,7 @@ priv struct Side { solid: bool, width: f64, color: Option<bvideo.contract.Color>
 
 /// A style while its declarations are applied, one after the other. `size`, `has_size`, `color` and `weight` are
 /// those of the parent, which the properties of the same name count from.
-priv struct Cascade { style: Style, size: f64, has_size: bool, color: bvideo.contract.Color, weight: u32 }
+priv struct Cascade { style: Style, size: f64, has_size: bool, color: Wide, weight: u32 }
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
 priv const WITHOUT_EFFECT: [(str, str); 21] = [
@@ -32,7 +32,7 @@ priv const WITHOUT_EFFECT: [(str, str); 21] = [
 /// that the browser has for its tag. Reports each declaration that a browser might apply and this package
 /// does not. `parent` is what `inherit` takes values from, see `apply_keyword` for `has_parent`.
 priv fn read_style(own: Vec<(str, str)>, declarations: Vec<Named>, move start: Style, parent: Style, has_parent: bool, mut found: Findings, source: Option<bvideo.contract.SourcePos>) -> Style {
-    let (size, has_size, color, weight) = (start.text.size, start.text.has_size, start.text.color, start.text.weight)
+    let (size, has_size, color, weight) = (start.text.size, start.text.has_size, start.text.wide.clone(), start.text.weight)
     let c = Cascade { style: move start, size, has_size, color, weight }
     // The size and the colour give `em` and `currentcolor` their meaning, wherever they are written.
     for first in [true, false] {
@@ -91,9 +91,13 @@ priv fn border_of(side: Side, current: bvideo.contract.Color) -> Border {
 
 fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue, UnknownProperty } {
     let em = c.style.text.size
-    let current = c.style.text.color
+    let current = c.style.text.wide.clone()
     match name {
-        "color" => c.style.text.color = read_color(mut v, c.color)?,
+        "color" => {
+            let wide = read_wide(mut v, c.color)?
+            c.style.text.color = wide.painted()?
+            c.style.text.wide = wide
+        },
         "font-size" => read_font_size(mut v, mut c)?,
         "font-family" => c.style.text.families = read_families(mut v)?,
         "font-weight" => c.style.text.weight = if v.take_word("bolder") { bolder(c.weight) } else if v.take_word("lighter") { lighter(c.weight) } else { read_weight(mut v)? },
@@ -408,7 +412,7 @@ priv fn read_radius(mut v: Values, em: f64) -> Length fails { BadValue } {
 }
 
 /// The width, style and colour of one side, in any order. The style has to be there to have a line.
-priv fn read_side(mut v: Values, em: f64, current: bvideo.contract.Color) -> Side fails { BadValue } {
+priv fn read_side(mut v: Values, em: f64, current: Wide) -> Side fails { BadValue } {
     let side = Side { solid: false, width: 3.0, color: .None }
     let seen = [false, false, false]
     while true {
@@ -462,7 +466,7 @@ priv fn border_part(name: str) -> Option<(u64, u64)> {
     .None
 }
 
-priv fn read_border_part(mut v: Values, em: f64, current: bvideo.contract.Color, side: u64, part: u64, mut sides: Four<Side>) -> () fails { BadValue } {
+priv fn read_border_part(mut v: Values, em: f64, current: Wide, side: u64, part: u64, mut sides: Four<Side>) -> () fails { BadValue } {
     let new = if side == 4 {
         read_sides(mut v, { mut v => read_part(mut v, em, current, part)? })?
     } else {
@@ -480,7 +484,7 @@ priv fn set_parts(new: Four<Side>, side: u64, part: u64, mut sides: Four<Side>) 
 }
 
 /// A side of which only this part counts.
-priv fn read_part(mut v: Values, em: f64, current: bvideo.contract.Color, part: u64) -> Side fails { BadValue } {
+priv fn read_part(mut v: Values, em: f64, current: Wide, part: u64) -> Side fails { BadValue } {
     let side = Side { solid: false, width: 0.0, color: .None }
     match part {
         0 => side.width = read_line_width(mut v, em)?,
@@ -645,7 +649,7 @@ priv fn read_angle(mut v: Values) -> f64 fails { BadValue } {
     }
 }
 
-priv fn read_gradient(mut v: Values, em: f64, current: bvideo.contract.Color) -> Gradient fails { BadValue } {
+priv fn read_gradient(mut v: Values, em: f64, current: Wide) -> Gradient fails { BadValue } {
     v.expect(.Open("linear-gradient"))?
     let towards = Towards.Angle(180.0)
     if v.take_word("to") {
@@ -670,7 +674,12 @@ priv fn read_gradient(mut v: Values, em: f64, current: bvideo.contract.Color) ->
     }
     let stops: Vec<GradientStop> = []
     while true {
-        let color = read_color(mut v, current)?
+        let wide = read_wide(mut v, current)?
+        // One new form makes a browser mix in Oklab, and we mix in sRGB only: CSS Color 4,
+        // https://www.w3.org/TR/css-color-4/#interpolation-space. It says that `currentcolor` alone does not count as a new
+        // form, but Chromium 161 goes by the colour that it stands for: `testdata/gradient-colors.tsv`.
+        if !wide.is_old { fail BadValue {} }
+        let color = wide.painted()?
         // A colour with two places is two stops.
         let places = 0u64
         while places < 2 && !v.is_empty() && v.tokens[v.at] != .Comma && v.tokens[v.at] != .Close {
@@ -684,9 +693,10 @@ priv fn read_gradient(mut v: Values, em: f64, current: bvideo.contract.Color) ->
     Gradient { towards, stops }
 }
 
-priv fn read_shadows(mut v: Values, em: f64, current: bvideo.contract.Color) -> Vec<Shadow> fails { BadValue } {
+priv fn read_shadows(mut v: Values, em: f64, current: Wide) -> Vec<Shadow> fails { BadValue } {
     let out: Vec<Shadow> = []
     if v.take_word("none") { return out }
+    let painted = current.painted()?
     while true {
         let color: Option<bvideo.contract.Color> = .None
         if part_at(v)? == 2 { color = .Some(read_color(mut v, current)?) }
@@ -695,7 +705,7 @@ priv fn read_shadows(mut v: Values, em: f64, current: bvideo.contract.Color) -> 
         let blur = if at_value(v) && part_at(v)? == 0 { read_width(mut v, em)? } else { 0.0 }
         let spread = if at_value(v) && part_at(v)? == 0 { read_px(mut v, em)? } else { 0.0 }
         if color.is_none() && at_value(v) { color = .Some(read_color(mut v, current)?) }
-        out.push(Shadow { x, y, blur, spread, color: color ?? current })
+        out.push(Shadow { x, y, blur, spread, color: color ?? painted })
         if v.is_empty() { return out }
         v.expect(.Comma)?
     }

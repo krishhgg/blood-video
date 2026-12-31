@@ -12,7 +12,7 @@ priv fn declarations(text: str) -> Vec<Named> {
 
 /// An element in a parent whose text is `rgb(1, 2, 3)` and 16 px.
 priv fn style_in(style: Vec<Named>, mut found: Findings) -> Style {
-    let parent = TextStyle { color: bvideo.contract.Color.from_srgb8(1, 2, 3, 1.0) }
+    let parent = TextStyle { color: bvideo.contract.Color.from_srgb8(1, 2, 3, 1.0), wide: old_srgb(1, 2, 3, 1.0) }
     read_style([], style, Style { text: parent.clone() }, Style { text: move parent, display: .Block }, true, mut found, .None)
 }
 
@@ -227,6 +227,48 @@ test "gradients keep their stops as written" {
         GradientStop { color: color(0, 255, 0), at: .Some(.Percent(20.0)) },
         GradientStop { color: color(0, 0, 255), at: .Some(.Px(3.0)) },
     ]
+}
+
+test "brackets without a function are refused, as in Chromium" {
+    provide { std.sys.Host } {
+        let seen = 0u64
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/brackets.tsv")?.lines() {
+            let p = line.split("\t")
+            assert "$line: ${refusals("${p[0]}: ${p[1]}").is_empty()}" == "$line: ${p[2] == "1"}"
+            seen += 1
+        }
+        assert seen == 46
+    }
+}
+
+test "a gradient is mixed as the colour that currentcolor stands for" {
+    provide { std.sys.Host } {
+        let lines = [l.split("\t") for l in std.sys.Fs.read_text("pkg/scene/testdata/gradient-colors.tsv")?.lines()]
+        assert lines.len() == 32
+        for i in 0..8 {
+            let (color, current, srgb, oklab) = (lines[i * 4][0].clone(), lines[i * 4][2].clone(), lines[i * 4 + 2][2].clone(), lines[i * 4 + 3][2].clone())
+            assert current == lines[i * 4 + 1][2] && srgb != oklab
+            // Only what a browser mixes in sRGB is taken.
+            assert current == srgb || current == oklab
+            assert "$color ${refusals("color: $color; background: linear-gradient(90deg, currentcolor, red)").is_empty()}" == "$color ${current == srgb}"
+        }
+    }
+}
+
+test "a gradient with a colour of a new form is reported" {
+    // A browser mixes these in Oklab.
+    for css in ["background: linear-gradient(red, oklch(0.6 0.2 30))", "background-image: linear-gradient(color(srgb 1 0 0), red)", "color: lab(50 0 0); background: linear-gradient(currentcolor, red)", "background: linear-gradient(rgb(none 0 0), red)"] {
+        assert refusals(css) == ["BV2002"]
+    }
+    assert refusals("color: hsl(0 50% 50%); background: linear-gradient(currentcolor, hwb(0 0% 0%), #fff)") == []
+}
+
+test "new colours are taken wherever a colour is" {
+    let red = "color(srgb 1 0 0)"
+    let s = styled("color: $red; background: $red; border: 1px solid $red; box-shadow: 1px 1px $red, 1px 1px")
+    for c in [s.text.color, s.background, s.border.a.color, s.shadows[0].color, s.shadows[1].color] { assert (c.r - 1.0).abs() < 0.0001 && c.g < 0.0001 && c.b < 0.0001 && c.a == 1.0 }
+    // Brighter than its alpha allows, which the display list cannot say.
+    assert refusals("background-color: oklch(60.6% 0.25 292.717 / 95%)") == ["BV2002"] && refusals("background-color: oklch(60.6% 0.25 292.717)") == []
 }
 
 priv fn origin(text: str) -> (Length, Length) {
