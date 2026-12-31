@@ -46,6 +46,38 @@ test "a script gets the numbers of the layout, in their order, also for what it 
     }
 }
 
+test "an element that is new gets a transition only if the styles were computed in between" {
+    let line = "BV2007 opacity changed since the frame before, and a browser goes to the new value by its own clock and not by the frame 1\n"
+    for (moment, wanted) in [("", ""), ("writer.stylesNow();", line)] {
+        let body = "if (frame === 1) { writer.create(2, 'div', null); writer.setStyle(2, 'transition', 'opacity 1s'); writer.insert(2, 0, 0); $moment writer.setStyle(2, 'opacity', '0.5') }"
+        for workers in [1u64, 2, 4] {
+            provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+                assert told(box(1, []), body, moving_film(4)?, workers)? == wanted
+            }
+        }
+    }
+}
+
+test "the styles in the middle of a frame know the font that the frame asks for" {
+    // A text without a font is an error (BV4004) wherever a transition could start. Once in the message of the frame, and once in that of a question.
+    let build = box(1, [("position", "absolute"), ("height", "10px")])
+    for ask in ["", "say(ask(2)[2] > 0);"] {
+        let body = "if (frame === 1) { fonts.push(own); writer.create(2, 'div', null); for (const [k, v] of Object.entries({ 'font-family': 'Own', 'font-size': '20px', transition: 'opacity 1s', width: '30px', height: '30px' })) writer.setStyle(2, k, v); writer.createText(3, 'a'); writer.insert(3, 2, 0); writer.insert(2, 1, 0); writer.stylesNow(); writer.setStyle(2, 'width', '40px'); $ask } if (frame > 1) fonts.push(own)"
+        provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+            let wanted = if ask == "" { "" } else { "BV3001 true 1\n" }
+            assert "$ask ${told(build, body, moving_film(3)?, 1)?}" == "$ask $wanted"
+        }
+    }
+}
+
+test "a font that cannot be loaded loses no change of the script" {
+    let body = "if (frame === 1) { fonts.push({ ...own, url: 'gone.ttf' }); writer.setStyle(1, 'width', '7px'); try { ask(1) } catch {} fonts.pop(); say(again(1)[2]) }"
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let said = told(box(1, [("width", "5px")]), body, moving_film(2)?, 1)?
+        assert said.contains("BV3001 7 1\n")
+    }
+}
+
 test "pictures that depend on asked sizes are the same with 1, 4 and 8 workers" {
     // Each frame adds the width in that frame, so one wrong or missing answer changes all later pictures.
     let build = box(1, [("position", "absolute"), ("height", "16px")])

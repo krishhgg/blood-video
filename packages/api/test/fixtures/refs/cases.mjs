@@ -136,3 +136,9 @@ export const READS = [
   ["transform", "translate(5px, 0px)", "translate(5px, 0px)"],
   ["transform", "none", "none"],
 ];
+
+/** Names that are asked for with `in`, to see which ways of writing a browser knows. */
+export const SPELLED = words("transform backgroundColor background-color BackgroundColor background-Color cx d r cssFloat float floot WebkitTransform webkitTransform -webkit-transform webkit-transform Webkit-transform MozTransform msTransform Transform nope --a cssText length setProperty toString constructor webkit Webkit");
+function words(text) {
+  return text.split(" ");
+}

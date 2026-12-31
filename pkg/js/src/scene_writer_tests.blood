@@ -30,6 +30,7 @@ test "the scene writer writes the golden operations" {
                 w.removeStyle(1, "transform");
                 w.removeAttribute(4, "alt");
                 w.insert(2, 1, 4);
+                w.stylesNow();
                 w.setSource(2, { file, line: 11, column: 7 });
                 w.remove(4);
                 return w.finish();
@@ -96,7 +97,7 @@ test "the scene writer refuses what the contract forbids, and goes on" {
                 const bytes = w.finish();
                 if (String(bytes) !== String(clean.finish())) throw new Error("a refused call left bytes");
                 const before = String(bytes);
-                for (const call of [() => w.finish(), () => w.remove(1)]) {
+                for (const call of [() => w.finish(), () => w.remove(1), () => w.stylesNow()]) {
                     try { call() } catch (e) { if (e instanceof TypeError) continue; throw e }
                     throw new Error("used after finish");
                 }

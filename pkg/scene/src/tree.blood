@@ -50,6 +50,8 @@ pub struct Tree {
     /// How many insertions there were so far.
     priv insertions: u64
     priv broken: bool
+    /// Whether a message has stopped at a `StylesNow`.
+    priv is_open: bool
 }
 
 @derive(Copy)
@@ -71,6 +73,8 @@ pub enum Problem {
     TooManyNames
     /// A node was still outside the tree after the last operation.
     LeftOutside
+    /// `StylesNow` in a message whose reader does not stop there.
+    NoStylesNow
     /// An earlier message failed, so the tree is not that of any frame.
     Broken
 }
@@ -90,6 +94,7 @@ pub fn BadScene.to_diagnostic(bad: BadScene) -> bvideo.contract.Diagnostic {
         .TooDeep => "elements are nested more than $MAX_DEPTH deep",
         .TooManyNames => "an element has more than $MAX_NAMES style properties or attributes",
         .LeftOutside => "a node was left outside the tree",
+        .NoStylesNow => "StylesNow, the styles in the middle of a frame, is not supported here. An element that is new in this frame gets another style from an effect, and a transition could start",
         .Broken => "an earlier message failed",
     }
     bvideo.contract.Diagnostic {
@@ -103,7 +108,7 @@ pub fn BadScene.to_diagnostic(bad: BadScene) -> bvideo.contract.Diagnostic {
 }
 
 pub fn Tree.new() -> Tree {
-    Tree { nodes: [new_node(0, .Root, "", .None)], free: [], ids: [Entry { id: 0, place: ROOT }], loose: 0, insertions: 0, broken: false }
+    Tree { nodes: [new_node(0, .Root, "", .None)], free: [], ids: [Entry { id: 0, place: ROOT }], loose: 0, insertions: 0, broken: false, is_open: false }
 }
 
 priv fn new_node(id: u32, kind: Kind, text: str, source: Option<bvideo.contract.SourcePos>) -> Node {
@@ -139,20 +144,40 @@ pub fn Tree.children(t: Tree, place: u64) -> Vec<u64> {
     out
 }
 
-/// Applies one message. After a failure the tree refuses every other message.
+/// Applies one message. After a failure the tree refuses every other message. It refuses `StylesNow`, because nobody
+/// would compute the styles there. See [[Tree.apply_from]].
 pub fn Tree.apply(mut t: Tree, ops: Vec<bvideo.contract.Op>) -> () fails { BadScene } {
-    if t.broken { fail BadScene { op: 0, problem: .Broken } }
+    if t.apply_from(ops, 0)? is .Some(next) {
+        t.broken = true
+        fail BadScene { op: next - 1, problem: .NoStylesNow }
+    }
+}
+
+/// Applies the operations of a message from `from` on, up to the next `StylesNow`. Gives the place after that, where
+/// the next call has to go on, or none at the end of the message. In between the tree is that of the moment, without
+/// the nodes that are still outside. The caller takes the styles there from [[styles_between]] and goes on.
+pub fn Tree.apply_from(mut t: Tree, ops: Vec<bvideo.contract.Op>, from: u64) -> Option<u64> fails { BadScene } {
+    // The first call opens the message, and the others go on with it.
+    if t.broken || (from > 0) != t.is_open || from > ops.len() { fail BadScene { op: 0, problem: .Broken } }
     t.broken = true
-    add_ids(mut t, ops)?
+    if from == 0 { add_ids(mut t, ops)? }
     let moved = false
-    for i in 0..ops.len() {
+    for i in from..ops.len() {
+        if ops[i] is .StylesNow {
+            if moved && depth_of(t) > MAX_DEPTH { fail BadScene { op: i, problem: .TooDeep } }
+            t.is_open = true
+            t.broken = false
+            return .Some(i + 1)
+        }
         let done = try apply_op(mut t, ops[i])
         if done is .Err(problem) { fail BadScene { op: i, problem } }
         if ops[i] is .Insert { .. } { moved = true }
     }
     if t.loose > 0 { fail BadScene { op: ops.len(), problem: .LeftOutside } }
     if moved && depth_of(t) > MAX_DEPTH { fail BadScene { op: ops.len(), problem: .TooDeep } }
+    t.is_open = false
     t.broken = false
+    .None
 }
 
 /// Makes room for the ids that this message creates. Sorting them once keeps every later search
@@ -213,6 +238,7 @@ priv fn apply_op(mut t: Tree, op: bvideo.contract.Op) -> () fails { Problem } {
         .CreateText { id, text } => create(mut t, new_node(id, .Text, text, .None))?,
         .Insert { parent, id, before } => insert(mut t, parent, id, before)?,
         .Remove { id } => remove(mut t, id)?,
+        .StylesNow => fail Problem.NoStylesNow,
         .SetText { id, text } => {
             let at = place_of_kind(t, id, .Text)?
             t.nodes[at].text = text.clone()

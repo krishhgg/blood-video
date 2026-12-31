@@ -124,7 +124,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3013 | Component that changes its state without end |
 | BV3014 | Timer still running when the frame was complete. A warning: the picture may differ. |
 | BV3015 | Built-in object of JavaScript, such as `Array.prototype`, that changed after the project was loaded |
-| BV3016 | Component of `motion` or `framer-motion` that moves by real time |
+| BV3016 | Component of `motion` or `framer-motion` that moves by real time. If the time follows the video, only one with a part that cannot work yet, such as `whileInView`, `layout` or `exit` |
 | BV3017 | `random()` with a seed. The numbers are always the same, but they are not those of Remotion. A warning: the picture may differ. The message says what to look at. |
 | BV3018 | Code that asked for a part of the browser and caught the error, so it may take another path than in Remotion. A warning: the picture may differ. It names the part, but not the frame or who asked. |
 | BV3019 | Something that React 19 took away without an error, such as `defaultProps` of a function component. A warning: with React 19 the picture is the same in Remotion, but the project may have been written for React 18. |

@@ -5,12 +5,12 @@ import { elementOfNode } from "./element.ts";
 import { cancelReactWork, doReactWork, handOverToProject, planReactWork, startNextFrameFresh, videoTime } from "./environment.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { type Fiber, meetMotion, motionProblems } from "./motion.ts";
-import { type Diagnostic, refuse, type SourcePosition } from "./problem.ts";
+import { type Diagnostic, note, refuse, type SourcePosition } from "./problem.ts";
 import { removedProblems } from "./react-19.ts";
 import { sourceOf } from "./sources.ts";
 import { snapshot } from "./snapshot.ts";
 import { ID_PREFIX } from "./style.ts";
-import { append, type Container, HostElement, type HostNode, HostText, NO_NODES, onlyText, place, type Props, take } from "./tree.ts";
+import { append, type Container, HostElement, type HostNode, HostText, moved, NO_NODES, onlyText, place, type Props, take } from "./tree.ts";
 
 let commits = 0;
 /** Grows each time React changes the tree. */
@@ -71,6 +71,24 @@ function refusePortal({ within, by }: Props, fiber: Fiber): never {
   refuse("reactDom", "react-dom: createPortal", `it puts elements into another part of a page, and there is no page here${who}`, "Return the elements from the component itself. For a dialog, a menu or a tooltip of a package, look for a way to show it without a portal.", placeOfPortal(within, fiber.return));
 }
 
+let hasNew = false;
+/**
+ * All ways in which React puts something into the page. What it moves counts too: a browser takes that out and puts it in again, so nothing
+ * fades from the style of before. Recorded with Chrome 161, also for what is inside of a moved element.
+ */
+function put(parent: Container, child: HostNode, before: HostNode | null): void {
+  hasNew ||= child instanceof HostElement;
+  if (videoTime !== null && child.id !== 0) moved.add(child);
+  place(parent, child, before);
+}
+let whenNew: () => void = nothing;
+/**
+ * Called when a new or moved element is in the page and React has done all that it does at once: effects of useLayoutEffect(), the states that they
+ * set, and other effects that these pull forward. This is where a browser computes styles, as recorded with Chrome 161: a later change
+ * starts a transition, also one from useEffect(), and none of the changes before does.
+ */
+export const onNewElements = (run: () => void): void => void (whenNew = run);
+
 const reconciler = createReconciler({
   supportsMutation: true,
   supportsPersistence: false,
@@ -87,10 +105,10 @@ const reconciler = createReconciler({
   // Text that is an only child belongs to its element, which saves React a whole component for it.
   shouldSetTextContent: (type: string, props: Props) => onlyText(type, props) !== null,
   resetTextContent: (node: HostElement) => node.clear(),
-  appendChild: (parent: Container, child: HostNode) => place(parent, child, null),
-  appendChildToContainer: (parent: Container, child: HostNode) => place(parent, child, null),
-  insertBefore: place,
-  insertInContainerBefore: place,
+  appendChild: (parent: Container, child: HostNode) => put(parent, child, null),
+  appendChildToContainer: (parent: Container, child: HostNode) => put(parent, child, null),
+  insertBefore: put,
+  insertInContainerBefore: put,
   removeChild: take,
   removeChildFromContainer: take,
   clearContainer: (container: Container) => void (container.children = NO_NODES),
@@ -109,7 +127,10 @@ const reconciler = createReconciler({
     instances.set(node, known);
     return known;
   },
-  prepareForCommit() {
+  prepareForCommit(container: MountContainer) {
+    // Before any effect runs and before the package measures what leaves, because it may stop there, at something inside it.
+    const finished = container.root!.current.alternate;
+    if (videoTime !== null && finished !== null) for (const found of motionProblems(finished)) note(found);
     changing = true;
     return null;
   },
@@ -164,7 +185,7 @@ handOverToProject();
 /** Runs `change` and renders what it changed before it returns. Inside an effect React waits until the effect is over. */
 export const flushSync = <R>(change: () => R): R => reconciler.flushSyncFromReconciler(change);
 
-const MOST_ROUNDS = 1000;
+export const MOST_ROUNDS = 1000;
 
 /** One React root and the tree it builds. */
 export class Mount {
@@ -201,14 +222,47 @@ export class Mount {
     return snapshot(this.container.root!.current);
   }
   render(element: ReactNode): void {
-    reconciler.updateContainerSync(element, this.#root, null, null);
+    // As createRoot().render() does it, React then leaves the effects of useEffect() to finishReactWork(). Otherwise it runs them at once, and
+    // nobody could see the page before.
+    if (videoTime !== null) reconciler.updateContainer(element, this.#root, null, null);
+    else reconciler.updateContainerSync(element, this.#root, null, null);
   }
 }
 
+/**
+ * Only what React puts into the page, with useLayoutEffect(). The host then runs the promise jobs of that, and only after them finishReactWork()
+ * runs the effects of useEffect(), as in a page that renders with createRoot().
+ */
+export function commitReactWork(): boolean {
+  const before = commitCount();
+  for (let round = 0; round < MOST_ROUNDS; round++) {
+    reconciler.flushSyncWork();
+    if (commitCount() !== before || !doReactWork()) return true;
+  }
+  return false;
+}
+/**
+ * The next thing that React has planned: a render, or the effects of useEffect(). Returns false if there was nothing. In a page each of them is
+ * a task, so the host has to run the promise jobs after each: these change what a later effect reads, and which states are set together.
+ */
+export function stepReactWork(): boolean {
+  const before = commitCount();
+  reconciler.flushSyncWork();
+  if (commitCount() !== before) return true;
+  tellNewElements();
+  return reconciler.flushPassiveEffects() || doReactWork();
+}
+/** That there are new elements, if so. */
+export function tellNewElements(): void {
+  if (!hasNew) return;
+  hasNew = false;
+  whenNew();
+}
 /** Does everything React has planned: renders, effects and what they lead to. Returns false if there is no end to it. */
 export function finishReactWork(): boolean {
   for (let round = 0; round < MOST_ROUNDS; round++) {
     reconciler.flushSyncWork();
+    tellNewElements();
     const effects = reconciler.flushPassiveEffects();
     if (!doReactWork() && !effects) return true;
   }

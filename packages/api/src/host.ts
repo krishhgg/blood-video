@@ -25,6 +25,8 @@ interface Offered {
    * those of Size in sizes.ts. Throws an error with the reason if they are not certain. Only there if the host has a layout at hand.
    */
   sizes?: (changes: Uint8Array | null, node: number, fonts: string) => readonly number[];
+  /** The text of all style sheets of the project, or "" if it has none. Without it, getComputedStyle() is an error. */
+  styles?: string;
 }
 const globals = globalThis as { bloodVideo?: Offered };
 const offered = globals.bloodVideo;
@@ -48,7 +50,7 @@ export const timeFollowsVideo = offered?.time === "video";
 export const looksForTime = offered?.time === "asks";
 const report = typeof offered?.usesTime === "function" ? offered.usesTime.bind(offered) : null;
 let reported = false;
-/** Tells the host that a frame of this project can depend on the frames before it, because it asks for the time or a random number. */
+/** Tells the host that a frame of this project can depend on the frames before it, because it asks for the time or a random number, or needs the page. */
 export function usesTime(): void {
   if (reported) return;
   reported = true;
@@ -58,4 +60,6 @@ const offeredMetadata: unknown = offered?.metadata;
 if (offeredMetadata !== undefined && typeof offeredMetadata !== "string") throw new TypeError("bloodVideo.metadata must be a text from the list of compositions");
 /** Null if the host has none, because the composition has no calculateMetadata(). */
 export const metadataText = offeredMetadata ?? null;
+const offeredStyles: unknown = offered?.styles;
+export const sheetText = typeof offeredStyles === "string" ? offeredStyles : null;
 delete globals.bloodVideo;
