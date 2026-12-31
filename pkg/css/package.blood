@@ -1,0 +1,5 @@
+Package {
+    name: "bvideo.css"
+    caps: []
+    test_caps: [.Fs]
+}

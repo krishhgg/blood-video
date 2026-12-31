@@ -1,0 +1,329 @@
+/// Which elements a selector matches.
+namespace bvideo.css
+
+/// Most steps of a [[Matcher]], where a step is one element that is looked at.
+pub const MAX_STEPS: u64 = 20_000_000
+
+/// The elements of a page, in the order of the text. There is one root.
+pub struct Page { priv elements: Vec<Element> }
+
+@derive(std.Json)
+pub struct Attribute { pub name: str, pub value: str }
+
+priv struct Element {
+    is_html: bool
+    /// Names are in lower case.
+    tag: str
+    attributes: Vec<Attribute>
+    classes: Vec<str>
+    parent: u64
+    /// The element before it with the same parent.
+    before: u64
+    /// Counted from 1 among the elements with the same parent.
+    place: u64
+    children: u64
+    last_child: u64
+    has_text: bool
+    /// The elements beside it are not known.
+    is_vague: bool
+}
+
+priv const NONE: u64 = 0xFFFF_FFFF
+
+/// `NotKnown` if this package cannot decide it, so the caller has to report it.
+@derive(Copy, Eq, Ord, Show)
+pub enum Answer { No, NotKnown, Yes }
+
+/// The style sheets need more than [[MAX_STEPS]] for one frame.
+@derive(Copy, Eq, Show)
+pub struct TooMuchWork {}
+
+pub fn Page.new() -> Page { Page { elements: [] } }
+
+/// Adds an element after the others of its parent, and gives its place. Only the first has no parent.
+/// `class` and `id` are attributes too.
+pub fn Page.add(mut p: Page, parent: Option<u64>, tag: str, is_html: bool, move attributes: Vec<Attribute>) -> u64 {
+    let at = p.elements.len()
+    let classes: Vec<str> = []
+    for a in mut attributes {
+        a.name = ascii_lower(a.name)
+        if a.name == "class" { classes = words(a.value) }
+    }
+    let up = parent ?? NONE
+    let before = NONE
+    let place = 1u64
+    if up != NONE {
+        before = p.elements[up].last_child
+        p.elements[up].last_child = at
+        p.elements[up].children += 1
+        place = p.elements[up].children
+    }
+    p.elements.push(Element { is_html, tag: ascii_lower(tag), attributes, classes, parent: up, before, place, children: 0, last_child: NONE, has_text: false, is_vague: false })
+    at
+}
+
+/// Adds an element that has unknown elements beside it. An answer that depends on its place is `NotKnown`.
+pub fn Page.add_among_others(mut p: Page, parent: Option<u64>, tag: str, move attributes: Vec<Attribute>) -> u64 {
+    let at = p.add(parent, tag, true, attributes)
+    p.elements[at].is_vague = true
+    at
+}
+
+/// Adds a text node. Comments change no answer.
+pub fn Page.add_text(mut p: Page, parent: u64, text: str) { if !text.is_empty() { p.elements[parent].has_text = true } }
+
+priv fn is_blank(c: u8) -> bool { c == ' ' || c == '\t' || c == '\n' || c == 12 || c == '\r' }
+
+/// Split at white space as the HTML standard says, which has fewer kinds of it than Unicode.
+priv fn words(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let b = std.bytes.of_str(text)
+    let i = 0u64
+    while i < b.len() {
+        let start = i
+        while i < b.len() && !is_blank(b[i]) { i += 1 }
+        if i > start { out.push(text[start..i].clone()) }
+        i += 1
+    }
+    out
+}
+
+/// Counts the work of one frame. A new one is needed when the page changes.
+pub struct Matcher {
+    priv steps: u64
+    priv seen: Vec<u64>
+    priv walks: u64
+    /// For [[Matcher.all]], so that not every element needs new memory.
+    priv places: Vec<u64>
+}
+
+pub fn Matcher.new() -> Matcher { Matcher { steps: 0, seen: [], walks: 0, places: [] } }
+
+/// Whether the selector at `i` of a list matches the element. If the selector has a pseudo-element, this
+/// is about the element that it belongs to.
+pub fn Matcher.look(mut m: Matcher, s: Selectors, list: u64, i: u64, page: Page, at: u64) -> Answer fails { TooMuchWork } {
+    let answer = m.selector(s, s.lists[list].selectors[i], page, at)?
+    if answer == .Yes && !s.lists[list].is_sure { .NotKnown } else { answer }
+}
+
+fn Matcher.step(mut m: Matcher) -> () fails { TooMuchWork } {
+    m.steps += 1
+    if m.steps > MAX_STEPS { fail TooMuchWork {} }
+}
+
+/// Goes from right to left with all elements that can still be the one of a part. None is there twice, so
+/// the work grows with the length of the selector and the number of elements, not with their combinations.
+priv fn Matcher.selector(mut m: Matcher, s: Selectors, one: Selector, page: Page, at: u64) -> Answer fails { TooMuchWork } {
+    let last = one.parts.len() - 1
+    let answer = m.part(s, one.parts[last], page, at)?
+    if last == 0 || answer == .No { return answer }
+    if answer == .Yes && m.one_way(s, one, page, at)? is .Some(found) { return found }
+    let sure: Vec<u64> = if answer == .Yes { [at] } else { [] }
+    let others: Vec<u64> = if answer == .Yes { [] } else { [at] }
+    let k = last
+    while k > 0 {
+        let joint = one.parts[k].joint
+        if joint is .Next | .Later && (sure.any({ i => page.elements[i].is_vague }) || others.any({ i => page.elements[i].is_vague })) {
+            // What is beside it is not known, but that has the same parent.
+            while k > 0 && one.parts[k].joint is .Next | .Later { k -= 1 }
+            others.append_move(std.mem.take(mut sure))
+            if k == 0 { return .NotKnown }
+            continue
+        }
+        k -= 1
+        m.walks += 1
+        // The sure ones go first. Where the others meet their way, everything behind has been seen.
+        let next = m.reached(page, joint, sure)?
+        let first_other = next.len()
+        next.append_move(m.reached(page, joint, others)?)
+        sure = []
+        others = []
+        for i in 0..next.len() {
+            let answer = m.part(s, one.parts[k], page, next[i])?
+            if answer == .Yes && i < first_other {
+                if k == 0 { return .Yes }
+                sure.push(next[i])
+            } else if answer != .No {
+                others.push(next[i])
+            }
+        }
+        if sure.is_empty() && others.is_empty() { return .No }
+    }
+    .NotKnown
+}
+
+/// The same with only one element at a time, which is enough for most selectors. None if it is not, or if a part is
+/// not known. The last part matches already.
+priv fn Matcher.one_way(mut m: Matcher, s: Selectors, one: Selector, page: Page, at: u64) -> Option<Answer> fails { TooMuchWork } {
+    let now = at
+    let k = one.parts.len() - 1
+    while k > 0 {
+        let joint = one.parts[k].joint
+        let goes_up = joint == .Inside || joint == .Child
+        if !goes_up && page.elements[now].is_vague { return .None }
+        k -= 1
+        // The nearest one is the best one if all other parts can be anywhere above it too.
+        if joint == .Later && k > 0 { return .None }
+        if joint == .Inside { for i in 1..k + 1 { if one.parts[i].joint != .Inside { return .None } } }
+        while true {
+            now = if goes_up { page.elements[now].parent } else { page.elements[now].before }
+            if now == NONE { return .Some(.No) }
+            match m.part(s, one.parts[k], page, now)? {
+                .Yes => break,
+                .NotKnown => return .None,
+                .No => if joint == .Child || joint == .Next { return .Some(.No) },
+            }
+        }
+    }
+    .Some(.Yes)
+}
+
+/// The elements to which these have the relation, except for those already seen on this walk.
+priv fn Matcher.reached(mut m: Matcher, page: Page, joint: Joint, from: Vec<u64>) -> Vec<u64> fails { TooMuchWork } {
+    let out: Vec<u64> = []
+    while m.seen.len() < page.elements.len() { m.seen.push(0) }
+    let goes_up = joint == .Inside || joint == .Child
+    let goes_on = joint == .Inside || joint == .Later
+    for start in from {
+        let at = start
+        while true {
+            at = if goes_up { page.elements[at].parent } else { page.elements[at].before }
+            if at == NONE || m.seen[at] == m.walks { break }
+            m.step()?
+            m.seen[at] = m.walks
+            out.push(at)
+            if !goes_on { break }
+        }
+    }
+    out
+}
+
+priv fn Matcher.part(mut m: Matcher, s: Selectors, part: Part, page: Page, at: u64) -> Answer fails { TooMuchWork } {
+    m.step()?
+    let out = Answer.Yes
+    for one in part.simple {
+        match m.simple(s, one, page, at)? {
+            .No => return .No,
+            .NotKnown => out = .NotKnown,
+            .Yes => {},
+        }
+    }
+    out
+}
+
+/// Whether one of the selectors of a list matches.
+priv fn Matcher.any(mut m: Matcher, s: Selectors, list: u64, page: Page, at: u64) -> Answer fails { TooMuchWork } {
+    let out = Answer.No
+    for one in s.lists[list].selectors {
+        // A pseudo-element is never the element itself.
+        if one.pseudo_element is .Some(_) { continue }
+        match m.selector(s, one, page, at)? {
+            .Yes => return .Yes,
+            .NotKnown => out = .NotKnown,
+            .No => {},
+        }
+    }
+    out
+}
+
+priv fn yes_if(b: bool) -> Answer { if b { .Yes } else { .No } }
+priv fn maybe_if(b: bool) -> Answer { if b { .NotKnown } else { .No } }
+
+/// Elements for which the states of a form control can be true.
+priv const CONTROLS: [str; 13] = ["button", "datalist", "fieldset", "form", "input", "label", "meter", "optgroup", "option", "output", "progress", "select", "textarea"]
+
+/// Whether a link certainly does not lead to the page itself, which is the only one that a browser of a renderer has
+/// visited. Recorded with pictures, because scripts are told that no link is visited.
+priv fn is_elsewhere(address: str) -> bool { ["https://", "mailto:", "tel:"].any({ start => address.starts_with(start) }) }
+
+/// `answer` for an HTML link, and no for what cannot be one.
+priv fn link(e: Element, answer: Answer) -> Answer {
+    if e.is_html && e.tag == "a" { return if e.attributes.any({ a => a.name == "href" }) { answer } else { .No } }
+    maybe_if(e.attributes.any({ a => a.name == "href" || a.name == "xlink:href" }))
+}
+
+priv fn button_state(page: Page, at: u64, state: OfButton) -> Answer {
+    let is_disabled = page.elements[at].attributes.any({ a => a.name == "disabled" })
+    match state {
+        .Yes => .Yes,
+        .No => .No,
+        .NotKnown => .NotKnown,
+        .IfDisabled | .IfEnabled => {
+            if !is_disabled {
+                // One around it can disable it as well.
+                let up = page.elements[at].parent
+                while up != NONE {
+                    if page.elements[up].tag == "fieldset" { return .NotKnown }
+                    up = page.elements[up].parent
+                }
+            }
+            yes_if(is_disabled == (state == .IfDisabled))
+        },
+    }
+}
+
+priv fn Matcher.simple(mut m: Matcher, s: Selectors, one: Simple, page: Page, at: u64) -> Answer fails { TooMuchWork } {
+    let e = page.elements[at]
+    if e.is_vague && one is .Nth { .. } { return .NotKnown }
+    match one {
+        .Tag(name) => yes_if(e.tag == name),
+        .Class(name) => yes_if(e.classes.contains(name)),
+        .Id(name) => yes_if(e.attributes.any({ a => a.name == "id" && a.value == name })),
+        .Attribute(wanted) => attribute(e, wanted),
+        .Root => yes_if(e.parent == NONE),
+        .Empty => yes_if(e.children == 0 && !e.has_text),
+        .Nth { step, offset, from_end } => {
+            let all = if e.parent == NONE { 1u64 } else { page.elements[e.parent].children }
+            let place = if from_end { all - e.place + 1 } else { e.place }
+            let far = place.to_i64() - offset
+            yes_if(if step == 0 { far == 0 } else { far % step == 0 && far / step >= 0 })
+        },
+        .Is(list) => m.any(s, list, page, at)?,
+        .Not(list) => match m.any(s, list, page, at)? { .No => .Yes, .NotKnown => .NotKnown, .Yes => .No },
+        .Never => .No,
+        // A name with a `-` can be an element of the project's own.
+        .Control(state) if e.is_html && e.tag == "button" => button_state(page, at, state),
+        .Control(_) => maybe_if(e.is_html && (knows(CONTROLS, e.tag) || e.tag.contains("-"))),
+        .Media => maybe_if(e.is_html && (e.tag == "video" || e.tag == "audio")),
+        .AnyLink => link(e, .Yes),
+        .Link(is_new) => link(e, if e.attributes.any({ a => a.name == "href" && is_elsewhere(a.value) }) { yes_if(is_new) } else { .NotKnown }),
+        .Unknown => .NotKnown,
+    }
+}
+
+/// HTML standard, section 4.16.2: attributes of HTML elements whose values are compared without regard to case.
+/// Recorded: all of them, and not with a `|` before the name.
+priv const WITHOUT_CASE: [str; 46] = [
+    "accept", "accept-charset", "align", "alink", "axis", "bgcolor", "charset", "checked", "clear", "codetype", "color", "compact", "declare", "defer", "dir",
+    "direction", "disabled", "enctype", "face", "frame", "hreflang", "http-equiv", "lang", "language", "link", "media", "method", "multiple", "nohref",
+    "noresize", "noshade", "nowrap", "readonly", "rel", "rev", "rules", "scope", "scrolling", "selected", "shape", "target", "text", "type", "valign",
+    "valuetype", "vlink",
+]
+
+priv fn attribute(e: Element, one: AttributeTest) -> Answer {
+    let name = one.name
+    // The caller does not know how the browser writes it.
+    if name == "style" { return .NotKnown }
+    for a in e.attributes {
+        if a.name == name {
+            // The colon can be a part of the name, or stand between a namespace and the name.
+            if name.contains(":") { return .NotKnown }
+            let ignores_case = one.ignores_case || (one.is_plain && e.is_html && knows(WITHOUT_CASE, name))
+            return yes_if(if ignores_case { holds(ascii_lower(a.value), one.how, ascii_lower(one.value)) } else { holds(a.value, one.how, one.value) })
+        }
+        if a.name.ends_with(name) && a.name.contains(":") && one.any_namespace { return .NotKnown }
+    }
+    .No
+}
+
+priv fn holds(value: str, how: How, wanted: str) -> bool {
+    match how {
+        .Exists => true,
+        .Equal => value == wanted,
+        .Word => words(value).contains(wanted),
+        .Dash => value == wanted || (value.starts_with(wanted) && value.len() > wanted.len() && value.byte(wanted.len()) == '-'),
+        .Start => !wanted.is_empty() && value.starts_with(wanted),
+        .End => !wanted.is_empty() && value.ends_with(wanted),
+        .Contains => !wanted.is_empty() && value.contains(wanted),
+    }
+}

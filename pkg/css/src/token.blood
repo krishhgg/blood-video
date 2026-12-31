@@ -1,0 +1,305 @@
+/// Style sheet text split into tokens, as in CSS Syntax Module Level 3, section 4.
+namespace bvideo.css
+
+@derive(Copy, Eq, Show)
+priv enum Kind {
+    Space, Comment, Word, Function, AtWord, Hash, Text, BadText, Url, BadUrl, Number, Colon, Semicolon, Comma, Open, Close
+    /// A closing bracket that closes nothing.
+    Stray
+    /// `<!--` or `-->`
+    Marker
+    /// Any other character.
+    Other
+}
+
+/// The bytes from `start` to `end`.
+@derive(Copy)
+priv struct Token {
+    kind: Kind
+    start: u64
+    end: u64
+    /// For a function or an opening bracket, the place of the token that closes it.
+    pair: u64 = 0
+}
+
+priv fn is_bad(t: Token) -> bool { t.kind == .Stray || t.kind == .BadText || t.kind == .BadUrl }
+
+/// Text in which every string, comment and bracket is closed, and its tokens.
+priv struct Tokens { text: str, list: Vec<Token> }
+
+priv fn at_byte(b: [u8], i: u64) -> u8 { if i < b.len() { b[i] } else { 0 } }
+priv fn is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
+priv fn is_hex(b: u8) -> bool { is_digit(b) || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F') }
+priv fn is_name_start(b: u8) -> bool { (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '_' || b >= 0x80 }
+priv fn is_name(b: u8) -> bool { is_name_start(b) || is_digit(b) || b == '-' }
+/// Every other line end is replaced before.
+priv fn is_space(b: u8) -> bool { b == ' ' || b == '\t' || b == '\n' }
+
+/// Whether an escape starts here. At the end of the text a backslash is one too.
+priv fn is_escape(b: [u8], i: u64) -> bool { at_byte(b, i) == '\\' && at_byte(b, i + 1) != '\n' }
+
+/// Section 4.3.9: whether three characters start a name.
+priv fn starts_name(b: [u8], i: u64) -> bool {
+    let c = at_byte(b, i)
+    if c == '-' { return is_name_start(at_byte(b, i + 1)) || at_byte(b, i + 1) == '-' || is_escape(b, i + 1) }
+    is_name_start(c) || is_escape(b, i)
+}
+
+/// After the escape that starts at `i`.
+priv fn escape_end(b: [u8], i: u64) -> u64 {
+    let end = i + 1
+    if !is_hex(at_byte(b, end)) {
+        if end == b.len() { return end }
+        end += 1
+        while end < b.len() && b[end] >= 0x80 && b[end] < 0xC0 { end += 1 }
+        return end
+    }
+    while end < i + 7 && is_hex(at_byte(b, end)) { end += 1 }
+    if is_space(at_byte(b, end)) { end + 1 } else { end }
+}
+
+priv fn name_end(b: [u8], from: u64) -> u64 {
+    let i = from
+    while i < b.len() {
+        if is_name(b[i]) { i += 1 } else if is_escape(b, i) { i = escape_end(b, i) } else { break }
+    }
+    i
+}
+
+/// Section 4.3.10: whether a number starts here.
+priv fn starts_number(b: [u8], i: u64) -> bool {
+    let at = if at_byte(b, i) == '+' || at_byte(b, i) == '-' { i + 1 } else { i }
+    is_digit(at_byte(b, at)) || (at_byte(b, at) == '.' && is_digit(at_byte(b, at + 1)))
+}
+
+/// After a number and its unit.
+priv fn number_end(b: [u8], from: u64) -> u64 {
+    let i = if b[from] == '+' || b[from] == '-' { from + 1 } else { from }
+    while is_digit(at_byte(b, i)) { i += 1 }
+    if at_byte(b, i) == '.' && is_digit(at_byte(b, i + 1)) {
+        i += 1
+        while is_digit(at_byte(b, i)) { i += 1 }
+    }
+    if at_byte(b, i) == 'e' || at_byte(b, i) == 'E' {
+        let digits = if at_byte(b, i + 1) == '+' || at_byte(b, i + 1) == '-' { i + 2 } else { i + 1 }
+        if is_digit(at_byte(b, digits)) {
+            i = digits
+            while is_digit(at_byte(b, i)) { i += 1 }
+        }
+    }
+    if at_byte(b, i) == '%' { i + 1 } else if starts_name(b, i) { name_end(b, i) } else { i }
+}
+
+/// Section 4.3.5. A string ends before a line end, and is then a bad one.
+priv fn string_token(b: [u8], start: u64) -> Token {
+    let i = start + 1
+    while i < b.len() {
+        if b[i] == b[start] { return Token { kind: .Text, start, end: i + 1 } }
+        if b[i] == '\n' { return Token { kind: .BadText, start, end: i } }
+        // After a backslash even a line end belongs to the string. It also ends an escape with digits.
+        i = if b[i] != '\\' { i + 1 } else if is_escape(b, i) { escape_end(b, i) } else { i + 2 }
+    }
+    Token { kind: .Text, start, end: b.len() }
+}
+
+/// Section 4.3.6: an address without quotes. `from` is after `url(`.
+priv fn url_token(b: [u8], start: u64, from: u64) -> Token {
+    let i = from
+    while is_space(at_byte(b, i)) { i += 1 }
+    let good = true
+    while i < b.len() && b[i] != ')' {
+        let c = b[i]
+        if is_escape(b, i) {
+            i = escape_end(b, i)
+        } else if is_space(c) && good {
+            while is_space(at_byte(b, i)) { i += 1 }
+            good = i == b.len() || b[i] == ')'
+        } else {
+            if c == '"' || c == '\'' || c == '(' || c == '\\' || c < 9 || c == 11 || (c > 13 && c < 32) || c == 127 { good = false }
+            i += 1
+        }
+    }
+    Token { kind: if good { .Url } else { .BadUrl }, start, end: std.num.min(i + 1, b.len()) }
+}
+
+/// The token that starts at `i`, before brackets are matched.
+priv fn next_token(b: [u8], i: u64) -> Token {
+    let c = b[i]
+    if is_space(c) {
+        let end = i + 1
+        while is_space(at_byte(b, end)) { end += 1 }
+        return Token { kind: .Space, start: i, end }
+    }
+    if c == '/' && at_byte(b, i + 1) == '*' {
+        let end = i + 2
+        while end < b.len() && !(b[end] == '*' && at_byte(b, end + 1) == '/') { end += 1 }
+        return Token { kind: .Comment, start: i, end: std.num.min(end + 2, b.len()) }
+    }
+    if c == '"' || c == '\'' { return string_token(b, i) }
+    if starts_number(b, i) { return Token { kind: .Number, start: i, end: number_end(b, i) } }
+    if c == '-' && at_byte(b, i + 1) == '-' && at_byte(b, i + 2) == '>' { return Token { kind: .Marker, start: i, end: i + 3 } }
+    if starts_name(b, i) {
+        let end = name_end(b, i)
+        if at_byte(b, end) != '(' { return Token { kind: .Word, start: i, end } }
+        if ascii_lower(name_of(b[i..end])) == "url" {
+            let next = end + 1
+            while is_space(at_byte(b, next)) { next += 1 }
+            if at_byte(b, next) != '"' && at_byte(b, next) != '\'' { return url_token(b, i, end + 1) }
+        }
+        return Token { kind: .Function, start: i, end: end + 1 }
+    }
+    let one = one_byte(i)
+    match c {
+        '#' if is_name(at_byte(b, i + 1)) || is_escape(b, i + 1) => Token { kind: .Hash, start: i, end: name_end(b, i + 1) },
+        '@' if starts_name(b, i + 1) => Token { kind: .AtWord, start: i, end: name_end(b, i + 1) },
+        '<' if at_byte(b, i + 1) == '!' && at_byte(b, i + 2) == '-' && at_byte(b, i + 3) == '-' => Token { kind: .Marker, start: i, end: i + 4 },
+        ':' => Token { kind: .Colon, ..one },
+        ';' => Token { kind: .Semicolon, ..one },
+        ',' => Token { kind: .Comma, ..one },
+        '(' | '[' | '{' => Token { kind: .Open, ..one },
+        ')' | ']' | '}' => Token { kind: .Stray, ..one },
+        _ => one,
+    }
+}
+
+priv fn one_byte(i: u64) -> Token { Token { kind: .Other, start: i, end: i + 1 } }
+
+/// Names in CSS ignore the case of A to Z only. The Kelvin sign is no `k`.
+priv fn ascii_lower(s: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len())
+    for b in std.bytes.of_str(s) { out.push_byte(if b >= 'A' && b <= 'Z' { b + 32 } else { b }) }
+    out.into_str_lossy()
+}
+
+/// The name in these bytes, with its escapes replaced.
+priv fn name_of(b: [u8]) -> str {
+    let out = std.bytes.Bytes.with_capacity(b.len())
+    let i = 0u64
+    while i < b.len() {
+        if b[i] != '\\' {
+            out.push_byte(b[i])
+            i += 1
+            continue
+        }
+        let end = escape_end(b, i)
+        if !is_hex(at_byte(b, i + 1)) {
+            if end == i + 1 { out.push_bytes("\u{FFFD}") } else { out.push_bytes(b[i + 1..end]) }
+        } else {
+            let code = 0u32
+            for c in b[i + 1..end] {
+                if is_hex(c) { code = code * 16 + if is_digit(c) { (c - '0').to_u32() } else { ((c | 32) - 'a').to_u32() + 10 } }
+            }
+            let bad = code == 0 || code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF)
+            let _ = out.push_scalar(if bad { 0xFFFD } else { code })
+        }
+        i = end
+    }
+    out.into_str_lossy()
+}
+
+/// What is between the quotes of a string, with its escapes replaced.
+priv fn text_of(b: [u8]) -> str {
+    // An escaped line end is nothing.
+    name_of(std.bytes.of_str(without_ends(b)))
+}
+
+priv fn without_ends(b: [u8]) -> str {
+    let out = std.bytes.Bytes.with_capacity(b.len())
+    let i = 0u64
+    while i < b.len() {
+        if b[i] == '\\' && at_byte(b, i + 1) == '\n' {
+            i += 2
+        } else if b[i] == '\\' {
+            out.push_bytes(b[i..std.num.min(i + 2, b.len())])
+            i += 2
+        } else {
+            out.push_byte(b[i])
+            i += 1
+        }
+    }
+    out.into_str_lossy()
+}
+
+/// Deepest nesting of brackets, and so of rules.
+pub const MAX_DEPTH: u64 = 256
+
+/// Tokens of a style sheet whose end closes what is still open, as section 5.4 says.
+priv fn tokens_of(css: str) -> Tokens fails { SheetError } {
+    // Section 3.3.
+    let text = css.replace("\r\n", "\n").replace("\r", "\n").replace("\u{C}", "\n").replace("\0", "\u{FFFD}")
+    let ending = missing_end(text)
+    if ending.drops_last { text = text[0..text.len() - 1].clone() }
+    text.push(ending.add)
+    let b: [u8] = text
+    let list: Vec<Token> = []
+    let open: Vec<u64> = []
+    let i = 0u64
+    while i < b.len() {
+        let t = next_token(b, i)
+        i = t.end
+        if t.kind == .Function || t.kind == .Open {
+            if open.len() == MAX_DEPTH { fail SheetError.TooDeep { line: line_at(b, t.start) } }
+            open.push(list.len())
+        } else if t.kind == .Stray && !open.is_empty() {
+            let last = open[open.len() - 1]
+            if b[t.start] == closing(b[list[last].end - 1]) {
+                t.kind = .Close
+                list[last].pair = list.len()
+                let _ = open.pop() ?? 0
+            }
+        }
+        list.push(t)
+    }
+    // Every bracket that is still open ends with the text.
+    while open.try_pop() is .Some(at) {
+        let end = text.len()
+        text.push(match text.byte(list[at].end - 1) { '{' => "}", '[' => "]", _ => ")" })
+        list[at].pair = list.len()
+        list.push(Token { kind: .Close, start: end, end: end + 1 })
+    }
+    Tokens { text, list }
+}
+
+priv fn closing(open: u8) -> u8 { match open { '{' => '}', '[' => ']', _ => ')' } }
+
+priv struct Ending { drops_last: bool = false, add: str = "" }
+
+/// What to change at the end of a text, so that its last string, address, comment or escape is a whole one.
+priv fn missing_end(text: str) -> Ending {
+    let b: [u8] = text
+    let i = 0u64
+    let last = 0u64
+    while i < b.len() {
+        last = i
+        i = next_token(b, i).end
+    }
+    if b.is_empty() { return Ending {} }
+    let t = next_token(b, last)
+    let slashes = 0u64
+    while slashes < b.len() - last && b[b.len() - 1 - slashes] == '\\' { slashes += 1 }
+    let cut = slashes % 2 == 1
+    match t.kind {
+        .Comment => {
+            if b.len() - last >= 4 && text.ends_with("*/") { return Ending {} }
+            Ending { add: "*/" }
+        },
+        .Text => {
+            if cut { return Ending { drops_last: true, add: text[last..last + 1].clone() } }
+            if b.len() - last >= 2 && b[b.len() - 1] == b[last] && !is_escaped(b, last, b.len() - 1) { return Ending {} }
+            Ending { add: text[last..last + 1].clone() }
+        },
+        .Url | .BadUrl => {
+            if cut { return Ending { drops_last: true, add: "\u{FFFD})" } }
+            if b[b.len() - 1] == ')' && !is_escaped(b, last, b.len() - 1) { return Ending {} }
+            Ending { add: ")" }
+        },
+        _ => if cut { Ending { drops_last: true, add: "\u{FFFD}" } } else { Ending {} },
+    }
+}
+
+/// Whether the byte at `i` stands after an odd number of backslashes that begin after `from`.
+priv fn is_escaped(b: [u8], from: u64, i: u64) -> bool {
+    let at = i
+    while at > from + 1 && b[at - 1] == '\\' { at -= 1 }
+    (i - at) % 2 == 1
+}

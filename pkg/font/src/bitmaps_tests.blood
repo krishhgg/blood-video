@@ -1,0 +1,277 @@
+namespace font
+
+priv fn push16(mut out: Vec<u8>, v: u64) { out.push((v >> 8).to_u8()); out.push(v.to_u8()) }
+priv fn push32(mut out: Vec<u8>, v: u64) { push16(mut out, v >> 16); push16(mut out, v & 0xFFFF) }
+
+/// Metrics of a picture that is `n` pixels wide: 9 high, 2 to the left of the origin, 7 above the baseline.
+priv fn push_metrics(mut out: Vec<u8>, n: u8, big: bool) {
+    for b in [9u8, n, 0xFE, 7, n + 1] { out.push(b) }
+    if big { for _ in 0..3 { out.push(0) } }
+}
+
+/// Both tables with one strike for each ppem, and in it the glyphs 5, 6 and 8 in one part. The PNG of glyph `g`
+/// in strike `s` is the three bytes `s`, `g`, 99, and its picture is `10 s + g` pixels wide, or 77 if the
+/// glyphs share their metrics. Glyph 7 has none.
+priv fn tables(ppems: [u8], index_format: u64, image_format: u64) -> (Vec<u8>, Table, Table) { tables_from(5, ppems, index_format, image_format) }
+
+/// The same for the glyphs `first`, `first + 1` and `first + 3`.
+priv fn tables_from(first: u64, ppems: [u8], index_format: u64, image_format: u64) -> (Vec<u8>, Table, Table) {
+    let index: Vec<u8> = []
+    let data: Vec<u8> = []
+    push32(mut index, 0x30000)
+    push32(mut data, 0x30000)
+    push32(mut index, ppems.len())
+    let parts: Vec<u8> = []
+    let sparse = index_format == 4 || index_format == 5
+    let shared = index_format == 2 || index_format == 5
+    for s in 0..ppems.len() {
+        let list = 8 + ppems.len() * 48 + parts.len()
+        push32(mut index, list); push32(mut index, 0); push32(mut index, 1); push32(mut index, 0)
+        for _ in 0..24 { index.push(0) }
+        push16(mut index, first); push16(mut index, first + 3)
+        for b in [ppems[s], ppems[s], 32, 1] { index.push(b) }
+
+        let start = data.len()
+        let ends: Vec<u64> = [0]
+        for g in first..first + 4 {
+            let is_there = g != first + 2
+            if is_there || index_format == 2 {
+                if image_format != 19 { push_metrics(mut data, (10 * s + g).to_u8(), image_format == 18) }
+                push32(mut data, 3)
+                for b in [s.to_u8(), g.to_u8(), 99] { data.push(b) }
+            }
+            if is_there || !sparse { ends.push(data.len() - start) }
+        }
+        // One record: glyphs 5 to 8, and the part follows it.
+        push16(mut parts, first); push16(mut parts, first + 3); push32(mut parts, 8)
+        push16(mut parts, index_format); push16(mut parts, image_format); push32(mut parts, start)
+        if shared { push32(mut parts, ends[1]); push_metrics(mut parts, 77, true) }
+        match index_format {
+            1 => for e in ends { push32(mut parts, e) },
+            3 => for e in ends { push16(mut parts, e) },
+            4 => {
+                push32(mut parts, 3)
+                for i in 0..4u64 { push16(mut parts, [first, first + 1, first + 3, 0][i]); push16(mut parts, ends[i]) }
+            }
+            5 => {
+                push32(mut parts, 3)
+                for g in [first, first + 1, first + 3] { push16(mut parts, g) }
+            }
+            _ => {}
+        }
+        while parts.len() % 4 != 0 { parts.push(0) }
+    }
+    index.append_move(move parts)
+    let at = index.len()
+    let len = data.len()
+    let whole = index.clone()
+    whole.append_move(move data)
+    (move whole, Table { tag: CBLC, at: 0, len: at }, Table { tag: CBDT, at, len })
+}
+
+/// With the work for one glyph.
+priv fn picture_alone(p: Pictures, d: [u8], glyph: u64, size: i64) -> Option<GlyphPicture> fails { Malformed, Unsupported } {
+    let work = MAX_LOOKS
+    picture_of(p, d, glyph, size, mut work)?
+}
+
+test "all formats give the picture of a glyph" {
+    for (index_format, image_format) in [(1u64, 17u64), (1, 18), (3, 17), (3, 18), (4, 17), (4, 18), (2, 19), (5, 19)] {
+        let (d, index, data) = tables([20, 40], index_format, image_format)
+        let p = read_pictures(d, index, data)?
+        for s in 0..2u64 {
+            for g in [5u64, 6, 8] {
+                let picture = picture_alone(p, d, g, (20 + 20 * s).to_i64() * ONE)?
+                assert (index_format, image_format, g, picture.is_some()) == (index_format, image_format, g, true)
+                if picture is .Some(found) {
+                    let width = if image_format == 19 { 77 } else { 10 * s + g }
+                    assert (found.ppem, found.left, found.top) == ((20 + 20 * s).to_i64(), -2, 7)
+                    assert (found.width, found.height, found.advance) == (width, 9, width.to_i64() + 1)
+                    assert png_of(p, d, found) == [s.to_u8(), g.to_u8(), 99]
+                }
+            }
+            if index_format != 2 { assert picture_alone(p, d, 7, 20 * ONE)?.is_none() }
+            assert picture_alone(p, d, 4, 20 * ONE)?.is_none()
+            assert picture_alone(p, d, 9, 20 * ONE)?.is_none()
+        }
+    }
+}
+
+test "a size takes the smallest strike that is not smaller, else the largest" {
+    let (d, index, data) = tables([109, 32], 1, 17)
+    let p = read_pictures(d, index, data)?
+    for (size, ppem) in [(1 * ONE, 32i64), (32 * ONE, 32), (32 * ONE + 1, 109), (109 * ONE, 109), (500 * ONE, 109)] {
+        assert picture_alone(p, d, 5, size)?.map({ move f => f.ppem }) == .Some(ppem)
+    }
+}
+
+/// "ok", or the kind of the failure.
+priv fn outcome(d: [u8], index: Table, data: Table) -> str {
+    try {
+        let p = read_pictures(d, index, data)?
+        for g in 0..12u64 {
+            for size in [20 * ONE, 40 * ONE] {
+                if picture_alone(p, d, g, size)? is .Some(found) { let _ = png_of(p, d, found) }
+            }
+        }
+        "ok"
+    } catch {
+        Malformed { problem, .. } => "$problem",
+        Unsupported { tag, .. } => tag,
+    }
+}
+
+test "what is not read fails by name" {
+    let (whole, index, data) = tables([20, 40], 1, 17)
+    assert outcome(whole, index, data) == "ok"
+    // The byte, its new value, and the outcome.
+    let first_part = 8 + 2 * 48 + 8
+    for (at, value, expected) in [
+        (1u64, 2u8, "CBLC"), (index.len + 1, 2, "CBDT"),
+        // No strike, and too many.
+        (7, 0, "Problem.BadValue"), (7, 65, "Problem.TooComplex"),
+        // Sides of a pixel, no size, no colours, metrics of vertical text, and a list far outside.
+        (8 + 45, 21, "CBLC"), (8 + 44, 0, "Problem.BadValue"), (8 + 46, 8, "CBLC"), (8 + 47, 2, "CBLC"), (8, 9, "Problem.Truncated"),
+        // An unknown format of the part, pixels without a PNG, and metrics that are nowhere.
+        (first_part + 1, 6, "Problem.BadValue"), (first_part + 3, 5, "CBDT"), (first_part + 3, 19, "Problem.BadValue"),
+        // A picture without a height, and a PNG that is longer than its place.
+        (index.len + 4, 0, "Problem.BadValue"), (index.len + 12, 4, "Problem.BadValue"),
+    ] {
+        let d = whole.clone()
+        d[at] = value
+        assert (at, outcome(d, index, data)) == (at, expected.clone())
+    }
+    let (d, index, data) = tables([20, 20], 1, 17)
+    assert outcome(d, index, data) == "CBLC"
+}
+
+test "damaged tables of pictures never trap" (seed: u64) {
+    let state = 0x9E3779B97F4A7C15 ^ (seed + 1)
+    let read = 0u64
+    for (index_format, image_format) in [(1u64, 17u64), (2, 19), (3, 18), (4, 17), (5, 19)] {
+        let (whole, index, data) = tables([20, 40], index_format, image_format)
+        for n in 0..index.len { let _ = outcome(whole, Table { len: n, ..index }, data) }
+        for n in 0..data.len { let _ = outcome(whole, index, Table { len: n, ..data }) }
+        for _ in 0..200 {
+            let bad = whole.clone()
+            for _ in 0..1 + next_random(mut state) % 4 {
+                let at = next_random(mut state) % bad.len()
+                bad[at] = if next_random(mut state) % 2 == 0 { 0xFF } else { next_random(mut state).to_u8() }
+            }
+            if outcome(bad, index, data) == "ok" { read += 1 }
+        }
+    }
+    assert read > 50
+}
+
+/// The sample font with pictures at 20 px for "A", "B" and the glyph 4, but not for "C". `outlines` leaves the
+/// others or, without one, none at all.
+priv fn picture_parts(outlines: Option<Vec<Vec<u8>>>) -> Vec<Part> {
+    let (d, index, data) = tables_from(1, [20], 1, 17)
+    let whole: Vec<Part> = match outlines {
+        .Some(glyphs) => parts_with(glyphs),
+        .None => [Part { tag: p.tag.clone(), body: p.body.clone() } for p in sample_parts() if p.tag != "glyf" && p.tag != "loca"],
+    }
+    whole.push(Part { tag: "CBLC", body: d[0..index.len].to_vec() })
+    whole.push(Part { tag: "CBDT", body: d[data.at..data.at + data.len].to_vec() })
+    whole
+}
+
+test "a font of pictures needs no outlines" {
+    let empty: Vec<u8> = []
+    let c_alone: Vec<Vec<u8>> = [empty.clone(), empty.clone(), empty.clone(), box_glyph(), empty.clone()]
+    for (parts, has_c) in [(picture_parts(.None), false), (picture_parts(.Some(c_alone)), true)] {
+        let f = parse(assemble(parts))?
+        // 10 px are half of the ppem. The advances are 2 and 3 px of the picture.
+        let run = f.shape("AB", 10 * ONE, ShapeOptions {})?
+        assert [g.x for g in run.glyphs] == [0, ONE]
+        assert run.width == ONE + 3 * ONE / 2
+        let picture = f.picture(1, 10 * ONE)?
+        assert picture.is_some()
+        if picture is .Some(found) { assert f.png(found) == [0, 1, 99] }
+        // An empty outline would look like a space.
+        assert (try f.outline(1)).is_err()
+        assert f.picture(3, 10 * ONE)?.is_none()
+        assert f.outline(3)?.points.is_empty() != has_c
+    }
+}
+
+test "pictures next to other ways to draw a glyph are refused by name" {
+    // "A" has an outline and a picture.
+    let f = parse(assemble(picture_parts(.Some([box_glyph(), box_glyph(), box_glyph(), box_glyph(), box_glyph()]))))?
+    let answer = try {
+        let _ = f.picture(1, 10 * ONE)?
+        "a picture"
+    } catch {
+        Malformed { .. } => "damaged",
+        Unsupported { feature, tag, .. } => "$feature $tag",
+    }
+    assert answer == "Feature.ColorGlyphs CBLC"
+    let pictures = picture_parts(.None)
+    assert verdict(assemble([Part { tag: p.tag.clone(), body: p.body.clone() } for p in pictures if p.tag != "CBLC"])) == "Feature.ColorGlyphs"
+    assert verdict(assemble(replace(pictures, "COLR", words([0, 0])))) == "Feature.ColorGlyphs"
+    assert verdict(assemble(replace(pictures, "loca", words([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])))) == "glyf Problem.Truncated"
+    // The outlines of the letters would be missing without a word.
+    for tag in ["CFF ", "CFF2"] { assert verdict(assemble(replace(pictures, tag, words([1, 0])))) == "Feature.CffOutlines" }
+}
+
+priv fn shaping(f: Font, text: str) -> str {
+    try {
+        let _ = f.shape(text, 10 * ONE, ShapeOptions {})?
+        "ok"
+    } catch {
+        Malformed { table, problem, .. } => "$table $problem",
+        Unsupported { feature, .. } => "$feature",
+        OutOfRange.Size | OutOfRange.Offset | OutOfRange.Position | OutOfRange.Mask => "out of range",
+    }
+}
+
+test "a long list of parts is not read again for every character of a text" {
+    let (d, index, _) = tables_from(1, [20], 1, 17)
+    let long = d[0..index.len].to_vec()
+    let list: Vec<u8> = []
+    push32(mut list, long.len())
+    let count: Vec<u8> = []
+    push32(mut count, 20000)
+    for i in 0..4u64 {
+        long[8 + i] = list[i]
+        long[16 + i] = count[i]
+    }
+    for _ in 0..20000u64 { push32(mut long, 0xFFFFFFFF); push32(mut long, 0) }
+    let f = parse(assemble(replace(picture_parts(.None), "CBLC", long)))?
+    assert shaping(f, "CCC") == "ok"
+    assert shaping(f, std.text.join(["C" for _ in 0..200u64], "")) == "CBLC Problem.TooComplex"
+}
+
+test "a damaged font of pictures never traps" (seed: u64) {
+    let state = 0x9E3779B97F4A7C15 ^ (seed + 1)
+    let whole = assemble(picture_parts(.None))
+    let seen = 0u64
+    for n in 0..whole.len() { let _ = read_pictures_of(whole.slice(0, n)) }
+    for _ in 0..500 {
+        let bad = whole.clone()
+        for _ in 0..1 + next_random(mut state) % 4 {
+            let at = next_random(mut state) % bad.len()
+            bad[at] = if next_random(mut state) % 2 == 0 { 0xFF } else { next_random(mut state).to_u8() }
+        }
+        seen += read_pictures_of(move bad)
+    }
+    assert seen > 50
+}
+
+/// How many pictures the font gives. Any failure is fine.
+priv fn read_pictures_of(move data: Vec<u8>) -> u64 {
+    let font: Option<Font> = try parse(move data)
+    let .Some(f) = font else { return 0 }
+    let _run: Option<Run> = try f.shape("AB C", 12 * ONE, ShapeOptions {})
+    let seen = 0u64
+    for g in 0..std.num.min(f.glyph_count(), 8) {
+        let _mask: Option<Mask> = try f.mask(g, 12 * ONE, 0, 0, Tone.of(9, 99, 199))
+        let answer: Option<Option<GlyphPicture>> = try f.picture(g, 12 * ONE)
+        if answer is .Some(.Some(found)) {
+            let _ = f.png(found)
+            seen += 1
+        }
+    }
+    seen
+}
