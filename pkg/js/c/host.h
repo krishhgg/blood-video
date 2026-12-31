@@ -25,6 +25,11 @@
 #define BVJS_USED_DATE 2u
 #define BVJS_LEFT_TIMERS 4u
 
+/* What bloodVideo.time says to the bundle: nothing, "asks" or "video". */
+#define BVJS_TIME_STOPS 0u
+#define BVJS_TIME_ASKS 1u
+#define BVJS_TIME_FOLLOWS_VIDEO 2u
+
 typedef struct BvjsConfig {
     uint64_t max_stack_bytes;
     uint64_t memory_limit_bytes; /* 0 = no limit. The parser may take more, and one block may go over by its rounding, see README.md. */
@@ -33,6 +38,7 @@ typedef struct BvjsConfig {
     double epoch_ms;
     double wait_limit_ms; /* virtual time one frame may wait for */
     double run_limit_ms;  /* real time one call may run for, 0 = no limit */
+    uint64_t time;        /* BVJS_TIME_*, any other value counts as BVJS_TIME_STOPS */
 } BvjsConfig;
 
 #define BVJS_MAX_SOURCE (UINT64_C(8) << 20)
@@ -60,6 +66,8 @@ typedef struct BvjsStats {
 int32_t bvjs_config_problem(const BvjsConfig *config);
 /* 0 if memory ran out or the config has a problem. */
 uint64_t bvjs_open(const BvjsConfig *config);
+/* 1 if the bundle has called bloodVideo.usesTime() since bvjs_open, else 0. Also after a call that failed. */
+int32_t bvjs_uses_time(uint64_t host);
 void bvjs_close(uint64_t host);
 
 /* After BVJS_OUT_OF_MEMORY, _EXCEPTION, _BAD_FRAME_RESULT, _STALLED, _WAIT_LIMIT or _RUN_LIMIT from a
