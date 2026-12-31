@@ -91,21 +91,27 @@ priv fn is_flat(a: [u8], i: u64, stride: u64) -> bool {
     true
 }
 
-/// The lines of text of a page, 2 px wider on both sides: x, y, width and height.
+/// The lines of text of a page, 2 px wider on both sides: x, y, width and height. Where a transform changes an element, its
+/// lines stand elsewhere than recorded, so it counts as one area, from its painted box and 2 px around that.
 priv fn crops(page: Reference) -> Vec<(u64, u64, u64, u64)> {
     let out: Vec<(u64, u64, u64, u64)> = []
     for e in page.elements {
-        for t in e.text {
-            for l in t.lines {
-                let (x, y) = (std.f64.max(l.x.floor() - 2.0, 0.0), std.f64.max(l.y.floor(), 0.0))
-                let w = std.f64.min((l.x + l.width).ceil() + 2.0, page.width.to_f64()) - x
-                let h = std.f64.min((l.y + l.height).ceil(), page.height.to_f64()) - y
-                // SSIM needs 11 pixels.
-                if w >= 11.0 && h >= 11.0 { out.push((x.to_u64(), y.to_u64(), w.to_u64(), h.to_u64())) }
-            }
+        if e.text.is_empty() { continue }
+        if e.paintedBounds is .Some(b) {
+            add_crop(mut out, page, Bounds { x: b.x, y: b.y.floor() - 2.0, width: b.width, height: (b.y + b.height).ceil() + 2.0 - (b.y.floor() - 2.0) })
+            continue
         }
+        for t in e.text { for l in t.lines { add_crop(mut out, page, Bounds { x: l.x, y: l.y, width: l.width, height: l.height }) } }
     }
     out
+}
+
+priv fn add_crop(mut out: Vec<(u64, u64, u64, u64)>, page: Reference, b: Bounds) {
+    let (x, y) = (std.f64.max(b.x.floor() - 2.0, 0.0), std.f64.max(b.y.floor(), 0.0))
+    let w = std.f64.min((b.x + b.width).ceil() + 2.0, page.width.to_f64()) - x
+    let h = std.f64.min((b.y + b.height).ceil(), page.height.to_f64()) - y
+    // SSIM needs 11 pixels.
+    if w >= 11.0 && h >= 11.0 { out.push((x.to_u64(), y.to_u64(), w.to_u64(), h.to_u64())) }
 }
 
 /// What is wrong with a picture, by the lines of the project. Empty if nothing is.
@@ -217,6 +223,17 @@ test "the comparison sees a wrong picture" {
     for y in 8..24u64 { for x in 20..44u64 { for c in 0..3u64 { boxed[(y * 64 + x) * 4 + c] = 90 } } }
     let wrong = misses(boxed, paper, page)
     assert wrong.len() == 2 && wrong[0].starts_with("SSIM 0.") && wrong[1] == "110 of 255 in a flat area"
+}
+
+test "text under a transform is compared where it is painted" {
+    let line = TextLine { x: 30.0, y: 20.5, width: 100.0, height: 40.0, baseline: 50.0, text: "a", glyphs: [] }
+    let place = Bounds { x: 30.0, y: 20.0, width: 100.0, height: 40.0 }
+    let plain = Element { path: "root.0", box: place, text: [TextNode { lines: [line] }] }
+    let larger = Element { paintedBounds: .Some(Bounds { x: 30.5, y: 100.25, width: 200.0, height: 80.0 }), ..plain.clone() }
+    // An element without text has no area, and one that is painted outside of the page has none either.
+    let empty = Element { text: [], ..larger.clone() }
+    let away = Element { paintedBounds: .Some(Bounds { x: 700.0, y: 100.0, width: 200.0, height: 80.0 }), ..plain.clone() }
+    assert crops(Reference { width: 640, height: 360, elements: [plain, larger, empty, away] }) == [(28, 20, 104, 41), (28, 98, 205, 85)]
 }
 
 /// What painting a page reports, as code and property.

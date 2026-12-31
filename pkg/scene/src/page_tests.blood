@@ -146,7 +146,13 @@ priv struct TextLine { x: f64, y: f64, width: f64, height: f64, baseline: f64, t
 priv struct TextNode { lines: Vec<TextLine> }
 
 @derive(std.Json)
-priv struct Element { path: str, box: Bounds, text: Vec<TextNode> = [] }
+priv struct Element {
+    path: str
+    box: Bounds
+    text: Vec<TextNode> = []
+    /// The upright box around it on the page, if a transform changes it. `box` and `text` are without any transform.
+    paintedBounds: Option<Bounds> = .None
+}
 
 @derive(std.Json)
 priv struct Reference { width: u32, height: u32, elements: Vec<Element> }
@@ -481,4 +487,34 @@ test "huge and strange texts are laid out or refused" {
             }
         }
     }
+}
+
+test "a class is an error only if a style sheet could have a rule for it" {
+    let t = Tree.new()
+    // A block, a span in its line and a span in that. They are read in different places.
+    t.apply([
+        .Create { id: 1, tag: "div", source: .None }, .SetClass { id: 1, class: "card" }, .Insert { parent: 0, id: 1, before: 0 }
+        .Create { id: 2, tag: "span", source: .None }, .SetClass { id: 2, class: "word" }, .Insert { parent: 1, id: 2, before: 0 }
+        .Create { id: 3, tag: "span", source: .None }, .SetClass { id: 3, class: "letter" }, .Insert { parent: 2, id: 3, before: 0 }
+    ])?
+    assert codes_of(lay_out(t, [], [], 640, 360)) == ["BV2003", "BV2003", "BV2003"]
+    assert codes_of(lay_out(t, [], [], 640, 360, .MayHaveRules)) == ["BV2003", "BV2003", "BV2003"]
+    assert codes_of(lay_out(t, [], [], 640, 360, .WithoutRules)) == []
+
+    // A later frame brings a style sheet, where nothing is displayed.
+    let base = 10u32
+    for tag in ["style", "link", "STYLE"] {
+        t.apply([
+            .Create { id: base, tag: "div", source: .None }, .SetStyle { id: base, name: "display", value: "none" }, .Insert { parent: 0, id: base, before: 0 }
+            .Create { id: base + 1, tag: tag.clone(), source: .None }, .Insert { parent: base, id: base + 1, before: 0 }
+        ])?
+        assert codes_of(lay_out(t, [], [], 640, 360, .WithoutRules)) == ["BV2003", "BV2003", "BV2003"]
+        // And the frame after that is without it again.
+        t.apply([.Remove { id: base }])?
+        assert codes_of(lay_out(t, [], [], 640, 360, .WithoutRules)) == []
+        base += 10
+    }
+    // A text that is only the word is no style sheet.
+    t.apply([.CreateText { id: 90, text: "style" }, .Insert { parent: 1, id: 90, before: 0 }])?
+    assert !codes_of(lay_out(t, [], [], 640, 360, .WithoutRules)).contains("BV2003")
 }
