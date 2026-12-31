@@ -46,8 +46,8 @@ const OLD = /@tailwind\s+(base|components|screens|variants)\b|@import\s+["']tail
 const IMPORT = /@import\s+(?:url\(\s*)?(?:"([^"\n]*)"|'([^'\n]*)'|([^\s"');]+))/g;
 const REMOTE = /^([a-z][a-z0-9+.-]*:|\/\/)/i;
 
-/** Comments become spaces, so every place stays where it is. */
-const withoutComments = (css: string) => css.replace(/\/\*[^]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
+/** Comments become spaces, so every place stays where it is. What looks like one in a string stays. */
+const withoutComments = (css: string) => css.replace(/\/\*[^]*?\*\/|"(?:[^"\\\n]|\\[^])*"|'(?:[^'\\\n]|\\[^])*'/g, (part) => (part.startsWith("/") ? part.replace(/[^\n]/g, " ") : part));
 const importsOf = (css: string) => [...withoutComments(css).matchAll(IMPORT)].map(([, double, single, bare]) => double ?? single ?? bare ?? "");
 
 /** An error with its place, for esbuild. */
@@ -97,30 +97,88 @@ function withUrlsFrom(css: string, prefix: string): string {
   });
 }
 
+/** A block of a sheet: from its selector to behind its brace. */
+interface Block {
+  start: number;
+  brace: number;
+  end: number;
+  parent: Block | null;
+}
+
+/** The blocks of a sheet as Tailwind writes it. Outer ones come first. */
+function blocksOf(css: string): Block[] {
+  const blocks: Block[] = [];
+  let open: Block | null = null;
+  let start = 0;
+  // A string can miss its end, in what a word gives.
+  for (const { 0: token, index } of css.matchAll(/\/\*[^]*?\*\/|"(?:[^"\\\n]|\\[^])*"?|'(?:[^'\\\n]|\\[^])*'?|url\([^"')]*\)|\\[^]|[{};]/g)) {
+    const end = index + token.length;
+    if (token === "{") {
+      open = { start: start + /^\s*/.exec(css.slice(start, index))![0].length, brace: index, end: css.length, parent: open };
+      blocks.push(open);
+    } else if (token === "}" && open !== null) {
+      open.end = end;
+      open = open.parent;
+    }
+    if (/^[{};]$/.test(token) || (token.startsWith("/*") && css.slice(start, index).trim() === "")) start = end;
+  }
+  return blocks;
+}
+
+/** For each place that nothing can read: the classes of the rules around it, the closest first. */
+async function wrongIn(build: PluginBuild, css: string): Promise<{ name: string; block: Block }[][]> {
+  const { warnings } = await build.esbuild.transform(css, { loader: "css", logLevel: "silent", logLimit: 0 });
+  const errors = warnings.flatMap(({ id, location }) => (id === "css-syntax-error" && location !== null ? [location] : []));
+  if (errors.length === 0) return [];
+  const blocks = blocksOf(css);
+  const starts = [0, ...[...css.matchAll(/\n/g)].map(({ index }) => index + 1)];
+  return errors.map(({ line, column, lineText }) => {
+    const at = starts[line - 1]! + Buffer.from(lineText).subarray(0, column).toString().length;
+    const found: { name: string; block: Block }[] = [];
+    for (let block = blocks.findLast(({ start, end }) => start <= at && at < end) ?? null; block !== null; block = block.parent) {
+      for (const [, name] of css.slice(block.start, block.brace).matchAll(/\.((?:\\[0-9a-f]{1,6}\s?|\\[^]|[\w-]|[^\0-\x7f])+)/gi)) {
+        found.push({ block, name: name!.replace(/\\(?:([0-9a-f]{1,6})\s?|([^]))/gi, (_, code?: string, sign?: string) => sign ?? String.fromCodePoint(Math.min(Number.parseInt(code!, 16), 0x10ffff))) });
+      }
+    }
+    return found;
+  });
+}
+
+/** The variants of a class: "a" and "[b:c]" of "a:[b:c]:flex". */
+function variantsOf(name: string): string[] {
+  const found: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (const [at, sign] of [...name].entries()) {
+    if ("[(".includes(sign)) depth += 1;
+    if ("])".includes(sign)) depth -= 1;
+    if (sign !== ":" || depth !== 0) continue;
+    found.push([...name].slice(start, at).join(""));
+    start = at + 1;
+  }
+  return found;
+}
+
 /**
  * The lines of rules for classes such as [state=open]:flex, whose selector is no CSS. Tailwind writes them for each such word in a
- * text, and a browser leaves them out. esbuild would call them an error of the project. `own` is what the project has written.
+ * text, and a browser leaves them out. esbuild would call them an error of the project.
+ *
+ * Only a rule that comes from a word alone may go without a message, and two things show that. It is not in `before`, the same
+ * sheet for no words, which has all that the project wrote. And `plain`, Tailwind without the project's sheets, cannot make a
+ * readable rule of the word either, or of one of its variants. So a mistake in an @utility or @custom-variant stays.
  */
-async function unreadable(build: PluginBuild, css: string, own: string): Promise<Set<number>> {
-  const { warnings } = await build.esbuild.transform(css, { loader: "css", logLevel: "silent", logLimit: 0 });
-  const lines = css.split("\n");
+async function unreadable(build: PluginBuild, css: string, before: string, plain: (words: string[]) => Promise<string>): Promise<Set<number>> {
+  const written = (block: Block) => before.includes(css.slice(block.start, block.end));
+  const wrong = (await wrongIn(build, css)).map((classes) => classes.filter(({ block }) => !written(block)));
+  const names = new Set(wrong.flat().map(({ name }) => name));
+  if (names.size === 0) return new Set();
+  const alone = (name: string) => [name, ...variantsOf(name).map((variant) => `${variant}:flex`)];
+  const broken = new Set((await wrongIn(build, await plain([...names].flatMap(alone)))).flat().map(({ name }) => name));
   const found = new Set<number>();
-  const dense = (text: string) => text.replace(/\s/g, "");
-  const written = dense(own);
-  const indentOf = (line: number) => /^\s*/.exec(lines[line]!)![0];
-  for (const { id, location } of warnings) {
-    if (id !== "css-syntax-error" || location === null) continue;
-    // The class of a rule from a word has a bracket in it. No other rule may go without a message.
-    const isMade = (line: number) => /^\s*\.\S*\\[[(].*\{$/.test(lines[line]!);
-    let start = location.line - 1;
-    // A brace at the start of a line ends a rule before this one. What is around both stands further left.
-    let limit = Infinity;
-    for (; start >= 0 && !(isMade(start) && indentOf(start).length < limit); start--) {
-      if (start < location.line - 1 && lines[start]!.trimStart().startsWith("}")) limit = Math.min(limit, indentOf(start).length);
-    }
-    if (start < 0 || written.includes(dense(lines[start]!))) continue;
-    const end = lines.indexOf(`${indentOf(start)}}`, start);
-    if (end >= location.line - 1) for (let line = start; line <= end; line++) found.add(line);
+  const lineAt = (index: number) => css.slice(0, index).split("\n").length - 1;
+  for (const classes of wrong) {
+    const from = classes.find(({ name }) => alone(name).some((word) => broken.has(word)));
+    if (from !== undefined) for (let line = lineAt(from.block.start); line <= lineAt(from.block.end); line++) found.add(line);
   }
   return found;
 }
@@ -247,6 +305,7 @@ export class Tailwind {
     const { compile } = (await import(pathToFileURL(join(installed.folder, "dist/lib.mjs")).href)) as { compile(css: string, options: Options): Promise<Compiled> };
     let compiled: Compiled;
     let css: string;
+    let before: string;
     try {
       compiled = await compile(own, {
         base,
@@ -289,6 +348,7 @@ export class Tailwind {
       }
       const words = new Set<string>();
       for (const path of files) for (const word of this.#wordsOf(path)) words.add(word);
+      before = compiled.build([]);
       css = compiled.build([...words]);
     } catch (error) {
       if (error instanceof Refused) throw error;
@@ -309,7 +369,12 @@ export class Tailwind {
       throw new Refused([message]);
     }
     for (const [path, real] of sheets) if (isInside(this.#root, realPath(real))) this.#taken.add(path);
-    return this.#withMap(css, compiled, sheets, file, await unreadable(build, css, [...sheets.values()].map((path) => withoutComments(decoded(readFileSync(path, "utf8")))).join("\n")));
+    const plain = async (words: string[]) => {
+      const refused = () => Promise.reject(new Error("Tailwind's own sheet needs no file"));
+      const sheet = `${readFileSync(join(installed.folder, "theme.css"), "utf8")}\n@tailwind utilities;`;
+      return (await compile(sheet, { base, from: "", loadStylesheet: refused, loadModule: refused })).build(words);
+    };
+    return this.#withMap(css, compiled, sheets, file, await unreadable(build, css, before, plain));
   }
 
   #wordsOf(path: string): Set<string> {

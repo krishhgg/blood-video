@@ -177,6 +177,53 @@ test("a wrong rule of the project is an error in a sheet that takes nothing of T
   assert.deepEqual([".first {", ".own {\n  display: flex", "is(open=yes)"].map((text) => css.includes(text)), [true, true, false]);
 });
 
+test("only a rule that comes from a word alone is left out", async (t) => {
+  const words = (...names: string[]) => ({ "src/Film.tsx": `export const Film = () => <b className="${names.join(" ")}">x</b>;\n` });
+  const head = '@import "tailwindcss";\n';
+  // A mistake in what the project gives to Tailwind, used with a bracket in the class.
+  const wrong: [css: string, name: string, line: number][] = [
+    ["@utility box-* { &:is(a=b) { top: 0 } color: red; height: --value([length]); }", "box-[10px]", 2],
+    ["@utility card { &:is(a=b) { top: 0 } color: red; }", "min-[600px]:card", 2],
+    ["@custom-variant bad { &:is(a=b) { @slot; } }", "bad:p-[10px]", 2],
+    // Tailwind does not say from which line this comes.
+    ["@custom-variant bad (&:is(a=b));", "bad:p-[10px]", 1],
+    ["@custom-variant bad (&:is(a=b));", "group-bad:p-[10px]", 1],
+    [".own { @apply [open=yes]:flex; }", "own", 2],
+    // Lines in a kept comment are no rules.
+    ['@reference "tailwindcss";\n/*! the\n.\\[demo\\] {\n*/\n.mine:is(a=b) { top: 0 }', "own", 5],
+    ['@tailwind utilities;\n/*! the\n.\\[open\\=yes\\]\\:flex {\n*/\n.mine:is(a=b) { top: 0 }', "[open=yes]:flex", 5],
+    // The same class, but written by the project.
+    [".\\[open\\=yes\\]\\:flex:is(a=b) { top: 0 }", "[open=yes]:flex", 2],
+    ['[data-x="/*"] { top: 0 }\n.mine\\[a\\]:is(a=b) { top: 0 }\n/* */', "own", 3],
+  ];
+  for (const [css, name, line] of wrong) {
+    const root = film(t, `${/^@(reference|tailwind)/.test(css) ? "" : head}${css}\n.last { top: 9px }\n`, words(name));
+    const found = errors(await run(root));
+    assert.ok(found.length > 0, css);
+    for (const one of found) assert.deepEqual([...one.slice(0, 2), String(one[2]).replace(/:\d+$/, "")], ["BV1017", "=", `src/in.css:${line}`], css);
+    const sheet = await compiled(root);
+    assert.ok(sheet.includes("a=b") || sheet.includes("open=yes"), css);
+    assert.ok(sheet.includes("\n.last {\n  top: 9px;\n}"), css);
+    if (css.includes("color: red")) assert.ok(sheet.includes("color: red"), css);
+  }
+
+  // Good code of the project makes no word an error, also not with the same class, and all of it stays.
+  const fine: [css: string, keeps: string][] = [
+    [".wrap .\\[open\\=yes\\]\\:flex { top: 1px }", ".wrap .\\[open\\=yes\\]\\:flex { top: 1px;"],
+    ["@utility card { color: red; }", ".card { color: red;"],
+    ["@custom-variant fine (&:is(.fine *));", ".fine\\:flex:is(.fine *) {"],
+    ["@theme { --breakpoint-wide: 90rem; --color-brand: red; }", ".bg-brand {"],
+    ['/*! } .a { " */\n.b { content: "}"; }', '.b { content: "}"; }'],
+  ];
+  const all = ["flex", "card", "fine:flex", "bg-brand", ...["[open=yes]:", "hover:[open=yes]:", "[open=yes]:hover:", "group-[open=yes]:", "has-[a=b]:", "fine:[open=yes]:", "[open=yes]:wide:"].flatMap((variant) => ["flex", "card", "bg-brand"].map((name) => variant + name)), "[content:'a]", "before:content-['a]"];
+  for (const [css, keeps] of fine) {
+    const styles = good(await run(film(t, `${head}${css}\n.last { top: 9px }\n`, words(...all)))).css.replace(/\s+/g, " ");
+    assert.ok(styles.includes(keeps), css);
+    assert.ok(styles.includes(".last { top: 9px; }"), css);
+    assert.ok(!/is\(open=yes\)|is\(a=b\)|'a;/.test(styles), css);
+  }
+});
+
 test("a class that is put together while the video runs has no rule, and stays on the element", async (t) => {
   const root = film(t, '@import "tailwindcss";\n', { "src/Film.tsx": 'const size = 7;\nexport const Film = () => <b className={`p-[${size}px] flex`}>x</b>;\n' });
   const { css, files } = good(await run(root));
