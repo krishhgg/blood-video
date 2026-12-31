@@ -1,7 +1,7 @@
 // Records what a <clipPath> does to the contents of an <svg> in Chromium, for shape_clip.blood.
 //
 //   npm install playwright@1.66.1 && npx playwright install chromium-headless-shell
-//   SEED=4711 N=120 node pkg/scene/testdata/capture_shape_clips.mjs OUT.txt    (from the root of the repository)
+//   GENERATOR=short SEED=4711 N=120 node pkg/scene/testdata/capture_shape_clips.mjs OUT.txt    (from the root of the repository)
 //
 // Every line compares two pictures: the largest difference of a channel, and the pixels that differ. A: a random box in a <clipPath> with
 // the same box in the functions inset() and ellipse() of CSS, and with the same <clipPath> around a group that is isolated. B: single
@@ -10,7 +10,12 @@ import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const lines = []; const say = (...l) => lines.push(l.join(' '));
 const { chromium } = createRequire(process.env.REQ ?? process.cwd() + '/')('playwright');
-let s = Number(process.env.SEED ?? 11); const R = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+// The generator `short` runs into one cycle of 10,466 numbers from any seed, so two seeds give many of the same drawings.
+// `shape-clips.txt` was recorded with it: GENERATOR=short SEED=4711 gives those again.
+let s = Number(process.env.SEED ?? 11);
+const short = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+const long = () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const R = process.env.GENERATOR === 'short' ? short : long;
 const q = (a, b, n = 2) => +(a + R() * (b - a)).toFixed(n); const pick = (l) => l[Math.floor(R() * l.length)];
 const b = await chromium.launch({ executablePath: process.env.CHROME, args: ['--force-color-profile=srgb'] }); const p = await b.newPage({ viewport: { width: 300, height: 300 } });
 const shot = async (h) => { await p.setContent(`<body style="margin:0;background:#fff">${h}`); return (await p.screenshot({ clip: { x: 0, y: 0, width: 120, height: 100 } })).toString('base64'); };
