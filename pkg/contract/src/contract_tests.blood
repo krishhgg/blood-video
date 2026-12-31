@@ -106,6 +106,13 @@ priv fn golden_display() -> DisplayList {
                 smooth: false
                 paint: sky
             },
+            .FillPaint { shape: card, paint: .Linear {
+                start: Point { x: 320.0, y: 180.0 }
+                end: Point { x: 960.0, y: 180.0 }
+                spread: .Pad
+                mix: .Premultiplied
+                stops: [PlainStop { offset: 0.0, x: 0.5, y: -0.25, z: 0.125, a: 1.0 }, PlainStop { offset: 1.0, x: 1.25, y: 0.0, z: 0.0, a: 0.5 }]
+            } },
             .PushTransform { matrix: Transform { a: 1.25, b: 0.0, c: 0.0, d: 1.25, e: 352.0, f: 400.0 }, pure_scale: true },
             .DrawGlyphs {
                 font: 1
@@ -155,7 +162,7 @@ test "DisplayList matches its golden bytes and hash both ways" {
         let want = std.sys.Fs.read("pkg/contract/golden/display.bin")?
         assert golden_display().encode()? == want
         assert DisplayList.decode(want)? == golden_display()
-        assert std.enc.hex_str(display_hash(want)) == "45e189ff203279416da2857c484f85271499c164240618b3f39f802cfd700d48"
+        assert std.enc.hex_str(display_hash(want)) == "f9794617a30bf2902e087188631e5c44c48724160104aed6a7787b837148428a"
     }
 }
 
@@ -291,7 +298,7 @@ priv fn draw_colours(mut t: std.Tape) -> Paint {
 }
 
 priv fn draw_paint(mut t: std.Tape) -> Command {
-    match t.pick(10) {
+    match t.pick(11) {
         0 => Command.FillRect { rect: draw_rect(mut t), color: draw_color(mut t) },
         1 => Command.FillRoundedRect { shape: draw_shape(mut t), color: draw_color(mut t) },
         2 => {
@@ -324,8 +331,9 @@ priv fn draw_paint(mut t: std.Tape) -> Command {
                 paint: draw_colours(mut t)
             }
         },
-        7 => Command.DrawImage { image: 0, from: draw_rect(mut t), to: draw_rect(mut t) },
-        8 => {
+        7 => Command.FillPaint { shape: draw_shape(mut t), paint: draw_colours(mut t) },
+        8 => Command.DrawImage { image: 0, from: draw_rect(mut t), to: draw_rect(mut t) },
+        9 => {
             // The place of a copy, so that at most two lie beside it.
             let tile = Rect { width: 1.0 + draw_size(mut t), height: 1.0 + draw_size(mut t), ..draw_rect(mut t) }
             let across = t.bool()

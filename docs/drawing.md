@@ -15,7 +15,7 @@ Keep one `Drawer` for a video, so that repeated glyphs are drawn once and pictur
 
 ## What it draws
 
-Every command of the display list: solid fills, linear gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images, opacity layers, filled paths, and lines along paths with or without dashes, both also with gradients. These parts are refused with `Unsupported`: a StrokePath that is at most 1 px wide on the surface under a transform that stretches (see [Thin lines](#thin-lines)), paths with `smooth: false`, and two kinds of gradients along paths (see [Gradients of paths](#gradients-of-paths)).
+Every command of the display list: solid fills, linear and radial gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images, opacity layers, filled paths, and lines along paths with or without dashes. Boxes and paths can both have gradients. These parts are refused with `Unsupported`: a StrokePath that is at most 1 px wide on the surface under a transform that stretches (see [Thin lines](#thin-lines)), paths with `smooth: false`, and a radial gradient whose focus is almost on its circle (see [Gradients of paths](#gradients-of-paths)).
 
 A transform whose determinant is 0 flattens everything to a line. Nothing is drawn under it, and a clip under it hides everything. This also holds for the transforms inside it, and for transforms that flatten only together, because their numbers become too small for an `f64`. A transform that is almost flat can still colour a few pixels, because heights are rounded to 1/4 px.
 
@@ -241,12 +241,12 @@ The lowest SSIM is 0.9757, and flat areas are equal within 2 steps. The largest 
 
 ### Gradients of paths
 
-[Paths](contracts/display-list.md#paths) says what the numbers mean, from [the SVG specification](https://www.w3.org/TR/SVG2/pservers.html) and for the two circles from [the text on canvas in the HTML standard](https://html.spec.whatwg.org/multipage/canvas.html#dom-context-2d-createradialgradient). `capture_gradients.mjs` records 124 cells on Linux x86-64, `gradients.png`, and `gradient_tests.blood` compares them.
+[Gradients](contracts/display-list.md#gradients) says what the numbers mean, from [the SVG specification](https://www.w3.org/TR/SVG2/pservers.html) and for the two circles from [the text on canvas in the HTML standard](https://html.spec.whatwg.org/multipage/canvas.html#dom-context-2d-createradialgradient). `capture_gradients.mjs` records 124 cells on Linux x86-64, `gradients.png`, and `gradient_tests.blood` compares them.
 
 - **The colour** is mixed in `f64` at the centre of the pixel, multiplied by its alpha and the opacity, and then rounded once to the nearest step. It is blended like that of FillLinearGradient.
 - **A thin line** that crosses itself lies over itself, each piece with the alpha of its own pixel, as a line of one colour does.
 - **Where the specification and Chromium differ, we follow Chromium,** because that is what people compare with. For a gradient without a length and with reflect or repeat, SVG 2 says: "If ‘x1’ = ‘x2’ and ‘y1’ = ‘y2’, then the area to be painted will be painted as a single color using the color and opacity of the last gradient stop." Chromium shows the mean colour. The writer resolves this, so nothing of it is in the list. For a focus on the circle and repeat, SVG 2 says that the area beyond the circle has the average colour. In Chromium it stays clear, and here too.
-- **Refused:** `mix: 2`, because nothing sends it yet, and a focus almost on the circle. There the colours change very fast with the last digits. The limit of 1/20 is our own choice, and nothing was measured for it. Exactly on the circle, up to the rounding of an `f32`, is drawn.
+- **Refused:** a focus almost on the circle. There the colours change very fast with the last digits. The limit of 1/20 is our own choice, and nothing was measured for it. Exactly on the circle, up to the rounding of an `f32`, is drawn.
 
 The limits were set before 1,200 random cells were compared (`SEED=9203 MORE=1200`, Linux x86-64). Half of them are radial. They are fills, lines, thin lines, dashed lines, and `<ellipse>` and `<rect rx>` drawn as paths of conics, a third of them each upright, turned and stretched. "Inside" is at least one pixel from the edge of the shape and from a hard change of colour. A focus between 0.95 and 1.05 radii from the centre is not among them.
 
@@ -260,6 +260,21 @@ In the 5 cells beyond the limit 8 of 217,561 pixels inside differ, by up to 14 s
 At the edges 240 of the 1,200 cells differ by more than 25 steps, up to 135. In every one of them the same shape in black (`SOLID=1`) also differs by more than 25 steps. So these come from the shapes, not from the gradients. They are 84 of 198 fills with curves, 73 of 198 dashed lines, 37 of 270 wide lines, 20 of 132 thin lines, 19 of 198 round boxes and ellipses, and 7 of 204 fills with straight sides.
 
 **Where these rules come from.** The meaning of the numbers is from the two specifications above. Read from recordings: where Chromium differs from them, and how the colour is rounded. The refused band around the circle is our own value.
+
+### Gradients of boxes
+
+[Gradients](contracts/display-list.md#gradients) has the formulas. FillPaint and FillLinearGradient share one drawing code, and a test compares their bytes. `capture_css_gradients.mjs` records 48 cells on Linux x86-64, `css_gradients.png`: linear, round, repeating, turned and in a group, with alpha and with colours outside of sRGB. All 116,442 pixels inside of the shapes are within 2 steps of Chromium.
+
+The limits were set before the 400 cells with `mix` 2 of 1,200 random ones were compared (`SEED=8123 MORE=1200`, Linux x86-64). Half of them are radial. "Inside" is at least one pixel from the edge of the shape and from a hard change of colour. A quarter of the cells has colours that are more than 1/4 outside of sRGB.
+
+| | Limit | Upright | Turned or stretched |
+| --- | --- | --- | --- |
+| At most 2 steps in every pixel inside | 99% | 200 of 200 | 199 of 199 |
+| SSIM of at least 0.95 | 99% | 200 of 200 | 200 of 200 |
+
+At the edges 27 of the 400 differ by more than 25 steps, up to 62. In every one of them the same box in black (`SOLID=1`) also differs by more than 25 steps. All upright ones have round corners.
+
+One gradient that covers 1920 by 1080 px takes 19 ms if it is opaque and 29 ms with alpha on one thread, and 3.6 and 4.3 ms on eight (release build, Linux arm64 with 16 cores, load 22).
 
 ### Shadows
 

@@ -7,21 +7,23 @@ priv fn rgba_of(field: str) -> bvideo.contract.Color {
 }
 
 /// One colour, or `linear:x1,y1,x2,y2:spread:stops`, or `radial:fx,fy,fr,cx,cy,r:matrix:spread:stops`. Each stop has
-/// its offset, three channels up to 255 and alpha, with a `/` between two stops.
+/// its offset, three channels up to 255 and alpha, with a `/` between two stops. If `srgb` stands before the
+/// spread, the colours are mixed as in CSS, and the three numbers go up to 1.
 priv fn colours_of(field: str) -> bvideo.contract.Paint {
     let word = field.split(":")
     if word.len() == 1 { return .Solid { color: rgba_of(field) } }
     let v = [n.to_f32() for n in numbers(word[1])]
     let spread = match word[word.len() - 2] { "reflect" => bvideo.contract.Spread.Reflect, "repeat" => bvideo.contract.Spread.Repeat, _ => bvideo.contract.Spread.Pad }
     let stops: Vec<bvideo.contract.PlainStop> = []
+    let (mix, scale) = match word[word.len() - 3] { "srgb" => (bvideo.contract.Mix.Premultiplied, 1.0f64), _ => (bvideo.contract.Mix.Plain, 255.0f64) }
     for stop in word[word.len() - 1].split("/") {
         let s = numbers(stop)
-        stops.push(bvideo.contract.PlainStop { offset: s[0].to_f32(), x: (s[1] / 255.0).to_f32(), y: (s[2] / 255.0).to_f32(), z: (s[3] / 255.0).to_f32(), a: s[4].to_f32() })
+        stops.push(bvideo.contract.PlainStop { offset: s[0].to_f32(), x: (s[1] / scale).to_f32(), y: (s[2] / scale).to_f32(), z: (s[3] / scale).to_f32(), a: s[4].to_f32() })
     }
-    if word[0] == "linear" { return .Linear { start: at(v[0], v[1]), end: at(v[2], v[3]), spread, mix: .Plain, stops } }
+    if word[0] == "linear" { return .Linear { start: at(v[0], v[1]), end: at(v[2], v[3]), spread, mix, stops } }
     let m = [n.to_f32() for n in numbers(word[2])]
     let matrix = bvideo.contract.Transform { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }
-    .Radial { focus: at(v[0], v[1]), focus_radius: v[2], centre: at(v[3], v[4]), radius: v[5], matrix, spread, mix: .Plain, stops }
+    .Radial { focus: at(v[0], v[1]), focus_radius: v[2], centre: at(v[3], v[4]), radius: v[5], matrix, spread, mix, stops }
 }
 
 /// A box with one radius, or with four, or with `x/y` for corners that are ellipses.
@@ -77,6 +79,7 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
             let ends = [bvideo.contract.Stop { offset: i.to_f32(), color: rgba_of(word[5 + i]) } for i in 0..2u64]
             add(mut s, .FillLinearGradient { shape: rounded(box(v[0], v[1], v[2], v[3]), 0.0, 0.0, 0.0, 0.0), start: at(v[0], v[1]), end: at(v[0], v[1] + v[3]), stops: ends })
         },
+        "paint" => add(mut s, .FillPaint { shape: corners(box(v[1], v[2], v[3], v[4]), word[6]), paint: colours_of(word[1]) }),
         "path" => add(mut s, .FillPath { path: segments_of(word[3..word.len()]), rule: if word[1] == "evenodd" { .EvenOdd } else { .NonZero }, smooth: true, paint: colours_of(word[2]) }),
         "dashed" => add(mut s, .StrokePath {
             path: segments_of(word[7..word.len()]), width: v[1], miter_limit: 4.0, smooth: true, paint: colours_of(word[1])

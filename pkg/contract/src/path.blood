@@ -17,7 +17,7 @@ pub enum Segment {
     Close,
 }
 
-/// The colours of a path. The gradients give each point a number `t`, and `stops` have the colours by `t`.
+/// The colours of a path or a box. The gradients give each point a number `t`, and `stops` have the colours by `t`.
 @derive(Eq, Show)
 pub enum Paint {
     Solid { color: Color },

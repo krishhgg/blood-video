@@ -244,6 +244,7 @@ test "sizes are not negative" {
         assert list_verdict([], [.FillRoundedRect { shape: square, color: black() }])? == why
         assert list_verdict([], [gradient(square, [stop(0.0), stop(1.0)])])? == why
         assert list_verdict([], [shadow(square, 0.0)])? == why
+        assert list_verdict([], [.FillPaint { shape: square, paint: .Solid { color: black() } }])? == why
         assert list_verdict([], [ring(square, shape(0.0, 0.0, 0.0, 0.0, 0.0))])? == why
         assert list_verdict([], [ring(shape(0.0, 0.0, 1.0, 1.0, 0.0), square)])? == why
         assert list_verdict([image("a")], [.DrawImage { image: 0, from: bad, to: unit() }])? == why
@@ -1003,7 +1004,8 @@ test "a path command with an unknown number in it is refused" {
 priv fn paint_verdict(paint: Paint) -> str fails { Error } {
     let filled = list_verdict([], [.FillPath { path: a_line(), rule: .NonZero, smooth: true, paint: paint.clone() }])?
     let drawn = list_verdict([], [.StrokePath { path: a_line(), width: 1.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint: paint.clone() }])?
-    if filled == drawn { filled } else { "differs" }
+    let boxed = list_verdict([], [.FillPaint { shape: RoundedRect { rect: unit(), radii: Radii { top_left: origin(), top_right: origin(), bottom_right: origin(), bottom_left: origin() } }, paint: paint.clone() }])?
+    if filled == drawn && filled == boxed { filled } else { "differs" }
 }
 
 priv fn grey_stop(offset: f32) -> PlainStop { PlainStop { offset, x: 0.5, y: 0.5, z: 0.5, a: 0.5 } }

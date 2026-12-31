@@ -76,7 +76,8 @@ pub enum Command {
     PopLayer,
     FillRect { rect: Rect, color: Color },
     FillRoundedRect { shape: RoundedRect, color: Color },
-    /// Colour runs along the line from `start` to `end`, whose offsets are 0 and 1.
+    /// The short form of `FillPaint` for a linear gradient with `Mix.Premultiplied` and `Spread.Pad`. Its offsets may lie
+    /// outside of 0 to 1.
     FillLinearGradient { shape: RoundedRect, start: Point, end: Point, stops: Vec<Stop> },
     /// A CSS outer shadow of the box `shape`. Nothing is drawn inside of it. `opaque_box` says that the box is
     /// filled with one opaque colour right after its shadows. Then the shadow goes on for 1 px under its edge.
@@ -89,6 +90,8 @@ pub enum Command {
     /// Draws a line along a path. `width` is measured before the transforms. `dashes` are the lengths of a dash, a
     /// gap, and so on, and the line begins `dash_offset` into them. Without dashes it is one line.
     StrokePath { path: Vec<Segment>, width: f32, cap: Cap, join: Join, miter_limit: f32, dashes: Vec<f32>, dash_offset: f32, smooth: bool, paint: Paint },
+    /// Fills a box with a gradient. The place of the paint does not depend on `shape`.
+    FillPaint { shape: RoundedRect, paint: Paint },
     /// Scales the part `from` of the image, in image pixels, to `to`.
     DrawImage { image: u32, from: Rect, to: Rect },
     /// Fills `to` with copies of the whole image. `tile` is the place and size of one of them.
@@ -229,6 +232,10 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
         .StrokePath { path, width, join, miter_limit, dashes, dash_offset, paint, .. } => {
             check_path(path, at)?
             check_stroke(width, join, miter_limit, dashes, dash_offset, at)?
+            check_paint(paint, at)?
+        },
+        .FillPaint { shape, paint } => {
+            if !shape_is_valid(shape) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             check_paint(paint, at)?
         },
         .DrawImage { image, from, to } => {
@@ -551,6 +558,11 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
             put_bool(mut out, smooth)
             put_paint(mut out, paint)?
         },
+        .FillPaint { shape, paint } => {
+            out.push_u16_le(39)
+            put_shape(mut out, shape)?
+            put_paint(mut out, paint)?
+        },
         .DrawImage { image, from, to } => {
             out.push_u16_le(64)
             out.push_u32_le(image)
@@ -653,6 +665,11 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
             let smooth = get_bool(mut r)?
             let paint = get_paint(mut r)?
             Command.StrokePath { path, width, cap, join, miter_limit, dashes, dash_offset, smooth, paint }
+        },
+        39 => {
+            let shape = get_shape(mut r)?
+            let paint = get_paint(mut r)?
+            Command.FillPaint { shape, paint }
         },
         64 => {
             let image = get_u32(mut r)?
