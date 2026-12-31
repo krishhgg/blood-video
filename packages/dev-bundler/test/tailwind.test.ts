@@ -113,6 +113,33 @@ test("with ownTailwind nothing of the installed package runs", async (t) => {
   assert.deepEqual([theirs.tailwind, existsSync(ran), theirs.css.includes(".mark")], [[{ version: "4.3.5", from: "project" }], true, true]);
 });
 
+test("the override that only turns on Tailwind 4 is no error, and any other still is", async (t) => {
+  const HEAD = 'import { Config } from "@remotion/cli/config";\nimport { enableTailwind } from "@remotion/tailwind-v4";\n';
+  // Remotion 4.0.550 does not read the settings for PostCSS with this override either.
+  const found = async (config: string, files: Record<string, string> = {}) => (await run(film(t, '@import "tailwindcss";\n', { "remotion.config.ts": config, "postcss.config.js": "throw new Error();\n", ...files }))).diagnostics.map(({ severity, code, source }) => [severity, code, source?.file]);
+  for (const text of [
+    `${HEAD}Config.overrideWebpackConfig(enableTailwind);`,
+    `${HEAD}Config.setCodec("h264");\n// Config.overrideWebpackConfig((c) => c);\nConfig.overrideWebpackConfig((c) => enableTailwind(c));`,
+    `${HEAD}Config.overrideBundlerConfig((currentConfiguration) => {\n  return enableTailwind(currentConfiguration);\n});`,
+    `${HEAD.replace("enableTailwind", "enableTailwind as on")}Config.overrideWebpackConfig(on);`,
+  ]) assert.deepEqual(await found(text), [], text);
+  assert.deepEqual(await found('import "./tools/a";\n', { "tools/a.ts": `${HEAD}Config.overrideWebpackConfig(enableTailwind);` }), []);
+
+  const error = [["error", "BV1016", "remotion.config.ts"]];
+  for (const text of [
+    `${HEAD}Config.overrideWebpackConfig((c) => enableTailwind({ ...c, cache: false }));`,
+    `${HEAD}Config.overrideWebpackConfig((c) => ({ ...enableTailwind(c), cache: false }));`,
+    `${HEAD}Config.overrideWebpackConfig((c) => { c.cache = false; return enableTailwind(c); });`,
+    `${HEAD}Config.overrideWebpackConfig(enableTailwind);\nConfig.overrideWebpackConfig((c) => c);`,
+    `${HEAD}Config.overrideWebpackConfig(enableTailwind);\nconst set = Config.overrideWebpackConfig;\nset((c) => c);`,
+    `${HEAD}Config.overrideWebpackConfig((c) => enableTailwind);`,
+    `${HEAD}const c = {}; Config.overrideWebpackConfig((d) => enableTailwind(c));`,
+    `${HEAD.replace("tailwind-v4", "tailwind")}Config.overrideWebpackConfig(enableTailwind);`,
+    `${HEAD.split("\n")[0]}\nconst enableTailwind = (c) => c;\nConfig.overrideWebpackConfig(enableTailwind);`,
+  ]) assert.deepEqual(await found(text), error, text);
+  assert.deepEqual(await found(`import "./a";\n${HEAD}Config.overrideWebpackConfig(enableTailwind);`, { "a.ts": `${HEAD}Config.overrideWebpackConfig((c) => c);` }), [["error", "BV1016", "a.ts"], ...error]);
+});
+
 test("what cannot be compiled is an error at its place", async (t) => {
   const T = '@import "tailwindcss";\n';
   const cases: [css: string, files: Record<string, string>, ...expected: string[]][] = [
