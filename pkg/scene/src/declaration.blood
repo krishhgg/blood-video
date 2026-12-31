@@ -87,8 +87,10 @@ fn apply_declaration(mut c: Cascade, written: str, value: str, m: Matches, sheet
     try {
         if name == "all" {
             let .Some(keyword) = keyword_of(value) else { fail BadValue {} }
-            if keyword is .Inherit && parent.is_placed_in_line && first { fail BadValue {} }
-            for one in EVERY { if is_first(one) == first && !holds_name(kept, one) { apply_keyword(mut c, one, keyword, parent)? } }
+            // Reported once, and the second time without what is in the way.
+            let is_refused = keyword is .Inherit && parent.is_placed_in_line
+            if is_refused && first { fail BadValue {} }
+            for one in EVERY { if is_first(one) == first && !holds_name(kept, one) && !(is_refused && holds(IN_LINES, one)) { apply_keyword(mut c, one, keyword, parent)? } }
         } else {
             let before: Option<Style> = if kept.is_empty() { .None } else { .Some(c.style.clone()) }
             if keyword_of(value) is .Some(keyword) {
