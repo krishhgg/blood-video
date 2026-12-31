@@ -58,9 +58,23 @@ priv fn Cascade.read(mut c: Cascade, name: str, value: str, mut found: Findings,
         c.declare(name, mut v)?
         v.finish()?
     } catch {
-        BadValue { .. } => found.error("BV2002", "$name: $value", "this CSS value is not supported", source, "Use one of the values that docs/css.md lists for $name."),
+        BadValue { .. } => {
+            let (message, fix) = if sticks(name, value) { NOT_SCROLLED } else { ("this CSS value is not supported", "Use one of the values that docs/css.md lists for $name.") }
+            found.error("BV2002", "$name: $value", message, source, fix)
+        },
         UnknownProperty { .. } => found.error("BV2001", "$name: $value", "this CSS property is not supported", source, "Remove it, or use the properties that docs/css.md lists."),
     }
+}
+
+/// What is said about `position: sticky`, and what to do. A list of values does not help there.
+priv const NOT_SCROLLED: (str, str) = (
+    "an element sticks while the page scrolls, and a video does not scroll",
+    "Use `position: relative` without top, right, bottom and left. To move the element, count its place from useCurrentFrame().",
+)
+
+priv fn sticks(name: str, value: str) -> bool {
+    let word = value.trim().lower()
+    name == "position" && (word == "sticky" || word == "-webkit-sticky")
 }
 
 /// Widths go down to whole pixels, but not to none.
