@@ -296,8 +296,8 @@ priv fn image_size(s: Style, is_limited: bool, natural_width: i64, natural_heigh
     let by_width = if is_narrower && is_lower { from_w <= fit_h } else if is_wider && is_higher { from_w >= fit_h } else { fit_w != width }
     if by_width {
         let limited_h = if space.is_natural { from_w } else { fit_height(s, from_w, space.base_height, down) }
-        // Rounding the height changes the width again, by less than one unit.
-        return (if is_narrower && limited_h == from_w { scaled(from_w - down, natural_height, natural_width) + across } else { fit_w }, limited_h)
+        // Rounding the height changes the width again, but not to less than the `min-width`.
+        return (if is_narrower && limited_h == from_w { fit_image(s, is_limited, scaled(from_w - down, natural_height, natural_width) + across, base, across) } else { fit_w }, limited_h)
     }
     (fit_image(s, is_limited, from_h, base, across), fit_h)
 }
