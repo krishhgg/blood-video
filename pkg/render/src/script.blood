@@ -1,6 +1,7 @@
 /// The project's JavaScript, for one worker. If the time follows the video, a script can ask in the middle of a frame how large an
-/// element is, or what of it can be seen. It runs in the thread of the worker, which then waits, so a second thread lays out what there is so
-/// far and answers. That one lives as long as the runtime and sleeps until there is a question: a video that measures nothing never waits for it.
+/// element is, what of it can be seen, or whether a browser takes a CSS rule. It runs in the thread of the worker, which then waits, so a
+/// second thread lays out what there is so far and answers. That one lives as long as the runtime and sleeps until there is a question: a
+/// video that asks nothing never waits for it.
 namespace bvideo.render
 
 /// End it with [[Script.close]].
@@ -104,7 +105,8 @@ priv fn answer_all(move h: Help) needs { bvideo.js.Engine, std.sys.Fs } {
     while true {
         match h.desk.next() {
             .Asked(q) => match std.sync.Shared.with_mutex(h.page, { mut page => try page.answer(h.project, h.width, h.height, move q) }) {
-                .Ok(numbers) => h.desk.answer(numbers)
+                .Ok(.Numbers(numbers)) => h.desk.answer(numbers)
+                .Ok(.Text(text)) => h.desk.answer_text(text)
                 .Err(no) => h.desk.refuse(no.reason)
             }
             .CallEnded => ()
@@ -117,12 +119,14 @@ priv fn answer_all(move h: Help) needs { bvideo.js.Engine, std.sys.Fs } {
 @derive(Copy)
 priv enum About { Sizes, VisiblePart }
 
+priv enum Answer { Numbers(Vec<f64>), Text(str) }
+
 /// Why a script gets no answer. It is part of a sentence, so it has no dot at its end.
 priv struct NoAnswer { reason: str }
 
 /// The numbers of one element, in the order that the writing API expects: see `Size` and `visiblePart` in packages/api/src. What is wrong
 /// with the page so far is also wrong with the frame, because its picture can depend on the answer.
-priv fn Page.answer(mut page: Page, p: Content, width: u32, height: u32, move q: bvideo.js.Question) -> Vec<f64> needs { std.sys.Fs } fails { NoAnswer } {
+priv fn Page.answer(mut page: Page, p: Content, width: u32, height: u32, move q: bvideo.js.Question) -> Answer needs { std.sys.Fs } fails { NoAnswer } {
     // Every other question has no answer in the render command yet.
     let about = match q.about {
         .Sizes => About.Sizes
@@ -130,7 +134,8 @@ priv fn Page.answer(mut page: Page, p: Content, width: u32, height: u32, move q:
         .Computed => fail NoAnswer { reason: "the render command cannot give a computed style yet" }
         .SoundLength | .SoundRange | .SoundSamples => fail NoAnswer { reason: "the render command cannot read a sound for the script yet" }
         .Fetch | .Body => fail NoAnswer { reason: "the render command cannot load anything for the script yet" }
-        .Rule => fail NoAnswer { reason: "the render command cannot say yet whether a browser takes a CSS rule" }
+        // It has nothing to do with the elements, so a script can ask this while it loads too.
+        .Rule => return .Text(word_for(bvideo.css.takes_rule(q.name)))
     }
     // While the script loads, or after a limit of time. Then nobody hears it.
     if !page.is_lent { fail NoAnswer { reason: "no frame is being made" } }
@@ -167,16 +172,25 @@ priv fn Page.answer(mut page: Page, p: Content, width: u32, height: u32, move q:
     match about {
         .Sizes => {
             let size = sizes.of(node) catch { bvideo.scene.NoSize { reason } => fail NoAnswer { reason } }
-            numbers_of(size ?? fail NoAnswer { reason: unknown })
+            .Numbers(numbers_of(size ?? fail NoAnswer { reason: unknown }))
         }
         .VisiblePart => {
             let part = sizes.visible(node) catch { bvideo.scene.NoSize { reason } => fail NoAnswer { reason } }
             let known = part ?? fail NoAnswer { reason: unknown }
-            match known {
+            .Numbers(match known {
                 .Nothing => [0.0f64, 0.0, -1.0, -1.0].to_vec()
                 .Part(r) => [r.x, r.y, r.width, r.height].to_vec()
-            }
+            })
         }
+    }
+}
+
+/// The words that the writing API knows: see `rule` in packages/api/src/host.ts.
+priv fn word_for(a: bvideo.css.Answer) -> str {
+    match a {
+        .Yes => "taken"
+        .No => "refused"
+        .NotKnown => "unknown"
     }
 }
 

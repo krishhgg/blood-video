@@ -23,12 +23,12 @@ priv fn moving_film(duration: u32) -> Composition fails { std.NotFound } { Compo
 /// What [[told]] gives after an error in frame 2.
 priv const REST_NOT_CHECKED: str = "BV3032 some frames were not checked, because each frame builds on those before it, and frame 2 could not be made -\n"
 
-/// A line `code message first-frame` for each problem, from this many workers.
-priv fn told(build: str, body: str, video: Composition, workers: u64) -> str needs { bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Threads } fails { bvideo.contract.Error, std.sys.IoError, Stopped } {
+/// A line `code message first-frame` for each problem, from this many workers. `before` runs while the bundle loads.
+priv fn told(build: str, body: str, video: Composition, workers: u64, before: str = "") -> str needs { bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Threads } fails { bvideo.contract.Error, std.sys.IoError, Stopped } {
     let dir = std.test.TempDir.new()?
     defer dir.close_quiet()
     let bundle = dir.join("bundle")?
-    write_bundle(bundle, std.bytes.of_str(asking(build, body)), [("own.ttf", std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Regular.ttf")?)])?
+    write_bundle(bundle, std.bytes.of_str("$before${asking(build, body)}"), [("own.ttf", std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Regular.ttf")?)])?
     let p = open_project(bundle)?
     defer Project.close(move p)
     let out = ""
@@ -141,8 +141,8 @@ test "a script gets the part of an element that the elements around it leave" {
 }
 
 test "a question without an answer in the render command is an error that names it, never an empty value" {
-    let body = "for (const ask of [() => bloodVideo.computed(null, 1, '[]', 'color'), () => bloodVideo.soundLength('a.mp3'), () => bloodVideo.soundRange('a.mp3', 0), () => bloodVideo.soundSamples('a.mp3', 0, 0, 1), () => bloodVideo.fetch('[]'), () => bloodVideo.body(0), () => bloodVideo.rule('a { color: red }')]) try { say('answered ' + ask()) } catch (error) { say(error.message) }"
-    let wanted = ["give a computed style yet", "load anything for the script yet", "read a sound for the script yet", "say yet whether a browser takes a CSS rule"]
+    let body = "for (const ask of [() => bloodVideo.computed(null, 1, '[]', 'color'), () => bloodVideo.soundLength('a.mp3'), () => bloodVideo.soundRange('a.mp3', 0), () => bloodVideo.soundSamples('a.mp3', 0, 0, 1), () => bloodVideo.fetch('[]'), () => bloodVideo.body(0)]) try { say('answered ' + ask()) } catch (error) { say(error.message) }"
+    let wanted = ["give a computed style yet", "load anything for the script yet", "read a sound for the script yet"]
     let lines = "" // The report has them in the order of their texts.
     for w in wanted { lines = "${lines}BV3001 the render command cannot $w 0\n" }
     provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
@@ -199,5 +199,36 @@ test "the helper ends with its script, and the error keeps its text" {
         ] {
             assert "$body: ${found_with_helper(if has_many { many } else { one }, body)?}" == "$body: $wanted"
         }
+    }
+}
+
+/// Puts each rule that a browser takes into `document.head`, as the writing API does, and says what the answers were.
+priv const RULES: str = r##"const early = bloodVideo.rule(".early { color: red }");
+let next = 100;
+const heads = (writer, rules) => {
+    writer.create(90, "head", null); writer.insert(90, 0, 0); writer.create(91, "style", null); writer.insert(91, 90, 0);
+    const said = [early];
+    for (const rule of rules) {
+        const answer = bloodVideo.rule(rule);
+        said.push(answer);
+        if (answer === "taken") { writer.createText(next, rule); writer.insert(next++, 91, 0); }
+    }
+    return said.join(" ");
+};
+"##
+
+test "a script asks whether a browser takes a rule, also while it loads" {
+    let build = "say(heads(writer, ['.a { width: 40px }', '.a { width: 50px', '.a:: { width: 60px }', '.a {} .b {}', '', '@media (min-width: 1px) { .a { height: 7px } }', '@IMPORT url(a.css);', '/* x */ @import \"a.css\";', '@Namespace url(a);', '/* x */@namespace a url(a);'])); ${box(1, [("position", "absolute")])}; writer.setClass(1, 'a')"
+    for workers in [1u64, 4, 8] {
+        provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+            let answers = "taken taken taken refused refused refused taken unknown unknown unknown unknown"
+            assert told(build, "if (frame === 7) say(ask(1).slice(2, 4))", moving_film(8)?, workers, RULES)? == "BV3001 $answers 0\nBV3001 50,7 7\n"
+        }
+    }
+}
+
+test "a script cannot ask for a rule if the time stands still" {
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        assert told("say(typeof bloodVideo.rule)", "", film(1)?, 1)? == "BV3001 undefined 0\n"
     }
 }
