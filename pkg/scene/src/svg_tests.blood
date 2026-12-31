@@ -319,3 +319,17 @@ test "dashes that end along a curve give one warning" {
     let (_, reports) = drawn(circle("stroke-dasharray=\"5 3\" stroke-dashoffset=\"1e30\""))?
     assert reports == ["BV2002 stroke-dashoffset: 1e30", "BV5013 stroke-dasharray"]
 }
+
+test "a wide line along a curve whose edge can differ is reported once for each <svg>" {
+    let ring = "<circle cx=\"90\" cy=\"90\" r=\"78\" fill=\"none\" stroke=\"red\" stroke-width=\"12\"></circle>"
+    let page: fn(str, str) -> str = { inside, more => "<div style=\"display: flex\"><svg width=\"180\" height=\"180\" $more>$inside</svg></div>" }
+    let edge = "BV5013 stroke-width"
+    let cases: Vec<(str, str, Vec<str>)> = [
+        (ring.clone(), "", [edge.clone()]), ("$ring$ring", "", [edge.clone()]), (ring.replace("78", "20"), "", []), (ring.replace("\"red\"", "\"none\""), "", [])
+        // The dashes have their own warning.
+        (ring.replace("fill=", "stroke-dasharray=\"300 999\" fill="), "", ["BV5013 stroke-dasharray", edge.clone()])
+        // As an icon: the same drawing in 24 px.
+        (ring.clone(), "style=\"width: 24px; height: 24px\" viewBox=\"0 0 180 180\"", [])
+    ]
+    for (inside, more, wanted) in cases { assert "$inside ${painted_reports([], page(inside, more))?}" == "$inside $wanted" }
+}

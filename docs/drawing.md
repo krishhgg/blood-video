@@ -163,7 +163,7 @@ The SSIM of each case, in the box around the shape and 2 px more, is at least 0.
 A line that is wider than 1 px on the surface becomes its outline, which is filled like a path with the nonzero rule. The outline is made in the space of the path, so a transform that stretches also stretches the line. The same script records 284 cells with lines on Linux x86-64, `strokes.png`, and `stroke_tests.blood` compares them.
 
 - **The width** that decides: `max(x, y) + min(x, y) / 2`, with `x` and `y` the width times `a` and `b` of the transform, without signs. The same with `c` and `d`, and the larger one counts. All steps are rounded to `f32`. This matters for an icon of 24 px with lines of 1.5 px that is shown at 16 px: that is exactly 1, and a thin line. A line of at most 1 px is not an outline in Chromium, see [Thin lines](#thin-lines).
-- **The side of a curve** is one quadratic curve with the directions of the side at its ends. It is halved until its middle is within 1/4 px of where it should be. This value is our own choice. With 1/16, 1/8, 1/4 and 1/2 px, 371, 210, 64 and 208 of 1,083 cases have a pixel that differs by more than 40 steps.
+- **The side of a curve** is one quadratic curve with the directions of the side at its ends. It is halved until its middle is within 1/4 px of where it should be. Only the middle is checked: between, a side was up to 0.81 px off in 312 curves by chance. See [wide lines along curves](#wide-lines-along-curves). This value is our own choice. With 1/16, 1/8, 1/4 and 1/2 px, 371, 210, 64 and 208 of 1,083 cases have a pixel that differs by more than 40 steps.
 - **A cubic curve** is cut first where it changes the side to which it bends.
 - **Where a curve turns back** in one point there is a round dot, with any kind of join.
 - **Joins.** The inner side of a corner goes through the corner itself. A round join is an arc of 90 degrees and then one for the rest. There is no join if the cosine of the turn is above 0.9999, which is our own choice.
@@ -184,6 +184,21 @@ A line that is wider than 1 px on the surface becomes its outline, which is fill
 The known miss has an SSIM of 0.9417, see [below](#known-differences). For all others the lowest is 0.9770. Flat areas are equal within 2 steps. The 255 is a curve that turns back exactly at its own end. The rules were written before these cells were recorded.
 
 **Where these rules come from.** The shape of a line, its caps, its joins and the miter limit are those of [SVG 2](https://www.w3.org/TR/SVG2/painting.html#StrokeProperties). Read from recordings: the round dot where a curve turns back, and which steps of the width are rounded to `f32`. General knowledge, source unknown, and confirmed by our recordings: that a line of at most 1 px is drawn in another way, how its width is measured there, and how a round join and cap become arcs. Our own values: the 1/4 px for the side of a curve, and the cosine of 0.9999.
+
+#### Wide lines along curves
+
+The edge of a wide line along a curve can differ from Chromium's by a part of a pixel, with the line itself in its place. Where the side of a line should be is plain mathematics: each point of the curve, moved by half the width across it. Neither of the two drawings is exactly there. In 286 curves by chance on Linux arm64 the edge was about 0.1 px away from it in both, in the median. A side that is nearer to the true one is not nearer to Chromium's, so we do not make it finer.
+
+Compared with Chromium in blocks of 32 by 32 px. A block below an SSIM of 0.97 counts as low:
+
+| Set | Lines | Low | Lowest | Low ones with the warning | Warned, but not low |
+| --- | --- | --- | --- | --- | --- |
+| Cubic curves of 40 to 600 px, half of them as in a chart, 2 to 12 px wide, on Linux x86-64 | 312 | 15 | 0.945 | 12 | 96 |
+| Circles with a radius of 20 to 200 px, 2 to 40 px wide, on Linux arm64 | 120 | 8 | 0.946 | 6 | 32 |
+
+The three curves without a warning have 0.951, 0.968 and 0.969, the two circles 0.963 and 0.967. The recordings are not in this repository.
+
+**The warning** BV5013 comes once for each `<svg>` in which a side of our own line is 0.2 px or more away from where it should be, measured at 15 places of each piece. So many lines have it that look right, above all rings with a radius of 60 to 90 px. The curve has to be at least 40 px long on the page, because the recorded set begins there. Below that, 2,227 icons were compared, see [Icons](#icons). At 48 px, 3 of them have a curve that is long enough, and at 16, 24 and 32 px none.
 
 #### Lines around a rectangle
 
@@ -443,6 +458,8 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 ### Icons
 
 2,720 pictures of icons on Linux x86-64, read with `pkg/svg` and drawn with `pkg/draw`: 60 icons by chance of each set at 12, 16, 24 and 48 px, and all 324 outline icons of Heroicons at 16 px. Each is compared in the box around it and 2 px more. Three are below an SSIM of 0.95, all in Heroicons at 16 px, see [Ends of thin lines](#known-differences). Flat areas are equal within 2 steps. The icons are not in this repository. Four pictures of one icon of Bootstrap Icons with a `transform` were left out.
+
+All 2,227 different icons of Lucide (`lucide-static` 1.98.0) were compared too, as an `<svg>` in a page at 16, 24, 32 and 48 px, on Linux x86-64. One or two in a hundred have single pixels that are more than 64 steps off, at most 14 in one icon, and the lowest SSIM of a block of 32 by 32 px is 0.983.
 
 | Set | Version | Licence | Pictures | Lowest SSIM |
 | --- | --- | --- | --- | --- |

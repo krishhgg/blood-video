@@ -1,4 +1,4 @@
-/// What a page has to know about a line before it is drawn: whether it is refused, or its dashes lie elsewhere in a browser.
+/// What a page has to know about a line before it is drawn: whether it is refused, or its dashes or its edge lie elsewhere in a browser.
 namespace bvideo.draw
 
 /// Whether a line of this width is too thin to be drawn under a transform that stretches. The list is refused then.
@@ -25,6 +25,48 @@ pub fn has_dash_end_on_curve(path: Vec<bvideo.contract.Segment>, dashes: Vec<f32
         let whole = length_with_curves(path[from..i].to_vec())
         if whole > 0.0 && ends_inside(lengths, offset.to_f64(), has_dots, whole * TINY, whole - tail) { return true }
         from = i
+    }
+    false
+}
+
+/// From this distance on, in pixels on the surface, a side of a curved line can look different in Chromium. It is our own line that is
+/// measured. "Wide lines along curves" in docs/drawing.md has the numbers.
+priv const DOUBTFUL_SIDE: f64 = 0.2
+
+/// The shortest curve that is looked at, in pixels on the surface. The recorded curves begin there, and those of icons are shorter.
+priv const DOUBTFUL_LENGTH: f64 = 40.0
+
+/// Whether a side of a line along a curve is so far from where it should be that its edge can differ from Chromium's by a part of
+/// a pixel. Each curve counts by itself, without joins and caps. A line that is refused, or thin, has no such side.
+pub fn has_doubtful_side(path: Vec<bvideo.contract.Segment>, width: f32, dashes: Vec<f32>, offset: f32, transform: bvideo.contract.Transform) -> bool {
+    let .Some(m) = combine(IDENTITY, transform) else { return false }
+    if path.is_empty() || flattens(m) || is_thin(width, m) { return false }
+    let scale = largest_scale(m)
+    // A line that cannot be drawn is reported by the drawing itself.
+    let along = path.clone()
+    if !dashes.is_empty() {
+        let .Ok(list) = (try dashes_of(path, dashes, offset, scale, false, 0, 0)) else { return false }
+        along = list
+    }
+    let stroke = Stroke { width: width.to_f64(), cap: .Butt, join: .Bevel, miter_limit: 4.0 }
+    let (start, at) = (bvideo.contract.Point { x: 0.0, y: 0.0 }, bvideo.contract.Point { x: 0.0, y: 0.0 })
+    for s in along {
+        match s {
+            .Move { to } => {
+                start = to
+                at = to
+            },
+            .Line { to } => at = to,
+            .Close => at = start,
+            _ => {
+                let ends = measure(spot_of(at), s, 0.0).ends
+                if ends[ends.len() - 1] * scale >= DOUBTFUL_LENGTH {
+                    let .Ok(o) = (try outliner_along([.Move { to: at }, s], stroke, m, 0, 0, true)) else { return false }
+                    if o.worst * scale >= DOUBTFUL_SIDE { return true }
+                }
+                at = end_of(s)
+            },
+        }
     }
     false
 }
