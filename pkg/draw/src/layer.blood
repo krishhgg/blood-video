@@ -51,6 +51,8 @@ priv struct Group {
     opacity: f32
     /// Empty unless it is a filter.
     filters: Vec<bvideo.contract.Filter>
+    /// Whether it is the content of a mask.
+    masked: bool
     /// Its push in the list.
     command: u64
     /// Where its steps begin.
@@ -77,7 +79,21 @@ priv fn weight_of(opacity: f32) -> Option<u32> {
 }
 
 /// A layer of one band. It draws like a surface of its own, and only clips from `clips` on hold in it.
-priv struct Open { bytes: Vec<u8>, area: Area, weight: u32, plain: bool, filters: Vec<bvideo.contract.Filter>, clips: u64 }
+priv struct Open { bytes: Vec<u8>, area: Area, weight: u32, plain: bool, filters: Vec<bvideo.contract.Filter>, masked: bool, clips: u64 }
+
+/// Multiplies the colours of a layer by the alpha of another one, to the nearest of 255. Both have the rows from `top` on.
+priv fn apply_mask(mut bytes: Vec<u8>, mask: Vec<u8>, area: Area, width: u64, top: u64) {
+    let row = width * 4
+    for y in std.num.max(area.top, top)..std.num.min(area.bottom, top + bytes.len() / row) {
+        let start = (y - top) * row
+        for x in area.left..area.right {
+            let k = start + x * 4
+            let alpha = mask[k + 3].to_u32()
+            if alpha == 255 { continue }
+            for c in k..k + 4 { bytes[c] = mul255(bytes[c].to_u32(), alpha).to_u8() }
+        }
+    }
+}
 
 /// Draws a row of colours with an opacity over the row that begins at `start`. If the clips are `plain`, a pixel
 /// is covered completely or not at all, and everything is rounded once. Else the opacity is rounded first.

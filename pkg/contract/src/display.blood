@@ -121,6 +121,11 @@ pub enum Command {
     /// composites it once. There is at least one function.
     PushFilter { functions: Vec<Filter> },
     PopFilter,
+    /// What is drawn up to `UseMask` is a mask, on a clear surface of its own. What is drawn from there to `PopMask` is
+    /// its content, on another one. The content is multiplied by the alpha of the mask and composited once.
+    PushMask,
+    UseMask,
+    PopMask,
 }
 
 /// Deepest nesting of pushes.
@@ -202,7 +207,7 @@ pub fn DisplayList.decode(bytes: [u8]) -> DisplayList fails { Error } {
 }
 
 @derive(Copy, Eq)
-priv enum Scope { Transform, Clip, Layer, Filter }
+priv enum Scope { Transform, Clip, Layer, Filter, Mask, Masked }
 
 /// Rules that both directions check, so nothing can be written that cannot be read.
 priv struct Rules { open: Vec<Scope>, used: u64 }
@@ -231,6 +236,12 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
             s.push(.Filter, at)?
         },
         .PopFilter => s.pop(.Filter, at)?,
+        .PushMask => s.push(.Mask, at)?,
+        .UseMask => {
+            s.pop(.Mask, at)?
+            s.push(.Masked, at)?
+        },
+        .PopMask => s.pop(.Masked, at)?,
         .FillRect { rect, color } => {
             if !rect_is_valid(rect) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             check_color(color, at)?
@@ -655,6 +666,9 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
             for f in functions { put_filter(mut out, f)? }
         },
         .PopFilter => out.push_u16_le(129),
+        .PushMask => out.push_u16_le(130),
+        .UseMask => out.push_u16_le(131),
+        .PopMask => out.push_u16_le(132),
     }
 }
 
@@ -812,6 +826,9 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
             Command.PushFilter { functions }
         },
         129 => Command.PopFilter,
+        130 => Command.PushMask,
+        131 => Command.UseMask,
+        132 => Command.PopMask,
         _ => fail invalid(at, "unknown command number"),
     }
 }

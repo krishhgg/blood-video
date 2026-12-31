@@ -274,6 +274,22 @@ test "what cannot be painted is reported" {
     }
 }
 
+test "a mask and round corners on one element are refused, and drawn on two" {
+    let (box, mask, round) = ("width: 90px; height: 60px", "mask-image: linear-gradient(#000, transparent)", "border-radius: 14px")
+    let child = "<div style=\"background-color: #080; $box\"></div>"
+    for (html, wanted) in [
+        ("<div style=\"$box; $round; $mask\">$child</div>", ["BV5010 mask-image"].to_vec())
+        ("<div style=\"$box; $round; $mask; overflow: hidden\">$child</div>", ["BV5010 mask-image"])
+        ("<div style=\"$box; border-top-left-radius: 2px; $mask\">$child</div>", ["BV5010 mask-image"])
+        // What the message advises.
+        ("<div style=\"$box; $mask\"><div style=\"$box; $round; overflow: hidden\">$child</div></div>", [])
+        // Nothing of these can be seen.
+        ("<div style=\"$box; height: 0; $round; $mask\">$child</div>", [])
+        ("<div style=\"$box; opacity: 0; $round; $mask\">$child</div>", [])
+        ("<div style=\"$box; $round\">$child</div>", [])
+    ] { assert "$html ${painted_reports([], html)?}" == "$html $wanted" }
+}
+
 test "filters that make colours very much stronger have a warning" {
     let box = "width: 90px; height: 60px; background-color: #48c"
     for (filter, wanted) in [
@@ -324,7 +340,9 @@ priv fn painted_words(faces: Vec<Face>, html: str) -> str fails { BadScene } {
             .PopTransform => "back",
             .PushLayer { .. } => "layer",
             .PushGroup => "group",
-            .PopLayer | .PopFilter => "end",
+            .PopLayer | .PopFilter | .PopMask => "end",
+            .PushMask => "mask",
+            .UseMask => "on",
             .PushFilter { .. } => "filter",
             .FillRect { .. } | .FillRoundedRect { .. } => "fill",
             .FillRing { .. } => "border",
@@ -334,6 +352,13 @@ priv fn painted_words(faces: Vec<Face>, html: str) -> str fails { BadScene } {
         })
     }
     std.text.join(out, " ")
+}
+
+test "a mask is cut at the border box, and lies between the opacity and the filter" {
+    let box = "width: 40px; height: 30px; background-color: #000; mask-image: linear-gradient(#000, transparent)"
+    for (style, wanted) in [("", "mask other on [ fill ] end"), ("opacity: 0.5; filter: grayscale(1); transform: scale(2)", "move layer mask other on [ filter fill end ] end end back"), ("height: 0", "mask on [ ] end")] {
+        assert "$style: ${painted_words([], "<div style=\"$box; $style\"></div>")?}" == "$style: $wanted"
+    }
 }
 
 test "the sides of a border are drawn by themselves where Chromium does" {

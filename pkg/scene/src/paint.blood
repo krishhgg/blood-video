@@ -71,7 +71,7 @@ priv struct Painter {
     maps: Vec<[f64; 6]>
     /// How many of them were opened outside of the group that is being painted. They stay open in it.
     base: u64
-    /// Opacities and filters that are open.
+    /// Opacities, filters and masks that are open.
     layers: u64 = 0
     /// For each open filter that reads pixels around its own: how many clips lie outside of it, and what `page` was. Those clips
     /// cut only the result, so something outside of them can still show.
@@ -133,7 +133,7 @@ priv fn part_of(l: Length, size: f64) -> f64 { match l { .Px(v) => v, .Percent(v
 priv fn holds_absolutes(s: Style) -> bool { s.position != .Static || !s.transform.is_empty() || !s.filters.is_empty() }
 
 /// Whether a box and all that is in it are painted as one group.
-priv fn is_group(s: Style) -> bool { s.opacity < 1.0 || !s.transform.is_empty() || !s.filters.is_empty() }
+priv fn is_group(s: Style) -> bool { s.opacity < 1.0 || !s.transform.is_empty() || !s.filters.is_empty() || s.mask.is_some() }
 
 priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
     let out = [Site { x: 0, y: 0, clips: [], is_turned: false } for _ in boxes]
@@ -261,11 +261,23 @@ fn Painter.enter(mut p: Painter, at: u64) -> u64 {
         p.commands.push(.PushLayer { opacity: f(s.opacity) })
         p.layers += 1
     }
+    if s.mask is .Some(g) {
+        // It fills the border box. Chromium also cuts each drawing there, so an edge between two pixels counts twice.
+        let (x, y, w, h) = p.edges(at)
+        // No form that we tried is as in Chromium at round corners and also between two pixels.
+        if w > 0.0 && h > 0.0 && p.shape(at).radii != SQUARE_RADII && p.is_box_on_page(at) { p.refuse(at, "mask-image", "it is not supported together with `border-radius` on the same element", "Put the mask on an element of the same size around this one, without a `border-radius`.") }
+        p.commands.push(.PushMask)
+        if w > 0.0 && h > 0.0 { p.commands.push(gradient_command(g, square(p.shape(at)), x, y, w, h)) }
+        p.commands.push(.UseMask)
+        p.push_clip(at, "mask-image", square(p.shape(at)))
+        // With its clip.
+        p.layers += 2
+    }
     if !s.filters.is_empty() {
         p.open_filter(at, s.filters)
         p.layers += 1
     }
-    p.check_depth(at, if !s.filters.is_empty() { "filter" } else if s.opacity < 1.0 { "opacity" } else { "transform" })
+    p.check_depth(at, if !s.filters.is_empty() { "filter" } else if s.mask.is_some() { "mask-image" } else if s.opacity < 1.0 { "opacity" } else { "transform" })
     before
 }
 
@@ -275,7 +287,7 @@ fn Painter.open_filter(mut p: Painter, at: u64, functions: Vec<bvideo.contract.F
     p.strengths.push(all)
     // Once for filters inside of each other.
     if all > MOST_STRENGTH && outside <= MOST_STRENGTH {
-        p.found.warning("BV5013", "filter", "together with the filters around it, this one makes differences between colours more than ten times stronger, also the small ones between our picture and that of Chromium", p.boxes[at].source.clone(), "Use smaller amounts for `brightness()` and `saturate()`.")
+        p.found.warning("BV5013", "filter", "together with the filters around it, this one makes differences between colours more than ten times stronger, also the small ones between our picture and that of Chromium. Look at strong colours: they can be a little different", p.boxes[at].source.clone(), "Use smaller amounts for `brightness()` and `saturate()`.")
     }
     let reach = reach_of(functions)
     let m = p.map()
@@ -316,6 +328,11 @@ fn Painter.leave(mut p: Painter, at: u64, before: u64) {
         p.layers -= 1
         p.strengths.truncate(p.strengths.len() - 1)
         if reach_of(s.filters) > 0.0 && (try p.around.pop()) is .Ok((_, page)) { p.page = page }
+    }
+    if s.mask.is_some() {
+        p.commands.push(.PopClip)
+        p.commands.push(.PopMask)
+        p.layers -= 2
     }
     if s.opacity < 1.0 {
         p.commands.push(.PopLayer)
@@ -364,7 +381,7 @@ fn Painter.clip_to(mut p: Painter, wanted: Vec<u64>, at: u64) {
 fn Painter.check_depth(mut p: Painter, at: u64, feature: str) {
     // The first of the maps is that of the page, without a transform.
     if p.open.len() + p.maps.len() - 1 + p.layers + MOST_OPEN_IN_A_BOX > bvideo.contract.MAX_DEPTH {
-        p.refuse(at, feature, "too many elements with a transform, an opacity, a filter or `overflow: hidden` are inside each other", "Remove some of them. About ${bvideo.contract.MAX_DEPTH} are possible.")
+        p.refuse(at, feature, "too many elements with a transform, an opacity, a filter, a mask or `overflow: hidden` are inside each other", "Remove some of them. About ${bvideo.contract.MAX_DEPTH} are possible.")
     }
 }
 

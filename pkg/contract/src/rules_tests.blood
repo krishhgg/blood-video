@@ -612,6 +612,17 @@ test "gradients have ordered stops" {
     assert list_verdict([], [gradient(square, [stop(0.5), stop(0.4)])])? == "gradient stops are out of order"
 }
 
+test "a mask has two parts, and each is closed before the next" {
+    let shade = Command.PushLayer { opacity: 0.5 }
+    let cases: Vec<(Vec<Command>, str)> = [
+        ([.PushMask, .UseMask, .PopMask], "ok"), ([.PushMask, .PushMask, .UseMask, .PopMask, .UseMask, .PushMask, .UseMask, .PopMask, .PopMask], "ok")
+        ([.PushMask, .PopMask], "pop does not match the last push"), ([.UseMask, .PopMask], "pop does not match the last push"), ([.PushMask, .UseMask, .UseMask, .PopMask], "pop does not match the last push")
+        ([.PushMask, shade.clone(), .UseMask, .PopLayer, .PopMask], "pop does not match the last push"), ([.PushMask, .UseMask, shade, .PopMask, .PopLayer], "pop does not match the last push")
+        ([.PushMask], "a push has no pop"), ([.PushMask, .UseMask], "a push has no pop")
+    ]
+    for (commands, want) in cases { assert "$commands: ${list_verdict([], commands)?}" == "$commands: $want" }
+}
+
 test "filters have functions with amounts in range" {
     assert list_verdict([], [.PushFilter { functions: [.Brightness { amount: 0.0 }, .Grayscale { amount: 1.0 }, .Saturate { amount: 40.0 }, .Blur { deviation: 0.0 }] }, .PopFilter])? == "ok"
     assert list_verdict([], [.PushFilter { functions: [] }, .PopFilter])? == "a filter has no function"
