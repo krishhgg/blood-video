@@ -44,6 +44,24 @@ priv fn length_with_curves(subpath: Vec<bvideo.contract.Segment>) -> f64 {
     if bent { whole } else { 0.0 }
 }
 
+/// The length of all subpaths together, along the curves. What a move jumps over does not count.
+pub fn length_of_path(path: Vec<bvideo.contract.Segment>) -> f64 {
+    let origin = Spot { x: 0.0, y: 0.0 }
+    let (start, at, whole) = (origin, origin, 0.0f64)
+    for s in path {
+        if s is .Move { to } {
+            start = spot_of(to)
+            at = start
+            continue
+        }
+        let segment: bvideo.contract.Segment = if s is .Close { .Line { to: point_of(start) } } else { s }
+        let ends = measure(at, segment, whole).ends
+        whole = ends[ends.len() - 1]
+        at = spot_of(end_of(segment))
+    }
+    whole
+}
+
 /// Whether a dash begins or ends between `low` and `high`. At least one dash of the list is drawn, so this looks at no more
 /// than two rounds of it.
 priv fn ends_inside(lengths: Vec<f64>, offset: f64, has_dots: bool, low: f64, high: f64) -> bool {

@@ -73,6 +73,30 @@ test "the shapes of an <svg> are drawn in the order of the document" {
     assert shapes("<g opacity=\"0.5\"><rect width=\"3\" height=\"3\"></rect></g><g opacity=\"0.5\"></g>")? == "layer(0.5) rect(0 0 3 3 a1) flat"
 }
 
+test "dashes count in parts of pathLength" {
+    let dashed = "stroke=\"#000\" stroke-dasharray=\"0.25 0.75\" stroke-dashoffset=\"-0.5\" fill=\"none\""
+    // All subpaths together are 40 long, and a transform changes nothing.
+    assert shapes("<path d=\"M0 0h30M5 5v10\" pathLength=\"1\"></path>", dashed)? == "line(0,0:ML5,5:ML w1 Butt Miter 4 [10, 30] 20 a1)"
+    assert shapes("<rect width=\"6\" height=\"4\" pathLength=\"5\"></rect>", dashed)? == "line(0,0:MLLLZ w1 Butt Miter 4 [1, 3] 2 a1)"
+    // A dash that ends on a curve has a warning, as without `pathLength`.
+    let (words, reports) = drawn("<circle r=\"8\" pathLength=\"100\"></circle>", "stroke=\"#000\" stroke-dasharray=\"50\" fill=\"none\"")?
+    assert reports == ["BV5013 stroke-dasharray"] && words.contains("[25.13")
+    // The whole line in the gap, as at the start of a line that draws itself.
+    assert shapes("<line x2=\"40\" pathLength=\"1\"></line>", "stroke=\"#000\" stroke-dasharray=\"1 1\" stroke-dashoffset=\"1\" fill=\"none\"")? == "line(0,0:ML w1 Butt Miter 4 [40, 40] 40 a1)"
+    // What Chromium leaves out, and 0, with which every dash is as long as the line.
+    for wrong in ["-1", "", "a", "50%", "4px", "1 1"] { assert shapes("<line x2=\"40\" pathLength=\"$wrong\"></line>", dashed)? == "line(0,0:ML w1 Butt Miter 4 [0.25, 0.75] 0.5 a1)" }
+    assert shapes("<line x2=\"40\" pathLength=\"0\"></line>", dashed)? == "line(0,0:ML w1 Butt Miter 4 [] 0 a1)"
+    assert drawn("<line x2=\"40\" pathLength=\"1e-9\"></line>", dashed)?.1 == ["BV3021 pathLength=\"1e-9\""]
+    // Without a length all dashes are 0, and the line is whole. So it is at the start of a line that grows from one point.
+    for empty in ["<line x1=\"5\" x2=\"5\" pathLength=\"1\"></line>", "<path d=\"M5 0L5 0\" pathLength=\"100\"></path>", "<polyline points=\"5 0 5 0\" pathLength=\"1\"></polyline>", "<line x1=\"5\" x2=\"5.0000001\" pathLength=\"1\"></line>"] {
+        let (words, reports) = drawn(empty, dashed)?
+        assert "$empty: ${words.contains("line(5,0:ML w1 Butt Miter 4 [] 0 a1)")}, $reports" == "$empty: true, []"
+    }
+    assert shapes("<path d=\"M5 0L5 0Z\" pathLength=\"1\"></path>", dashed)? == "line(5,0:MLZ w1 Butt Miter 4 [] 0 a1)"
+    // As soon as it has one, the dashes count.
+    assert shapes("<line x2=\"0.5\" pathLength=\"1\"></line>", dashed)? == "line(0,0:ML w1 Butt Miter 4 [0.125, 0.375] 0.25 a1)"
+}
+
 test "shapes take over their style, also from the elements of HTML" {
     let rect = "<rect width=\"3\" height=\"3\"></rect>"
     assert shapes(rect, "fill-opacity=\"0.5\"")? == "rect(0 0 3 3 a0.5)"

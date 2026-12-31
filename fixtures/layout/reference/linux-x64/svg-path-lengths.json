@@ -1,0 +1,223 @@
+{
+  "name": "svg-path-lengths",
+  "width": 640,
+  "height": 360,
+  "elements": [
+    {
+      "path": "root",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 0, "width": 640, "height": 360 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0",
+      "tag": "div",
+      "display": "flex",
+      "box": { "x": 20, "y": 40, "width": 600, "height": 260 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0.0",
+      "tag": "svg",
+      "display": "block",
+      "box": { "x": 20, "y": 40, "width": 120, "height": 100 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0.0.0",
+      "tag": "circle",
+      "display": "inline",
+      "box": { "x": 40, "y": 50, "width": 80, "height": 80 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "fragments": [
+        { "x": 40, "y": 50, "width": 80, "height": 80 }
+      ]
+    },
+    {
+      "path": "root.0.0.1",
+      "tag": "circle",
+      "display": "inline",
+      "box": { "x": 40, "y": 50, "width": 80, "height": 80 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "fragments": [
+        { "x": 40, "y": 50, "width": 80, "height": 80 }
+      ]
+    },
+    {
+      "path": "root.0.1",
+      "tag": "svg",
+      "display": "block",
+      "box": { "x": 140, "y": 40, "width": 120, "height": 100 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0.1.0",
+      "tag": "rect",
+      "display": "inline",
+      "box": { "x": 150, "y": 50, "width": 100, "height": 80 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "fragments": [
+        { "x": 150, "y": 50, "width": 100, "height": 80 }
+      ]
+    },
+    {
+      "path": "root.0.2",
+      "tag": "svg",
+      "display": "block",
+      "box": { "x": 260, "y": 40, "width": 120, "height": 100 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0.2.0",
+      "tag": "path",
+      "display": "inline",
+      "box": { "x": 270, "y": 55, "width": 100, "height": 65 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "fragments": [
+        { "x": 270, "y": 55, "width": 100, "height": 65 }
+      ]
+    },
+    {
+      "path": "root.0.3",
+      "tag": "svg",
+      "display": "block",
+      "box": { "x": 380, "y": 40, "width": 120, "height": 100 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0.3.0",
+      "tag": "path",
+      "display": "inline",
+      "box": { "x": 388, "y": 50, "width": 104, "height": 80 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "fragments": [
+        { "x": 388, "y": 50, "width": 104, "height": 80 }
+      ]
+    },
+    {
+      "path": "root.0.4",
+      "tag": "svg",
+      "display": "block",
+      "box": { "x": 500, "y": 40, "width": 120, "height": 100 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0.4.0",
+      "tag": "path",
+      "display": "inline",
+      "box": { "x": 510, "y": 60, "width": 100, "height": 70 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "fragments": [
+        { "x": 510, "y": 60, "width": 100, "height": 70 }
+      ]
+    },
+    {
+      "path": "root.0.5",
+      "tag": "svg",
+      "display": "block",
+      "box": { "x": 20, "y": 200, "width": 120, "height": 100 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0.5.0",
+      "tag": "g",
+      "display": "inline",
+      "box": { "x": 40, "y": 210, "width": 180, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "fragments": [
+        { "x": 40, "y": 210, "width": 180, "height": 40 }
+      ],
+      "transform": "matrix(0.5, 0, 0, 1.6, 0, 0)",
+      "transformOrigin": "0px 0px",
+      "paintedBounds": { "x": 30, "y": 216, "width": 90, "height": 64 }
+    },
+    {
+      "path": "root.0.5.0.0",
+      "tag": "polyline",
+      "display": "inline",
+      "box": { "x": 40, "y": 210, "width": 180, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "fragments": [
+        { "x": 40, "y": 210, "width": 180, "height": 40 }
+      ],
+      "paintedBounds": { "x": 30, "y": 216, "width": 90, "height": 64 }
+    },
+    {
+      "path": "root.0.6",
+      "tag": "svg",
+      "display": "block",
+      "box": { "x": 260, "y": 200, "width": 120, "height": 100 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0.6.0",
+      "tag": "polygon",
+      "display": "inline",
+      "box": { "x": 268, "y": 208, "width": 104, "height": 82 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "fragments": [
+        { "x": 268, "y": 208, "width": 104, "height": 82 }
+      ]
+    },
+    {
+      "path": "root.0.6.1",
+      "tag": "ellipse",
+      "display": "inline",
+      "box": { "x": 294, "y": 250, "width": 52, "height": 24 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "fragments": [
+        { "x": 294, "y": 250, "width": 52, "height": 24 }
+      ]
+    },
+    {
+      "path": "root.0.7",
+      "tag": "svg",
+      "display": "block",
+      "box": { "x": 500, "y": 200, "width": 120, "height": 100 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0.7.0",
+      "tag": "line",
+      "display": "inline",
+      "box": { "x": 510, "y": 220, "width": 100, "height": 0 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "fragments": [
+        { "x": 510, "y": 220, "width": 100, "height": 0 }
+      ]
+    },
+    {
+      "path": "root.0.7.1",
+      "tag": "line",
+      "display": "inline",
+      "box": { "x": 510, "y": 260, "width": 100, "height": 20 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "fragments": [
+        { "x": 510, "y": 260, "width": 100, "height": 20 }
+      ]
+    }
+  ]
+}

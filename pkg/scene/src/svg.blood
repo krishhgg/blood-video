@@ -37,8 +37,8 @@ priv enum Mark {
     /// `rect` is there if the shape is an upright box with square corners. Then it is that of `path`.
     /// `parts` are the percentages of its `x`, `y`, `width` and `height`, as parts of the `<svg>`. They come on top of `rect`.
     /// `matrix` has all transforms between the `<svg>` and the shape. `tile` is the place of the pattern in `Drawing.tiles`,
-    /// and `fill` is clear then.
-    Shape { path: Vec<bvideo.contract.Segment>, rect: Option<bvideo.contract.Rect>, parts: [f64; 4], matrix: [f64; 6], fill: bvideo.contract.Color, tile: Option<u64>, stroke: bvideo.contract.Color, style: ShapeStyle, tag: str, source: Option<bvideo.contract.SourcePos> },
+    /// and `fill` is clear then. `path_length` is the length that dashes count with, if the shape names one.
+    Shape { path: Vec<bvideo.contract.Segment>, rect: Option<bvideo.contract.Rect>, parts: [f64; 4], matrix: [f64; 6], fill: bvideo.contract.Color, tile: Option<u64>, stroke: bvideo.contract.Color, style: ShapeStyle, path_length: Option<f64>, tag: str, source: Option<bvideo.contract.SourcePos> },
 }
 
 @derive(std.Default)
@@ -144,6 +144,21 @@ priv fn parts_of_rect(n: Node) -> Option<[f64; 4]> {
     }
     .Some(out)
 }
+
+/// `pathLength`: how long the line of a shape is for its dashes. A negative number, one with a unit and anything else count as if they were not
+/// there, as in Chromium. Recorded.
+priv fn path_length_of(n: Node) -> Option<f64> {
+    for a in n.attributes {
+        if a.name != "pathLength" { continue }
+        let v = Values.read(a.value) catch { BadValue { .. } => return .None }
+        let value = v.next() catch { BadValue { .. } => return .None }
+        if value is .Number { value: long, .. } && v.is_empty() && long >= 0.0 { return .Some(long) }
+    }
+    .None
+}
+
+/// The dashes would become longer than an `f32` can hold.
+priv fn is_too_short(n: Node) -> bool { if path_length_of(n) is .Some(v) { v > 0.0 && v < 0.000001 } else { false } }
 
 /// The length in this attribute, if it is there.
 priv fn number_in(n: Node, name: str) -> Option<f64> {
@@ -258,7 +273,7 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut 
     let parts: Option<[f64; 4]> = if n.text == "rect" { parts_of_rect(n) } else { .Some(NO_PARTS) }
     for a in n.attributes {
         let is_place = holds(places, a.name)
-        let is_known = if is_place { a.name == "d" || a.name == "points" || attribute_length(a.value).is_some() || (n.text == "rect" && attribute_part(a.value).is_some() && !a.name.starts_with("r") && parts.is_some()) } else { holds(PRESENTATION, a.name) || is_silent_in_svg(a.name) }
+        let is_known = if is_place { a.name == "d" || a.name == "points" || attribute_length(a.value).is_some() || (n.text == "rect" && attribute_part(a.value).is_some() && !a.name.starts_with("r") && parts.is_some()) } else { holds(PRESENTATION, a.name) || is_silent_in_svg(a.name) || (a.name == "pathLength" && !places.is_empty() && n.text != "svg" && !is_too_short(n)) }
         if a.name == "transform" && transform_in(a.value) is .Some(own) {
             matrix = times(around, own)
             // Many large scales inside each other do not fit into an `f32`.
@@ -300,7 +315,7 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut 
         if !has_no_area && (fill.a > 0.0 || tile.is_some() || stroke.a > 0.0) {
             let path = path_of(n, mut found)
             let own = parts ?? NO_PARTS
-            if !path.is_empty() || own != NO_PARTS { d.marks.push(.Shape { path, rect: box_of(n), parts: own, matrix, fill, tile, stroke, style: shape, tag: n.text.clone(), source: n.source.clone() }) }
+            if !path.is_empty() || own != NO_PARTS { d.marks.push(.Shape { path, rect: box_of(n), parts: own, matrix, fill, tile, stroke, style: shape, path_length: path_length_of(n), tag: n.text.clone(), source: n.source.clone() }) }
         }
     }
     if is_group { if d.marks[d.marks.len() - 1] is .Open(_) { d.marks.truncate(d.marks.len() - 1) } else { d.marks.push(.Close) } }
@@ -488,7 +503,7 @@ fn Painter.drawing(mut p: Painter, at: u64) {
                 p.commands.push(.PopLayer)
                 p.layers -= 1
             },
-            .Shape { path: written, rect: fixed, parts, matrix, fill, tile, stroke, style: s, tag, source } => {
+            .Shape { path: written, rect: fixed, parts, matrix, fill, tile, stroke, style: s, path_length, tag, source } => {
                 let (path, rect) = placed(written, fixed, parts, whole_width, whole_height)
                 if path.is_empty() { continue }
                 let own = times(m, matrix)
@@ -498,8 +513,14 @@ fn Painter.drawing(mut p: Painter, at: u64) {
                 if fill.a > 0.0 {
                     p.commands.push(if rect is .Some(rect) { .FillRect { rect, color: fill } } else { .FillPath { path: path.clone(), rule: s.rule, smooth: true, paint: .Solid { color: fill } } })
                 }
-                let (width, dashes) = (f(s.stroke_width), [f(v) for v in s.dashes])
-                let dash_offset = dash_start(s.dashes, s.dash_offset)
+                let width = f(s.stroke_width)
+                // SVG 2, 9.6.1: dashes count in parts of `pathLength`. With 0 the line is whole, also if the list begins with a dash of 0. Recorded.
+                let share = if path_length is .Some(v) && v > 0.0 && !s.dashes.is_empty() { bvideo.draw.length_of_path(path) / v } else { 1.0 }
+                let parts: Vec<f64> = if path_length == .Some(0.0) { [] } else { [v * share for v in s.dashes] }
+                // If the line has no length, all these dashes are 0, and it is drawn as if it had none. Recorded in `testdata/empty-dashes.txt`.
+                let is_whole = path_length.is_some() && [v for v in parts if f(v) > 0.0].is_empty()
+                let lengths: Vec<f64> = if is_whole { [] } else { parts }
+                let (dashes, dash_offset) = ([f(v) for v in lengths], dash_start(lengths, s.dash_offset * share))
                 if stroke.a > 0.0 && bvideo.draw.is_thin_and_stretched(width, map) {
                     if is_on_page { p.found.error("BV5010", "<$tag>", "lines of at most 1 px are not drawn yet if a transform stretches them", source, "Make the line wider, or use the same scale in both directions.") }
                 } else if stroke.a > 0.0 && width > 0.0 && frame_of_line(rect, s, map) is .Some((outer, inner)) {
