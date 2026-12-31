@@ -53,6 +53,7 @@ export const CASES = {
   "setTransform forgets the others": (_, c) => { c.translate(3, 3); c.setTransform(2, 0, 0, 1, 1, 1); c.fillRect(0, 0, 1, 1); c.setTransform(1, 0, 0, 1, 0, 0); c.fillRect(0, 0, 1, 1); },
   "shapes go over each other": (_, c) => { const first = c.globalCompositeOperation; c.globalCompositeOperation = "source-over"; c.fillStyle = "#f00"; c.fillRect(0, 0, 4, 4); c.fillStyle = "#00f"; c.fillRect(2, 2, 4, 4); return [first, c.globalCompositeOperation, "globalCompositeOperation" in c]; },
   "a size that is not there is taken away": (e, c) => { e.removeAttribute("width"); c.fillStyle = "#f00"; c.fillRect(0, 0, 2, 2); e.removeAttribute("width"); c.fillRect(4, 0, 2, 2); return [e.width, e.height]; },
+  "a size with a sign": (e) => { const out = ["-0", " -00px", "-01", "-", "+4", "+-0"].map((size) => { e.setAttribute("width", size); return e.width; }); e.width = 8; return out; },
   "a size is taken away": (e, c) => { c.fillRect(0, 0, 2, 2); e.removeAttribute("height"); c.fillRect(4, 0, 2, 2); return [e.width, e.height]; },
   "options that are no object": (e, c) => [42, "a", true].map((options) => { try { return e.getContext("2d", options) === c; } catch (error) { return error.name; } }),
   "a negative zero": (_, c) => { c.scale(-1, 1); c.fillRect(0, 0, -2, 2); },

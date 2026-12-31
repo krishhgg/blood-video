@@ -84,8 +84,10 @@ export type Side = keyof typeof FIRST;
 export const isSide = (name: string): name is Side => name === "width" || name === "height";
 export const isCanvas = (node: HostElement): boolean => node.tag === "canvas" && !node.isSvg;
 export function sizeIn(node: HostElement, side: Side): number {
-  const [, digits] = /^[\t\n\f\r ]*\+?(\d+)/.exec(node.writable.attributes.get(side) ?? "") ?? [];
-  return digits === undefined || Number(digits) > MOST_WHOLE ? FIRST[side] : Number(digits);
+  // -0 is 0, and any other number below it is none.
+  const found = /^[\t\n\f\r ]*(\+?\d+|-0+(?!\d))/.exec(node.writable.attributes.get(side) ?? "");
+  const size = found === null ? FIRST[side] : Math.abs(Number(found[1]));
+  return size > MOST_WHOLE ? FIRST[side] : size;
 }
 /** The text of the attribute after a number was written to `width` or `height`. https://webidl.spec.whatwg.org/#es-unsigned-long */
 export function sizeText(side: Side, value: unknown): string {
