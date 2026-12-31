@@ -102,6 +102,11 @@ pub enum Command {
     /// Fills `to` with copies of the whole image. `tile` is the place and size of one of them.
     TileImage { image: u32, tile: Rect, to: Rect, repeat_x: bool, repeat_y: bool },
     DrawGlyphs { font: u32, size: f32, color: Color, glyphs: Vec<Glyph> },
+    /// What is drawn up to `UseMask` is a mask, on a clear surface of its own. What is drawn from there to `PopMask` is
+    /// its content, on another one. The content is multiplied by the alpha of the mask and composited once.
+    PushMask,
+    UseMask,
+    PopMask,
 }
 
 /// Deepest nesting of pushes.
@@ -183,7 +188,7 @@ pub fn DisplayList.decode(bytes: [u8]) -> DisplayList fails { Error } {
 }
 
 @derive(Copy, Eq)
-priv enum Scope { Transform, Clip, Layer }
+priv enum Scope { Transform, Clip, Layer, Mask, Masked }
 
 /// Rules that both directions check, so nothing can be written that cannot be read.
 priv struct Rules { open: Vec<Scope>, used: u64 }
@@ -206,6 +211,12 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
         .PopTransform => s.pop(.Transform, at)?,
         .PopClip => s.pop(.Clip, at)?,
         .PopLayer => s.pop(.Layer, at)?,
+        .PushMask => s.push(.Mask, at)?,
+        .UseMask => {
+            s.pop(.Mask, at)?
+            s.push(.Masked, at)?
+        },
+        .PopMask => s.pop(.Masked, at)?,
         .FillRect { rect, color } => {
             if !rect_is_valid(rect) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             check_color(color, at)?
@@ -614,6 +625,9 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
                 put_f32(mut out, g.y)?
             }
         },
+        .PushMask => out.push_u16_le(130),
+        .UseMask => out.push_u16_le(131),
+        .PopMask => out.push_u16_le(132),
     }
 }
 
@@ -732,6 +746,9 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
             }
             Command.DrawGlyphs { font, size, color, glyphs }
         },
+        130 => Command.PushMask,
+        131 => Command.UseMask,
+        132 => Command.PopMask,
         _ => fail invalid(at, "unknown command number"),
     }
 }

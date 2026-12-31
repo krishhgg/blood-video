@@ -25,9 +25,9 @@ priv struct Cascade { style: Style, size: f64, has_size: bool, color: Wide, weig
 priv const IN_LINES: [str; 1] = ["vertical-align"]
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 55] = [
+priv const WITHOUT_EFFECT: [(str, str); 54] = [
     ("animation", "none"), ("animation-name", "none"), ("backdrop-filter", "none"), ("backface-visibility", "visible"),
-    ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-clip", "border-box"), ("background-origin", "padding-box"),
+    ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-origin", "padding-box"),
     ("clip-path", "none"), ("color-scheme", "light"), ("color-scheme", "normal"),
     ("columns", "auto"), ("contain", "none"), ("container-type", "normal"), ("content", "normal"), ("direction", "ltr"), ("filter", "none"),
     ("float", "none"), ("font-feature-settings", "normal"), ("font-optical-sizing", "auto"), ("font-size-adjust", "none"), ("font-stretch", "normal"),
@@ -174,6 +174,12 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
             c.style.text.color = wide.painted()?
             c.style.text.wide = wide
         },
+        // Compatibility Standard, section 3.4.3 "-webkit-text-fill-color". Children inherit a mixed `currentcolor` before the
+        // mixing, and we would keep only what it gave here.
+        "-webkit-text-fill-color" => {
+            c.style.text.text_fill = if v.take_word("currentcolor") { .None } else { .Some(read_color(mut v, current)?) }
+            if v.mixes_current { fail BadValue {} }
+        },
         "font-size" => read_font_size(mut v, mut c)?,
         "font-family" => c.style.text.families = read_families(mut v)?,
         "font-weight" => c.style.text.weight = read_any_weight(mut v, c.weight)?,
@@ -272,6 +278,7 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
             _ => fail BadValue {},
         }, 0.0, 1.0),
         "background-color" => c.style.background = read_color(mut v, current)?,
+        "background-clip" => c.style.clips_to_text = pick(mut v, [("border-box", false), ("text", true)])?,
         "background-image" => c.style.gradient = if v.take_word("none") { .None } else { .Some(read_gradient(mut v, em, current)?) },
         "background" => read_background(mut v, em, current, mut c.style)?,
         "background-size" | "background-position" | "background-position-x" | "background-position-y" | "background-repeat" => read_background_part(name, mut v, em, mut c.style.lie)?,

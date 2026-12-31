@@ -1,0 +1,199 @@
+namespace bvideo.scene
+
+/// What a sheet of `capture_text_backgrounds.mjs` gives, for each kind: how many cells are drawn, refused and drawn with a
+/// warning. Of those without one, how many have a pixel more than 2 steps off where a letter fills it and all four around it or
+/// none of them, how many have one more than 64 steps off anywhere, how many are below an SSIM of 0.985, and how many are also
+/// right if the picture of Chromium is one pixel further to the right.
+///
+/// The rule, written down before the recording: the coverage of all letters of the element is one mask, and its background with all
+/// layers is drawn through it. Then come its border and its text as always. The limits, also from before: no cell without a warning is
+/// more than 2 steps of 255 off in the letters or beside them, more than 64 anywhere, or below an SSIM of 0.985, and at most a
+/// twentieth of all is also right one pixel further. The first of them was missed by one of 570 cells, which is not among those stored
+/// here: docs/drawing.md, "Backgrounds in letters".
+priv fn judged_letters(path: str, mut told: str) -> str needs { std.sys.Fs, std.tasks.Tasks } fails { image.Error, std.sys.IoError, std.Malformed, std.NotFound, bvideo.draw.Error, BadScene, font.Malformed, font.Unsupported } {
+    let want = image.decode(std.sys.Fs.read("$path.png")?, image.Caps.default())?
+    let fonts = faces()?
+    let files: Vec<Vec<u8>> = []
+    for file in ["poppins/Poppins-Regular", "poppins/Poppins-Bold", "ptserif/PT_Serif-Web-Regular", "ptserif/PT_Serif-Web-Bold"] { files.push(std.sys.Fs.read("fixtures/fonts/$file.ttf")?) }
+    for i in 0..fonts.len() { fonts[i].sha256 = [i.to_u8() + 1; 32] }
+    let half = (want.pixels.len() / 1600 / 4 / 2)
+    let out: Vec<str> = []
+    let (kind, count) = ("", [0u64; 7])
+    let next = 0u64
+    for line in std.sys.Fs.read_text("$path.tsv")?.lines() {
+        let (cell, field) = (next, line.split("\t"))
+        next += 1
+        if field[0] != kind {
+            if kind != "" { out.push(line_of_letters(kind, count)) }
+            kind = field[0].clone()
+            count = [0; 7]
+        }
+        let t = Tree.new()
+        t.apply(operations(field[1]))?
+        let laid = lay_out_in_block(t, [], fonts, 160, 120)
+        let early = laid.found.list.clone()
+        let Painted { list, found, .. } = paint(move laid, [], fonts, 160, 120)
+        for d in early { found.list.push(d.clone()) }
+        if found.list.any({ d => d.severity == .Error }) {
+            count[1] += 1
+            for d in found.list { told.push("$cell refused ${d.code} ${d.feature}: ${d.message}\n") }
+            continue
+        }
+        list.commands.insert(0, .FillRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: 160.0, height: 120.0 }, color: color(255, 255, 255) })?
+        let drawer = bvideo.draw.Drawer.new(1_000_000, 100_000_000)
+        for i in 0..files.len() { drawer.add_font([i.to_u8() + 1; 32], 0, font.parse(files[i].clone())?) }
+        let ours = drawer.draw(list, [])?.bytes.clone()
+        count[0] += 1
+        if !found.list.is_empty() {
+            count[2] += 1
+            told.push("$cell warned ${found.list[0].feature}\n")
+            continue
+        }
+        let (left, top) = (cell % 10 * 160, cell / 10 * 120)
+        let plain: Vec<u8> = []
+        for y in 0u64..120 { for x in 0u64..160 { plain.push(want.pixels[((half + top + y) * 1600 + left + x) * 4]) } }
+        for by in 0u64..2 {
+            let theirs: Vec<u8> = []
+            for y in 0u64..120 { for x in 0u64..160 { for k in 0u64..4 { theirs.push(want.pixels[((top + y) * 1600 + left + (if x < by { 0 } else { x - by })) * 4 + k]) } } }
+            let (flat, largest) = steps_of(ours, theirs, plain)
+            let near = ssim(ours, theirs, 160, (0, 0, 160, 120))
+            if by == 1 { if flat <= 2 && largest <= 64 && near >= 0.985 { count[6] += 1 } } else {
+                if flat > 2 { count[3] += 1 }
+                if largest > 64 { count[4] += 1 }
+                if near < 0.985 { count[5] += 1 }
+                told.push("$cell $flat $largest $near\n")
+            }
+        }
+    }
+    out.push(line_of_letters(kind, count))
+    std.text.join(out, "")
+}
+
+priv fn line_of_letters(kind: str, c: [u64; 7]) -> str { "$kind: ${c[0]} drawn, ${c[1]} refused, ${c[2]} warned, ${c[3]} off in the letters, ${c[4]} off at an edge, ${c[5]} below, ${c[6]} moved\n".clone() }
+
+/// The largest difference of two cells where the plain letters of the third fill a pixel and all four around it, or none of
+/// them, and the largest difference of all.
+priv fn steps_of(ours: [u8], theirs: [u8], plain: [u8]) -> (u8, u8) {
+    let (flat, largest) = (0u8, 0u8)
+    for i in 0..ours.len() {
+        let by = std.num.max(ours[i], theirs[i]) - std.num.min(ours[i], theirs[i])
+        largest = std.num.max(largest, by)
+        if by <= flat { continue }
+        let at = i / 4
+        let (x, y, of) = (at % 160, at / 160, plain[at])
+        let is_same = (of == 0 || of == 255) && (x == 0 || plain[at - 1] == of) && (x == 159 || plain[at + 1] == of) && (y == 0 || plain[at - 160] == of) && (y == 119 || plain[at + 160] == of)
+        if is_same { flat = by }
+    }
+    (flat, largest)
+}
+
+test "a background in the letters looks as in Chromium" {
+    // The first 15 of each kind of SEED=9931, from Linux x86-64: docs/drawing.md, "Backgrounds in letters".
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let told = ""
+        assert judged_letters("pkg/scene/testdata/text_backgrounds", mut told)? == "plain: 15 drawn, 0 refused, 0 warned, 0 off in the letters, 0 off at an edge, 0 below, 0 moved\nsizes: 15 drawn, 0 refused, 0 warned, 0 off in the letters, 0 off at an edge, 0 below, 0 moved\ninline: 15 drawn, 0 refused, 0 warned, 0 off in the letters, 0 off at an edge, 0 below, 0 moved\ndressed: 15 drawn, 0 refused, 0 warned, 0 off in the letters, 0 off at an edge, 0 below, 0 moved\nmoved: 11 drawn, 4 refused, 0 warned, 0 off in the letters, 0 off at an edge, 0 below, 1 moved\nblocks: 15 drawn, 0 refused, 0 warned, 0 off in the letters, 0 off at an edge, 0 below, 0 moved\n"
+    }
+}
+
+test "behind letters an edge goes to the pixel where at least half is left" {
+    for (from, size, scale, by, wanted) in [
+        (0.0f64, 10.0f64, 1.0f64, 0.0f64, (-1.0f64, 11.0f64, false)), (0.0, 10.25, 1.0, 0.0, (-1.0, 10.0, true)), (0.0, 10.75, 1.0, 0.0, (-1.0, 12.0, false))
+        (0.75, 9.25, 1.0, 0.0, (1.0, 11.0, true)), (0.25, 9.75, 1.0, 0.0, (-1.0, 11.0, false)), (0.5, 10.0, 1.0, 0.0, (1.0, 12.0, true)), (0.0, 10.25, -1.0, 0.0, (-1.0, 10.0, true))
+        (0.0, 5.125, 2.0, 0.0, (-0.5, 5.0, true)), (0.0, 10.0, 1.0, 0.25, (-1.25, 9.75, true))
+    ] { assert "$from $size $scale $by ${trimmed(from, size, scale, by)}" == "$from $size $scale $by $wanted" }
+}
+
+test "a background in the letters gets a mask with all of them, and the text comes after it" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let clip = "background-image: linear-gradient(#000, #fff); background-clip: text"
+        for (style, inner, wanted) in [
+            ("", "a", "mask text on other off text"), ("", "a<b>b</b>", "mask text text on other off text text"), ("", "<div>a</div><div>b</div>", "mask text text on other off text text")
+            ("", "<div style=\"background-color: #f00\">a</div>", "fill text"), ("", "<div style=\"background-color: rgba(255, 0, 0, 0.5)\">a</div>", "mask text on other off fill text"), ("", "", ""), ("height: 9px", "", "mask on other off")
+            ("background-image: none", "a", "text"), ("background-image: none; background-color: #f00", "a", "mask text on fill off text"), ("background-size: 20px", "a", "mask text on tiles off text")
+            ("border: 2px solid #000; box-shadow: 0 0 3px #000", "a", "shadow mask text on other off border text"), ("opacity: 0.5", "a", "layer mask text on other off text end")
+            ("border-radius: 9px; background-color: #f00", "a", "mask text on ( other ] off text"), ("overflow: hidden", "a", "mask [ text ] on other off [ text ]")
+        ] { assert "$style $inner: ${painted_words(fonts, "<div style=\"font-family: 'Poppins'; width: 90px; $clip; $style\">$inner</div>")?}" == "$style $inner: $wanted" }
+        // In a line of text the mask has only the letters of the element.
+        for (inner, wanted) in [("b", "text mask text on other off text text"), ("b<b>c</b>", "text mask text text on other off text text text"), ("<b style=\"background-color: #f00\">b</b>", "text mask text on other off fill text text")] {
+            assert "$inner: ${painted_words(fonts, "<div style=\"font-family: 'Poppins'\">a <span style=\"$clip\">$inner</span> d</div>")?}" == "$inner: $wanted"
+        }
+        // A part of a pixel below one half is cut off: 90 px by 0.91 are 81.9, and by 0.915 they are 82.35.
+        for (scale, wanted) in [("0.5", "move mask text on other off text back"), ("0.91, 1", "move mask text on other off text back"), ("0.915, 1", "move mask text on [ other ] off text back")] {
+            assert "$scale ${painted_words(fonts, "<div style=\"font-family: 'Poppins'; width: 90px; $clip; transform: scale($scale); transform-origin: 0 0\">a</div>")?}" == "$scale $wanted"
+        }
+    }
+}
+
+test "letters that are not recorded in a background are refused" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let clip = "font-family: 'Poppins'; background-image: linear-gradient(#000, #fff); background-clip: text"
+        for (style, wanted) in [("position: relative", true), ("opacity: 0.5", true), ("transform: scale(2)", true), ("z-index: 1; position: relative", true), ("position: absolute; left: 0; top: 0", true), ("position: absolute; left: 700px; top: 0", false), ("position: static", false)] {
+            for html in ["<div style=\"$clip\">a<div style=\"$style\">b</div></div>", "<div style=\"$clip; height: 50px\"><div style=\"$style\">b</div></div>"] {
+                assert "$style ${painted_reports(fonts, html)?}" == "$style ${if wanted { ["BV5010 background-clip"].to_vec() } else { [] }}"
+                assert painted_reports(fonts, html.replace(">b<", "><"))? == []
+            }
+        }
+        for (style, wanted) in [("position: relative", true), ("opacity: 0.5", true), ("display: inline-block", true), ("font-weight: 700", false)] {
+            for html in ["<div style=\"$clip\">a<b style=\"$style\">b</b></div>", "<div style=\"font-family: 'Poppins'\">a <span style=\"$clip\">b <i style=\"font-style: normal; $style\">c</i></span></div>"] {
+                assert "$html ${painted_reports(fonts, html)?}" == "$html ${if wanted { ["BV5010 background-clip"].to_vec() } else { [] }}"
+            }
+        }
+        // An absolute box in a line of text, also deeper in it, and one that fills the element.
+        for (html, wanted) in [
+            ("<div style=\"$clip\">a <b>b<span style=\"position: absolute; left: 0; top: 40px\">c</span></b></div>", true), ("<div style=\"font-family: 'Poppins'\">a <span style=\"$clip\">b<i style=\"position: absolute; left: 0; top: 0; font-style: normal\"><b>c</b></i></span></div>", true)
+            ("<div style=\"$clip; position: absolute; width: 130px; height: 90px\"><div style=\"position: absolute; inset: 0; display: flex; align-items: center\">Wave</div></div>", true), ("<div style=\"$clip\"><div>a</div><div><div style=\"position: absolute; left: 0; top: 0; opacity: 0.5\"><div>b</div></div></div></div>", true)
+            ("<div style=\"$clip\">a<div style=\"position: absolute; left: 0; top: 0; width: 9px; height: 9px; background-color: #f00\"></div></div>", false)
+        ] { assert "$html ${painted_reports(fonts, html)?}" == "$html ${if wanted { ["BV5010 background-clip"].to_vec() } else { [] }}" }
+        // The element itself can be any of these.
+        for style in ["position: relative", "opacity: 0.5", "display: inline-block"] { assert "$style ${painted_reports(fonts, "<div style=\"font-family: 'Poppins'\">a <span style=\"$clip; $style\">b</span></div>")?}" == "$style []" }
+        // Over several lines.
+        for (style, wanted) in [("", true), ("display: inline-block", false), ("background-image: none", false)] {
+            assert "$style ${painted_reports(fonts, "<div style=\"font-family: 'Poppins'\">a <span style=\"$clip; $style\">b<br />c</span></div>")?}" == "$style ${if wanted { ["BV5010 background-clip"].to_vec() } else { [] }}"
+        }
+        // Chromium was seen to show letters whole that a box inside cuts. One that cuts no letter is drawn, and so is a cut on the element itself.
+        for (own, style, wanted) in [
+            ("", "overflow: hidden; width: 40px", true), ("", "overflow: hidden; width: 140px", false), ("", "width: 40px", false), ("", "overflow: hidden; height: 20px", true)
+            ("", "overflow: hidden; width: 140px; border-radius: 40px", true), ("width: 40px; overflow: hidden", "", false), ("transform: scale(2)", "overflow: hidden; width: 40px", true)
+        ] {
+            for inner in ["Three", "<div>Three</div>"] {
+                let html = "<div style=\"font-size: 30px; width: 200px; $clip; $own\"><div style=\"$style\">$inner</div></div>"
+                assert "$own $style $inner ${painted_reports(fonts, html)?}" == "$own $style $inner ${if wanted { ["BV5010 background-clip"].to_vec() } else { [] }}"
+            }
+        }
+        // The edge of a turned background is hard in a browser. It is reported only where a letter reaches over it.
+        for (style, wanted) in [
+            ("transform: rotate(5deg)", true), ("transform: skewX(9deg)", true), ("transform: rotate(90deg)", true), ("transform: rotate(5deg); padding: 20px", false), ("transform: rotate(5deg); padding: 20px; height: 90px; border-radius: 65px", true)
+            ("transform: scale(2)", false), ("", false), ("transform: rotate(5deg); background-image: none", false)
+        ] {
+            let html = "<div style=\"$clip; font-size: 40px; line-height: 20px; width: 90px; $style\">jg</div>"
+            assert "$style ${painted_reports(fonts, html)?}" == "$style ${if wanted { ["BV5013 background-clip"].to_vec() } else { [] }}"
+        }
+    }
+}
+
+test "backgrounds can be cut to the letters, which can have a colour of their own" {
+    for own in ["background-clip: text", "-webkit-background-clip: TEXT", "background: red text", "background: text padding-box red", "background: padding-box text red"] { assert "$own ${styled(own).clips_to_text && refusals(own) == []}" == "$own true" }
+    assert !styled("background-clip: text; background: red").clips_to_text && !styled("background-clip: text; background-clip: border-box").clips_to_text
+    let found = Findings { list: [] }
+    // Only the colour goes on to the children. `currentcolor` is the colour of the child there.
+    let child = child_of("color: red; background-clip: text; -webkit-text-fill-color: lime", "color: blue", mut found)
+    assert !child.clips_to_text && child.text.text_fill == .Some(color(0, 255, 0))
+    assert child_of("color: red; -webkit-text-fill-color: currentcolor", "color: blue", mut found).text.text_fill.is_none()
+    assert child_of("background-clip: text", "background-clip: inherit", mut found).clips_to_text && child_of("-webkit-text-fill-color: lime", "-webkit-text-fill-color: initial", mut found).text.text_fill.is_none()
+    assert found.list == []
+    // A child would mix it with its own colour.
+    assert refusals("-webkit-text-fill-color: color-mix(in srgb, currentcolor, red)") == ["BV2002"]
+}
+
+test "letters have the colour of -webkit-text-fill-color" {
+    provide { std.sys.Host } {
+        let t = Tree.new()
+        t.apply(operations("<div style=\"font-family: 'Poppins'; color: #f00\">a<span style=\"-webkit-text-fill-color: #0f0\">b<b style=\"color: #00f; font-weight: 400\">c</b><b style=\"-webkit-text-fill-color: currentcolor; color: #00f; font-weight: 400\">d</b></span></div>"))?
+        let faces = faces()?
+        let colors: Vec<bvideo.contract.Color> = []
+        for command in paint(lay_out(t, [], faces, 640, 360), [], faces, 640, 360).list.commands { if command is .DrawGlyphs { color, .. } { colors.push(color) } }
+        assert colors == [color(255, 0, 0), color(0, 255, 0), color(0, 255, 0), color(0, 0, 255)]
+    }
+}

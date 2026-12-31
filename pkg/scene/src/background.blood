@@ -55,12 +55,20 @@ priv fn read_one_place(mut v: Values, em: f64, axis: Axis) -> Length fails { Bad
     if own == axis || own == .Center || own == .Length { at } else { fail BadValue {} }
 }
 
+@derive(Copy, Eq)
+priv enum BackgroundBox { Padding, Border, Text, Other }
+
+priv fn at_box(v: Values) -> bool { !v.is_empty() && v.tokens[v.at] is .Word { name: "padding-box" | "border-box" | "text" | "content-box", .. } }
+
+priv const BOXES: [(str, BackgroundBox); 4] = [("padding-box", BackgroundBox.Padding), ("border-box", BackgroundBox.Border), ("text", BackgroundBox.Text), ("content-box", BackgroundBox.Other)]
+
 /// `background`: one layer, with its parts in any order. What is not there gets its initial value, section 3.10.
 priv fn read_background(mut v: Values, em: f64, current: Wide, mut s: Style) -> () fails { BadValue } {
     let lie = Lie {}
     let color: Option<bvideo.contract.Color> = .None
     let gradient: Option<Gradient> = .None
-    let (has_image, has_place, has_repeat, has_scroll, has_box) = (false, false, false, false, false)
+    let (has_image, has_place, has_repeat, has_scroll) = (false, false, false, false)
+    let boxes: Vec<BackgroundBox> = []
     if v.is_empty() { fail BadValue {} }
     while !v.is_empty() {
         if !has_image && starts_gradient(v) {
@@ -81,17 +89,20 @@ priv fn read_background(mut v: Values, em: f64, current: Wide, mut s: Style) -> 
             has_repeat = true
         } else if !has_scroll && v.take_word("scroll") {
             has_scroll = true
-        } else if !has_box && v.take_word("padding-box") {
-            // The first box is `background-origin`, and the second one `background-clip`. These are their initial values.
-            if !v.take_word("border-box") { fail BadValue {} }
-            has_box = true
+        } else if boxes.len() < 2 && at_box(v) {
+            boxes.push(pick(mut v, BOXES)?)
         } else if color.is_none() {
             color = .Some(read_color(mut v, current)?)
         } else { fail BadValue {} }
     }
+    // The first box is `background-origin`, and the second one `background-clip`. Only their initial values and `text` are
+    // supported. Recorded: `text` counts for the second one, wherever it stands.
+    let is_text = boxes.contains(BackgroundBox.Text)
+    if boxes.contains(BackgroundBox.Other) || !(boxes.is_empty() || boxes == [BackgroundBox.Padding, .Border] || (is_text && !boxes.contains(BackgroundBox.Border) && boxes != [BackgroundBox.Text, .Text])) { fail BadValue {} }
     s.background = color ?? CLEAR
     s.gradient = move gradient
     s.lie = move lie
+    s.clips_to_text = is_text
 }
 
 priv fn read_picture_size(mut v: Values, em: f64) -> PictureSize fails { BadValue } {
