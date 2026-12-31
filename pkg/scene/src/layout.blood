@@ -65,6 +65,9 @@ priv struct Layout {
     widths: Vec<Option<(Option<i64>, (i64, i64))>>
     /// The height that percentages in the children of each box refer to.
     heights: Vec<Option<i64>>
+    /// It is an inline element with blocks in it, and Chromium gives its absolute boxes another area than its box: if
+    /// there is text in it or beside it, or a margin at its start or end, or if it is empty.
+    is_uncertain: Vec<bool>
     work: u64
     /// How many lines a column with flex-wrap had when its contents were measured.
     columns: Vec<u64>
@@ -179,6 +182,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
         most: if space.is_natural { Option<i64>.None } else { most }
         room: .None
         is_late: (space.height.is_some() && set_height.is_none() && s.position != .Absolute) || (space.is_late && s.height is .Set(.Percent(_)))
+        outer: if passes_height(boxes[at]) && boxes[at].content != .Flex { Option.Some(space.base_height) } else { .None }
     }
     inside.room = if space.is_natural || space.is_same { wrap_height(s, space, frame.down()) } else if inside.height.is_some() { inside.height } else { most.map({ move m => std.num.max(m, least) }) }
     if write {
@@ -217,6 +221,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     if open_bottom && height != natural { bottom = Strut.of(margin.bottom) }
     if write {
         l.placed[at].height = height
+        l.is_uncertain[at] = boxes[at].holds_blocks && (boxes[at].has_lines || is_flat || top.sum() != 0 || bottom.sum() != 0)
         // Its height counts in the parent.
         check_reach(boxes, at, width + frame.across() + margin.left.abs() + margin.right.abs(), mut l)
     }
@@ -253,10 +258,12 @@ priv struct Inside {
     room: Option<i64>
     /// The height followed from the contents at first.
     is_late: bool = false
+    /// What heights in % refer to instead, in a box that passes them on.
+    outer: Option<Option<i64>> = .None
 }
 
 /// The height that percentages in the children refer to.
-priv fn base_height(i: Inside) -> Option<i64> { if i.is_definite { i.height } else { .None } }
+priv fn base_height(i: Inside) -> Option<i64> { if i.outer is .Some(h) { h } else if i.is_definite { i.height } else { .None } }
 
 /// What the contents of a box take up. The margins that could move out are not part of the height.
 priv struct Filled {
@@ -325,6 +332,9 @@ priv fn stack(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
     let is_first = true
     let baseline: Option<i64> = .None
     let last: Option<i64> = .None
+    // The margin above the first of the empty blocks since the last one that is not empty, if an inline element with
+    // blocks in it is around it.
+    let above: Option<i64> = .None
     for child in boxes[at].children {
         let s = boxes[child].style
         let pending = is_first && !holds
@@ -350,17 +360,27 @@ priv fn stack(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
         }
         if baseline.is_none() { baseline = done.baseline.map({ move b => inside.y + place + b }) }
         if done.last is .Some(b) { last = .Some(inside.y + place + b) }
+        if above is .Some(margin) && !done.is_through && margin != strut.sum() { refuse_empty(boxes[at], write, mut l) }
         if done.is_through {
+            if (boxes[at].holds_blocks || boxes[child].holds_blocks) && above.is_none() { above = .Some(strut.sum()) }
             strut = strut.join(done.bottom)
             continue
         }
+        above = .None
         if pending { top = strut }
         is_first = false
         y = place + done.height
         strut = done.bottom
     }
+    if above is .Some(margin) && margin != strut.sum() { refuse_empty(boxes[at], write, mut l) }
     if write { check_reach(boxes, at, reach, mut l) }
     Filled { height: y, top: if is_first { strut } else { top }, bottom: strut, is_through: is_first, baseline, last }
+}
+
+/// In an inline element, Chromium places an empty block now above and now below the margins that collapse there.
+priv fn refuse_empty(b: LayoutBox, write: bool, mut l: Layout) {
+    if !write { return }
+    l.found.error("BV5001", IN_ELEMENT, "it is not supported if there is an empty block in it and a margin next to that", b.source, "Remove the empty block, or set `display: block` on the inline element.")
 }
 
 /// The boxes of a frame and where they are.
@@ -388,7 +408,7 @@ priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u3
     let most = std.num.max((n + looks + letters / STEP) * WORK_PER_BOX, LEAST_WORK)
     let empty: Vec<(Space, Outcome)> = []
     let l = Layout {
-        placed: Vec.filled(n, Placed {}), measured: Vec.filled(n, move empty), widths: Vec.filled(n, .None), heights: Vec.filled(n, .None), columns: Vec.filled(n, 0), lines: [Lines {} for _ in 0..n]
+        placed: Vec.filled(n, Placed {}), measured: Vec.filled(n, move empty), widths: Vec.filled(n, .None), heights: Vec.filled(n, .None), is_uncertain: Vec.filled(n, false), columns: Vec.filled(n, 0), lines: [Lines {} for _ in 0..n]
         work: most, found: move found
     }
     let w = limited(width.to_i64() * PX)
