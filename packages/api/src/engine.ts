@@ -439,7 +439,7 @@ function poll(): Result {
   }
   if (done !== null) return compareAgain(pictureOf(stage.children));
   if (order !== null) {
-    if (frame >= MOST_FRAMES_IN_ORDER) return fail(problem("tooLate", named, `frame ${frame} would need all frames before it, because the time follows the video, and that works only for the first ${MOST_FRAMES_IN_ORDER}`, "Make the video shorter. If the project does not use the time, render it without this."));
+    if (frame >= MOST_FRAMES_IN_ORDER) return fail(problem("tooLate", named, `frame ${frame} would need all frames before it, because the time follows the video, and that works only for the first ${MOST_FRAMES_IN_ORDER}`, "Make the video shorter, or change the part that uses Date, timers, animation frames or Math.random() to useCurrentFrame() and random()."));
     videoTime!.endWait();
     if (runs(() => videoTime!.at())) return waiting([], pendingFonts());
     if (order.frame < frame && !(Number.isFinite(fps) && fps > 0)) {

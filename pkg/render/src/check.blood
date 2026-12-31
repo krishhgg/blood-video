@@ -293,10 +293,21 @@ pub fn Project.check(p: Project, mut video: Composition, props: str, first: u32,
 /// A worker without a frame would look at one after the last.
 priv fn useful(workers: u64, first: u32, last: u32) -> u64 { std.num.clamp(workers, 1, std.num.max(last, first).to_u64() - first.to_u64() + 1) }
 
+/// If the time follows the video, each frame needs all before it, and `packages/api` makes at most this many (`MOST_FRAMES_IN_ORDER`).
+priv const MOST_FRAMES_IN_ORDER: u32 = 18_000
+
+/// Without this, every worker would first go through all frames up to the limit.
+priv fn refuse_too_long(last: u32) -> () fails { Stopped } {
+    if last < MOST_FRAMES_IN_ORDER { return }
+    fail stopped(problem("BV3035", "length of the video", "the project uses the time or random numbers, and such a video can have at most $MOST_FRAMES_IN_ORDER frames, but frame $last is wanted", .Some("Make the video shorter, render only its start with --frames=0-${MOST_FRAMES_IN_ORDER - 1}, or change the part of the project that uses Date, timers, animation frames or Math.random() to useCurrentFrame() and random().")))
+}
+
 /// Afterwards `engine` has the time that the frames have to be drawn with.
 fn Job.check(mut job: Job) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { Stopped } {
+    if job.follows_video() { refuse_too_long(job.last)? }
     let (found, asks_time) = job.check_all()?
     if job.engine.time != .Asks || !asks_time { return found }
+    refuse_too_long(job.last)?
     job.engine = engine_with(.FollowsVideo)
     job.check_all()?.0
 }

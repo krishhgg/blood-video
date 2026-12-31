@@ -405,6 +405,28 @@ test "if a frame uses the time, the check begins again and goes through every fr
     }
 }
 
+test "a video that is too long for its time is refused before its frames are made" {
+    refuse_too_long(17_999)?
+    assert (try refuse_too_long(18_000)).is_err()
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        // With the time of the video, the first frame throws. So an answer without BV3030 comes from before it.
+        write_bundle(dir.path(), std.bytes.of_str(counting(0, 0)), [])?
+        let p = open_project(dir.path())?
+        defer Project.close(move p)
+        for time in [bvideo.js.Time.Asks, .FollowsVideo] {
+            for first in [0u32, 18_000] {
+                let made = try looked(p, Composition { time, ..film(18_001)? }, first, 18_000, 4)
+                let list = match move made { .Ok(list) => list, .Err(s) => s.list.clone() }
+                assert short(list) == ["BV3035 length of the video -/0"]
+            }
+            // The length of the composition does not matter if only its start is wanted.
+            assert short(looked(p, Composition { time, ..film(18_001)? }, 0, 5, 1)?)[0] == "BV3030 JavaScript 0/1"
+        }
+    }
+}
+
 test "if nobody asks for another way, the time stays an error" {
     provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
