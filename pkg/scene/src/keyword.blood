@@ -1,0 +1,242 @@
+/// `inherit`, `initial` and `unset`: values that stand for the value of the parent or of the standard. CSS
+/// Cascading and Inheritance 5, section 7.3. `revert` and the like never get here, because `pkg/css` takes back
+/// declarations.
+namespace bvideo.scene
+
+@derive(Copy)
+priv enum Keyword { Inherit, Initial, Unset }
+
+/// None if the value is no such word.
+priv fn keyword_of(value: str) -> Option<Keyword> {
+    match value.trim().lower() {
+        "inherit" => .Some(.Inherit),
+        "initial" => .Some(.Initial),
+        "unset" => .Some(.Unset),
+        _ => .None,
+    }
+}
+
+/// Properties whose value children take over, as each specification says under "Inherited".
+priv fn is_inherited(name: str) -> bool {
+    name is "color" | "font" | "font-size" | "font-family" | "font-weight" | "font-style" | "font-kerning" | "line-height" | "letter-spacing" | "text-align" | "text-transform" | "white-space" | "list-style" | "list-style-type" | "list-style-image" || is_of_shapes(name)
+}
+
+/// Those of SVG 2, chapter 13. Every one of them is inherited.
+priv fn is_of_shapes(name: str) -> bool {
+    name is "fill" | "fill-opacity" | "fill-rule" | "stroke" | "stroke-opacity" | "stroke-width" | "stroke-dasharray" | "stroke-dashoffset" | "stroke-linecap" | "stroke-linejoin" | "stroke-miterlimit"
+}
+
+/// What a property has if nobody gives it a value. The start of a `Style` has `border-box`, which is a rule
+/// of the page and not of the standard.
+priv fn initial_style() -> Style { Style { border_box: false } }
+
+fn apply_keyword(mut c: Cascade, name: str, keyword: Keyword, parent: Style) -> () fails { BadValue, UnknownProperty } {
+    if pair_of(name) is .Some((first, second)) {
+        apply_keyword(mut c, first, keyword, parent)?
+        return apply_keyword(mut c, second, keyword, parent)?
+    }
+    let side = physical(name)
+    if side != name { return apply_keyword(mut c, side, keyword, parent)? }
+    if holds(IN_LINES, name) && keyword is .Inherit && parent.is_placed_in_line { fail UnknownProperty {} }
+    // No element has another value of a property that we do not know, or it is reported there.
+    if !holds(EVERY, name) && pair_of(name) is .None && !is_supported_shorthand(name) {
+        if !bvideo.css.is_property(name) { fail UnknownProperty {} }
+        return
+    }
+    let takes_over = keyword is .Inherit || (keyword is .Unset && is_inherited(name))
+    if takes_over {
+        copy_value(name, parent, mut c.style)?
+        if !is_inherited(name) && follows_color(name, parent) && c.style.text.wide != parent.text.wide { fail BadValue {} }
+        if !is_inherited(name) && parent.mixes_current && follows_color(name, parent) { c.style.mixes_current = true }
+    } else {
+        copy_value(name, initial_style(), mut c.style)?
+    }
+}
+
+/// Whether the parent may have `currentcolor` here, which is another colour in the child. We keep only the
+/// colour that it was.
+priv fn follows_color(name: str, parent: Style) -> bool {
+    let color = parent.text.color
+    match name {
+        "background" | "background-color" | "background-image" | "box-shadow" if parent.mixes_current => true,
+        _ if parent.mixes_current && name.starts_with("border") && !name.ends_with("radius") => true,
+        "background-color" => parent.background == color,
+        "background" | "background-image" => (name == "background" && parent.background == color) || has_stop(parent, color),
+        "box-shadow" => parent.shadows.any({ s => s.color == color }),
+        _ => name.starts_with("border") && [parent.sides.a, parent.sides.b, parent.sides.c, parent.sides.d].any({ s => s.color == .Some(color) }),
+    }
+}
+
+priv fn has_stop(s: Style, color: bvideo.contract.Color) -> bool { if s.gradient is .Some(g) { g.stops.any({ stop => stop.color == color }) } else { false } }
+
+/// Copies what one property says, also if it stands for several.
+priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownProperty } {
+    match name {
+        "color" => {
+            to.text.color = from.text.color
+            to.text.wide = from.text.wide.clone()
+        },
+        "font-size" => {
+            to.text.size = from.text.size
+            to.text.has_size = from.text.has_size
+        },
+        "font-family" => to.text.families = from.text.families.clone(),
+        "font-weight" => to.text.weight = from.text.weight,
+        "font-style" => to.text.italic = from.text.italic,
+        "list-style" => {
+            to.text.has_marker = from.text.has_marker
+            to.text.has_marker_image = from.text.has_marker_image
+        },
+        "list-style-type" => to.text.has_marker = from.text.has_marker,
+        "list-style-image" => to.text.has_marker_image = from.text.has_marker_image,
+        "font-kerning" => to.text.kerning = from.text.kerning,
+        "line-height" => to.text.line_height = from.text.line_height,
+        "letter-spacing" => to.text.letter_spacing = from.text.letter_spacing,
+        "text-align" => to.text.align = from.text.align,
+        "text-transform" => to.text.letter_case = from.text.letter_case,
+        "white-space" => {
+            to.text.wraps = from.text.wraps
+            to.text.spaces = from.text.spaces
+        },
+        "fill" => to.text.shape.fill = from.text.shape.fill,
+        "fill-opacity" => to.text.shape.fill_opacity = from.text.shape.fill_opacity,
+        "stroke" => to.text.shape.stroke = from.text.shape.stroke,
+        "stroke-opacity" => to.text.shape.stroke_opacity = from.text.shape.stroke_opacity,
+        "stroke-width" => to.text.shape.stroke_width = from.text.shape.stroke_width,
+        "stroke-dasharray" => to.text.shape.has_dashes = from.text.shape.has_dashes,
+        // They change nothing of what is drawn so far.
+        "fill-rule" | "stroke-dashoffset" | "stroke-linecap" | "stroke-linejoin" | "stroke-miterlimit" => {},
+        "display" => {
+            to.display = from.display
+            to.is_list_item = from.is_list_item
+        },
+        "position" => to.position = from.position,
+        "vertical-align" => to.vertical_align = from.vertical_align,
+        "z-index" => to.layer = from.layer,
+        "box-sizing" => to.border_box = from.border_box,
+        "width" => to.width = from.width,
+        "height" => to.height = from.height,
+        "min-width" => to.min_width = from.min_width,
+        "min-height" => to.min_height = from.min_height,
+        "max-width" => to.max_width = from.max_width,
+        "max-height" => to.max_height = from.max_height,
+        "margin" => to.margin = from.margin,
+        "margin-top" => to.margin.a = from.margin.a,
+        "margin-right" => to.margin.b = from.margin.b,
+        "margin-bottom" => to.margin.c = from.margin.c,
+        "margin-left" => to.margin.d = from.margin.d,
+        "padding" => to.padding = from.padding,
+        "padding-top" => to.padding.a = from.padding.a,
+        "padding-right" => to.padding.b = from.padding.b,
+        "padding-bottom" => to.padding.c = from.padding.c,
+        "padding-left" => to.padding.d = from.padding.d,
+        "inset" => to.inset = from.inset,
+        "top" => to.inset.a = from.inset.a,
+        "right" => to.inset.b = from.inset.b,
+        "bottom" => to.inset.c = from.inset.c,
+        "left" => to.inset.d = from.inset.d,
+        "border-radius" => to.corners = from.corners,
+        "border-top-left-radius" => to.corners.a = from.corners.a,
+        "border-top-right-radius" => to.corners.b = from.corners.b,
+        "border-bottom-right-radius" => to.corners.c = from.corners.c,
+        "border-bottom-left-radius" => to.corners.d = from.corners.d,
+        "flex-direction" => to.direction = from.direction,
+        "flex-wrap" => to.wrap = from.wrap,
+        "flex-grow" => to.grow = from.grow,
+        "flex-shrink" => to.shrink = from.shrink,
+        "flex-basis" => to.basis = from.basis,
+        "flex" => {
+            to.grow = from.grow
+            to.shrink = from.shrink
+            to.basis = from.basis
+        },
+        "gap" => {
+            to.row_gap = from.row_gap
+            to.column_gap = from.column_gap
+        },
+        "row-gap" => to.row_gap = from.row_gap,
+        "column-gap" => to.column_gap = from.column_gap,
+        "justify-content" => to.justify = from.justify,
+        "align-content" => to.align_content = from.align_content,
+        "align-items" => to.align_items = from.align_items,
+        "align-self" => {
+            to.align_self = from.align_self
+            to.self_is_normal = from.self_is_normal
+        },
+        "justify-items" => to.justifies_items = from.justifies_items,
+        "justify-self" => to.justifies_self = from.justifies_self,
+        "overflow" => {
+            to.clips = from.clips
+            to.shows_overflow = !from.clips
+        },
+        "object-fit" => to.fit = from.fit,
+        "object-position" => {
+            to.fit_x = from.fit_x
+            to.fit_y = from.fit_y
+        },
+        "opacity" => to.opacity = from.opacity,
+        "background-color" => to.background = from.background,
+        "background-image" => to.gradient = from.gradient.clone(),
+        "background" => {
+            to.background = from.background
+            to.gradient = from.gradient.clone()
+        },
+        "box-shadow" => to.shadows = from.shadows.clone(),
+        "transform" => to.moves.list = from.moves.list.clone(),
+        "translate" => to.moves.translate = from.moves.translate,
+        "rotate" => to.moves.rotate = from.moves.rotate,
+        "scale" => to.moves.scale = from.moves.scale,
+        "transform-origin" => {
+            to.origin_x = from.origin_x
+            to.origin_y = from.origin_y
+        },
+        _ => copy_border(name, from.sides, mut to.sides)?,
+    }
+}
+
+priv fn copy_border(name: str, from: Four<Side>, mut to: Four<Side>) -> () fails { UnknownProperty } {
+    match name {
+        "border" => to = from,
+        "border-top" => to.a = from.a,
+        "border-right" => to.b = from.b,
+        "border-bottom" => to.c = from.c,
+        "border-left" => to.d = from.d,
+        _ => {
+            let .Some((side, part)) = border_part(name) else { fail UnknownProperty {} }
+            set_parts(from, side, part, mut to)
+        },
+    }
+}
+
+/// Every property that `Style` has a value for, without those that stand for several.
+priv const EVERY: [str; 88] = [
+    "color", "font-size", "font-family", "font-weight", "font-style", "list-style-type", "list-style-image", "font-kerning", "line-height", "letter-spacing", "text-align", "text-transform", "white-space", "vertical-align", "display", "position", "z-index", "box-sizing", "width", "height", "min-width", "min-height", "max-width", "max-height",
+    "margin-top", "margin-right", "margin-bottom", "margin-left", "padding-top", "padding-right", "padding-bottom", "padding-left", "top", "right", "bottom", "left",
+    "border-top-width", "border-top-style", "border-top-color", "border-right-width", "border-right-style", "border-right-color", "border-bottom-width", "border-bottom-style", "border-bottom-color", "border-left-width", "border-left-style", "border-left-color",
+    "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius", "flex-direction", "flex-wrap", "flex-grow", "flex-shrink", "flex-basis", "row-gap", "column-gap",
+    "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "overflow", "object-fit", "object-position", "opacity", "background-color", "background-image", "box-shadow", "transform", "transform-origin", "translate", "rotate", "scale",
+    "fill", "fill-opacity", "fill-rule", "stroke", "stroke-opacity", "stroke-width", "stroke-dasharray", "stroke-dashoffset", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit",
+]
+
+priv fn is_supported_shorthand(name: str) -> bool {
+    name is "margin" | "padding" | "inset" | "border" | "border-top" | "border-right" | "border-bottom" | "border-left" | "border-width" | "border-style" | "border-color" | "border-radius" | "flex" | "gap" | "background" | "list-style"
+}
+
+/// The two parts of `overflow` and of `white-space` are one value here.
+priv fn whole_name(name: str) -> str {
+    match name {
+        "overflow-x" | "overflow-y" => "overflow",
+        "white-space-collapse" | "text-wrap-mode" => "white-space",
+        _ => name.clone(),
+    }
+}
+
+/// Whether the properties of a list have this one, or a part of it.
+priv fn holds_name(list: Vec<u64>, name: str) -> bool { list.any({ p => whole_name(bvideo.css.property_name(p)) == name }) }
+
+/// Puts back what a property had. One that we do not know has its initial value, or is reported by itself.
+priv fn keep_value(property: str, from: Style, mut to: Style) -> () fails { BadValue, UnknownProperty } {
+    // Only one part, and the other one could be different then.
+    if whole_name(property) != property { fail BadValue {} }
+    if holds(EVERY, property) { copy_value(property, from, mut to)? }
+}

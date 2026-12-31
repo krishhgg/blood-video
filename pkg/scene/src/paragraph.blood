@@ -156,8 +156,39 @@ priv fn paragraph(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, t
     find_blank_starts(mut p)
     check_images(p, mut b)
     check_frames(p, mut b.found)
+    warn_isolated(t, p, mut b.found)
     b.boxes[at].paragraph = move p
 }
+
+/// The parent of loose text is not its own box, but the element around that.
+priv fn style_in_line(n: Node, place: u64, at: u64, look: u64, p: Paragraph, mut b: Builder) -> Vec<Made> {
+    if look > 0 { return [Made { place, style: style_of(n, place, b.matches, p.looks[look].style, b.allows_classes, mut b.found) }] }
+    let owner = b.boxes[at].owner
+    [Made { place, style: child_style(n, place, owner, mut b) }]
+}
+
+/// Warns about inline elements that isolate their text, if there is something in the text outside of them, or a line
+/// feed anywhere. Chromium does not kern across their sides, and an empty line in one can have another height:
+/// `testdata/isolates.txt`.
+priv fn warn_isolated(t: Tree, p: Paragraph, mut found: Findings) {
+    // Everything is in the elements that start before the first content and end after the last.
+    let first = p.parts.find_index({ part => !(part is .Open { .. }) && !is_beside_nothing(part) }) ?? p.parts.len()
+    let last = p.parts.len()
+    let has_feed = p.text.contains("\n")
+    while last > 0 && (p.parts[last - 1] is .Close { .. } || is_beside_nothing(p.parts[last - 1])) { last -= 1 }
+    for k in 0..p.parts.len() {
+        let .Open { look, .. } = p.parts[k] else { continue }
+        // `after` is the part after the end.
+        if !has_feed && k < first && p.after[k] > last { continue }
+        let n = t.node(p.looks[look].place)
+        if !isolates_text(n) { continue }
+        let (feature, fix) = if is_block_tag(n) { ("<${n.text}> with `display: inline`", "Use a `<span>` instead.") } else { ("dir on an inline element", "Remove the `dir`. All text goes from left to right without it.") }
+        found.warning("BV5013", feature, "Chromium sets its text apart from what is beside it, so the picture may differ. Look at its start and end: the space between two letters, a line break or the height of the line can be different", n.source, fix)
+    }
+}
+
+/// White space without effect, or an absolute box.
+priv fn is_beside_nothing(part: Part) -> bool { part is .Blank { .. } || part is .Box { .. } }
 
 /// For each part that starts an inline element, the part after its end. For the others, the next one.
 priv fn after_elements(parts: Vec<Part>) -> Vec<u64> {
@@ -200,7 +231,7 @@ priv fn check_images(p: Paragraph, mut b: Builder) {
         if s.vertical_align == .Middle && p.looks[look].middle.is_none() {
             b.found.error("BV5001", "vertical-align: middle", "the font does not state the height of a small x, which this depends on", b.boxes[box].source, "Give `vertical-align` a length, or use another font.")
         }
-        if s.vertical_align is .Raised(.Percent(_)) && s.text.line_height == .Normal {
+        if s.vertical_align is .Raised(length) && length.is_share() && s.text.line_height == .Normal {
             b.found.error("BV5001", "vertical-align in %", "it is a share of the line height, which is `normal` here", b.boxes[box].source, "Set `lineHeight`, or use a length.")
         }
     }
@@ -375,16 +406,13 @@ priv fn change_case(text: str, k: Look, before: u32, mut found: Findings) -> str
 priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, place: u64, look: u64, mut p: Paragraph, mut b: Builder) {
     let n = t.node(place)
     if n.kind == .Text { return collect_text(place, n.text, look, mut p, mut b) }
-    let s = style_of(n, p.looks[look].style.text, b.allows_classes, mut b.found)
-    if s.display == .None {
-        refuse_hidden(t, place, false, mut b.found)
-        return
-    }
-    if s.position == .Absolute {
-        refuse_in_text(s, n.source, mut b.found)
+    let made = style_in_line(n, place, at, look, p, mut b)
+    if made[0].style.display == .None { return refuse_hidden(t, place, false, mut b.found) }
+    if made[0].style.position == .Absolute {
+        refuse_in_text(made[0].style, n.source, mut b.found)
         let box = b.boxes.len()
         place_box(n, box, mut p)
-        add(t, images, faces, at, place, move s, mut b)
+        add(t, images, faces, at, mut made[0], mut b)
         b.boxes[box].holder = holder_of(p, look)
         return
     }
@@ -399,16 +427,16 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
         b.found.error("BV5001", "<svg> among text", "an <svg> in a line of text is not supported yet", n.source, "Put the text beside it in an element of its own, or give the <svg> `display: block`.")
         return
     }
-    if s.display == .InlineBlock || s.display == .InlineFlex || (n.text == "img" && s.display == .Inline) {
+    if made[0].style.display == .InlineBlock || made[0].style.display == .InlineFlex || (n.text == "img" && made[0].style.display == .Inline) {
         let box = b.boxes.len()
         place_image(box, look, mut p)
-        add(t, images, faces, at, place, move s, mut b)
+        add(t, images, faces, at, mut made[0], mut b)
         b.boxes[box].is_in_element = look > 0
         b.boxes[box].holder = holder_of(p, look)
         return
     }
-    if !is_supported(n, s, p, mut b.found) { return }
-    let own = open_look(n, place, look, move s, mut p)
+    if !is_supported(n, made[0].style, p, mut b.found) { return }
+    let own = open_look(n, place, look, std.mem.replace(mut made[0].style, Style {}), mut p)
     let (is_left, is_right) = sides_of(p.looks[own].style)
     let (open, from) = (p.parts.len(), p.text.len())
     // Glyphs do not reach across the side of an element that has a border, a padding or a margin, also if
@@ -433,9 +461,22 @@ priv fn is_set(margin: Size, padding: Length, border: Border) -> bool {
     border.width > 0 || !is_nothing(.Set(padding)) || !is_nothing(margin)
 }
 
-priv fn is_below_zero(s: Size) -> bool { match s { .Auto | .Content(_) => false, .Set(.Px(n)) | .Set(.Percent(n)) => n < 0.0 } }
+/// For a sum: whether it can be, for some width.
+priv fn is_below_zero(s: Size) -> bool {
+    match s {
+        .Auto | .Content(_) => false,
+        .Set(.Px(n)) | .Set(.Percent(n)) => n < 0.0,
+        .Set(.Mixed { px, percent, low, high }) => high < 0.0 || (low < 0.0 && (px < 0.0 || percent < 0.0)),
+    }
+}
 
-priv fn is_nothing(s: Size) -> bool { match s { .Auto | .Content(_) => true, .Set(.Px(n)) | .Set(.Percent(n)) => n == 0.0 } }
+priv fn is_nothing(s: Size) -> bool {
+    match s {
+        .Auto | .Content(_) => true,
+        .Set(.Px(n)) | .Set(.Percent(n)) => n == 0.0,
+        .Set(.Mixed { px, percent, low, high }) => px == 0.0 && percent == 0.0 && low <= 0.0 && high >= 0.0,
+    }
+}
 
 /// Whether this element can be in a line. Reports what is not supported.
 priv fn is_supported(n: Node, s: Style, p: Paragraph, mut found: Findings) -> bool {
@@ -621,19 +662,19 @@ priv fn find_font(faces: Vec<Face>, has_text: bool, mut look: Look, mut found: F
     }
     let face = faces[at]
     look.face = at
-    look.size = font.page_size(s.size)
+    look.size = font.page_size(s.letter_size())
     // Chromium cuts it to 1/65536 px.
     look.spacing = (s.letter_spacing * 65536.0).to_i64()
     // The height of a line does not know the cut to 1/64 px.
-    let .Ok(m) = (try face.font.line_metrics(font.page_size(s.size))) else {
-        found.error("BV5001", "font-size: ${s.size}px", "this font size is not supported", look.source, "Use a size from 0 to ${font.MAX_SIZE / font.ONE}px.")
+    let .Ok(m) = (try face.font.line_metrics(font.page_size(s.letter_size()))) else {
+        found.error("BV5001", "font-size: ${s.letter_size()}px", "this font size is not supported", look.source, "Use a size from 0 to ${font.MAX_SIZE / font.ONE}px.")
         return false
     }
     look.ascent = m.ascent / UNIT
     look.descent = m.descent / UNIT
     let height = match s.line_height {
         .Normal => m.normal_height() / UNIT,
-        .Times(n) => times_size(n, s.size),
+        .Times(n) => times_size(n, s.letter_size()),
         .Px(px) => units(rounded(px)),
     }
     let (up, down) = split_height(height, look.ascent, look.descent)

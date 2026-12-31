@@ -1,0 +1,114 @@
+namespace bvideo.scene
+
+priv fn classed(parent: Option<u64>, tag: str, class: str, style: str) -> PageNode { PageNode { parent, tag: tag.clone(), class: .Some(class.clone()), id: .None, style: .Some(style.clone()) } }
+
+/// The style of the `<rect>` in `<div class="a"><svg class="b"><rect class="c">`, and what is reported about the three. Declarations are
+/// like "fill: red; stroke: blue".
+priv fn rect_style(css: str, around: str, attributes: str, style: str) -> (Style, Vec<str>) fails { BadScene } {
+    let t = tree_of([classed(.None, "div", "a", around), classed(.Some(0), "svg", "b", "display: block"), classed(.Some(1), "rect", "c", style)])?
+    t.nodes[3].attributes = declarations(attributes)
+    let found = Findings { list: [] }
+    let m = match_all(t, styles_of([css.clone()], 640, 360), 640, 360, mut found)
+    let outside = style_of(t.nodes[1], 1, m, m.page, true, mut found)
+    let svg = style_of(t.nodes[2], 2, m, outside, true, mut found)
+    let rect = shape_style(t.nodes[3], 3, m, svg, mut found)
+    (rect, [d.feature.clone() for d in found.list])
+}
+
+/// What a style means for a shape. `currentcolor` is the colour that it stands for.
+priv fn seen_on_shape(s: Style) -> str {
+    let shape = s.text.shape.clone()
+    let (fill, stroke) = (ink_color(shape.fill, 1.0, s.text.color), ink_color(shape.stroke, 1.0, s.text.color))
+    "$fill $stroke ${ShapeStyle { fill: .None, stroke: .None, ..shape }} ${s.text.color} ${s.opacity} ${s.display}".replace(",", "")
+}
+
+test "words such as inherit and sums mean for a shape what they mean in Chromium" {
+    provide { std.sys.Host } {
+        let (seen, refused, bad): (u64, Vec<str>, Vec<str>) = (0, [], [])
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/svg-values.tsv")?.lines() {
+            let p = line.split("\t")
+            if p[0] != "value" { continue }
+            let (got, reports) = rect_style("", p[1], p[2], p[3])?
+            if !reports.is_empty() {
+                // Reported, whatever it would have been.
+                if !refused.contains(reports[0]) { refused.push(reports[0].clone()) }
+                continue
+            }
+            // The same with the computed value after it.
+            let (wanted, unread) = rect_style("", p[1], p[2], "${p[3]}; ${p[4]}: ${p[5]}")?
+            if !unread.is_empty() || !are_near(seen_on_shape(got), seen_on_shape(wanted)) { bad.push(line.clone()) }
+            seen += 1
+        }
+        if bad.len() > 12 { bad.truncate(12) }
+        assert std.text.join(bad, "\n") == ""
+        // A sum that is not a length, and a line that is less than nothing.
+        assert refused.all({ r => r.contains("calc(") || r.contains("min(") || r.ends_with(": -1px") })
+        assert seen == 594
+    }
+}
+
+test "style sheets, attributes and styles of a shape win over each other as in Chromium" {
+    provide { std.sys.Host } {
+        let (seen, refused, bad): (u64, Vec<str>, Vec<str>) = (0, [], [])
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/svg-values.tsv")?.lines() {
+            let p = line.split("\t")
+            if p[0] != "sheet" { continue }
+            let (got, reports) = rect_style(p[1], "", p[2], p[3])?
+            if !reports.is_empty() {
+                // `all` could change the size of a shape, or what the <svg> cuts off. The others are for the page around the video.
+                assert p[1].contains("all: ") || reports[0].contains("{ opacity: ")
+                refused.push(reports[0].clone())
+                continue
+            }
+            let (wanted, unread) = rect_style("", "", "", p[4])?
+            if !unread.is_empty() || !are_near(seen_on_shape(got), seen_on_shape(wanted)) { bad.push(line.clone()) }
+            seen += 1
+        }
+        let wrong = bad.len()
+        if bad.len() > 12 { bad.truncate(12) }
+        assert "$wrong\n${std.text.join(bad, "\n")}" == "0\n"
+        assert seen == 351 && refused.len() == 49
+    }
+}
+
+test "the colours of shapes are read as in Chromium, from attributes too" {
+    provide { std.sys.Host } {
+        let (seen, refused, bad): (u64, Vec<str>, Vec<str>) = (0, [], [])
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/svg-values.tsv")?.lines() {
+            let p = line.split("\t")
+            if p[0] != "paint" { continue }
+            let (s, reports) = rect_style("", "color: rgb(200, 100, 0)", p[1], p[2])?
+            if !reports.is_empty() {
+                refused.push(reports[0].clone())
+                continue
+            }
+            if off_by(ink_color(s.text.shape.fill, 1.0, s.text.color), p[3], p[4])? > 1 { bad.push(line.clone()) }
+            seen += 1
+        }
+        assert bad == []
+        // In a child it would be mixed again, with the colour of that.
+        assert refused == ["fill: color-mix(in srgb, currentcolor, blue)", "fill: color-mix(in srgb, currentcolor, blue)"] && seen == 62
+    }
+}
+
+test "a style sheet cannot move a shape or change its size without a report" {
+    for rule in ["width: 3px", "inline-size: 3px", "transform: scale(2)", "transform: initial", "-webkit-transform: scale(2)", "translate: 3px", "x: 3px", "r: initial", "d: inherit", "all: unset"] {
+        let (_, reports) = rect_style(".c { $rule }", "", "", "")?
+        assert reports.contains(".c { $rule } (1.css:1)")
+    }
+    // What takes an attribute away does not win itself.
+    let at = "x: 1; y: 1; width: 5; height: 5"
+    for (css, name) in [
+        (".c { width: revert }", "width"), ("rect { x: revert }", "x"), ("rect { inline-size: revert }", "width"), (".c { height: var(--none, revert) }", "height"), ("@layer l { .c { y: revert } }", "y")
+        (".c { all: revert }", "x"), ("svg * { all: var(--none, revert) }", "x")
+    ] {
+        let (_, reports) = rect_style(css, "", at, "")?
+        assert "$css ${reports.contains("the attribute `$name` of a <rect>")}" == "$css true"
+    }
+    for css in [".c { width: revert-layer }", ".c { all: revert-rule }", ".b { all: revert }", ".c { fill: revert }", ".c { width: revert } .c.c { width: revert-layer }"] { assert rect_style(css, "", at, "")?.1 == [] }
+    // What only a box has does nothing here. Reset sheets give such things to every element.
+    let (s, reports) = rect_style("* { margin: 0; padding: 3px; border: 1px solid red; background: red; box-sizing: border-box; min-width: 9px; transform: none } .c { vertical-align: middle; font-size: 20px; stroke-width: 0.5em }", "", "", "")?
+    assert [r.clone() for r in reports if r.starts_with(".c")] == [] && s.text.shape.stroke_width == 10.0
+    // The page around the video hands on what it takes over.
+    assert rect_style("body { fill: rgb(255, 0, 0) }", "", "", "")?.0.text.shape.fill == .Color(bvideo.contract.Color.from_srgb8(255, 0, 0, 1.0))
+}

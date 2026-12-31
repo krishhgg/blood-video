@@ -81,14 +81,60 @@ priv fn is_silent_in_svg(name: str) -> bool {
 
 /// The declarations that the attributes of an `<svg>` or a shape stand for.
 priv fn presentation(n: Node) -> Vec<(str, str)> {
-    // The only style that a browser has for it itself: SVG 2, "User Agent Style Sheet".
-    let out: Vec<(str, str)> = if n.text == "svg" { [("overflow", "hidden")] } else { [] }
+    let out: Vec<(str, str)> = []
     for a in n.attributes {
         if holds(PRESENTATION, a.name) { out.push((a.name.clone(), a.value.clone())) }
         // SVG 2, 7.2: both are properties of an `<svg>`. A number alone is in pixels.
         if n.text == "svg" && (a.name == "width" || a.name == "height") && attribute_length(a.value) is .Some(px) { out.push((a.name.clone(), "${px}px")) }
     }
     out
+}
+
+/// The same for any element that is a box.
+priv fn hints_of(n: Node) -> Vec<(str, str)> { if n.text == "svg" { presentation(n) } else { [] } }
+
+/// Properties that a style sheet can give to a shape, but that place or change it in another way than a box: SVG 2, 8.5 and 13.
+/// `all` stands for these too.
+priv const MOVES_SHAPES: [str; 16] = ["all", "width", "height", "transform", "translate", "rotate", "scale", "transform-origin", "cx", "cy", "d", "r", "rx", "ry", "x", "y"]
+
+/// The attributes that place a shape, change its size or move it, if they are properties too. A style sheet can take them away.
+priv fn placing(n: Node) -> Vec<str> { [a.name.clone() for a in n.attributes if holds(MOVES_SHAPES, a.name) && !(n.text == "svg" && (a.name == "width" || a.name == "height"))] }
+
+/// All that the attributes of an element in an `<svg>` say to the cascade: what `presentation` gives, then a name for each of `placing`.
+priv fn all_hints(n: Node) -> Vec<(str, str)> {
+    let out = presentation(n)
+    // Only whether it wins counts.
+    for name in placing(n) { out.push((name.clone(), "0")) }
+    out
+}
+
+/// The style of a `<g>` or a shape at `place`. What only a box has does nothing.
+priv fn shape_style(n: Node, place: u64, m: Matches, parent: Style, mut found: Findings) -> Style {
+    for s in n.style {
+        // The other properties can mean something in an `<svg>`, but not the same as on a box.
+        if holds(PRESENTATION, s.name) || s.name.starts_with("--") || s.name == "box-sizing" { continue }
+        found.error("BV2001", "${s.name}: ${s.value}", "this CSS property is not supported on a <${n.text}> in an <svg>", n.source, "Remove it, or put it on the <svg> itself.")
+    }
+    let hints = all_hints(n)
+    let left = [hints[i].0.clone() for win in m.elements[place].wins if win.from is .Hint(i)]
+    let is_moved = false
+    for win in m.elements[place].wins {
+        let .Sheet(i) = win.from else { continue }
+        let .Some(text) = m.texts.lookup(i) else { continue }
+        if holds(MOVES_SHAPES, physical(bvideo.css.modern_name(text.name))) && text.value.trim().lower() != "none" {
+            found.error("BV2001", rule_text(text), "this CSS property is not supported on a <${n.text}> in an <svg>", n.source, "Remove it, or put it on the <svg> itself.")
+            is_moved = true
+        }
+    }
+    // `revert` and `none` take the attribute away, also as the value of `all`. The first of them is not among those that win.
+    for name in placing(n) {
+        if !is_moved && !left.contains(name) { found.error("BV2001", "the attribute `$name` of a <${n.text}>", "a rule of a style sheet takes it away, for example with `revert`, which is not supported", n.source, "Leave shapes out of that rule.") }
+    }
+    // What places an element in its line does nothing here.
+    let lines = Findings { list: [] }
+    let s = read_style([], presentation(n), [d.clone() for d in n.style], m.elements[place], m, Style { text: parent.text.clone(), border_box: false }, parent, mut found, mut lines, n.source)
+    report_doubts(m.elements[place], m, n.source, mut found)
+    s
 }
 
 /// A length in an attribute, in units of the drawing. None for every other unit.
@@ -142,14 +188,14 @@ priv fn is_known_on_svg(a: Named) -> bool {
 }
 
 /// The contents of an `<svg>`. `style` is its own.
-priv fn drawing_of(t: Tree, place: u64, style: Style, mut found: Findings) -> Drawing {
+priv fn drawing_of(t: Tree, place: u64, style: Style, m: Matches, allows_classes: bool, mut found: Findings) -> Drawing {
     let d = Drawing {}
     for a in t.node(place).attributes { if a.name == "viewBox" { d.view = view_box(a.value) } }
-    for child in t.children(place) { add_marks(t, child, style.text, mut d, mut found) }
+    for child in t.children(place) { add_marks(t, child, style, m, allows_classes, mut d, mut found) }
     d
 }
 
-priv fn add_marks(t: Tree, place: u64, parent: TextStyle, mut d: Drawing, mut found: Findings) {
+priv fn add_marks(t: Tree, place: u64, parent: Style, m: Matches, allows_classes: bool, mut d: Drawing, mut found: Findings) {
     let n = t.node(place)
     // Text that is not in a `<text>` is not drawn.
     if n.kind == .Text { return }
@@ -161,22 +207,15 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, mut d: Drawing, mut fo
         refuse_element(n, mut found)
         return
     }
-    if !n.class.trim_view().is_empty() {
-        found.error("BV2003", "className=\"${n.class}\"", "style sheets are not applied, so the class of this <${n.text}> has no effect", n.source, "For now, write its styles in the inline `style` prop.")
+    if !allows_classes && !n.class.trim_view().is_empty() {
+        found.error("BV2003", "className=\"${n.class}\"", "there can be a style sheet that is not read, so what the class of this <${n.text}> does is not known", n.source, "Write its styles in the inline `style` prop.")
     }
     for a in n.attributes {
         let is_place = holds(places, a.name)
         let is_known = if is_place { a.name == "d" || a.name == "points" || attribute_length(a.value).is_some() } else { holds(PRESENTATION, a.name) || is_silent_in_svg(a.name) }
         if !is_known { refuse_attribute(a, n, mut found) }
     }
-    let declarations: Vec<Named> = []
-    for s in n.style {
-        // The other properties can mean something in an `<svg>`, but not the same as on a box.
-        if holds(PRESENTATION, s.name) || s.name.starts_with("--") { declarations.push(Named { name: s.name.clone(), value: s.value.clone() }) } else if s.name != "box-sizing" {
-            found.error("BV2001", "${s.name}: ${s.value}", "this CSS property is not supported on a <${n.text}> in an <svg>", n.source, "Remove it, or put it on the <svg> itself.")
-        }
-    }
-    let s = read_style(presentation(n), declarations, Style { text: parent.clone() }, mut found, n.source)
+    let s = shape_style(n, place, m, parent, mut found)
     if s.display == .None {
         // An animation in it could show it again.
         refuse_effects(t, place, true, mut found)
@@ -192,7 +231,7 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, mut d: Drawing, mut fo
         }
     }
     if n.text == "g" {
-        for child in t.children(place) { add_marks(t, child, s.text, mut d, mut found) }
+        for child in t.children(place) { add_marks(t, child, s, m, allows_classes, mut d, mut found) }
     } else if outline_of(n, mut found) is .Some(outline) {
         let (fill, stroke) = (ink_color(s.text.shape.fill, s.text.shape.fill_opacity, s.text.color), ink_color(s.text.shape.stroke, s.text.shape.stroke_opacity, s.text.color))
         d.marks.push(.Shape { tag: n.text.clone(), outline, fill, stroke: if s.text.shape.stroke_width > 0.0 { stroke } else { CLEAR }, stroke_width: s.text.shape.stroke_width, has_dashes: s.text.shape.has_dashes, source: n.source.clone() })
