@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import { ask, Replayer } from "./engine-host.ts";
-import { BROWSER_NAMES, MISSING_NAMES } from "../src/browser-names.ts";
+import { BROWSER_NAMES, MISSING_NAMES, NEVER_HERE } from "../src/browser-names.ts";
 
 const entry = (name: string) => bundled(join(import.meta.dirname, "fixtures/browser/src", name));
 const script = await entry("index.jsx");
@@ -119,4 +119,13 @@ test("we put none of the names there that the bundler warns about", async () => 
   quickjs.dispose();
   assert.ok(there.includes("document"));
   assert.deepEqual(there.filter((name) => MISSING_NAMES.includes(name)), []);
+});
+
+test("if the time follows the video, only the names in NEVER_HERE are missing", async () => {
+  const quickjs = await quickJsRealm();
+  await load(quickjs, `globalThis.bloodVideo = { time: "video" };\n${script}`);
+  const missing = JSON.parse(quickjs.run(`JSON.stringify(${JSON.stringify(MISSING_NAMES)}.filter((name) => !(name in globalThis)))`)) as string[];
+  quickjs.dispose();
+  // If this fails because a name is there now, take it out of the list: the bundler's warning (BV1021) says that it is never here.
+  assert.deepEqual(missing, [...NEVER_HERE]);
 });
