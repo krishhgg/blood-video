@@ -139,7 +139,25 @@ test "preserveAspectRatio says where the drawing is, and whether it fills the <s
     // Percentages are parts of the viewBox. Without one the attribute does nothing.
     assert drawn("<rect width=\"100%\" height=\"50%\"></rect>", "viewBox=\"0 0 20 10\" preserveAspectRatio=\"xMidYMid slice\"")?.0 == "move(1 0 0) clip(40 40) move(4 -20 0) rect(0 0 20 5 a1) back end back"
     assert drawn(rect, "preserveAspectRatio=\"xMaxYMax slice\"")? == drawn(rect)?
-    for form in ["none", "none slice", "xMidYMid Slice", "xmidymid", "slice", "", "xMidYMid slice meet"] { assert drawn(rect, "viewBox=\"0 0 20 10\" preserveAspectRatio=\"$form\"")?.1 == ["BV3021 preserveAspectRatio=\"$form\""] }
+    for form in ["None", "none none", "xMidYMid Slice", "xmidymid", "slice", "", "xMidYMid slice meet"] { assert drawn(rect, "viewBox=\"0 0 20 10\" preserveAspectRatio=\"$form\"")?.1 == ["BV3021 preserveAspectRatio=\"$form\""] }
+}
+
+test "preserveAspectRatio none stretches the drawing" {
+    let rect = "<rect width=\"20\" height=\"10\"></rect>"
+    for form in ["none", "none meet", " none  slice "] {
+        let (words, reports) = drawn(rect, "viewBox=\"0 0 20 10\" preserveAspectRatio=\"$form\"")?
+        assert reports == [] && words == "move(1 0 0) clip(40 40) move(2 0 0) rect(0 0 20 10 a1) back end back"
+    }
+    assert view_matrix([-5.0, 5.0, 10.0, 20.0], .Stretch, 40.0, 50.0) == [4.0, 0.0, 0.0, 2.5, 20.0, -12.5]
+    assert drawn(rect, "preserveAspectRatio=\"none\"")? == drawn(rect)?
+    // As under an uneven `transform`: a line that gets too thin in one direction, boxes of HTML, and text.
+    for (inside, wanted) in [
+        ("<path d=\"M0 0L20 9\" stroke=\"#000\" stroke-width=\"0.2\"></path>", "BV5010 <path>"), ("<foreignObject width=\"9\" height=\"9\"><div></div></foreignObject>", "BV3020 <foreignObject> in an <svg>")
+        ("<path d=\"M0 0L20 9\" stroke=\"#000\" stroke-width=\"3\"></path>", "")
+    ] {
+        assert "$inside ${std.text.join(drawn(inside, "viewBox=\"0 0 20 10\" preserveAspectRatio=\"none\"")?.1, " ")}" == "$inside $wanted"
+    }
+    assert drawn("<text y=\"9\">a</text>", "viewBox=\"0 0 20 10\" preserveAspectRatio=\"none\"")?.1.contains("BV5010 transform of a <text>")
 }
 
 test "a percentage on a <rect> is a part of the <svg>" {
@@ -195,7 +213,7 @@ test "what an <svg> cannot have yet is reported" {
         ("<textPath>a</textPath>", "", "BV3020 <textPath> in an <svg>"), ("<circle r=\"50%\"></circle>", "", "BV3021 r=\"50%\""), ("<rect width=\"-1%\" height=\"9\"></rect>", "", "BV3021 width=\"-1%\""), ("<rect width=\"50%\" height=\"9\" rx=\"2\"></rect>", "", "BV3021 width=\"50%\"")
         ("<svg></svg>", "", "BV3020 <svg> in an <svg>"), ("<svg viewBox=\"0 0 9 9\" style=\"overflow: visible\"></svg>", "", "BV3021 viewBox=\"0 0 9 9\""), ("<svg width=\"9\" style=\"overflow: visible\"></svg>", "", "BV3021 width=\"9\""), ("<rect width=\"-1\" height=\"9\"></rect>", "", "BV3021 width=\"-1\"")
         ("<g transform=\"rotate(9deg)\"></g>", "", "BV3021 transform=\"rotate(9deg)\""), ("<g transform=\"Scale(2)\"></g>", "", "BV3021 transform=\"Scale(2)\""), ("<g transform=\"scale(9e6)\"><g transform=\"scale(9)\"></g></g>", "", "BV3021 transform=\"scale(9)\""), ("<rect fill=\"url(#a)\"></rect>", "", "BV3021 fill: url(#a)")
-        ("<g style=\"transform: scale(2)\"></g>", "", "BV2001 transform: scale(2)"), ("", "viewBox=\"0 0 -1 9\"", "BV3021 viewBox=\"0 0 -1 9\""), ("", "preserveAspectRatio=\"none\"", "BV3021 preserveAspectRatio=\"none\"")
+        ("<g style=\"transform: scale(2)\"></g>", "", "BV2001 transform: scale(2)"), ("", "viewBox=\"0 0 -1 9\"", "BV3021 viewBox=\"0 0 -1 9\""), ("", "preserveAspectRatio=\"left\"", "BV3021 preserveAspectRatio=\"left\"")
         ("", "style=\"overflow: visible\"", "BV5010 <svg> with overflow: visible"), ("", "height=\"-5%\"", "BV3021 height=\"-5%\""), ("", "height=\"2em\"", "BV3021 height=\"2em\"")
     ] {
         let (_, reports) = drawn(inside, attributes)?
