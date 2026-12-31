@@ -26,7 +26,7 @@ interface Offered {
    * all transforms, from the corner of the video. The page itself does not cut. A width of -1 means that nothing is left. 0 is an edge.
    */
   visiblePart?: (changes: Uint8Array | null, node: number, fonts: string) => readonly number[];
-  /** The same for the text that a browser gives for a property of the computed style. So far only asked for "background-color". */
+  /** The same for the text that a browser gives for a property of the computed style. So far only asked for "background-color" and "animation-name". */
   computed?: (changes: Uint8Array | null, node: number, fonts: string, name: string) => string;
 }
 const globals = globalThis as { bloodVideo?: Offered };

@@ -50,6 +50,7 @@ const script = await (async () => {
         moves: Says((_, ref) => h("div", { ref, className: "t" }), (element) => { const first = getComputedStyle(element).opacity; element.style.opacity = "0.25"; element.style.opacity = ""; return [first, getComputedStyle(element).opacity]; }),
         withStyle: Says((_, ref) => [h("style", { key: 1 }, "div { opacity: 0.5 }"), h("div", { key: 2, ref })], (element) => getComputedStyle(element).opacity),
         color: Says(plain, (element) => { const computed = getComputedStyle(element); return [computed.backgroundColor, window.getComputedStyle(element).getPropertyValue("background-color")]; }),
+        animation: Says(plain, (element) => { const computed = getComputedStyle(element); return [computed.animationName, window.getComputedStyle(element).getPropertyValue("Animation-Name"), computed.backgroundColor]; }),
         colorAgain: Says(plain, (element) => { const computed = getComputedStyle(element); const before = computed.backgroundColor; element.style.backgroundColor = "red"; return [before, computed.backgroundColor, computed.backgroundColor]; }),
         colorAndSize: Says(plain, (element) => [getComputedStyle(element).backgroundColor, element.offsetWidth]),
         colorOften: Says(plain, (element) => { for (let i = 0; i < 101; i++) { element.style.backgroundColor = "rgb(" + i + " 0 0)"; getComputedStyle(element).backgroundColor; } }),
@@ -189,6 +190,12 @@ test("the renderer says the background colour, in V8 and in QuickJS", async (t) 
     assert.equal(questions.length, 1, "one answer holds for both while nothing changes");
     assert.deepEqual([questions[0]![0], questions[0]![2]], [true, "background-color"]);
   }
+});
+test("the renderer says the names of the animations, which are not the colour", async () => {
+  const { text, said, questions } = await askColor("animation");
+  assert.deepEqual({ text, said }, { text: '["color 1","color 1","color 2"]', said: [] });
+  assert.deepEqual(questions.map(([hasChanges, , name]) => [hasChanges, name]), [[true, "animation-name"], [false, "background-color"]]);
+  assert.deepEqual((await show(bareRealm(), "", "animation")).said, ["BV3007 getComputedStyle().animationName"]);
 });
 test("after a change it is asked again, with the change", async () => {
   const { text, questions } = await askColor("colorAgain");
