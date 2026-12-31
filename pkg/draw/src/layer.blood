@@ -42,6 +42,7 @@ priv fn area_of(s: Shape, width: u32) -> Area {
 priv fn area_of_text(t: Text) -> Area {
     let all = NO_AREA
     for s in t.stamps { all = both(all, Area { left: s.left, top: s.top, right: s.left + s.width, bottom: s.top + s.height }) }
+    for b in t.badges { all = both(all, b.area) }
     all
 }
 
@@ -50,7 +51,7 @@ priv struct Group {
     opacity: f32
     /// Empty unless it is a filter.
     filters: Vec<bvideo.contract.Filter>
-    /// Its `PushLayer` or `PushFilter` in the list.
+    /// Its push in the list.
     command: u64
     /// Where its steps begin.
     step: u64
@@ -254,7 +255,7 @@ priv fn has_area(b: Bounds) -> bool { b.from.x < b.to.x && b.from.y < b.to.y }
 /// Whether a command draws a box or a ring that nobody can see.
 priv fn is_clear(command: bvideo.contract.Command) -> bool {
     match command {
-        .FillRect { color, .. } | .FillRoundedRect { color, .. } | .FillRing { color, .. } => rgba(color, 1.0).a == 0,
+        .FillRect { color, .. } | .FillRoundedRect { color, .. } | .FillRing { color, .. } | .FillPaint { paint: .Solid { color }, .. } => rgba(color, 1.0).a == 0,
         _ => false,
     }
 }
@@ -263,10 +264,12 @@ priv fn is_clear(command: bvideo.contract.Command) -> bool {
 priv fn bounds_of_drawing(command: bvideo.contract.Command, step: Step, m: Matrix) -> Option<Bounds> {
     if flattens(m) { return .None }
     let bounds = match command {
-        .FillRect { rect, .. } => bounds_of(rect),
+        .FillRect { rect, .. } | .FillTiles { rect, .. } => bounds_of(rect),
         .DrawImage { to, .. } | .TileImage { to, .. } => bounds_of(to),
-        .FillRoundedRect { shape, .. } | .FillLinearGradient { shape, .. } => bounds_of(shape.rect),
+        .FillRoundedRect { shape, .. } | .FillLinearGradient { shape, .. } | .FillPaint { shape, .. } => bounds_of(shape.rect),
         .FillRing { outer, .. } => bounds_of(outer.rect),
+        .FillPath { path, .. } => bounds_of_path(path, IDENTITY),
+        .StrokePath { path, width, cap, join, miter_limit, .. } => bounds_of_stroke(path, Stroke { width: width.to_f64(), cap, join, miter_limit: miter_limit.to_f64() }),
         .BoxShadow { shape, offset, blur, spread, .. } => {
             // Three deviations of the blur more on each side.
             let (b, more) = (bounds_of(shape.rect), spread.to_f64() + blur.to_f64() * 1.5)

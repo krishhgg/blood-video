@@ -227,9 +227,15 @@ test "every band height gives the same bytes" {
     for (x, radius, opaque_box) in [(20.0f32, 0.0f32, false), (80.0, 14.0, false), (130.0, 6.0, true)] {
         list.commands.push(.BoxShadow { shape: rounded(box(x, 45.3, 50.0, 60.0), radius, radius, radius, radius), offset: at(3.0, 5.0), blur: 9.0, spread: 2.0, color: hex(0x12282e, 0.6), opaque_box })
     }
+    provide { std.tasks.PoolTasks } { assert is_same_in_bands(list)? }
+}
+
+/// Whether a list of 200 by 150 pixels has the same bytes with bands of any height.
+priv fn is_same_in_bands(list: bvideo.contract.DisplayList) -> bool needs { std.tasks.Tasks } fails { Error } {
     let drawer = Drawer.new(0, 0)
     let plan = prepare(mut drawer, list, 0)?
-    provide { std.tasks.PoolTasks } { make_all(mut drawer.shadows, plan.shadows) }
+    plan.pictures = [make_tile(t) for t in plan.tiles]
+    make_all(mut drawer.shadows, plan.shadows)
     let whole = Vec.filled<u8>(200 * 150 * 4, 0)
     draw_band(plan, plan.steps, drawer.album, drawer.shadows, [], 200, 0, mut whole)
     for rows in [1u64, 7, 32, 149] {
@@ -242,8 +248,9 @@ test "every band height gives the same bytes" {
             bytes.push_bytes(band)
             top += count
         }
-        assert bytes == whole
+        if bytes != whole { return false }
     }
+    true
 }
 
 test "all machines and any number of threads give these bytes" {
@@ -427,17 +434,17 @@ test "a gradient too steep for its numbers has its last colour" {
     let steep = Matrix { a: 1.0e-190, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
     let stops: Vec<bvideo.contract.Stop> = [stop(0.0, 0x100000, 1.0), stop(1.0, 0x500000, 1.0)]
     assert linear_paint(at(0.0, 0.0), at(1.0e-30, 0.0), stops, steep, 1.0) is .Solid { .. }
-    assert linear_paint(at(0.0, 0.0), at(1.0e-3, 0.0), stops, steep, 1.0) is .Linear { .. }
+    assert linear_paint(at(0.0, 0.0), at(1.0e-3, 0.0), stops, steep, 1.0) is .Mixed { .. }
 }
 
-test "a path is refused, not left out" {
+test "paths with hard edges are refused, not left out" {
     let path: Vec<bvideo.contract.Segment> = [.Move { to: at(1.0, 1.0) }, .Line { to: at(9.0, 1.0) }, .Line { to: at(5.0, 9.0) }, .Close]
     let paint = bvideo.contract.Paint.Solid { color: hex(0xffffff, 1.0) }
-    let fill: bvideo.contract.Command = .FillPath { path: path.clone(), rule: .NonZero, smooth: true, paint }
-    let line: bvideo.contract.Command = .StrokePath { path, width: 2.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint }
+    let hard: bvideo.contract.Command = .FillPath { path: path.clone(), rule: .NonZero, smooth: false, paint: paint.clone() }
+    let rough: bvideo.contract.Command = .StrokePath { path, width: 2.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: false, paint }
     provide { std.tasks.PoolTasks } {
-        for command in [fill, line] {
-            assert problem(small(10, 10, [transform(bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }), command.clone(), .PopTransform])) == .Some(Error.Unsupported { command: 1, why: "paths are not drawn yet" })
+        for (command, why) in [(hard, "paths with hard edges are not drawn yet"), (rough, "paths with hard edges are not drawn yet")] {
+            assert problem(small(10, 10, [transform(bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }), command.clone(), .PopTransform])) == .Some(Error.Unsupported { command: 1, why: why.clone() })
         }
     }
 }

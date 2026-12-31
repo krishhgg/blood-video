@@ -6,8 +6,8 @@ namespace bvideo.draw
 @derive(Copy)
 priv struct Stamp { left: u64, top: u64, width: u64, height: u64, from: u64 }
 
-/// Glyphs of one colour.
-priv struct Text { stamps: Vec<Stamp>, color: Rgba }
+/// Glyphs of one colour, and those that are a picture (glyph_picture.blood).
+priv struct Text { stamps: Vec<Stamp>, badges: Vec<Badge>, color: Rgba }
 
 /// Most coverage of glyphs for one picture. Equal glyphs share theirs, so text without overlaps never
 /// needs more than one byte for each pixel: 8 MB at 3840 by 2160.
@@ -41,9 +41,9 @@ priv const FAR: f64 = 16777216.0
 priv const LEVEL: f64 = 0.00048828125
 
 /// Draws the masks of a run of glyphs, or takes them from the cache, and keeps what is on the surface.
-priv fn stamp(f: font.Font, number: u32, mut masks: font.MaskCache, mut ink: Ink, size: f32, color: bvideo.contract.Color, glyphs: Vec<bvideo.contract.Glyph>, m: Matrix, width: u32, height: u32) -> Text fails { font.Malformed, font.OutOfRange, InkFull } {
+priv fn stamp(f: font.Font, number: u32, mut masks: font.MaskCache, mut ink: Ink, mut album: Album, size: f32, color: bvideo.contract.Color, glyphs: Vec<bvideo.contract.Glyph>, m: Matrix, width: u32, height: u32) -> Text fails { font.Malformed, font.Unsupported, font.OutOfRange, InkFull, AlbumFull, BadPicture } {
     let tone = font.Tone.from_premultiplied(color.r, color.g, color.b, color.a)
-    let out = Text { stamps: [], color: rgba(color, 1.0) }
+    let out = Text { stamps: [], badges: [], color: rgba(color, 1.0) }
     let em = size.to_f64()
     let turn = font.Turn.of(em, m.a, m.b, m.c, m.d)
     // Along the baseline a quarter of a pixel, and across it a whole one if the baseline is level or
@@ -57,14 +57,29 @@ priv fn stamp(f: font.Font, number: u32, mut masks: font.MaskCache, mut ink: Ink
     let edge = (if m.d < 0.0 { metrics.descent } else { -metrics.ascent }).to_f64() / ONE.to_f64()
     let step_x = if m.a.abs() < LEVEL { ONE } else { ONE / 4 }
     let step_y = if m.b.abs() < LEVEL { ONE } else { ONE / 4 }
+    let rounded_turn = turn_of(m)
+    let strike_size = font.px(em * height_scale(rounded_turn))
+    let pictures: Map<u32, Option<font.GlyphPicture>> = Map.new()
     for g in glyphs {
         let p = place(m, Spot { x: g.x.to_f64(), y: g.y.to_f64() })
         if !(p.x.abs() < FAR && p.y.abs() < FAR) { continue }
         let x = to_fixed(p.x)
         let y = to_fixed(if level { level_row(m, g.y.to_f64(), edge) } else { p.y })
-        if small {
+        let picture: Option<font.GlyphPicture> = .None
+        if f.has_pictures() {
+            if pictures.lookup(g.id) is .Some(known) { picture = known } else {
+                picture = f.picture(g.id, strike_size)?
+                pictures.insert(g.id, picture)
+            }
+        }
+        if small || picture.is_some() {
             x = floor_div(x + step_x / 2, step_x) * step_x
             y = floor_div(y + step_y / 2, step_y) * step_y
+        }
+        if picture is .Some(p) {
+            let at = Spot { x: x.to_f64() / ONE.to_f64(), y: y.to_f64() / ONE.to_f64() }
+            if badge_of(mut album, f, number, g.id, p, rounded_turn, em, at, out.stamps.len(), width, height)? is .Some(badge) { out.badges.push(badge) }
+            continue
         }
         let (column, row) = (floor_div(x, ONE), floor_div(y, ONE))
         let (dx, dy) = (x - column * ONE, y - row * ONE)

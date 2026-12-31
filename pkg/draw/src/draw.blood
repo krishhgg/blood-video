@@ -33,6 +33,12 @@ pub enum Error {
     TooManyFilters { command: u64 },
     /// This filter cannot be drawn like Chromium.
     Filter { command: u64, why: str },
+    /// A point of a path is more than `MAX_REACH` pixels away.
+    TooFar { command: u64 },
+    /// The paths up to here have more than `MAX_PIECES` straight pieces.
+    TooManyEdges { command: u64 },
+    /// The edges of the paths up to here cross so many rows and columns that they are more than `MAX_WORK`.
+    TooManyRows { command: u64 },
     /// The list is valid, but this cannot be drawn yet.
     Unsupported { command: u64, why: str },
 }
@@ -103,11 +109,16 @@ pub const BAND: u64 = 32
 
 priv enum Step {
     Fill { shape: Shape, paint: Paint },
+    Path { path: Filled, paint: Paint },
+    /// A thin line. One colour is without alpha here, and `alpha` has it. With a gradient `alpha` is 255.
+    Thin { line: Thin, paint: Paint, alpha: u8 },
     Glyphs { text: Text },
     Ring { outer: Shape, inner: Shape, color: Rgba },
     /// `weight` is 256, or less in a group that shows only this picture. Then `plain` is as for a layer. Before,
     /// `plain` says whether the picture itself allows that.
     Image { shape: Shape, view: View, weight: u32, plain: bool },
+    /// `weight` is 256, or less in a group that shows only these tiles.
+    Tiles { shape: Shape, tiles: Tiled, weight: u32 },
     /// `shadow` is its number in the list, and `hole` the box that it belongs to.
     Shadow { shadow: u64, area: Area, hole: Hole, color: Rgba },
     /// The first `outside` open clips hold too. Those between them and this one are part of `shape`.
@@ -121,7 +132,10 @@ priv enum Step {
 }
 
 /// A list that is ready to be drawn. Everything that can fail happens before it is there.
-priv struct Plan { steps: Vec<Step>, ink: Ink, shadows: Vec<Sketch>, shadow_bytes: u64, parts: Vec<Inner>, part_bytes: u64 }
+priv struct Plan {
+    steps: Vec<Step>, ink: Ink, shadows: Vec<Sketch>, shadow_bytes: u64, edges: Edges, tiles: Vec<TilePlan>, pictures: Vec<Raster>
+    parts: Vec<Inner>, part_bytes: u64
+}
 
 /// Draws `list`, which has to be valid as `DisplayList.decode` returns it. `into` gives its memory to
 /// the result, so one buffer can serve every frame.
@@ -137,6 +151,7 @@ pub fn Drawer.draw(mut d: Drawer, list: bvideo.contract.DisplayList, move into: 
     }
     make_all(mut d.shadows, plan.shadows)
     make_copies(mut d.album)
+    plan.pictures = [make_tile(t) for t in plan.tiles]
     let made = make_parts(plan, d.album, d.shadows)
     let stride = list.width.to_u64() * 4
     let size = stride * list.height.to_u64()
@@ -161,7 +176,7 @@ priv fn is_opaque(bytes: [u8]) -> bool {
 priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64) -> Plan fails { Error } {
     let (w, h) = (list.width, list.height)
     if w == 0 || h == 0 || w > bvideo.contract.MAX_SIDE || h > bvideo.contract.MAX_SIDE { fail Error.Size { width: w, height: h } }
-    let plan = Plan { steps: [], ink: Ink { bytes: [], places: Map.new(), limit: ink_limit }, shadows: [], shadow_bytes: 0, parts: [], part_bytes: 0 }
+    let plan = Plan { steps: [], ink: Ink { bytes: [], places: Map.new(), limit: ink_limit }, shadows: [], shadow_bytes: 0, edges: Edges { list: [], thin: [], pieces: 0, work: 0 }, tiles: [], pictures: [], parts: [], part_bytes: 0 }
     plan.steps = prepare_from(mut d, list, mut plan, Start { at: 0, matrix: IDENTITY, turns: 0, width: w, height: h, filters: 0, faint: false })?.steps
     plan
 }
@@ -186,7 +201,7 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
     let groups: Vec<Group> = []
     // This one only finds out what can be seen.
     if begin.filters > 0 { groups.push(Group { real: true, faint: begin.faint, ..new_group(1.0, [], begin.at, 0, room_of(fences, 0, w, h), 0) }) }
-    // Whether each open layer of the list is in `groups`. One with an opacity of 1 changes nothing.
+    // Whether each open layer of the list is in `groups`. A `PushLayer` with an opacity of 1 changes nothing.
     let counted: Vec<bool> = []
     // Filters without a picture that are open here, and the end of the last one with a picture.
     let inside = 0u64
@@ -245,11 +260,39 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
             .FillLinearGradient { shape, start, end, stops } => {
                 steps.push(Step.Fill { shape: outline(shape, matrix, w, h, .Some(room_of(fences, fences.len(), w, h))), paint: linear_paint(start, end, stops, matrix, 1.0) })
             },
+            .FillPaint { shape, paint } => {
+                steps.push(Step.Fill { shape: outline(shape, matrix, w, h, .Some(room_of(fences, fences.len(), w, h))), paint: paint_or_why(paint, matrix, i)? })
+            },
+            .FillTiles { rect, tile, repeat_x, repeat_y, paint } => {
+                if !repeat_x || !repeat_y { fail Error.Unsupported { command: i, why: "gradients that repeat in one direction only are not drawn yet" } }
+                if flattens(matrix) { continue }
+                if !is_upright(matrix) || matrix.a < 0.0 || matrix.d < 0.0 { fail Error.Unsupported { command: i, why: "repeated gradients that are turned, skewed or mirrored are not drawn yet" } }
+                let shape = outline(bvideo.contract.RoundedRect { rect, radii: SQUARE }, matrix, w, h, .Some(room_of(fences, fences.len(), w, h)))
+                // Tiles that cannot be seen need no picture.
+                if shape.top >= shape.bottom { continue }
+                let (wide, high) = (pixels_of_tile(tile.width, matrix.a), pixels_of_tile(tile.height, matrix.d))
+                // They share their limit with the smaller copies of pictures.
+                if !(wide * high * 4.0 <= (d.album.most - d.album.in_use).to_f64()) { fail Error.TooManyCopies { command: i } }
+                let (columns, rows) = (wide.to_u64(), high.to_u64())
+                d.album.in_use += columns * rows * 4
+                let picture = try { plan_tile(paint, tile, columns, rows)? } catch { Refused { why } => fail Error.Unsupported { command: i, why } }
+                let way = Tiled {
+                    raster: plan.tiles.len()
+                    across: along(tile.x, tile.width, rect.x, matrix.a, matrix.e, columns)
+                    down: along(tile.y, tile.height, rect.y, matrix.d, matrix.f, rows)
+                }
+                steps.push(Step.Tiles { shape, tiles: way, weight: 256 })
+                plan.tiles.push(move picture)
+            },
             .PushLayer { opacity } => {
                 counted.push(opacity < 1.0)
                 if opacity < 1.0 {
                     begin_group(mut groups, mut steps, opacity, [], i, fences, w, h)
                 }
+            },
+            .PushGroup => {
+                counted.push(true)
+                begin_group(mut groups, mut steps, 1.0, [], i, fences, w, h)
             },
             .PopLayer => {
                 if counted.pop() ?? false { end_group(mut groups, mut steps, list, matrix, fences, w, h)? }
@@ -289,7 +332,34 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                 let area = Area { left: seen.left.to_u64(), top: seen.top.to_u64(), right: seen.right.to_u64(), bottom: seen.bottom.to_u64() }
                 steps.push(Step.Shadow { shadow: number ?? count, area, hole: hole_of(shape, opaque_box, matrix, w, h), color: rgba(color, 1.0) })
             },
-            .FillPath { .. } | .StrokePath { .. } => fail Error.Unsupported { command: i, why: "paths are not drawn yet" },
+            .FillPath { path, rule, smooth, paint } => {
+                if !smooth { fail Error.Unsupported { command: i, why: "paths with hard edges are not drawn yet" } }
+                let filled = trace_path(path, rule, matrix, w, h, room_of(fences, fences.len(), w, h), mut plan.edges, i)?
+                steps.push(Step.Path { path: filled, paint: paint_or_why(paint, matrix, i)? })
+            },
+            .StrokePath { path, width, cap, join, miter_limit, dashes, dash_offset, smooth, paint } => {
+                if !smooth { fail Error.Unsupported { command: i, why: "paths with hard edges are not drawn yet" } }
+                // Under a transform that flattens nothing is drawn.
+                let is_flat = flattens(matrix)
+                let thin = !is_flat && is_thin(width, matrix)
+                if !dashes.is_empty() && !is_flat { check_reach(path, matrix, i)? }
+                let along = if is_flat { [] } else if dashes.is_empty() { path.clone() } else { dashes_of(path, dashes, dash_offset, largest_scale(matrix), thin, plan.edges.pieces, i)? }
+                // All of it can lie in a gap.
+                let is_seen = !along.is_empty()
+                if thin && is_seen {
+                    if is_unsure_width(width, matrix) { fail Error.Unsupported { command: i, why: "thin lines under a transform that stretches are not drawn yet" } }
+                    let line = trace_thin(along, width, cap, matrix, w, h, mut plan.edges, i)?
+                    steps.push(match paint {
+                        .Solid { color } => Step.Thin { line, paint: Paint.Solid { color: without_alpha(color) }, alpha: rgba(color, 1.0).a },
+                        _ => Step.Thin { line, paint: paint_or_why(paint, matrix, i)?, alpha: 255 },
+                    })
+                } else {
+                    let stroke = Stroke { width: width.to_f64(), cap, join, miter_limit: miter_limit.to_f64() }
+                    let line = if !is_seen { [] } else { outline_of_stroke(along, stroke, matrix, plan.edges.pieces, i)? }
+                    let filled = trace_path(line, .NonZero, matrix, w, h, room_of(fences, fences.len(), w, h), mut plan.edges, i)?
+                    steps.push(Step.Path { path: filled, paint: paint_or_why(paint, matrix, i)? })
+                }
+            },
             .DrawImage { image, from, to } => {
                 let .Some(number) = find_picture(d.album, list.resources[image.to_u64()].sha256) else { fail Error.Missing { resource: image.to_u64() } }
                 if !holds(d.album, number, from) { fail Error.OutsidePicture { command: i } }
@@ -308,9 +378,12 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
             },
             .DrawGlyphs { font: resource, size, color, glyphs } => {
                 let number = d.find_font(list.resources, resource.to_u64())?
-                let text = try { stamp(d.fonts[number].font, number.to_u32(), mut d.masks, mut plan.ink, size, color, glyphs, matrix, w, h)? } catch {
+                let text = try { stamp(d.fonts[number].font, number.to_u32(), mut d.masks, mut plan.ink, mut d.album, size, color, glyphs, matrix, w, h)? } catch {
                     InkFull { .. } => fail Error.TooMuchText { command: i },
+                    AlbumFull { .. } => fail Error.TooManyCopies { command: i },
+                    BadPicture { why } => fail Error.Glyph { command: i, why },
                     font.Malformed { .. } => fail Error.Glyph { command: i, why: "the font is damaged" },
+                    font.Unsupported { tag, .. } => fail Error.Glyph { command: i, why: "the font has pictures of glyphs that are not read yet ($tag)" },
                     _ => fail Error.Glyph { command: i, why: "the text is too large" },
                 }
                 steps.push(Step.Glyphs { text })
@@ -351,8 +424,8 @@ priv fn prepare_part(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
     let kept = common(working, seen)
     if is_empty(kept) { return (found.end, .None) }
     // While it is made: the rows of the contents, and three copies of the part that changes.
-    let passing = width.to_u64() * 4 * (found.area.bottom - found.area.top) + 3 * size_of(working)
-    plan.part_bytes += size_of(kept)
+    let passing = width.to_u64() * 4 * (found.area.bottom - found.area.top) + 3 * bytes_in(working)
+    plan.part_bytes += bytes_in(kept)
     if plan.part_bytes + passing > MAX_FILTER_BYTES { fail Error.TooManyFilters { command } }
     let place: fn(u64, i64) -> u64 = { v, by => (v.to_i64() + by).to_u64() }
     let area = Area { left: place(kept.left, left), top: place(kept.top, top), right: place(kept.right, left), bottom: place(kept.bottom, top) }
@@ -403,7 +476,9 @@ priv fn note(mut g: Group, steps: Vec<Step>, command: u64, bounds: Option<Bounds
     let (area, alone) = match steps[at] {
         .Fill { shape, paint } => (if paint is .Solid { color } && color.a == 0 { NO_AREA } else { area_of(shape, width) }, true),
         .Ring { outer, color, .. } => (if color.a == 0 { NO_AREA } else { area_of(outer, width) }, true),
-        .Image { shape, .. } => (area_of(shape, width), true),
+        .Path { path, .. } => (path.area, true),
+        .Thin { line, .. } => (line.area, true),
+        .Image { shape, .. } | .Tiles { shape, .. } => (area_of(shape, width), true),
         // Clear shadows and letters count, unlike everything else that is clear.
         // Chromium makes the layer only as large as the blur would be without the transform. If that stretches, the
         // shadow can reach further, and is cut there.
@@ -439,14 +514,35 @@ priv fn close(mut steps: Vec<Step>, g: Group, list: bvideo.contract.DisplayList,
         .Fill { shape, paint } => Step.Fill { shape: shape.clone(), paint: match list.commands[command] {
             .FillRect { color, .. } | .FillRoundedRect { color, .. } => Paint.Solid { color: rgba(color, g.opacity) },
             .FillLinearGradient { start, end, stops, .. } => linear_paint(start, end, stops, m, g.opacity),
+            .FillPaint { paint: own, .. } => if paint_of(own, m, g.opacity) is .Ok(own) { own.clone() } else { paint.clone() },
             _ => paint.clone(),
         } },
         .Ring { outer, inner, color } => Step.Ring { outer: outer.clone(), inner: inner.clone(), color: if list.commands[command] is .FillRing { color, .. } { rgba(color, g.opacity) } else { color } },
+        .Path { path, paint } => {
+            let own = if list.commands[command] is .FillPath { paint, .. } | .StrokePath { paint, .. } { paint_of(paint, m, g.opacity) } else { return 0 }
+            Step.Path { path: path.clone(), paint: if own is .Ok(own) { own.clone() } else { paint.clone() } }
+        },
+        .Thin { line, paint: before, alpha } => {
+            let .StrokePath { paint, .. } = list.commands[command] else { return 0 }
+            match paint {
+                .Solid { color } => Step.Thin { line, paint: before.clone(), alpha: rgba(color, g.opacity).a },
+                _ => Step.Thin { line, paint: if paint_of(paint, m, g.opacity) is .Ok(own) { own.clone() } else { before.clone() }, alpha },
+            }
+        },
+        .Tiles { shape, tiles, .. } => Step.Tiles { shape: shape.clone(), tiles: tiles.clone(), weight },
         .Image { shape, view, plain, .. } => Step.Image { shape: shape.clone(), view: view.clone(), weight, plain: plain && is_plain(around, g.area, height, true) },
         _ => return 0
     }
     steps[at] = changed
     0
+}
+
+/// The paint of a path, or the error for the command `i`.
+priv fn paint_or_why(paint: bvideo.contract.Paint, m: Matrix, i: u64) -> Paint fails { Error } {
+    match paint_of(paint, m, 1.0) {
+        .Ok(own) => own.clone(),
+        .Err(why) => fail Error.Unsupported { command: i, why: why.clone() },
+    }
 }
 
 priv fn Drawer.find_font(d: Drawer, resources: Vec<bvideo.contract.Resource>, i: u64) -> u64 fails { Error } {
@@ -468,13 +564,13 @@ priv struct Mask {
 }
 
 /// Rows that one worker needs again and again.
-priv struct Scratch { cells: Vec<i64>, coverage: Vec<u8>, hole: Vec<u8>, colors: Vec<u8> }
+priv struct Scratch { cells: Vec<i64>, coverage: Vec<u8>, hole: Vec<u8>, colors: Vec<u8>, walk: Walk }
 
 /// Draws `steps` on the rows that start at `top`. `rows` are the bytes of the band, and `made` the pictures for filters.
 priv fn draw_band(plan: Plan, steps: Vec<Step>, album: Album, shadows: Vec<Shadow>, made: Vec<Made>, width: u64, top: u64, mut rows: [u8]) {
     for b in mut rows { b = 0 }
     let count = rows.len() / (width * 4)
-    let scratch = Scratch { cells: Vec.filled(width + 2, 0i64), coverage: Vec.filled<u8>(width, 0), hole: Vec.filled<u8>(width, 0), colors: Vec.filled<u8>(width * 4, 0) }
+    let scratch = Scratch { cells: Vec.filled(width + 2, 0i64), coverage: Vec.filled<u8>(width, 0), hole: Vec.filled<u8>(width, 0), colors: Vec.filled<u8>(width * 4, 0), walk: new_walk() }
     let clips: Vec<Mask> = []
     let layers: Vec<Open> = []
     let at = 0u64
@@ -566,14 +662,42 @@ priv fn draw_step(plan: Plan, step: Step, album: Album, shadows: Vec<Shadow>, ma
             for y in std.num.max(shape.top, top)..std.num.min(shape.bottom, top + count) {
                 let i = y - top
                 let span = clipped(cover(shape, y, mut s.cells, mut s.coverage), clips, base, i, width, mut s.coverage)
-                let start = i * width * 4
-                match paint {
-                    .Solid { color } => blend_solid(mut rows, start, color, s.coverage, span),
-                    .Linear { gradient } => {
-                        shade(gradient, y, span.from, span.to, mut s.colors)
-                        blend_row(mut rows, start, s.colors, s.coverage, span)
-                    },
+                blend_paint(mut rows, i * width * 4, y, paint, s.coverage, span, mut s.colors)
+            }
+        },
+        .Path { path, paint } => {
+            let area = path.area
+            if area.bottom <= top || area.top >= top + count { return }
+            start_walk(mut s.walk, path)
+            for y in std.num.max(area.top, top)..std.num.min(area.bottom, top + count) {
+                let span = clipped(cover_path(path, plan.edges.list, y, mut s.walk, mut s.cells, mut s.coverage), clips, base, y - top, width, mut s.coverage)
+                blend_paint(mut rows, (y - top) * width * 4, y, paint, s.coverage, span, mut s.colors)
+            }
+        },
+        .Thin { line, paint, alpha } => {
+            let area = line.area
+            if area.bottom <= top || area.top >= top + count { return }
+            start_thin_walk(mut s.walk, line)
+            for y in std.num.max(area.top, top)..std.num.min(area.bottom, top + count) {
+                if paint is .Mixed { blend } { shade(blend, y, area.left, area.right, false, mut s.colors) }
+                let whole = cover_thin(line, plan.edges.thin, y, alpha, s.colors[0..if paint is .Mixed { .. } { width * 4 } else { 0 }], mut s.walk, mut s.cells, mut s.coverage)
+                let span = clipped(whole, clips, base, y - top, width, mut s.coverage)
+                if paint is .Solid { color } { blend_solid(mut rows, (y - top) * width * 4, color, s.coverage, span) } else {
+                    // The coverage has the alpha already.
+                    for x in span.from..span.to { s.colors[x * 4 + 3] = 255 }
+                    blend_row(mut rows, (y - top) * width * 4, s.colors, s.coverage, span)
                 }
+            }
+        },
+        .Tiles { shape, tiles, weight } => {
+            let picture = plan.pictures[tiles.raster]
+            let columns = [reading(tiles.across, tiles.down.flat, x, picture.width) for x in 0..width]
+            for y in std.num.max(shape.top, top)..std.num.min(shape.bottom, top + count) {
+                let i = y - top
+                let span = clipped(cover(shape, y, mut s.cells, mut s.coverage), clips, base, i, width, mut s.coverage)
+                read_tiles(picture, tiles, columns, y, span.from, span.to, mut s.colors)
+                fade(mut s.colors, weight, span, true)
+                blend_picture(mut rows, i * width * 4, s.colors, s.coverage, span, true)
             }
         },
         .Image { shape, view, weight, plain } => {
@@ -598,7 +722,13 @@ priv fn draw_step(plan: Plan, step: Step, album: Album, shadows: Vec<Shadow>, ma
             }
         },
         .Glyphs { text } => {
-            for stamp in text.stamps {
+            let next = 0u64
+            for i in 0..text.stamps.len() {
+                let stamp = text.stamps[i]
+                while next < text.badges.len() && text.badges[next].after == i {
+                    draw_badge(album, text.badges[next], text.color.a, width, top, clips, base, mut rows, mut s)
+                    next += 1
+                }
                 for y in std.num.max(stamp.top, top)..std.num.min(stamp.top + stamp.height, top + count) {
                     let from = stamp.from + (y - stamp.top) * stamp.width
                     for x in 0..stamp.width { s.coverage[stamp.left + x] = plan.ink.bytes[from + x] }
@@ -607,6 +737,7 @@ priv fn draw_step(plan: Plan, step: Step, album: Album, shadows: Vec<Shadow>, ma
                     blend_solid(mut rows, (y - top) * width * 4, text.color, s.coverage, span)
                 }
             }
+            for badge in text.badges[next..] { draw_badge(album, badge, text.color.a, width, top, clips, base, mut rows, mut s) }
         },
         .Part { part, area, plain } => {
             for y in std.num.max(area.top, top)..std.num.min(area.bottom, top + count) {
