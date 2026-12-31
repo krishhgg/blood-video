@@ -81,7 +81,7 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 | `border`, its sides, and `-width`, `-style`, `-color` of each | styles `solid`, `none`, `hidden` |
 | `border-radius` and its corners | length, `%`, two radii with `/` |
 | `overflow` | `visible`, `hidden` |
-| `clip-path` | `none`, `inset()` also with `round`, `circle()`, `ellipse()`. See [Cutting with a shape](#cutting-with-a-shape). |
+| `clip-path`, `-webkit-clip-path` | `none`, `inset()` also with `round`, `circle()`, `ellipse()`, `polygon()`, `border-box`, `padding-box`, `content-box`. See [Cutting with a shape](#cutting-with-a-shape). |
 | `clip` | `auto`, `rect()` |
 | `z-index` | `auto`, integer |
 | `flex-direction`, `flex-wrap`, `flex-grow`, `flex-shrink`, `flex-basis`, `flex`, `flex-flow` | all but content sizes such as `max-content` |
@@ -164,9 +164,11 @@ With `container-type: inline-size` the contents of a box count as nothing for it
 
 `clip-path` cuts an element with everything in it, also its border, its shadows and absolute boxes. The shape lies in the border box, at the exact place that the box has before it is moved to whole pixels. If it leaves nothing, such as `inset(50%)` in the `sr-only` class of Tailwind, or `polygon(0 0, 0 0, 0 0)`, the element is not painted. `inset()`, `circle()`, `ellipse()` and `polygon()` are drawn. [drawing.md](drawing.md#polygons-as-a-clip) says how close a polygon comes to Chromium.
 
+`border-box`, `padding-box` and `content-box` cut along that box of the element, with its round corners: the `border-radius` less the border, and for `content-box` less the padding too. Where that takes away a whole corner, the one beside it can be longer than its side. Chromium has another shape then, which we do not know, so this is BV5010. Among 4,800 random boxes on Linux arm64, all 118 that were up to 255 of 255 off are of this kind, and 23 that would have been right are refused with them. Of the others, one was off, by up to 7 of 255 in three pixels, and that is in how the test wrote its numbers. `clip-boxes.html` has 60 boxes that are drawn, recorded on Linux x86-64.
+
 An element with a shape cannot have a `backdrop-filter` of its own (BV5010). An element in it can, and sees only what is in the shape. With such an element in it, there is a warning (BV5013) if an outer edge of the shape lies between two pixels, or if the shape is a polygon and is scaled. Chromium draws these edges in a way that we do not know. Two more cases with an edge between two pixels have the warning, see [Painting](#painting): a shape that reaches out of a group around it, and a shape on an element with an opacity or a mask that lets an absolute box out. A shape on an element around the video, such as `body`, is BV5010.
 
-`polygon()` with `round`, `path()`, `url()`, `rect()`, `xywh()`, a box such as `content-box`, and a middle that counts from an edge, as in `at right 5px top 0`, are BV2002. On an element in a line of text it is BV5001. Keyframes can go from one shape to another of the same kind. Two polygons need the same number of points and the same rule, `nonzero` or `evenodd`; otherwise the shape changes in the middle, as in a browser. Between `none` and a shape they are BV2006.
+`polygon()` with `round`, `path()`, `url()`, `rect()`, `xywh()`, a box beside a shape, the boxes `margin-box`, `fill-box`, `stroke-box` and `view-box`, and a middle that counts from an edge, as in `at right 5px top 0`, are BV2002. On an element in a line of text it is BV5001. Keyframes can go from one shape to another of the same kind. Two polygons need the same number of points and the same rule, `nonzero` or `evenodd`; otherwise the shape changes in the middle, as in a browser. Between `none` and a shape they are BV2006.
 
 `clip`, the older property that `sr-only` of Tailwind 3 uses, works in the same way: a rectangle that leaves nothing hides the box, every other one is BV5010. As in a browser, it does nothing on an element that is not absolute.
 
@@ -355,7 +357,7 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `pkg/scene/testdata/record_css.mjs` puts values together from pieces, with a fixed seed, and records what Chrome Headless Shell 161.0.8219.4 does with them: whether it takes the value, and the computed colour. The tests compare all of them. Whatever we read, Chromium must take, and each value that Chromium takes and we refuse belongs to a gap named on this page.
 
-`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 69 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
+`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 76 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
 
 `record_breaks.mjs` records where the browser breaks lines in 9,732 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, signs before brackets and low quotes, and random ones. In 4,436 of them the first characters fit on the line, because a hyphen at the start of a line keeps what follows it. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them. `edges.txt` has 150 with elements that start and end with spaces, in boxes that are as wide as a part of their text or a few 1/64 px more or less. `spacing.txt` has 296 with letter spacing on texts such as "1 000" with a narrow space, over line breaks and elements. `fits.txt` has layouts where 1/64 px decides whether a line fits. `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
 
