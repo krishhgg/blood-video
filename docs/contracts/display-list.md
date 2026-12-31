@@ -283,7 +283,7 @@ Every backend scales images in this way. It is what Chromium does, as far as its
 
 `f32(...)` means rounded to the nearest `f32`. Everything else is computed in `f64`, without fused operations. The product `a b c d e f` of all open transforms is `f64` too: `X = a x + c y + e` and `Y = b x + d y + f`.
 
-1. **The cut.** Round `from` outwards to whole pixels, and keep it inside the image. It begins at `left`, `top` and has the sides `w` and `h`. Nothing outside it is read, so a cropped image does not show its neighbours at the edge.
+1. **The cut.** Round `from` outwards to whole pixels, and keep it inside the image. Its end is `f32(x + width)` before that, so a sum that only its last digit takes over a whole pixel does not read one more. It begins at `left`, `top` and has the sides `w` and `h`. Nothing outside it is read, so a cropped image does not show its neighbours at the edge.
 2. **The transform from image pixels to the surface.** First that from `from` to `to`: `sx = f32(to.width / from.width)` and `tx = to.x - from.x * sx`, and the same for `sy` and `ty`. Then its product with the open transforms: `A = a sx`, `B = b sx`, `C = c sy`, `D = d sy`, `E = a tx + c ty + e`, `F = b tx + d ty + f`.
 3. **The size on the surface**, in whole pixels, also when the image is turned or skewed: `W = floor(w * sqrt(A² + B²) + 0.5)` and `H = floor(h * sqrt(C² + D²) + 0.5)`. If one of them is 0, nothing is drawn.
 4. **The level.** Take the largest whole number `L`, from 0, for which `ceil(w / 2^L) >= W` and `ceil(h / 2^L) >= H`. Do not go beyond the first `L` at which both sides are 1. At exactly 1/2 of an even side `L` is 1, and at 1/4 of a side that 4 divides it is 2.

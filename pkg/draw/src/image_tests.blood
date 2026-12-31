@@ -581,3 +581,53 @@ test "wild parts and transforms of pictures neither crash nor leave a colour str
         }
     }
 }
+
+/// The noise of capture_image_cuts.mjs, which starts from the width.
+priv fn cut_noise(width: u32, height: u32) -> bvideo.picture.Picture {
+    let state = width
+    let pixels: Vec<u8> = []
+    for i in 0..width * height * 4 {
+        if i % 4 == 3 { pixels.push(255); continue }
+        state = state ^ (state << 13)
+        state = state ^ (state >> 17)
+        state = state ^ (state << 5)
+        pixels.push((state >> 24).to_u8())
+    }
+    bvideo.picture.Picture { info: bvideo.picture.Info { width, height, opaque: true }, pixels }
+}
+
+// testdata/capture_image_cuts.mjs records the boxes. In most of them the end of `from` is a whole pixel but for its last digit.
+test "the cut of a picture ends at the f32 sum of its place and its length" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let sizes: Vec<str> = ["230 150", "170 110", "260 140", "130 90", "300 170", "210 160"]
+        let drawer = Drawer.new(0, 2_000_000)
+        for i in 0..6u64 { let s = floats(sizes[i]); drawer.add_picture(hash(i.to_u8()), cut_noise(s[0].to_u32(), s[1].to_u32())) }
+        let resources = [bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(i) } for i in 0..6u8]
+        let (cases, close, most, over) = (0u64, 0u64, 0u32, 0u64)
+        for line in std.sys.Fs.read_text("pkg/draw/testdata/image-cuts.tsv")?.lines() {
+            let field = line.split("\t")
+            let (from, to) = (floats(field[3]), floats(field[4]))
+            let commands: Vec<bvideo.contract.Command> = [fill(box(0.0, 0.0, 180.0, 120.0), 0xffffff), .DrawImage { image: (sizes.find_index { s => s == field[0] } ?? 9).to_u32(), from: box(from[0], from[1], from[2], from[3]), to: box(to[0], to[1], to[2], to[3]) }]
+            let frame = drawer.draw(bvideo.contract.DisplayList { width: 180, height: 120, resources: resources.clone(), commands }, [])?
+            let (left, top, w, h) = (to[0].to_u64(), to[1].to_u64(), to[2].to_u64(), to[3].to_u64())
+            let gap = 0u32
+            let row = field[5].split(" ")
+            for k in 0..row.len() {
+                let (x, y) = if field[1] == "x" { (left + k, top + h / 2) } else { (left + w / 2, top + k) }
+                let theirs = std.num.parse_u64_radix(row[k], 16)?.to_u32()
+                let step = 0u32
+                for c in 0..3u32 {
+                    let (ours, wanted) = (frame.bytes[(y * 180 + x) * 4 + c.to_u64()].to_u32(), (theirs >> (16 - 8 * c)) & 255)
+                    step = std.num.max(step, std.num.max(ours, wanted) - std.num.min(ours, wanted))
+                }
+                if step > 2 { over += 1 }
+                gap = std.num.max(gap, step)
+            }
+            if gap <= 2 { close += 1 }
+            most = std.num.max(most, gap)
+            cases += 1
+        }
+        // How many cases, how many of them within 2 steps, the most steps, and the pixels with more than 2.
+        assert "$cases $close $most $over" == "260 241 9 104"
+    }
+}
