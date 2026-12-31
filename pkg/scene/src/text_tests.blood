@@ -143,7 +143,7 @@ test "italic text and sizes in several files are as in Chromium" {
 }
 
 test "texts for each rule are as in Chromium" {
-    provide { std.sys.Host } { assert compare_texts("lines.txt")? == (354, 0, 0) }
+    provide { std.sys.Host } { assert compare_texts("lines.txt")? == (369, 0, 0) }
 }
 
 test "lines fit a box to 1/64 px as in Chromium" {
@@ -201,6 +201,10 @@ test "the place of a character counts from the start of the text also if another
     }
 }
 
+test "absolute boxes in text that wraps are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("inside.txt")? == (196, 0, 0) }
+}
+
 /// What is reported for text in PT Serif at 20 px, in a box of 300 px with this style.
 priv fn reports(faces: Vec<Face>, style: str, inner: str) -> str fails { BadScene } {
     let (_, laid) = lay_out_page(faces, "<div style=\"font-family: 'PT Serif'; font-size: 20px; width: 300px\"><div style=\"$style\">$inner</div></div>", 640, 360)?
@@ -240,9 +244,12 @@ test "text that we cannot set as Chromium does is refused" {
             ("", "a <div style=\"position: absolute; top: 0\">x</div><div>b</div>", "BV5001 position: absolute"),
             ("", "<div>b</div><div style=\"position: absolute; left: 0\">x</div>a", "BV5001 position: absolute"),
             ("", "a $box b", ""), ("", "$box$long", ""), ("", "$long$box", ""),
-            ("", "a $box $long", "BV5001 position: absolute"), ("", "<span>$box</span>$long", "BV5001 position: absolute"),
-            ("", "$long $box<span></span>", "BV5001 position: absolute"), ("", "$long<br />a $box b", "BV5001 position: absolute"),
-            ("width: 5px", "AV$box<span></span>", "BV5001 position: absolute"),
+            ("", "a $box $long", ""), ("", "<span>$box</span>$long", ""), ("width: 5px", "AV$box<span></span>", ""),
+            // The line has no room for the space behind such a box.
+            ("width: 5px", "AV$box b", "BV5001 position: absolute"), ("width: 5px", "AV $box b", ""), ("width: 5px", "AV$box ", ""),
+            // Kerning moves the last letter of the line. `inside.txt` has where it lies.
+            ("font-size: 60px; width: 60px; text-align: center", "“Hi” <span style=\"letter-spacing: 1px\"> ${box}a—b</span>", ""),
+            ("font-size: 60px; width: 60px; text-align: center; letter-spacing: 1px", "“Hi” <span> ${box}a—b</span>", ""),
         ] {
             assert reports(fonts, style, inner)? == report
         }
@@ -364,7 +371,7 @@ test "a character that stands for others never comes from another file than in C
             let at = files.find_index({ f => f.0 == key }) ?? files.len()
             if at == files.len() { files.push((key, single_faces(w[1], ranges)?)) }
             for column in 3..5 {
-                let look = Look { place: 0, parent: 0, source: .None, style: Style { text: TextStyle { families: ["Same"], ..TextStyle {} }, ..Style {} }, is_decorated: false }
+                let look = Look { place: 0, parent: 0, source: .None, style: Style { text: TextStyle { families: ["Same"], ..TextStyle {} }, ..Style {} }, is_decorated: false, has_box: false }
                 add_files(files[at].1, mut look)
                 let choices = Choices { lists: Map.new(), files: Map.new(), searches: 0 }
                 match file_for(files[at].1, look, c, mut choices) {
@@ -429,7 +436,7 @@ test "a page searches the file of a character only once for each list of fonts" 
         let html = "<div style=\"font-family: 'PT Serif'\">$text<div>$text</div><div style=\"font-family: Poppins, 'PT Serif'\">$text</div></div>"
         let t = Tree.new()
         t.apply(operations(html))?
-        let b = build(t, [], fonts, page_style(), Findings { list: [] })
+        let b = build(t, [], fonts, false, page_style(), Findings { list: [] })
         assert b.found.list.is_empty()
         // Five letters and the space, for two lists.
         assert b.choices.searches == 12

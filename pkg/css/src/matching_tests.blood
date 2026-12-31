@@ -1,0 +1,267 @@
+namespace bvideo.css
+
+@derive(std.Json)
+priv struct CaseNode { parent: Option<u64>, tag: Option<str>, svg: Option<bool>, attributes: Option<Vec<Attribute>>, text: Option<str>, comment: Option<str> }
+@derive(std.Json)
+priv struct SelectorCase { nodes: Vec<CaseNode>, rules: Vec<CaseRule> }
+
+/// `text` is what selectors.mjs calls an answer. `same` says whether the index gives the same for every element.
+priv struct Answers { text: str, same: bool }
+
+priv fn answers(case: SelectorCase) -> Answers fails { SelectorError, TooMuchWork } {
+    let page = Page.new()
+    // Text and comments have no place in the page.
+    let places: Vec<u64> = []
+    for n in case.nodes {
+        let up = n.parent.map({ move i => places[i] })
+        if n.tag is .Some(tag) {
+            let attributes = n.attributes.clone() ?? []
+            places.push(page.add(up, tag, !(n.svg ?? false), attributes))
+        } else {
+            if n.text is .Some(text) { page.add_text(up ?? 0, text) }
+            places.push(0)
+        }
+    }
+    let s = Selectors.new()
+    let m = Matcher.new()
+    let x = Index.new()
+    let plain: Vec<Vec<Found>> = [[] for _ in 0..page.elements.len()]
+    let lists: Vec<Option<u64>> = []
+    let out: Vec<str> = []
+    for CaseRule { text, around } in case.rules {
+        let list: Option<u64> = .None
+        if around is .Some(i) {
+            // Everything inside of a dropped rule goes with it.
+            if lists[i] is .Some(parent) { list = s.add(text, .Some(parent))? }
+        } else {
+            list = s.add(text, .None)?
+        }
+        lists.push(list)
+        let .Some(l) = list else {
+            out.push("null")
+            continue
+        }
+        x.add(s, l)
+        let selectors: Vec<str> = []
+        for i in 0..s.count(l) {
+            let letters = ""
+            for at in 0..page.elements.len() {
+                let answer = m.look(s, l, i, page, at)?
+                letters.push(match answer { .No => "n", .Yes => "y", .NotKnown => "?" })
+                if answer != .No { plain[at].push(Found { list: l, selector: i, answer }) }
+            }
+            let one = s.get(l, i)
+            let w = one.specificity
+            let pseudo = one.pseudo_element.clone() ?? ""
+            selectors.push("[${w.ids},${w.classes},${w.tags},${std.json.encode(pseudo)},\"$letters\"]")
+        }
+        out.push("[${s.lists[l].is_sure},[${std.text.join(selectors, ",")}]]")
+    }
+    let same = true
+    for at in 0..page.elements.len() { same = m.all(s, x, page, at)? == plain[at] && same }
+    Answers { text: "[${std.text.join(out, ",")}]", same }
+}
+
+// Random trees and selectors of selectors.mjs, and what this package said when there was no difference to Chromium.
+test "matches what Chromium matches" { provide { std.sys.Host } {
+    let lines: Vec<str> = [line.clone() for line in std.sys.Fs.read_text("pkg/css/testdata/selectors.jsonl")?.lines()]
+    assert lines.len() >= 200 && lines.len() % 2 == 0
+    let wrong: Vec<u64> = []
+    let i = 0u64
+    while i < lines.len() {
+        let case = std.json.decode<SelectorCase>(lines[i])?
+        let Answers { text, same } = answers(case)?
+        if text != lines[i + 1] || !same { wrong.push(i + 1) }
+        i += 2
+    }
+    assert wrong == []
+} }
+
+priv fn named(name: str, value: str) -> Attribute { Attribute { name: name.clone(), value: value.clone() } }
+
+/// The answers for every element of a page, one letter for each. "dropped" if the rule is.
+priv fn letters(page: Page, texts: Vec<str>) -> str fails { SelectorError, TooMuchWork } {
+    let s = Selectors.new()
+    let list: Option<u64> = .None
+    for text in texts {
+        list = s.add(text, list)?
+        if list is .None { return "dropped" }
+    }
+    let l = list ?? 0
+    let m = Matcher.new()
+    let out = ""
+    for at in 0..page.elements.len() {
+        let best = Answer.No
+        for i in 0..s.count(l) { best = std.num.max(best, m.look(s, l, i, page, at)?) }
+        out.push(match best { .No => "n", .Yes => "y", .NotKnown => "?" })
+    }
+    out
+}
+
+/// The same, or the error.
+priv fn outcome_on(page: Page, texts: Vec<str>) -> str {
+    letters(page, texts) catch {
+        SelectorError.TooLong => "too long",
+        SelectorError.TooDeep => "too deep",
+        TooMuchWork {} => "too much work",
+    }
+}
+
+test "text counts for :empty only, and empty text not even there" {
+    let page = Page.new()
+    let top = page.add(.None, "div", true, [])
+    page.add_text(top, "a")
+    let one = page.add(.Some(top), "p", true, [])
+    page.add_text(one, "")
+    page.add_text(top, " ")
+    let two = page.add(.Some(top), "p", true, [])
+    page.add_text(two, " ")
+    page.add_text(top, "b")
+    assert letters(page, [":empty"])? == "nyn"
+    assert letters(page, ["p:first-child"])? == "nyn"
+    assert letters(page, ["p + p:last-child"])? == "nny"
+    assert letters(page, ["p:only-child"])? == "nnn"
+}
+
+test "what is not known says so" {
+    let page = Page.new()
+    let top = page.add(.None, "svg", false, [])
+    let _ = page.add(.Some(top), "a", false, [named("xlink:href", "#b"), named("class", "a")])
+    let _ = page.add(.Some(top), "input", true, [named("class", "a")])
+    assert letters(page, [".a:has(b)"])? == "n??"
+    assert letters(page, [".a, :zed"])? == "???"
+    assert letters(page, [":not(.a:has(b))"])? == "y??"
+    assert letters(page, ["[*|href]"])? == "n?n"
+    assert letters(page, ["[style]"])? == "???"
+    assert letters(page, [":link"])? == "n?n"
+    assert letters(page, [":disabled"])? == "nn?"
+    // In a video there is no mouse.
+    assert letters(page, [".a:hover"])? == "nnn"
+    assert letters(page, [".a:not(:hover)"])? == "nyy"
+    assert letters(page, ["z|a"])? == "n?n"
+}
+
+test "links" {
+    let page = Page.new()
+    let top = page.add(.None, "div", true, [named("href", "#a")])
+    for address in ["https://a.b/", "mailto:a@b.c", "", "a.html", "#a"] { let _ = page.add(.Some(top), "a", true, [named("href", address)]) }
+    let _ = page.add(.Some(top), "a", true, [])
+    let _ = page.add(.Some(top), "area", true, [named("href", "https://a.b/")])
+    for (name, wanted) in [("any-link", "?yyyyyn?"), ("link", "?yy???n?"), ("visited", "?nn???n?")] { assert "$name ${letters(page, [":$name"])?}" == "$name $wanted" }
+}
+
+test "states of a button" {
+    let page = Page.new()
+    let top = page.add(.None, "div", true, [])
+    let _ = page.add(.Some(top), "button", true, [])
+    let _ = page.add(.Some(top), "button", true, [named("disabled", "")])
+    let around = page.add(.Some(top), "fieldset", true, [])
+    let _ = page.add(.Some(around), "button", true, [])
+    let _ = page.add(.Some(around), "button", true, [named("disabled", "false")])
+    let svg = page.add(.Some(top), "svg", false, [])
+    let _ = page.add(.Some(svg), "button", false, [named("disabled", "")])
+    for (name, wanted) in [
+        ("disabled", "nny??ynn"), ("enabled", "nyn??nnn"), ("optional", "nyy?yynn"), ("checked", "nnn?nnnn"), ("required", "nnn?nnnn"), ("valid", "n?????nn"),
+    ] { assert "$name ${letters(page, [":$name"])?}" == "$name $wanted" }
+}
+
+test "upper and lower case" {
+    let page = Page.new()
+    let top = page.add(.None, "svg", false, [named("type", "TEXT"), named("viewBox", "0")])
+    let _ = page.add(.Some(top), "linearGradient", false, [])
+    let _ = page.add(.Some(top), "input", true, [named("type", "TEXT"), named("title", "A"), named("class", "A")])
+    assert letters(page, ["LINEARgradient"])? == "nyn"
+    assert letters(page, ["[viewbox]"])? == "ynn"
+    assert letters(page, [".a"])? == "nnn"
+    // The value of `type` ignores it in HTML, unless there is a namespace.
+    assert letters(page, ["[type=text]"])? == "nny"
+    assert letters(page, ["[|type=text]"])? == "nnn"
+    assert letters(page, ["[*|type=text i]"])? == "yny"
+    assert letters(page, ["[title=a]"])? == "nnn"
+    assert letters(page, ["[title=a i]"])? == "nny"
+}
+
+/// Elements inside each other, or next to each other.
+priv fn row(count: u64, is_deep: bool) -> Page {
+    let page = Page.new()
+    let up = page.add(.None, "div", true, [])
+    for _ in 1..count {
+        let at = page.add(.Some(up), "div", true, [])
+        if is_deep { up = at }
+    }
+    page
+}
+
+test "a long or deep selector is an error or takes a bounded time" {
+    let page = row(3, true)
+    let most = "div ".repeat(MAX_SIMPLE)
+    assert letters(page, [most.clone()])? == "nnn"
+    assert outcome_on(page, ["$most div"]) == "too long"
+    let deep = ":is(".repeat(MAX_DEPTH)
+    let ends = ")".repeat(MAX_DEPTH)
+    assert letters(page, ["${deep}div$ends"])? == "yyy"
+    assert outcome_on(page, [":is($deep"]) == "too deep"
+    // Rules inside each other, each with the one around it twice.
+    let rules: Vec<str> = ["div"]
+    for _ in 0..12 { rules.push("&&") }
+    assert letters(page, rules)? == "yyy"
+    for _ in 0..MAX_DEPTH - 13 { rules.push("&&") }
+    assert outcome_on(page, rules) == "too much work"
+}
+
+// Trying every combination would never end here. The count of steps does not depend on the machine.
+test "combinations do not multiply the work" {
+    let page = row(400, true)
+    let s = Selectors.new()
+    let list = s.add("p ${"div ".repeat(200)}", .None)? ?? 0
+    let m = Matcher.new()
+    assert m.look(s, list, 0, page, 399)? == .No
+    assert m.steps < 200_000
+    let wide = row(2_000, false)
+    let later = s.add("p ~ ${"div ~ ".repeat(50)} div", .None)? ?? 0
+    let w = Matcher.new()
+    assert w.look(s, later, 0, wide, 1_999)? == .No
+    assert w.steps < 250_000
+    // And one frame has an end.
+    let all = Matcher.new()
+    let ended = false
+    for at in 0..2_000 {
+        let answer = try all.look(s, later, 0, wide, at)
+        if answer is .Err(_) { ended = true }
+    }
+    assert ended && all.steps > MAX_STEPS
+}
+
+// Selectors 4, section 15.1: any element above counts, not only the nearest one of that name.
+test "the nearest element of a name is not always the one that counts" {
+    let page = Page.new()
+    let up: Option<u64> = .None
+    for class in ["a", "b", "b", "c"] { up = .Some(page.add(up, "div", true, [named("class", class)])) }
+    assert letters(page, [".a > .b .c"])? == "nnny"
+    assert letters(page, [".b > .b .c"])? == "nnny"
+    assert letters(page, [".a > .b > .c"])? == "nnnn"
+}
+
+test "the index files a selector once and asks only those that can match" {
+    let page = Page.new()
+    let top = page.add(.None, "div", true, [named("id", "i"), named("class", "a b a"), named("x:title", "t")])
+    let _ = page.add(.Some(top), "P", true, [named("class", "b"), named("Title", "t")])
+    let s = Selectors.new()
+    let x = Index.new()
+    // Not in the order of the names, so the order of the answers has to come from here.
+    for text in ["p", "div.a.b", ".b, #i.a, .a:hover", ".c", "*", "div p.b", "#j", "[title=t], [type]", "[style]", "[*|title]"] { x.add(s, s.add(text, .None)? ?? 0) }
+    let m = Matcher.new()
+    let found: Vec<str> = []
+    for at in 0..2 { found.push(std.text.join(["${f.list}.${f.selector}" for f in m.all(s, x, page, at)?], " ")) }
+    assert found == ["1.0 2.0 2.1 4.0 8.0 9.0", "0.0 2.0 4.0 5.0 7.0 8.0 9.0"]
+    // `[style]`, and `x:title` with any namespace, are not known.
+    assert [f.answer for f in m.all(s, x, page, 0)?] == [.Yes, .Yes, .Yes, .Yes, .NotKnown, .NotKnown]
+    // Asked are 7 and 8 selectors, those of the first element twice. `div p.b` is one of them each time, and
+    // takes one more step for the `div` of the second element.
+    assert m.steps == 23
+}
+
+test "every list of names for elements is in order" {
+    let lists: Vec<[str]> = [CONTROLS, WITHOUT_CASE]
+    for list in lists { for i in 1u64..list.len() { assert list[i - 1] < list[i] } }
+}

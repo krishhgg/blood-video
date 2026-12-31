@@ -6,9 +6,11 @@ Package {
         Dep { name: "bvideo.js", allow_ffi: true }
         Dep { name: "bvideo.picture" }
         Dep { name: "bvideo.scene" }
+        Dep { name: "bvideo.woff" }
+        Dep { name: "font" }
         Dep { name: "image", source: .Blood }
         Dep { name: "timeline", source: .Blood }
     ]
-    caps: [.Fs, .Scheduler]
-    test_caps: [.Env]
+    caps: [.Fs, .Stdio, .Scheduler]
+    test_caps: [.Env, .Fs, .Process, .Stdio, .Scheduler]
 }

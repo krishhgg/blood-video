@@ -1,0 +1,355 @@
+/// The conditions of `@media` and `@supports`, for a video. What is not certain here is *not known*, and the rules
+/// inside are reported if they could change something.
+namespace bvideo.css
+
+/// Whether Chromium knows the property. The name is in lower case.
+pub fn is_property(name: str) -> bool { knows(PROPERTIES, name) }
+
+/// The answers of CSS Conditional Rules Level 3, section 3, and Media Queries Level 4, section 3.1.
+priv fn negated(a: Answer) -> Answer { match a { .Yes => .No, .No => .Yes, .NotKnown => .NotKnown } }
+
+priv fn both(a: Answer, b: Answer) -> Answer {
+    if a == .No || b == .No { .No } else if a == .Yes && b == .Yes { .Yes } else { .NotKnown }
+}
+
+priv fn either(a: Answer, b: Answer) -> Answer { negated(both(negated(a), negated(b))) }
+
+/// The size of the window in pixels, which is that of the composition, and how many pixels of the picture one of them
+/// has on a side.
+@derive(Copy, Eq)
+pub struct Window { pub width: u32, pub height: u32, pub scale: f64 = 1.0 }
+
+@derive(Copy, Eq)
+priv enum Topic {
+    Media(Window)
+    Supports
+}
+
+/// Deepest nesting of brackets in a condition.
+priv const MAX_CONDITION: u32 = 32
+
+priv struct Condition { text: str, list: Vec<Token>, topic: Topic }
+
+/// The answer for the text after `@media`, in a window of this size. The page is on a screen, prefers no dark
+/// colours and no reduced motion.
+pub fn media(condition: str, window: Window) -> Answer {
+    let .Ok(Tokens { text, list }) = try tokens_of(condition) else { return .NotKnown }
+    let c = Condition { text, list, topic: .Media(window) }
+    let end = c.list.len()
+    if c.next(0, end) == end { return .Yes }
+    let answer = Answer.No
+    let from = 0u64
+    while from <= end {
+        let to = from
+        while to < end && c.list[to].kind != .Comma { to = c.after(to) }
+        answer = either(answer, c.query(from, to))
+        from = to + 1
+    }
+    answer
+}
+
+/// The answer of Chromium for the text after `@supports`.
+pub fn supports(condition: str) -> Answer {
+    let .Ok(Tokens { text, list }) = try tokens_of(condition) else { return .NotKnown }
+    let c = Condition { text, list, topic: .Supports }
+    c.either_or_both(0, c.list.len(), 0, true)
+}
+
+/// The next token that is no white space and no comment.
+priv fn Condition.next(c: Condition, from: u64, end: u64) -> u64 {
+    let i = from
+    while i < end && (c.list[i].kind == .Space || c.list[i].kind == .Comment) { i += 1 }
+    i
+}
+
+/// After a token, or after its bracket.
+priv fn Condition.after(c: Condition, i: u64) -> u64 { if c.list[i].kind == .Open || c.list[i].kind == .Function { c.list[i].pair + 1 } else { i + 1 } }
+
+priv fn Condition.word(c: Condition, i: u64) -> str { ascii_lower(name_of(std.bytes.of_str(c.text[c.list[i].start..c.list[i].end]))) }
+
+/// Whether this is a word on its own and not joined to a bracket.
+priv fn Condition.is_word(c: Condition, i: u64, end: u64, word: str) -> bool { i < end && c.list[i].kind == .Word && c.word(i) == word }
+
+/// One part of a list with commas: a medium, a condition, or a medium `and` a condition.
+priv fn Condition.query(c: Condition, from: u64, end: u64) -> Answer {
+    let i = c.next(from, end)
+    if i == end { return .NotKnown }
+    if c.list[i].kind != .Word { return c.either_or_both(i, end, 0, true) }
+    let is_not = c.is_word(i, end, "not")
+    if is_not || c.is_word(i, end, "only") {
+        i = c.next(i + 1, end)
+        if i == end { return .NotKnown }
+        if c.list[i].kind != .Word { return if is_not { c.either_or_both(from, end, 0, true) } else { .NotKnown } }
+    }
+    let answer = match c.word(i) {
+        "all" | "screen" => Answer.Yes,
+        // Section 2.3: old and unknown ones are media, but never this one.
+        "print" | "speech" | "tty" | "tv" | "projection" | "handheld" | "braille" | "embossed" | "aural" => Answer.No,
+        _ => return .NotKnown,
+    }
+    i = c.next(i + 1, end)
+    if i < end {
+        if !c.is_word(i, end, "and") { return .NotKnown }
+        // No `or` can follow. With a part that is not known, a wrong text gets no answer either.
+        let rest = c.either_or_both(i + 1, end, 0, false)
+        if rest == .NotKnown { return if answer == .No && !is_not { .No } else { .NotKnown } }
+        answer = both(answer, rest)
+    }
+    if is_not { negated(answer) } else { answer }
+}
+
+/// `not (a)`, `(a) and (b) and …`, or `(a) or (b) or …`. The text is wrong if both words stand side by side.
+priv fn Condition.either_or_both(c: Condition, from: u64, end: u64, depth: u32, with_or: bool) -> Answer {
+    let i = c.next(from, end)
+    if i == end || depth == MAX_CONDITION { return .NotKnown }
+    if c.is_word(i, end, "not") {
+        let inner = c.next(i + 1, end)
+        if !c.is_part(inner, end) || c.next(c.after(inner), end) != end { return .NotKnown }
+        return negated(c.part(inner, depth))
+    }
+    if !c.is_part(i, end) { return .NotKnown }
+    let answer = c.part(i, depth)
+    i = c.next(c.after(i), end)
+    let join: Option<str> = .None
+    while i < end {
+        if c.list[i].kind != .Word { return .NotKnown }
+        let word = c.word(i)
+        if (word != "and" && (word != "or" || !with_or)) || (join is .Some(before) && before != word) { return .NotKnown }
+        i = c.next(i + 1, end)
+        // Anything else makes the whole text wrong, whatever the other parts say.
+        if !c.is_part(i, end) { return .NotKnown }
+        let part = c.part(i, depth)
+        answer = if word == "and" { both(answer, part) } else { either(answer, part) }
+        join = .Some(word)
+        i = c.next(c.after(i), end)
+    }
+    answer
+}
+
+priv fn Condition.is_part(c: Condition, i: u64, end: u64) -> bool {
+    i < end && (c.list[i].kind == .Function || (c.list[i].kind == .Open && c.text.byte(c.list[i].start) == '('))
+}
+
+/// What stands in brackets, or a function such as `selector()`.
+priv fn Condition.part(c: Condition, i: u64, depth: u32) -> Answer {
+    let t = c.list[i]
+    if t.kind == .Function && c.topic == .Supports { return known_support(c.words(i, t.pair + 1)) }
+    if t.kind != .Open { return .NotKnown }
+    let first = c.next(i + 1, t.pair)
+    if first == t.pair { return .NotKnown }
+    if c.list[first].kind == .Open || c.is_word(first, t.pair, "not") || (c.list[first].kind == .Function && c.topic == .Supports) {
+        return c.either_or_both(first, t.pair, depth + 1, true)
+    }
+    match c.topic {
+        .Media(window) => c.feature(first, t.pair, window),
+        .Supports => c.declaration(first, t.pair),
+    }
+}
+
+/// The text with one space for all white space and no comments. It is in lower case, unless it has a function or a
+/// string: a part of them may be a name in which the case counts.
+priv fn Condition.words(c: Condition, from: u64, end: u64) -> str {
+    let out = ""
+    for i in from..end {
+        let t = c.list[i]
+        if t.kind == .Comment { continue }
+        if t.kind == .Space { out.push(" ") } else { out.push(c.text[t.start..t.end]) }
+    }
+    if out.contains("(") || out.contains("\"") { out.trim() } else { ascii_lower(out.trim()) }
+}
+
+/// Whether Chromium takes a declaration. Every name is known, but only some values.
+priv fn Condition.declaration(c: Condition, from: u64, end: u64) -> Answer {
+    let colon = c.next(from + 1, end)
+    if c.list[from].kind != .Word || colon == end || c.list[colon].kind != .Colon { return .NotKnown }
+    let name = name_of(std.bytes.of_str(c.text[c.list[from].start..c.list[from].end]))
+    for i in colon..end { if is_bad(c.list[i]) { return .NotKnown } }
+    if is_custom_name(name) { return if c.words(colon + 1, end).contains("!") { .NotKnown } else { .Yes } }
+    name = ascii_lower(name)
+    if !is_property(name) { return .No }
+    known_support("$name: ${c.words(colon + 1, end)}")
+}
+
+/// From the recorded answers.
+priv fn known_support(text: str) -> Answer {
+    if knows(SUPPORTED, text) { .Yes } else if knows(NOT_SUPPORTED, text) { .No } else { .NotKnown }
+}
+
+@derive(Copy, Eq)
+priv enum Compare { Less, LessOrEqual, Equal, MoreOrEqual, More }
+
+priv fn turned(c: Compare) -> Compare {
+    match c { .Less => .More, .LessOrEqual => .MoreOrEqual, .Equal => .Equal, .MoreOrEqual => .LessOrEqual, .More => .Less }
+}
+
+/// The sign that starts at `i`, and what follows it.
+priv fn Condition.sign(c: Condition, i: u64, end: u64) -> Option<(Compare, u64)> {
+    if i >= end || c.list[i].kind != .Other { return .None }
+    // No white space can stand inside of it.
+    let has_equal = i + 1 < end && c.list[i + 1].kind == .Other && c.text.byte(c.list[i + 1].start) == '='
+    let after = if has_equal { i + 2 } else { i + 1 }
+    match c.text.byte(c.list[i].start) {
+        '<' => .Some((if has_equal { .LessOrEqual } else { .Less }, after)),
+        '>' => .Some((if has_equal { .MoreOrEqual } else { .More }, after)),
+        '=' if !has_equal => .Some((.Equal, after)),
+        _ => .None,
+    }
+}
+
+/// Section 2.4.2: whether it is anything but zero or `none`. The reference has light colours and no reduced motion.
+priv fn without_value(name: str, w: Window) -> Answer {
+    match name {
+        "width" => yes_if(w.width != 0),
+        "height" => yes_if(w.height != 0),
+        "orientation" | "prefers-color-scheme" | "resolution" => .Yes,
+        "prefers-reduced-motion" => .No,
+        _ => .NotKnown,
+    }
+}
+
+priv fn with_word(name: str, word: str, w: Window) -> Answer {
+    match (name, word) {
+        // Section 4.4: a square is upright.
+        ("orientation", "portrait") => yes_if(w.height >= w.width),
+        ("orientation", "landscape") => yes_if(w.height < w.width),
+        ("prefers-color-scheme", "light") | ("prefers-reduced-motion", "no-preference") => .Yes,
+        ("prefers-color-scheme", "dark") | ("prefers-reduced-motion", "reduce") => .No,
+        _ => .NotKnown,
+    }
+}
+
+/// Sizes nearer than this count as the same in Chromium, and with a larger difference than the second one they do
+/// not. Between them it is not known. Recorded in testdata/conditions.jsonl.
+priv const SAME: f64 = 0.015
+priv const NOT_SAME: f64 = 0.016
+
+/// `width`, `height` or `aspect-ratio` against a value.
+priv fn Condition.compared(c: Condition, name: str, how: Compare, from: u64, end: u64, w: Window) -> Answer {
+    let (width, height) = (w.width.to_f64(), w.height.to_f64())
+    match name {
+        "width" | "height" => {
+            let value = c.length(from, end) ?? return .NotKnown
+            let apart = (if name == "width" { width } else { height }) - value
+            // With `<` and `>` even a smaller difference counts, and nobody has asked for the smallest one.
+            let from_here = if how == .Less || how == .More { 0.0 } else { SAME }
+            if apart.abs() > from_here && apart.abs() < NOT_SAME { return .NotKnown }
+            compare(how, if apart.abs() <= SAME { 0.0 } else { apart })
+        },
+        "aspect-ratio" => {
+            let (across, down) = c.ratio(from, end) ?? return .NotKnown
+            let apart = width * down - across * height
+            // Nobody has asked how near two ratios have to be.
+            if apart != 0.0 && apart.abs() < width * down / 10000.0 { return .NotKnown }
+            compare(how, apart)
+        },
+        "resolution" | "-webkit-device-pixel-ratio" => {
+            let apart = w.scale - (c.resolution(from, end, name != "resolution") ?? return .NotKnown)
+            // Nobody has asked how near two have to be.
+            if apart != 0.0 && apart.abs() < 0.02 { return .NotKnown }
+            compare(how, apart)
+        },
+        _ => .NotKnown,
+    }
+}
+
+priv fn compare(how: Compare, apart: f64) -> Answer {
+    yes_if(match how { .Less => apart < 0.0, .LessOrEqual => apart <= 0.0, .Equal => apart == 0.0, .MoreOrEqual => apart >= 0.0, .More => apart > 0.0 })
+}
+
+/// A number and its unit.
+priv fn Condition.number(c: Condition, i: u64) -> Option<(f64, str)> {
+    if c.list[i].kind != .Number { return .None }
+    let text = c.text[c.list[i].start..c.list[i].end]
+    let b = std.bytes.of_str(text)
+    let z = b.len()
+    while z > 0 && !is_digit(b[z - 1]) { z -= 1 }
+    // `1e3` has its digits at the end, and a unit has none.
+    .Some((std.num.parse_f64(text[0..z]) ?? return .None, ascii_lower(text[z..])))
+}
+
+/// In pixels, by CSS Values and Units Level 4, section 6.2. `em` and `rem` are 16 px here, whatever the sheets say:
+/// Media Queries Level 4, section 1.3.
+priv fn Condition.length(c: Condition, from: u64, end: u64) -> Option<f64> {
+    let i = c.next(from, end)
+    if i == end || c.next(i + 1, end) != end { return .None }
+    let (n, unit) = c.number(i)?
+    let size = match unit {
+        "px" => 1.0,
+        "em" | "rem" => 16.0,
+        "in" => 96.0,
+        "cm" => 96.0 / 2.54,
+        "mm" => 96.0 / 25.4,
+        "q" => 96.0 / 101.6,
+        "pt" => 96.0 / 72.0,
+        "pc" => 16.0,
+        "" if n == 0.0 => 1.0,
+        _ => return .None,
+    }
+    .Some(n * size)
+}
+
+/// In pixels of the picture for each of the page: CSS Values and Units Level 4, section 7.4.
+priv fn Condition.resolution(c: Condition, from: u64, end: u64, is_plain: bool) -> Option<f64> {
+    let i = c.next(from, end)
+    if i == end || c.next(i + 1, end) != end { return .None }
+    let (n, unit) = c.number(i)?
+    if n < 0.0 { return .None }
+    if is_plain { return if unit.is_empty() { .Some(n) } else { .None } }
+    match unit { "dppx" | "x" => .Some(n), "dpi" => .Some(n / 96.0), "dpcm" => .Some(n * 2.54 / 96.0), _ => .None }
+}
+
+/// Two numbers above 0 with a `/` between them, or one.
+priv fn Condition.ratio(c: Condition, from: u64, end: u64) -> Option<(f64, f64)> {
+    let i = c.next(from, end)
+    if i == end { return .None }
+    let (across, unit) = c.number(i)?
+    let down = 1.0
+    i = c.next(i + 1, end)
+    if i < end {
+        if c.list[i].kind != .Other || c.text.byte(c.list[i].start) != '/' { return .None }
+        i = c.next(i + 1, end)
+        if i == end || c.next(i + 1, end) != end { return .None }
+        let (n, other) = c.number(i)?
+        if !other.is_empty() { return .None }
+        down = n
+    }
+    if !unit.is_empty() || across <= 0.0 || down <= 0.0 { .None } else { .Some((across, down)) }
+}
+
+/// Media Queries Level 4, section 2.4.
+priv fn Condition.feature(c: Condition, from: u64, end: u64, w: Window) -> Answer {
+    if c.list[from].kind == .Word {
+        let name = c.word(from)
+        let i = c.next(from + 1, end)
+        if i == end { return without_value(name, w) }
+        if c.list[i].kind == .Colon {
+            // Section 4 of the Compatibility Standard: other names for `resolution`, with a number.
+            if name.starts_with("-webkit-") && name.ends_with("device-pixel-ratio") {
+                let how = match name { "-webkit-min-device-pixel-ratio" => Compare.MoreOrEqual, "-webkit-max-device-pixel-ratio" => Compare.LessOrEqual, "-webkit-device-pixel-ratio" => Compare.Equal, _ => return .NotKnown }
+                return c.compared("-webkit-device-pixel-ratio", how, i + 1, end, w)
+            }
+            let (how, plain) = if name.starts_with("min-") { (Compare.MoreOrEqual, name[4..].clone()) } else if name.starts_with("max-") { (Compare.LessOrEqual, name[4..].clone()) } else { (Compare.Equal, name) }
+            if how == .Equal && plain is "orientation" | "prefers-color-scheme" | "prefers-reduced-motion" { return with_word(plain, c.words(i + 1, end), w) }
+            return c.compared(plain, how, i + 1, end, w)
+        }
+        let .Some((how, value)) = c.sign(i, end) else { return .NotKnown }
+        return c.compared(name, how, value, end, w)
+    }
+    // The value stands first, and maybe there is a second one.
+    let i = from
+    while i < end && c.sign(i, end).is_none() { i = c.after(i) }
+    let .Some((left, name_at)) = c.sign(i, end) else { return .NotKnown }
+    let word = c.next(name_at, end)
+    if word == end || c.list[word].kind != .Word { return .NotKnown }
+    let name = c.word(word)
+    let one = c.compared(name, turned(left), from, i, w)
+    let next = c.next(word + 1, end)
+    if next == end { return one }
+    let .Some((right, value)) = c.sign(next, end) else { return .NotKnown }
+    let is_down = left == .Less || left == .LessOrEqual
+    let goes_on = if is_down { right == .Less || right == .LessOrEqual } else { left != .Equal && (right == .More || right == .MoreOrEqual) }
+    let two = c.compared(name, right, value, end, w)
+    // A wrong text is never true, but `not` before it is no more true either.
+    if !goes_on || one == .NotKnown || two == .NotKnown { return .NotKnown }
+    both(one, two)
+}
