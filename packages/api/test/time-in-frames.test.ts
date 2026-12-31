@@ -57,7 +57,7 @@ const SCENES = await scriptOf(`
     Module: () => h("p", null, useCurrentFrame() + " " + ticks),
     Roots: () => h("p", null, useCurrentFrame() + " " + roots),
     /** Two problems on the way. The project catches both. */
-    Caught: () => { const frame = useCurrentFrame(); try { if (frame === 2) (1).toLocaleString(); if (frame === 5) "a".localeCompare("b"); } catch {} return h("p", null, frame); },
+    Caught: () => { const frame = useCurrentFrame(); try { if (frame === 2) (1).toLocaleString("de"); if (frame === 5) "a".localeCompare("b", "de"); } catch {} return h("p", null, frame); },
     /** A wait takes no time of the video. */
     Holds: () => {
       const [text, setText] = useState("waiting");
@@ -122,7 +122,7 @@ test("a frame is the same, whichever frames were asked for before it", async (t)
   }
   // What was caught in a frame that nobody asked for.
   const { diagnostics } = await viewer(await open())("Caught", 9);
-  assert.deepEqual(diagnostics.filter(({ code }) => code === "BV3007").map(({ feature }) => feature), ["Number.toLocaleString()", "String.localeCompare()"]);
+  assert.deepEqual(diagnostics.filter(({ code }) => code === "BV3007").map(({ feature }) => feature.replace(' for "de"', "")), ["Number.toLocaleString()", "String.localeCompare()"]);
 });
 
 test("the list of compositions changes nothing in the frames", async () => {
@@ -238,6 +238,23 @@ test("a composition without a frame rate, or with a very low one, does not run f
   assert.equal((await viewer(await open(script("0.01")))("One", 2)).text, "2");
   const lowest = await viewer(await open(script("1e-10")))("One", 1);
   assert.deepEqual([lowest.status, lowest.diagnostics.at(-1)!.code], ["failed", "BV3009"]); // Ten thousand calls of the timer in one frame.
+});
+
+test("a package that gives each style rule only once in a run leaves its error in all later frames", async () => {
+  const script = await scriptOf(`
+    const given = new Set();
+    const styled = (rule) => () => { const isNew = !given.has(rule); given.add(rule); const frame = useCurrentFrame(); return h("div", null, isNew && h("style", { dangerouslySetInnerHTML: { __html: rule } }), h("p", { className: "a" }, frame)); };
+    const scenes = { Once: styled(".a { color: red }"), Never: () => h("p", { className: "a" }, useCurrentFrame()) };
+  `);
+  const show = await viewer(await open(script));
+  // Either the text of a <style> is an error, or the renderer gets it. In both cases the later frames say what the first one said.
+  const given = await show("Once", 0);
+  const said = errors(given.diagnostics);
+  assert.deepEqual([said, given.text], given.text!.includes("color") ? [[], ".a { color: red }0"] : [["BV3012"], "0"]);
+  for (const frame of [1, 2]) assert.deepEqual(errors((await show("Once", frame)).diagnostics), said, `frame ${frame}`);
+  // Also if nobody has asked for the frame that had the rule.
+  assert.deepEqual(errors((await viewer(await open(script))("Once", 3)).diagnostics), said);
+  assert.deepEqual(errors((await viewer(await open(script))("Never", 3)).diagnostics), []);
 });
 
 test("a component that the frame does not render again keeps its time, and one that asks for the frame is right", async () => {
