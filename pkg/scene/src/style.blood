@@ -47,6 +47,14 @@ pub fn Display.is_in_line(d: Display) -> bool { d == .Inline || d == .InlineBloc
 /// What it is outside of a line, from CSS Display 3, section 2.7.
 pub fn Display.out_of_line(d: Display) -> Display { match d { .Inline | .InlineBlock => .Block, .InlineFlex => .Flex, _ => d } }
 
+/// `overflow` in one direction. `Usual` if it is not declared: that is `visible`, but an image is cut off then, because browsers
+/// have a rule of their own for it. `Refused` is reported where it is read.
+@derive(Copy, Eq, Show)
+priv enum Overflow { Usual, Visible, Hidden, Refused }
+
+/// The same for whatever is no image.
+fn box_overflow(o: Overflow) -> Overflow { if o == .Visible { .Usual } else { o } }
+
 @derive(Copy, Eq, Show)
 pub enum Position { Static, Relative, Absolute, Fixed }
 
@@ -229,8 +237,10 @@ pub struct Style {
     pub row_gap: Length = ZERO
     pub column_gap: Length = ZERO
 
-    /// `overflow: hidden`
+    /// Whether it is `hidden` in both directions.
     pub clips: bool = false
+    priv overflow_x: Overflow = .Usual
+    priv overflow_y: Overflow = .Usual
     /// Whether `overflow: visible` is declared. Only an image differs then from one without it: what `object-fit`
     /// moves out of its box is shown.
     pub shows_overflow: bool = false

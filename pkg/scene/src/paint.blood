@@ -1081,7 +1081,9 @@ fn Painter.image(mut p: Painter, images: Vec<ImageFacts>, at: u64, image: u64) {
     let whole = p.fitted(images, at, image)
     let content = p.raw(at, p.placed[at].border, p.placed[at].padding)
     // What does not fit is cut off, and all of it is shown with `overflow: visible`. Then round corners do not count.
-    let shows = p.boxes[at].style.shows_overflow
+    let s = p.boxes[at].style
+    let shows = s.shows_overflow
+    if (s.overflow_x == .Visible) != (s.overflow_y == .Visible) && both(whole, content) != whole { p.refuse(at, "overflow", "an image with `overflow: visible` in only one direction is not supported", "Set `overflow: visible` or `overflow: hidden`, which count for both directions.") }
     let room = if shows { whole } else { content }
     let raw = both(whole, room)
     let .Some((left, right, from_x, from_w)) = part_of_side((whole.left, whole.right), (room.left, room.right), width) else { return }

@@ -72,6 +72,7 @@ priv fn read_style(own: Vec<(str, str)>, inline: Vec<Named>, w: bvideo.css.Winne
         }
     }
     c.style.is_placed_in_line = !lines.list.is_empty()
+    join_overflow(mut c.style, m, mut found, source)
     let Cascade { style, .. } = move c
     let color = style.text.color
     let sides = style.sides
@@ -257,9 +258,12 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "justify-self" => c.style.justifies_self = !v.take_word("auto") && is_moving(mut v)?,
 
         "overflow" => {
-            c.style.clips = pick(mut v, [("visible", false), ("hidden", true)])?
-            c.style.shows_overflow = !c.style.clips
+            // The first one is for `overflow-x`: CSS Overflow 3, section 3.1.
+            read_overflow(mut v, mut c.style.overflow_x)?
+            if v.is_empty() { c.style.overflow_y = c.style.overflow_x } else { read_overflow(mut v, mut c.style.overflow_y)? }
         },
+        "overflow-x" => read_overflow(mut v, mut c.style.overflow_x)?,
+        "overflow-y" => read_overflow(mut v, mut c.style.overflow_y)?,
         "object-fit" => c.style.fit = pick(mut v, [("fill", Fit.Fill), ("contain", .Contain), ("cover", .Cover), ("none", .None), ("scale-down", .ScaleDown)])?,
         "object-position" => {
             let (x, y) = read_origin(mut v, em)?
@@ -362,6 +366,25 @@ priv fn read_alignment(mut v: Values, em: f64) -> Alignment fails { BadValue } {
         if v.take_word(word) { return value }
     }
     .Raised(read_length(mut v, em)?)
+}
+
+/// `visible` or `hidden`. The others are refused, and `out` remembers it.
+priv fn read_overflow(mut v: Values, mut out: Overflow) -> () fails { BadValue } {
+    out = .Refused
+    out = pick(mut v, [("visible", Overflow.Visible), ("hidden", .Hidden)])?
+}
+
+/// Works out `clips` and `shows_overflow`. If only one direction is hidden, a browser makes the other one `auto`, and the box can scroll: CSS Overflow 3, section 3.1.
+priv fn join_overflow(mut s: Style, m: Matches, mut found: Findings, source: Option<bvideo.contract.SourcePos>) {
+    s.clips = s.overflow_x == .Hidden && s.overflow_y == .Hidden
+    s.shows_overflow = s.overflow_x == .Visible && s.overflow_y == .Visible
+    if m.is_free { return }
+    let (hidden, other) = match (s.overflow_x, s.overflow_y) {
+        (.Hidden, .Visible | .Usual) => ("overflow-x", "overflow-y"),
+        (.Visible | .Usual, .Hidden) => ("overflow-y", "overflow-x"),
+        _ => return,
+    }
+    found.error("BV2002", "$hidden: hidden", "without `$other: hidden`, a browser makes a box that scrolls, and that is not supported", source, "Use `overflow: hidden` to cut off what is outside of the box in both directions.")
 }
 
 /// The value that belongs to the next word.

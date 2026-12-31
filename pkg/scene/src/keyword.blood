@@ -153,9 +153,12 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
         "justify-items" => to.justifies_items = from.justifies_items,
         "justify-self" => to.justifies_self = from.justifies_self,
         "overflow" => {
-            to.clips = from.clips
-            to.shows_overflow = !from.clips
+            copy_value("overflow-x", from, mut to)?
+            copy_value("overflow-y", from, mut to)?
         },
+        // Taken over, the initial value counts as declared.
+        "overflow-x" => to.overflow_x = if from.overflow_x == .Usual { .Visible } else { from.overflow_x },
+        "overflow-y" => to.overflow_y = if from.overflow_y == .Usual { .Visible } else { from.overflow_y },
         "object-fit" => to.fit = from.fit,
         "object-position" => {
             to.fit_x = from.fit_x
@@ -196,22 +199,21 @@ priv fn copy_border(name: str, from: Four<Side>, mut to: Four<Side>) -> () fails
 }
 
 /// Every property that `Style` has a value for, without those that stand for several.
-priv const EVERY: [str; 77] = [
+priv const EVERY: [str; 78] = [
     "color", "font-size", "font-family", "font-weight", "font-style", "list-style-type", "list-style-image", "font-kerning", "line-height", "letter-spacing", "text-align", "text-transform", "white-space", "vertical-align", "display", "position", "z-index", "box-sizing", "width", "height", "min-width", "min-height", "max-width", "max-height",
     "margin-top", "margin-right", "margin-bottom", "margin-left", "padding-top", "padding-right", "padding-bottom", "padding-left", "top", "right", "bottom", "left",
     "border-top-width", "border-top-style", "border-top-color", "border-right-width", "border-right-style", "border-right-color", "border-bottom-width", "border-bottom-style", "border-bottom-color", "border-left-width", "border-left-style", "border-left-color",
     "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius", "flex-direction", "flex-wrap", "flex-grow", "flex-shrink", "flex-basis", "row-gap", "column-gap",
-    "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "overflow", "object-fit", "object-position", "opacity", "background-color", "background-image", "box-shadow", "transform", "transform-origin", "translate", "rotate", "scale",
+    "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "overflow-x", "overflow-y", "object-fit", "object-position", "opacity", "background-color", "background-image", "box-shadow", "transform", "transform-origin", "translate", "rotate", "scale",
 ]
 
 priv fn is_supported_shorthand(name: str) -> bool {
-    name is "margin" | "padding" | "inset" | "border" | "border-top" | "border-right" | "border-bottom" | "border-left" | "border-width" | "border-style" | "border-color" | "border-radius" | "flex" | "gap" | "background" | "list-style"
+    name is "margin" | "padding" | "overflow" | "inset" | "border" | "border-top" | "border-right" | "border-bottom" | "border-left" | "border-width" | "border-style" | "border-color" | "border-radius" | "flex" | "gap" | "background" | "list-style"
 }
 
-/// The two parts of `overflow` and of `white-space` are one value here.
+/// The two parts of `white-space` are one value here.
 priv fn whole_name(name: str) -> str {
     match name {
-        "overflow-x" | "overflow-y" => "overflow",
         "white-space-collapse" | "text-wrap-mode" => "white-space",
         _ => name.clone(),
     }

@@ -461,6 +461,16 @@ test "what is too large, too far away or too deep is reported" {
     assert fits_a_message(Vec.filled(100000, .PopClip), 0) && !fits_a_message(Vec.filled(600000, .PopClip), 0)
 }
 
+test "an image that is only shown in one direction outside of its box is reported" {
+    let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 40, height: 20, opaque: true, sha256: [1; 32] }]
+    for (style, wanted) in [("overflow-x: visible", "BV5010 overflow"), ("overflow-block: visible", "BV5010 overflow"), ("overflow: visible", ""), ("", ""), ("overflow-x: visible; object-fit: contain", "")] {
+        let t = Tree.new()
+        t.apply(operations("<img src=\"a.png\" style=\"display: block; width: 30px; height: 30px; object-fit: cover; $style\"/>"))?
+        let found = paint(lay_out(t, images, [], 640, 360), images, [], 640, 360).found
+        assert "$style: ${std.text.join(["${d.code} ${d.feature}" for d in found.list], "; ")}" == "$style: $wanted"
+    }
+}
+
 test "a border that a scale makes thinner than a pixel is drawn with a warning" {
     let box = "width: 90px; height: 60px; background-color: #fff"
     for (outer, inner, wanted) in [
