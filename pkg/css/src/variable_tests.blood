@@ -116,5 +116,24 @@ test "properties with an @property" {
         ("<number>", "0", "0"), ("*", "0", "0"), ("<length> | <percentage>", "0", "0px"), ("<number> | <length>", "0", "0"), ("<length> | <number>", "0", "0px"), ("<length> | <number>", "2", "2")
     ] { assert typed(syntax, value) == .Known(wanted.clone()) }
     assert typed("<length>", "10") == .Unsupported
+    // Recorded: what is no colour leaves the initial value, or what the parent has.
+    for value in ["notacolor", "foo(1)", "5px", "red blue", "#12345"] {
+        let css = ".a { --x: lime; top: var(--x, blue) } .b { --x: $value; top: var(--x, blue) }"
+        assert "$value: ${tops("${rule("<color>", "inherits: true; initial-value: red")} $css", [])?}" == "$value: lime | lime"
+        assert "$value: ${tops("${rule("<color>", "inherits: false; initial-value: red")} $css", [])?}" == "$value: lime | red"
+        // An `@property` with such an initial value is none.
+        assert tops("${rule("<color>", "inherits: true; initial-value: $value")} .a { --x: 5px; top: var(--x) }", [])? == "5px"
+        // In a list it could be something else.
+        assert typed("<color> | auto", value) == .Unsupported
+    }
+    assert tops("${rule("<color>", "inherits: true; initial-value: red")} .a { --y: nope; --x: var(--y); top: var(--x, blue) }", [])? == "red"
+    // What cannot be judged here stays a `var()`, and is reported.
+    for value in ["canvas", "rgb(from red r g b)", "rgb(calc(1 + 1) 2 3)", "light-dark(red, blue)"] {
+        assert "$value: ${tops("${rule("<color>", "inherits: true; initial-value: red")} .a { --x: $value; top: var(--x, blue) }", [])?}" == "$value: var(--x, blue)"
+    }
+    // As Tailwind writes them.
+    for value in ["#0000", "oklch(62.3% .214 259.815)", "color-mix(in oklab, oklch(62.3% .214 259.815) 20%, transparent)", "currentcolor"] {
+        assert typed("<color>", value) == .Known(value.clone())
+    }
     assert tops("${rule("<length>", "inherits: true; initial-value: 0")} .a { top: var(--x) } .b { --x: 0; top: var(--x) }", [])? == "0px | 0px"
 }
