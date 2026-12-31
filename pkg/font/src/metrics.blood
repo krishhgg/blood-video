@@ -21,5 +21,8 @@ pub fn Font.line_metrics(f: Font, size: i64) -> LineMetrics fails { OutOfRange }
     }
 }
 
+/// The height of a small x in font units, or none if the font does not state it.
+pub fn Font.x_height(f: Font) -> Option<i64> { f.x_height }
+
 /// Rounds to a whole pixel, halves up.
 priv fn whole(v: i64) -> i64 { floor_div(v + ONE / 2, ONE) * ONE }

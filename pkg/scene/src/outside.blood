@@ -89,7 +89,9 @@ priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, 
     let empty = style_beside(nodes[2], beside, around[1], mut m, mut usual)
     let returns = comes_back(style_beside(away_node, away, around[1], mut m, mut usual))
     let last = PAGE.len() - 1
-    let is_usual = around[0..last].all({ s => !is_seen(s) }) && !shows(empty) && !returns && Style { text: TextStyle {}, sides: NO_SIDES, is_placed_in_line: false, has_row_gap: false, has_column_gap: false, motion: [], ..around[last].clone() } == page_style()
+    // The last four change only an image.
+    let plain = Style { text: TextStyle {}, sides: NO_SIDES, is_placed_in_line: false, has_row_gap: false, has_column_gap: false, motion: [], vertical_align: .Baseline, shows_overflow: false, fit: .Fill, fit_x: HALF, fit_y: HALF, ..around[last].clone() }
+    let is_usual = around[0..last].all({ s => !is_seen(s) }) && !shows(empty) && !returns && plain == page_style()
     if is_usual {
         for d in usual.list { found.list.push(d.clone()) }
         m.page = around[last].clone()
@@ -205,11 +207,10 @@ priv fn look_beside(s: Style, w: bvideo.css.Winners, around: Vec<Style>, mut m: 
     if !shows(s) { return }
     let below = Findings { list: [] }
     report_rules(w, m, is_of_box, message, mut below)
-    let is_moved = s.display == .Inline || s.position != .Static || !s.transform.is_empty() || !s.shadows.is_empty() || is_below_zero(s.margin.a) || around[0..3].any({ a => is_seen(a) && !(is_decorated(a) && a.position == .Static && a.opacity == 1.0 && a.transform.is_empty()) })
+    // Without the video's own boxes they are at the top. Else the layout says whether they are below the picture.
+    let is_moved = around[2].display == .None || around[3].display == .None || s.display == .Inline || s.position != .Static || !s.transform.is_empty() || !s.shadows.is_empty() || is_below_zero(s.margin.a) || around[0..3].any({ a => is_seen(a) && !(is_decorated(a) && a.position == .Static && a.opacity == 1.0 && a.transform.is_empty()) })
     if is_moved { for d in below.list { found.list.push(d.clone()) } } else { m.if_above = move below }
 }
-
-priv fn is_below_zero(s: Size) -> bool { if s is .Set(l) { l.of(1000.0) < 0.0 } else { false } }
 
 /// Not what is only taken over by children, or changes nothing.
 priv fn is_of_box(name: str) -> bool { !is_inherited(name) && !is_unseen(name) && !holds(NEVER_SEEN, name) }

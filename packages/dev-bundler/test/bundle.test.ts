@@ -208,7 +208,7 @@ test("two folders with the same project give identical bytes and leak no path", 
   }
   const first = succeeded(await run(installSample(join(temp, "one"))));
   const second = succeeded(await run(installSample(join(temp, "deeper/folder/two")), { apiPackage: elsewhere }));
-  for (const name of ["bundle.json", "bundle.js", "bundle.js.map", "styles.css"] as const) {
+  for (const name of ["bundle.json", "bundle.js", "bundle.js.map", "styles.css", "styles.css.map"] as const) {
     assert.ok(Buffer.from(first.files[name]).equals(second.files[name]), `${name} differs`);
     for (const secret of [temp, tmpdir(), resolve(import.meta.dirname, "../../..")]) {
       assert.ok(!text(first.files[name]).includes(`${secret}/`), `${name} contains ${secret}`);
@@ -251,11 +251,12 @@ test("bundle.json follows the contract and every listed file is in the folder", 
     sha256: string;
   }
   const json = readFileSync(join(out, "bundle.json"), "utf8");
-  const manifest = JSON.parse(json) as { version: number; script: Listed; source_map: Listed; stylesheets: Listed[]; assets: { url: string; file: Listed }[] };
+  const manifest = JSON.parse(json) as { version: number; script: Listed; source_map: Listed; stylesheets: { file: Listed; source_map: Listed }[]; assets: { url: string; file: Listed }[] };
   assert.equal(json, JSON.stringify(manifest), "canonical: no space, no final newline");
   assert.deepEqual(Object.keys(manifest), ["version", "script", "source_map", "stylesheets", "assets"]);
   assert.equal(manifest.version, 0);
-  for (const file of [manifest.script, manifest.source_map, ...manifest.stylesheets, ...manifest.assets.map((asset) => asset.file)]) {
+  assert.deepEqual(manifest.stylesheets.map((sheet) => [Object.keys(sheet), sheet.file.path, sheet.source_map.path]), [[["file", "source_map"], "styles.css", "styles.css.map"]]);
+  for (const file of [manifest.script, manifest.source_map, ...manifest.stylesheets.flatMap((sheet) => [sheet.file, sheet.source_map]), ...manifest.assets.map((asset) => asset.file)]) {
     assert.deepEqual(Object.keys(file), ["path", "bytes", "sha256"]);
     assert.doesNotMatch(file.path, /[:\\\u0000-\u001f\u007f-\u009f]|\.\.|^\//);
     const contents = readFileSync(join(out, file.path));
@@ -413,7 +414,7 @@ test("files outside the project root are errors", async (t) => {
       for (const [at, to] of links) symlinkSync(to, join(temp, at));
       const result = await run(root);
       assert.deepEqual([result.ok, result.diagnostics.map(place)], [false, [expected]]);
-      if (expected.code === "BV1020") assert.match(result.diagnostics[0]?.fix ?? "", /--root/);
+      if (expected.code === "BV1020") assert.match(result.diagnostics[0]?.fix ?? "", /--also-read "\.\.[^"]*"/);
     });
   }
   await t.test("the fix works: a larger root", async (t) => {
@@ -432,6 +433,86 @@ test("files outside the project root are errors", async (t) => {
       assert.deepEqual((await run(root)).diagnostics.map(place), [{ code, file: "public", line: 1, column: 1 }]);
     }
   });
+});
+
+test("another folder can be allowed, and all settings stay those of the project", async (t) => {
+  const temp = tempFolder(t);
+  const root = installSample(join(temp, "apps/video"), {
+    "tsconfig.json": '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }',
+    "src/words.ts": 'export const words = "from the alias";',
+    "src/index.ts": 'import data from "../../../examples/a/data.json";\nimport { words } from "@/words";\nimport "./styles/reset.css";\nglobalThis.found = [data, words];\n',
+    "src/styles/reset.css": "a { background: url(../../../../examples/b/a.png) }",
+    "public/own.txt": "own",
+  });
+  // Settings of the folder around it must not count.
+  write(temp, {
+    "examples/a/data.json": '"from outside"',
+    "examples/b/a.png": "a",
+    "examples/c/linked.txt": "linked",
+    "tsconfig.json": '{ "compilerOptions": { "paths": { "@/*": ["./gone/*"] } } }',
+    "package.json": "{}",
+    "public/wrong.txt": "wrong",
+  });
+  symlinkSync("../../../examples/c", join(root, "public/c"));
+
+  const refused = await run(root);
+  const folders = refused.diagnostics.map(({ code, fix }) => [code, /--also-read "(.*)"/.exec(fix)?.[1] ?? fix]);
+  assert.deepEqual(folders.sort(), [["BV1020", "../../examples/a"], ["BV1020", "../../examples/b"], ["BV1020", "../../examples/c"]]);
+
+  const plain = succeeded(await run(root, { alsoRead: folders.map(([, folder]) => folder ?? "") }));
+  assert.deepEqual(plain.diagnostics, []);
+  assert.equal(await engines.QuickJS("", text(plain.files["bundle.js"]), "found.join()"), "from outside,from the alias");
+  const urls = plain.assets.map(({ url }) => url);
+  assert.ok(urls.includes("/public/own.txt") && urls.includes("/public/c/linked.txt") && urls.some((url) => /^\/imported\/.*a\.png$/.test(url)), urls.join());
+  assert.ok(!urls.some((url) => url.includes("wrong")), "public/ of the folder around it");
+  // One folder above all three gives the same bytes.
+  const once = succeeded(await run(root, { alsoRead: ["../../examples"] }));
+  assert.deepEqual(once.files, plain.files);
+});
+
+test("an allowed folder does not allow the npm packages that are refused elsewhere, or a folder beside it", async (t) => {
+  const temp = tempFolder(t);
+  const root = installSample(join(temp, "project"));
+  write(temp, { "shared/node_modules/remotion/index.js": DECOY, "shared/node_modules/react-dom/package.json": '{ "name": "react-dom" }', "shared/node_modules/react-dom/index.js": DECOY, "shared-too/a.js": "" });
+  for (const [path, code] of [["shared/node_modules/remotion/index.js", "BV1003"], ["shared/node_modules/react-dom/index.js", "BV1006"], ["shared-too/a.js", "BV1020"]] as const) {
+    write(root, { "src/index.ts": `import "../../${path}";\n` });
+    assert.deepEqual((await run(root, { alsoRead: ["../shared"] })).diagnostics.map((d) => d.code), [code], path);
+  }
+  for (const [folder, message] of [["../gone", "this folder to read from does not exist"], ["../shared-too/a.js", "this path to read from is not a folder"]] as const) {
+    assert.deepEqual((await run(root, { alsoRead: [folder] })).diagnostics.map((d) => [d.code, d.feature, d.message]), [["BV1018", folder, message]]);
+  }
+});
+
+test("no link and no .. leads out of an allowed folder", async (t) => {
+  const temp = tempFolder(t);
+  const root = installSample(join(temp, "project"));
+  write(temp, {
+    "shared/up.js": 'import "../beside/a.js";\n',
+    "shared/through-link.js": 'import "./link.js";\n',
+    "shared/through-folder.js": 'import "./folder/a.js";\n',
+    "beside/a.js": "globalThis.found = 1;\n",
+  });
+  symlinkSync("../beside/a.js", join(temp, "shared/link.js"));
+  symlinkSync("../beside", join(temp, "shared/folder"));
+  for (const path of ["shared/up.js", "shared/through-link.js", "shared/through-folder.js", "shared/link.js", "shared/../beside/a.js"]) {
+    write(root, { "src/index.ts": `import "../../${path}";\n` });
+    const { ok, diagnostics } = await run(root, { alsoRead: ["../shared"] });
+    assert.deepEqual([ok, diagnostics.map((d) => [d.code, /--also-read "(.*)"/.exec(d.fix)?.[1]])], [false, [["BV1020", "../beside"]]], path);
+    succeeded(await run(root, { alsoRead: ["../shared", "../beside"] }));
+  }
+});
+
+test("a folder allowed by its absolute path gives the same bundle, and the bundle names no path of this machine", async (t) => {
+  const temp = tempFolder(t);
+  const root = installSample(join(temp, "project"), { "src/index.ts": 'import { found } from "../../shared/a.ts";\nglobalThis.found = found;\n' });
+  write(temp, { "shared/a.ts": "export const found: number = 1;\n" });
+  const relativePath = succeeded(await run(root, { alsoRead: ["../shared"] }));
+  const absolutePath = succeeded(await run(root, { alsoRead: [join(temp, "shared")] }));
+  assert.deepEqual(absolutePath.files, relativePath.files);
+  assert.deepEqual(succeeded(await run(root, { alsoRead: ["/"] })).files, relativePath.files);
+  const { sources } = JSON.parse(text(absolutePath.files["bundle.js.map"])) as { sources: string[] };
+  assert.ok(sources.includes("../shared/a.ts"), sources.join());
+  for (const [name, contents] of Object.entries(absolutePath.files)) assert.ok(!text(contents).includes(temp), name);
 });
 
 test("installed packages may lie outside the project root", async (t) => {
@@ -697,12 +778,6 @@ test("unsupported code is an error with file, line and column", async (t) => {
     ["classic JSX comment", { "src/Title.tsx": '/* a */\n/** @jsxRuntime classic */\nimport React from "react";\nexport const Title = () => <b />;' }, { code: "BV1012", file: "src/Title.tsx", line: 2, column: 5 }],
     ["JSX import source", { "src/Title.tsx": "/** @jsxImportSource @emotion/react */\nexport const Title = () => <b />;" }, { code: "BV1012", file: "src/Title.tsx", line: 2, column: 28 }],
     ["Tailwind", { "src/styles/reset.css": "/* @tailwind\n*/\n  @tailwind base;" }, { code: "BV1013", file: "src/styles/reset.css", line: 3, column: 3 }],
-    ["Tailwind 4", { "src/styles/reset.css": '@import "tailwindcss";' }, { code: "BV1013", file: "src/styles/reset.css", line: 1, column: 9 }],
-    [
-      "Tailwind 4, installed",
-      { "src/styles/reset.css": '@import "tailwindcss/theme.css" layer(theme);', ...npmPackage("tailwindcss", { "theme.css": "@theme { --a: 1px }" }, { exports: { "./theme.css": "./theme.css" } }) },
-      { code: "BV1013", file: "src/styles/reset.css", line: 1, column: 9 },
-    ],
     ["absolute CSS url", { "src/styles/reset.css": "a { background: url(/mark.svg) }" }, { code: "BV1014", file: "src/styles/reset.css", line: 1, column: 17 }],
     ["missing CSS url", { "src/styles/reset.css": "a { background: url(gone.png) }" }, { code: "BV1004", file: "src/styles/reset.css", line: 1, column: 17 }],
     ["export we do not have", { "src/Title.tsx": 'import { Audio } from "remotion";\nexport const Title = () => <Audio />;' }, { code: "BV1002", file: "src/Title.tsx", line: 1, column: 10 }],
@@ -910,17 +985,77 @@ test("an override is also found in what the config imports, and a package with s
   assert.deepEqual(await found(postcss), []);
 });
 
+test("the public folder that the config sets is used", async (t) => {
+  const line = (text: string, file = "remotion.config.ts") => ({ [file]: `import { Config } from "@remotion/cli/config";\n${text}\n` });
+  const both = { "public/a.txt": "public", "static/a.txt": "static", "static/b/c.txt": "deep" };
+  const bundled = async (files: Files, options = {}) => run(installSample(tempFolder(t), { ...both, ...files }), options);
+  const publicOf = (result: BundleResult) => succeeded(result).assets.filter(({ origin }) => origin === "public").map(({ path, url }) => [path, url]);
+  const inStatic = [["static/a.txt", "/public/a.txt"], ["static/b/c.txt", "/public/b/c.txt"]];
+  for (const text of ['Config.setPublicDir("static");', "/**\n * A note.\n */\nConfig.setCodec('h264'); // x\n// The folder\nConfig.setPublicDir('./static/');", "Config.setPublicDir(`static`);", 'Config["setPublicDir"]("src/../static");']) {
+    const result = await bundled(line(text));
+    assert.deepEqual([result.diagnostics, publicOf(result)], [[], inStatic], text);
+  }
+  // The path starts at the project's folder, also in a file that the config imports.
+  const deep = await bundled({ "remotion.config.ts": 'import "./tools/a";', ...line('Config.setPublicDir("static");', "tools/a.ts") });
+  assert.deepEqual([deep.diagnostics, publicOf(deep)], [[], inStatic]);
+  assert.ok(publicOf(await bundled(line('Config.setPublicDir("");'))).some(([path]) => path === "public/a.txt"));
+  // An absolute path.
+  const root = installSample(tempFolder(t), both);
+  write(root, line(`Config.setPublicDir(${JSON.stringify(join(root, "static"))});`));
+  assert.deepEqual(publicOf(await run(root)), inStatic);
+  // An import of a file in it has the same URL as staticFile() gives, and a file in public/ is like any other.
+  const imports = { "static/m.svg": "<svg/>", "public/n.svg": "<svg />", "src/index.ts": 'import m from "../static/m.svg";\nimport n from "../public/n.svg";\nconsole.log(m, n);\n' };
+  const urls = succeeded(await bundled({ ...line('Config.setPublicDir("static");'), ...imports })).assets.map(({ path, url }) => [path, url.replace(/[0-9a-f]{16}/, "HASH")]);
+  assert.deepEqual(urls, [["public/n.svg", "/imported/HASH/n.svg"], ...inStatic, ["static/m.svg", "/public/m.svg"]]);
+
+  const found = (result: BundleResult) => result.diagnostics.map((one) => [one.severity, one.code, one.feature, one.source?.file, one.source?.line]);
+  const at = ["remotion.config.ts", 2];
+  assert.deepEqual(found(await bundled(line('Config.setPublicDir("gone");'))), [["warning", "BV1016", "setPublicDir", ...at]]);
+  assert.deepEqual(found(await bundled(line('Config.setPublicDir("static/a.txt");'))), [["error", "BV1004", "setPublicDir", ...at]]);
+  for (const path of [".", "./", "..", "/", "src/.."]) assert.deepEqual(found(await bundled(line(`Config.setPublicDir("${path}");`))), [["error", "BV1016", "setPublicDir", ...at]], path);
+  // Outside of the project, the folder has to be allowed, as any other.
+  const place = tempFolder(t);
+  const inner = installSample(join(place, "project"), line('Config.setPublicDir("../shared");'));
+  write(place, { "shared/s.txt": "s" });
+  assert.deepEqual(found(await run(inner)), [["error", "BV1020", "../shared", ...at]]);
+  assert.deepEqual(publicOf(await run(inner, { alsoRead: ["../shared"] })), [["../shared/s.txt", "/public/s.txt"]]);
+  const out = join(place, "shared/out");
+  assert.deepEqual((await run(inner, { alsoRead: ["../shared"], outFolder: out })).diagnostics.map((one) => one.code), ["BV1018"]);
+});
+
+test("a call that may not run does not set the public folder", async (t) => {
+  const config = 'import { Config } from "@remotion/cli/config";\nconst x = process.env.X;\n';
+  const call = 'Config.setPublicDir("static")';
+  const read = async (files: Files) => {
+    const root = tempFolder(t);
+    write(root, files);
+    const { publicFolder, publicFolders } = await readConfig(root);
+    return [publicFolder?.path ?? null, publicFolders.map(({ severity }) => severity)];
+  };
+  for (const text of [
+    `if (x) ${call};`, `if (x) {\n${call};\n}`, `x &&\n// a\n${call};`, `x && /*! a\n b */\n${call};`, `x ? /* a\n*/ ${call} : 0;`, `x ??\n/** @type {a} */\n(${call});`,
+    `const f = () =>\n// a\n${call};\nconsole.log(f);`, `export function f() {\n${call};\n}`, `try {\n${call};\n} catch {}`, `for (; x;) ${call};`, `switch (x) {\ncase "a":\n${call};\n}`,
+    `console.log(\`\n\${x && ${call}}\`);`, `${call}; Config.setPublicDir("public");`, `${call};\n${call};`,
+  ]) assert.deepEqual((await read({ "remotion.config.ts": config + text }))[0], null, text);
+  for (const text of [`if (x) ${call};`, `${call}; Config.setPublicDir("public");`]) assert.deepEqual(await read({ "remotion.config.ts": config + text }), [null, ["error"]], text);
+  assert.deepEqual(await read({ "remotion.config.ts": `${config}${call};\nconst c = Config; console.log(c);` }), [null, ["warning", "error"]]);
+  // Two configs: it is not known which one counts.
+  assert.deepEqual(await read({ "remotion.config.ts": config + call, "remotion.config.js": config }), [null, ["error"]]);
+  assert.deepEqual(await read({ "remotion.config.ts": config + call }), ["static", []]);
+});
+
 test("another public folder in the config is never passed over in silence", async (t) => {
   const line = (text: string) => ({ "remotion.config.ts": `import { Config } from "@remotion/cli/config";\n${text}\n` });
   const both = { "public/a.txt": "public", "static/a.txt": "static" };
+  const sometimes = "if (process.env.CI)";
   const found = async (files: Files, options = {}) => (await run(installSample(tempFolder(t), { ...both, ...files }), options)).diagnostics.map((one) => [one.severity, one.code, one.feature, one.source?.file, one.source?.line, one.source?.column]);
   const at = (severity: string, file = "remotion.config.ts", row = 2, column = 1) => [[severity, "BV1016", "setPublicDir", file, row, column]];
   for (const path of ['"static"', "'./static/'", "`static`,", '"../public"', '"/public"']) {
-    assert.deepEqual(await found(line(`Config.setPublicDir(${path});`)), at("error"), path);
-    assert.deepEqual(await found(line(`Config.setPublicDir(${path});`), { ignoreBundlerSettings: true }), at("warning"), path);
+    assert.deepEqual(await found(line(`${sometimes} Config.setPublicDir(${path});`)), at("error", undefined, 2, 21), path);
+    assert.deepEqual(await found(line(`${sometimes} Config.setPublicDir(${path});`), { ignoreBundlerSettings: true }), at("warning", undefined, 2, 21), path);
   }
   for (const path of ["process.env.DIR", "`${dir}`", '"static" + dir', 'process.env.DIR ?? "static"', ""]) assert.deepEqual(await found(line(`Config.setPublicDir(${path});`)), at("warning"), path);
-  assert.deepEqual(await found({ "remotion.config.ts": 'import "./tools/a";', "tools/a.ts": '\uFEFFimport { Config } from "@remotion/cli/config"; // setPublicDir\nConfig.setPublicDir("static");' }), at("error", "tools/a.ts", 2, 1));
+  assert.deepEqual(await found({ "remotion.config.ts": 'import "./tools/a";', "tools/a.ts": '\uFEFFimport { Config } from "@remotion/cli/config"; // setPublicDir\nif (process.env.CI) Config.setPublicDir("static");' }), at("error", "tools/a.ts", 2, 21));
   // The usual folder, comments and types are no other folder.
   for (const text of ['Config.setPublicDir("public");', "Config.setPublicDir('./public/');", '// Config.setPublicDir("static");', '/*! Config.setPublicDir("static"); */', "type A = { setPublicDir: string };"]) {
     assert.deepEqual(await found(line(text)), [], text);
@@ -939,13 +1074,16 @@ test("the public folder in the config is found however Config is used, and only 
   const found = async (text: string) => {
     const root = tempFolder(t);
     write(root, { ...tools, "remotion.config.ts": text });
-    const { publicFolders, usualPublicFolder } = await readConfig(root);
-    // A folder that is not said to be public/ always comes with its message here.
-    assert.equal(usualPublicFolder, publicFolders.length === 0, text);
+    const { publicFolders: refused, publicFolder, isPublicFolderSure } = await readConfig(root);
+    // A folder that is not certain always comes with its message here.
+    assert.equal(isPublicFolderSure, refused.length === 0, text);
+    // A folder that is used is there in place of its message.
+    const publicFolders = publicFolder === null ? refused : [{ severity: "used", message: `"${publicFolder.path}" is not used`, source: publicFolder.at }];
     return publicFolders.sort((a, b) => (a.source?.line ?? 0) - (b.source?.line ?? 0) || (a.source?.column ?? 0) - (b.source?.column ?? 0)).map(({ severity, message, source }) => [severity, /^("[^"]*"|the folder that is set here) is not used/.exec(message)?.[1] ?? "?", `${source?.file === "remotion.config.ts" ? "" : `${source?.file}:`}${source?.line}:${source?.column}`]);
   };
   const is = async (text: string, ...expected: string[][]) => assert.deepEqual(await found(text), expected, text);
   const folder = (place: string, name = '"static"') => ["error", name, place];
+  const used = (place: string) => ["used", '"static"', place];
   const maybe = (place: string) => ["warning", "?", place];
   // Only a call counts, not a text, a comment or a type.
   for (const text of [
@@ -969,12 +1107,12 @@ test("the public folder in the config is found however Config is used, and only 
     'Config?.setPublicDir?.("static");',
     'Config!.setPublicDir!("static" as string);',
     'Config.setPublicDir("static", "b");',
-  ]) await is(direct + text, folder("2:1"));
-  await is(`${direct}(Config as any).setPublicDir("static");`, folder("2:2"));
+  ]) await is(direct + text, used("2:1"));
+  await is(`${direct}(Config as any).setPublicDir("static");`, used("2:2"));
   await is(`${direct}if (process.env.CI) Config.setPublicDir("a"); else Config.setPublicDir("b");`, folder("2:21", '"a"'), folder("2:52", '"b"'));
   // Only a plain path is shown.
-  for (const path of ["https://example.invalid/SECRET", "/home/SECRET", "a b", "a\\nb"]) await is(`${direct}Config.setPublicDir("${path}");`, folder("2:1", "the folder that is set here"));
-  await is(`${direct}Config.setPublicDir('./a "b"');`, folder("2:1", "the folder that is set here"));
+  for (const path of ["https://example.invalid/SECRET", "/home/SECRET", "a b", "a\\nb"]) await is(`${direct}if (process.env.CI) Config.setPublicDir("${path}");`, folder("2:21", "the folder that is set here"));
+  await is(`${direct}if (process.env.CI) Config.setPublicDir('./a "b"');`, folder("2:21", "the folder that is set here"));
   // Here it cannot be told.
   for (const [text, column] of [
     ["Config.setPublicDir(process.env.DIR);", 1],
@@ -988,24 +1126,24 @@ test("the public folder in the config is found however Config is used, and only 
     ['const set = (c: any) => c.setPublicDir("static"); set(Config);', 55],
   ] as const) await is(direct + text, maybe(`2:${column}`));
   // Other ways to import it.
-  await is(`import { Config as C } from ${config};\nC.setPublicDir("static");`, folder("2:1"));
-  await is(`import * as all from ${config};\nall.Config.setPublicDir("static");`, folder("2:5"));
-  await is('import * as cli from "@remotion/cli";\ncli.Config.setPublicDir("static");', folder("2:5"));
+  await is(`import { Config as C } from ${config};\nC.setPublicDir("static");`, used("2:1"));
+  await is(`import * as all from ${config};\nall.Config.setPublicDir("static");`, used("2:5"));
+  await is('import * as cli from "@remotion/cli";\ncli.Config.setPublicDir("static");', used("2:5"));
   await is('import * as cli from "@remotion/cli";\ncli[process.env.X].setPublicDir("static");', maybe("1:1"));
   await is(`const { Config } = require(${config});\nConfig.setPublicDir("static");`, maybe("1:28"));
   await is(`const { Config } = await import(${config});\nConfig.setPublicDir("static");`, maybe("1:33"));
   await is(`export { Config } from ${config};`);
-  await is('import { Config } from "./tools/again";\nConfig.setPublicDir("static");', folder("2:1"));
+  await is('import { Config } from "./tools/again";\nConfig.setPublicDir("static");', used("2:1"));
   await is('import { Config } from "./tools/again";\nConfig.setCodec("h264");');
   await is('import Config from "./tools/default";\nConfig.setPublicDir("static");', maybe("tools/default.ts:2:16"));
   // Two names from two modules, and other names.
   const two = 'import { Config } from "@remotion/cli/config";\nimport { Config as C } from "@remotion/cli";\n';
   await is(`${two}Config.setCodec("h264"); C.setCodec("h264");`);
-  await is(`${two}Config.setCodec("h264"); C.setPublicDir("static");`, folder("3:26"));
+  await is(`${two}Config.setCodec("h264"); C.setPublicDir("static");`, used("3:26"));
   await is(`import { Config, other, "a b" as more } from ${config};\nother.setPublicDir(more); Config.setCodec("h264");`);
-  await is('import { Config, other } from "./tools/again";\nother(); Config.setPublicDir("static");', folder("2:10"));
-  await is(`import { Config, "a\\"b" as more, 'c\\'d' as most, "\\u{65}\\n" as last, \\u0065f } from ${config};\nexport { "a\\"b" as "x y" } from ${config};\nconsole.log(more, most, last, ef); Config.setPublicDir("static");`, folder("3:36"));
-  await is(`import { Config, "a\\\nb" as more } from ${config};\nconsole.log(more); Config["set"+"PublicDir"]("static");`, folder("3:20"));
+  await is('import { Config, other } from "./tools/again";\nother(); Config.setPublicDir("static");', used("2:10"));
+  await is(`import { Config, "a\\"b" as more, 'c\\'d' as most, "\\u{65}\\n" as last, \\u0065f } from ${config};\nexport { "a\\"b" as "x y" } from ${config};\nconsole.log(more, most, last, ef); Config.setPublicDir("static");`, used("3:36"));
+  await is(`import { Config, "a\\\nb" as more } from ${config};\nconsole.log(more); Config["set"+"PublicDir"]("static");`, used("3:20"));
   // A default export could be the whole module.
   await is('import cli, { Config } from "@remotion/cli";\nconsole.log(cli); Config["set"+"PublicDir"]("static");', maybe("2:13"), folder("2:19"));
   await is('import cli from "@remotion/cli";\ncli.Config["set"+"PublicDir"]("static");', maybe("2:1"));
@@ -1031,19 +1169,13 @@ test("a computed import in a dependency is a warning, because it may never run",
   ]);
 });
 
-test("the advice for Tailwind names the command of each version", async (t) => {
+test("the advice for Tailwind 3 names the command of each version", async (t) => {
   // The last two are not CSS, but Tailwind or a plugin of PostCSS takes them.
-  for (const css of ['@import "tailwindcss";', "@tailwind utilities;", ".a { @apply p-4; }", ".a { @apply p-4 }", "@tailwind base;\n.a { &__b { top: 0 } &__c { top: 0 } }"]) {
+  for (const css of ["@tailwind base;", ".a { @apply p-4; }", ".a { @apply p-4 }", "@tailwind base;\n.a { &__b { top: 0 } &__c { top: 0 } }"]) {
     const [error, ...others] = await errorsFor(t, { "src/styles/reset.css": css });
     assert.deepEqual([error?.code, others.length], ["BV1013", 0], css);
     assert.match(error?.fix ?? "", /Tailwind 4.* npx @tailwindcss\/cli -i .* -o .*Tailwind 3: npx tailwindcss -i .* --postcss if .*same folder/, css);
   }
-});
-
-test("the reset of Tailwind 4 is plain CSS and can be imported alone", async (t) => {
-  const tailwind = npmPackage("tailwindcss", { "preflight.css": "* { margin: 0 }" }, { exports: { "./preflight": { style: "./preflight.css" }, "./preflight.css": "./preflight.css" } });
-  const result = succeeded(await run(installSample(tempFolder(t), { "src/styles/reset.css": '@import "tailwindcss/preflight.css";', ...tailwind })));
-  assert.match(text(result.files["styles.css"]), /margin: 0/);
 });
 
 test("an import from an address is an error only if it is still in the script", async (t) => {
@@ -1162,7 +1294,8 @@ test("a CSS url from the root is the file of the project, if it can be no other"
   // Another public folder could have the same path.
   const config = 'import { Config } from "@remotion/cli/config";\nConfig.setPublicDir("static");\n';
   for (const files of [{ "remotion.config.ts": config }, { "remotion.config.ts": 'import "./tools/a";', "tools/a.ts": config }]) {
-    assert.deepEqual(await refused({ ...file, ...files, "static/src/art/a.svg": "<svg/>", ...css("/src/art/a.svg") }), ["BV1014", "BV1016"]);
+    assert.deepEqual(await refused({ ...file, ...files, "static/src/art/a.svg": "<svg/>", ...css("/src/art/a.svg") }), ["BV1014"]);
+    assert.equal(await styles({ ...file, ...files, ...css("/src/art/a.svg?x#y") }), relative);
   }
   for (const files of [{ "remotion.config.ts": 'import "some-tool";' }, { "remotion.config.js": 'const { createRequire } = require("node:module");\ncreateRequire(__filename)("./apply.js");\n', "apply.js": config }]) {
     assert.deepEqual(await refused({ ...file, ...files, "static/src/art/a.svg": "<svg/>", ...css("/src/art/a.svg") }), ["BV1014"]);
@@ -1440,8 +1573,8 @@ test("a link in public/ to a folder above it is followed once", async (t) => {
 
 test("an API package without a needed field is refused", async (t) => {
   const root = installSample(tempFolder(t));
-  const complete = { setup: "./setup.js", jsxRuntime: "./jsx.js", reactDom: "./react-dom.js", reactDomClient: "./react-dom-client.js", needsPage: {}, provides: { remotion: "./index.js" } };
-  for (const change of [{ setup: undefined }, { jsxRuntime: undefined }, { reactDom: undefined }, { reactDomClient: undefined }, { needsPage: undefined }, { provides: {} }]) {
+  const complete = { setup: "./setup.js", jsxRuntime: "./jsx.js", reactDom: "./react-dom.js", reactDomClient: "./react-dom-client.js", needsPage: {}, window: { file: "./window.js", names: [] }, provides: { remotion: "./index.js" } };
+  for (const change of [{ setup: undefined }, { jsxRuntime: undefined }, { reactDom: undefined }, { reactDomClient: undefined }, { needsPage: undefined }, { window: undefined }, { provides: {} }]) {
     const api = markerApi(tempFolder(t), []);
     write(api, { "package.json": JSON.stringify({ bloodVideo: { ...complete, ...change } }) });
     await assert.rejects(run(root, { apiPackage: api }), /"bloodVideo" needs/);
@@ -1456,10 +1589,11 @@ const repository = resolve(import.meta.dirname, "../../..");
  */
 function markerApi(folder: string, names: string[]): string {
   write(folder, {
-    "package.json": JSON.stringify({ bloodVideo: { setup: "./setup.js", jsxRuntime: "./jsx.js", reactDom: "./react-dom.js", reactDomClient: "./react-dom.js", needsPage: {}, provides: { remotion: "./index.js" } } }),
+    "package.json": JSON.stringify({ bloodVideo: { setup: "./setup.js", jsxRuntime: "./jsx.js", reactDom: "./react-dom.js", reactDomClient: "./react-dom.js", needsPage: {}, window: { file: "./window.js", names: [] }, provides: { remotion: "./index.js" } } }),
     "setup.js": "export {};\n",
     "jsx.js": 'export const Fragment = "Fragment";\nexport const jsxDEV = (type, props, key, isStatic, source) => ({ type, props, source });\n',
     "react-dom.js": "export const flushSync = (run) => run();\nexport const unstable_batchedUpdates = (run, value) => run(value);\nexport default { flushSync, unstable_batchedUpdates };\n",
+    "window.js": "export const pageWindow = {};\n",
     "index.js": `export const registerRoot = (Root) => { globalThis.Root = Root; };\nexport const staticFile = (name) => name;\n${names.map((name) => `export const ${name} = "${name}";\n`).join("")}`,
   });
   symlinkSync(join(repository, "node_modules"), join(folder, "node_modules"));

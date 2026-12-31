@@ -1,0 +1,27 @@
+namespace bvideo.css
+
+test "what is a colour is as in Chromium" {
+    provide { std.sys.Host } {
+        let wrong: Vec<str> = []
+        let open: Vec<str> = []
+        let (yes, no) = (0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/css/testdata/colors.tsv")?.lines() {
+            let parts = line.split("\t")
+            let is_color = parts[1] != "-"
+            match color_fit(parts[0]) {
+                .Yes => if is_color { yes += 1 } else { wrong.push(line.clone()) },
+                .No => if is_color { wrong.push(line.clone()) } else { no += 1 },
+                .NotKnown => open.push(line.clone()),
+            }
+        }
+        if wrong.len() > 20 { wrong.truncate(20) }
+        assert std.text.join(wrong, "\n") == ""
+        // Those that are colours, and are reported: 42 system colours, 18 with a sum, and these.
+        let missed = [l.split("\t")[0].clone() for l in open if !l.ends_with("\t-")]
+        assert "$yes yes, $no no, ${missed.len()} open colours, ${open.len() - missed.len()} open others" == "655 yes, 128 no, 75 open colours, 1040 open others"
+        assert [l.clone() for l in missed if !has_word(SYSTEM_COLORS, ascii_lower(l)) && !l.contains("calc(")] == [
+            "-webkit-link", "-webkit-activelink", "r\\65 d", "attr(x type(<color>), red)", "env(x, red)", "if(else: red)", "light-dark(red, blue)", "contrast-color(red)", "alpha(from red / 50%)", "rgb(from red r g b)", "rgb(from red r g b / 50%)",
+            "color(srgb 1 0 0)", "color(display-p3 1 0 0 / 50%)", "color-mix(in srgb, red 0%, blue 0%)", "color-mix(red, blue)",
+        ]
+    }
+}

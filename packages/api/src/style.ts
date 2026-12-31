@@ -51,7 +51,7 @@ interface CssName {
   unit: "" | "px";
 }
 const cssNames = new Map<string, CssName>();
-function cssName(key: string): CssName {
+export function cssName(key: string): CssName {
   let known = cssNames.get(key);
   if (known === undefined) {
     const name = key === "cssFloat" ? "float" : key.startsWith("--") ? key : key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`).replace(/^ms-/, "-ms-");
@@ -62,7 +62,7 @@ function cssName(key: string): CssName {
 }
 
 /** The CSS text for one value, or null if it is left out. The reason goes to `content`, if there is one. */
-function styleText(key: string, value: unknown, content: Content | null, source: SourcePosition | null): string | null {
+export function styleText(key: string, value: unknown, content: Content | null, source: SourcePosition | null): string | null {
   if (value === null || value === undefined || typeof value === "boolean" || value === "" || key === "") return null;
   if (typeof value === "number") {
     if (Number.isFinite(value)) return value === 0 ? "0" : value + cssName(key).unit;
@@ -82,7 +82,7 @@ function styleText(key: string, value: unknown, content: Content | null, source:
 const MOST_LISTS = 1000;
 /** Most elements have one of a few lists of names, so equal lists are one object. It is frozen, because a change would reach all of them. */
 const lists = new Map<string, readonly string[]>();
-function sharedList(list: readonly string[]): readonly string[] {
+export function sharedList(list: readonly string[]): readonly string[] {
   const all = listKey(list);
   const known = lists.get(all);
   if (known !== undefined) return known;
@@ -197,6 +197,9 @@ function attributeText(name: string, value: unknown): string | null {
   if (typeof value === "boolean" && !SPELLED_OUT.has(name) && !/^(data|aria)-/.test(name)) return null;
   return String(value);
 }
+
+/** The attribute that a prop is written to, or null if it is none. */
+export const attributeOf = (prop: string): string | null => (kindOf(prop) === "attribute" ? (RENAMED.get(prop) ?? prop) : null);
 
 type Kind = "none" | "event" | "eventThatNeverFires" | "badName" | "attribute";
 const kinds = new Map<string, Kind>();

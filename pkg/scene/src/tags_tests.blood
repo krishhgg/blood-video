@@ -20,12 +20,13 @@ priv fn same_px(a: Size, b: Size) -> bool {
 priv fn has_value(s: Style, name: str, value: str, reports: Vec<str>) -> Option<bool> {
     // None of these is drawn, so each has to be reported.
     if name == "text-decoration-line" { return .Some(reports.contains("text-decoration-line: $value")) }
-    if name == "white-space-collapse" { return .Some(reports.contains("white-space: pre")) }
     if reports.contains("font-family: monospace") && (name == "font-size" || name.starts_with("margin")) { return .None }
     let wanted = styled("$name: $value")
     .Some(match name {
         "display" => s.display == wanted.display && s.is_list_item == wanted.is_list_item,
         "font-style" => s.text.italic == wanted.text.italic,
+        "white-space-collapse" => s.text.spaces == match value { "preserve" => KeptSpaces.Keep, "preserve-breaks" => .KeepLines, _ => .Collapse },
+        "text-wrap-mode" => s.text.wraps == (value != "nowrap"),
         "list-style-type" => s.text.has_marker == wanted.text.has_marker,
         "padding" => s.padding == wanted.padding,
         "font-size" => near(s.text.size, wanted.text.size),
@@ -47,21 +48,23 @@ priv fn has_value(s: Style, name: str, value: str, reports: Vec<str>) -> Option<
         // This style is reported.
         "border-top-style" | "border-right-style" | "border-bottom-style" | "border-left-style" => value == "outset",
         // The same as above, and what no picture shows.
-        "appearance" | "cursor" | "text-decoration-style" | "-webkit-text-decorations-in-effect" | "text-wrap-mode" => return .None,
+        "appearance" | "cursor" | "text-decoration-style" | "-webkit-text-decorations-in-effect" => return .None,
         _ if name.starts_with("border-block-") || name.starts_with("border-inline-") => return .None,
-        // Only text from right to left could show it.
+        // `isolates_text` knows these.
         "unicode-bidi" if value == "isolate" => return .None,
         _ => false,
     })
 }
 
-priv const COMPARED: [str; 14] = ["font-style", "list-style-type", "font-family", "padding-left", "padding-top", "display", "font-size", "font-weight", "margin-top", "margin-right", "margin-bottom", "margin-left", "color", "background-color"]
+priv const COMPARED: [str; 16] = ["font-style", "white-space-collapse", "text-wrap-mode", "list-style-type", "font-family", "padding-left", "padding-top", "display", "font-size", "font-weight", "margin-top", "margin-right", "margin-bottom", "margin-left", "color", "background-color"]
 
 /// The value of one of these properties as text, to see whether it is that of a plain element.
 priv fn shown_value(s: Style, name: str) -> str {
     match name {
         "display" => "${s.display} ${s.is_list_item}",
         "font-style" => "${s.text.italic}",
+        "white-space-collapse" => "${s.text.spaces}",
+        "text-wrap-mode" => "${s.text.wraps}",
         "list-style-type" => "${s.text.has_marker}",
         "font-family" => "${s.text.families}",
         "padding-left" => "${s.padding.d}",
@@ -114,7 +117,6 @@ test "every tag has the computed style of Chromium or is refused" { provide { st
             "border-style: outset" => tag == "button",
             // Each of these is looked for below, but only if Chromium has it.
             "text-decoration-line: underline" | "text-decoration-line: line-through" => p[3].contains("text-decoration-line"),
-            "white-space: pre" => p[3].contains("white-space-collapse"),
             "font-family: monospace" => p[3].contains("font-family: monospace") && !p[1].contains("font-size"),
             _ => false,
         } })
@@ -145,7 +147,7 @@ test "lists, links and italic text are as in Chromium" {
 
 test "own values win, and what they count from is the parent" {
     let found = Findings { list: [] }
-    let parent = TextStyle { size: 10.0, weight: 300, color: color(1, 2, 3) }
+    let parent = TextStyle { size: 10.0, weight: 300, color: color(1, 2, 3), wide: old_srgb(1, 2, 3, 1.0) }
     // Not twice as large as the heading would be.
     assert tag_style("h1", parent, "font-size: 3em; margin-bottom: 1em", mut found).text.size == 30.0
     assert tag_style("h1", parent, "font-size: 150%", mut found).text.size == 15.0
@@ -355,26 +357,35 @@ test "kerning goes over the border of an element only if the size has the same 3
 } }
 
 test "the last declaration decides whether a line or a space of the browser counts" {
-    for (tag, more, style, wanted) in [
-        ("u", "", "text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
-        ("u", "", "text-decoration-line: none; text-decoration: revert", "BV2001 text-decoration-line: underline"),
-        ("u", "", "text-decoration-line: revert; text-decoration: none", ""),
-        ("u", "", "text-decoration: revert; text-decoration-line: none", ""),
-        ("u", "", "text-decoration: none; text-decoration: revert; text-decoration-line: none", ""),
-        ("u", "", "text-decoration: revert; text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
-        ("u", "", "text-decoration: initial; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
-        ("u", "", "text-decoration-line: revert; text-decoration: unset", ""),
-        ("s", "", "text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: line-through"),
-        ("pre", "font-family: A; ", "white-space: normal; white-space: revert", "BV2002 white-space: pre"),
-        ("pre", "font-family: A; ", "white-space: revert; white-space: nowrap", ""),
+    for (tag, style, wanted) in [
+        ("u", "text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
+        ("u", "text-decoration-line: none; text-decoration: revert", "BV2001 text-decoration-line: underline"),
+        ("u", "text-decoration-line: revert; text-decoration: none", ""),
+        ("u", "text-decoration: revert; text-decoration-line: none", ""),
+        ("u", "text-decoration: none; text-decoration: revert; text-decoration-line: none", ""),
+        ("u", "text-decoration: revert; text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
+        ("u", "text-decoration: initial; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
+        ("u", "text-decoration-line: revert; text-decoration: unset", ""),
+        ("s", "text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: line-through"),
         // It is not read, and reported itself.
-        ("u", "", "text-decoration: none !important; text-decoration-line: revert", "BV2001 text-decoration-line: underline, BV2002 text-decoration: none !important"),
-        ("u", "", "text-decoration: none; text-decoration-line: revert !important", "BV2002 text-decoration-line: revert !important"),
+        ("u", "text-decoration: none !important; text-decoration-line: revert", "BV2001 text-decoration-line: underline, BV2002 text-decoration: none !important"),
+        ("u", "text-decoration: none; text-decoration-line: revert !important", "BV2002 text-decoration-line: revert !important"),
     ] {
         let found = Findings { list: [] }
-        let _ = tag_style(tag, TextStyle {}, "$more$style", mut found)
+        let _ = tag_style(tag, TextStyle {}, style, mut found)
         let got = std.text.join(["${d.code} ${d.feature}" for d in found.list], ", ")
         assert "<$tag> $style: $got" == "<$tag> $style: $wanted"
+    }
+    // The spaces of `<pre>` can be drawn, so nothing is reported, and the style has to say it.
+    for (style, spaces, wraps) in [
+        ("white-space: normal; white-space: revert", KeptSpaces.Keep, false)
+        ("white-space: revert; white-space: nowrap", .Collapse, false)
+        ("white-space: revert; white-space: normal", .Collapse, true)
+    ] {
+        let found = Findings { list: [] }
+        let s = tag_style("pre", TextStyle {}, "font-family: A; $style", mut found)
+        assert found.list.is_empty()
+        assert "$style: ${s.text.spaces} ${s.text.wraps}" == "$style: $spaces $wraps"
     }
 }
 
