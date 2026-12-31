@@ -130,7 +130,7 @@ priv fn is_thin(start: i64, size: i64) -> bool { size > NEXT_TO_NOTHING && snap(
 
 priv const NEXT_TO_NOTHING: i64 = 4
 
-priv fn part_of(l: Length, size: f64) -> f64 { match l { .Px(v) => v, .Percent(v) => size * v / 100.0 } }
+priv fn part_of(l: Length, size: f64) -> f64 { l.of(size) }
 
 /// Whether absolute boxes inside refer to this box.
 priv fn holds_absolutes(s: Style) -> bool { s.position != .Static || !s.transform.is_empty() }
@@ -354,6 +354,11 @@ fn Painter.enter(mut p: Painter, at: u64) -> u64 {
         let map = times(p.map(), [m.a.to_f64(), m.b.to_f64(), m.c.to_f64(), m.d.to_f64(), m.e.to_f64(), m.f.to_f64()])
         // Also if one of them is not a number.
         if !(map[0..4].all({ n => n.abs() <= LARGEST_SCALE }) && map[4].abs() <= FARTHEST && map[5].abs() <= FARTHEST) { p.refuse_size(at) }
+        // A layer is painted as if nothing had moved it, and its pixels are moved after that. That is the same only on whole
+        // pixels: `testdata/check_transforms.mjs`.
+        if s.transform.contains(.Layer) && (map[0..4] != [1.0, 0.0, 0.0, 1.0] || map[4] != map[4].round() || map[5] != map[5].round()) {
+            p.refuse(at, "transform", "`translateZ(0)` and `translate3d()` are supported only where the element is moved by whole pixels", "Use `translate()` instead.")
+        }
         p.commands.push(.PushTransform { matrix: m, pure_scale: p.is_pure_scale(at) })
         p.maps.push(map)
     }
@@ -446,7 +451,28 @@ fn Painter.edges(p: Painter, at: u64) -> (f64, f64, f64, f64) {
     (snap(left).to_f64(), snap(top).to_f64(), extent(left, p.placed[at].width).to_f64(), extent(top, p.placed[at].height).to_f64())
 }
 
-priv fn radius(c: Corner, width: f64, height: f64) -> bvideo.contract.Point { bvideo.contract.Point { x: f(part_of(c.x, width)), y: f(part_of(c.y, height)) } }
+/// The radius in px that stands for an infinite one. It is a number of our own, and [[Painter.check_corners]] reports the boxes where it matters.
+priv const ENDLESS: f64 = 10_000_000.0
+
+priv fn radius(l: Length, size: f64) -> f32 { f(std.f64.min(part_of(l, size), ENDLESS)) }
+priv fn radii(c: Corner, width: f64, height: f64) -> bvideo.contract.Point { bvideo.contract.Point { x: radius(c.x, width), y: radius(c.y, height) } }
+
+/// The size of the border box in px before it is rounded to pixels. Percentages of a radius are of this size.
+fn Painter.exact_size(p: Painter, at: u64) -> (f64, f64) { (p.placed[at].width.to_f64() / 64.0, p.placed[at].height.to_f64() / 64.0) }
+
+/// Reports a box whose corners depend on the size that an infinite radius has here. All radii of a box shrink by the
+/// same factor (CSS Backgrounds 3, section 4.5). With only infinite ones and 0 every large size gives the same shape.
+/// Next to another radius the size shows in Chromium too: `testdata/check_transforms.mjs` had pixels that differ by 8 of 255.
+fn Painter.check_corners(mut p: Painter, at: u64) {
+    let c = p.boxes[at].style.corners
+    let (w, h) = p.exact_size(at)
+    let all = [(c.a.x, w), (c.a.y, h), (c.b.x, w), (c.b.y, h), (c.c.x, w), (c.c.y, h), (c.d.x, w), (c.d.y, h)]
+    let (has_endless, has_other) = (false, false)
+    for (l, size) in all { if l == .Px(std.f64.INFINITY) { has_endless = true } else if radius(l, size) != 0.0 { has_other = true } }
+    if has_endless && has_other && p.is_box_on_page(at) {
+        p.refuse(at, "border-radius", "an infinite radius is not supported if another corner of the box has a radius that is not infinite", "Write a radius in px instead of infinity, such as 9999px.")
+    }
+}
 
 /// The border box with its round corners.
 fn Painter.shape(p: Painter, at: u64) -> bvideo.contract.RoundedRect {
@@ -459,7 +485,7 @@ priv fn rounded_box(x: i64, y: i64, w: i64, h: i64, c: Four<Corner>) -> bvideo.c
     let (width, height) = (w.to_f64() / 64.0, h.to_f64() / 64.0)
     bvideo.contract.RoundedRect.reduced(
         bvideo.contract.Rect { x: snap(x).to_f32(), y: snap(y).to_f32(), width: extent(x, w).to_f32(), height: extent(y, h).to_f32() },
-        bvideo.contract.Radii { top_left: radius(c.a, width, height), top_right: radius(c.b, width, height), bottom_right: radius(c.c, width, height), bottom_left: radius(c.d, width, height) }
+        bvideo.contract.Radii { top_left: radii(c.a, width, height), top_right: radii(c.b, width, height), bottom_right: radii(c.c, width, height), bottom_left: radii(c.d, width, height) }
     )
 }
 
@@ -494,6 +520,7 @@ priv fn product(start: [f64; 6], transform: Vec<Transform>, w: f64, h: f64) -> [
                 let (s, c) = sin_cos(degrees)
                 times(m, [c, s, -s, c, 0.0, 0.0])
             },
+            .Layer => m,
             .Skew { x, y } => times(m, [1.0, tangent(y), tangent(x), 1.0, 0.0, 0.0]),
             .Matrix(n) => times(m, [n.a.to_f64(), n.b.to_f64(), n.c.to_f64(), n.d.to_f64(), n.e.to_f64(), n.f.to_f64()]),
         }
@@ -556,6 +583,7 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     p.clip_to(p.sites[at].clips.clone(), at)
     let has_background = s.background.a > 0.0 && !p.is_covered(images, at)
     if !p.is_decoration_seen(at, has_background) { return }
+    p.check_corners(at)
     let shape = p.shape(at)
     p.shadows(at, shape)
     if is_empty { return }
@@ -820,6 +848,7 @@ fn Painter.is_cut_thin(p: Painter, at: u64) -> bool {
 
 /// What `overflow: hidden` shows of a box. A thin one shows a whole pixel, which can lie on its border.
 fn Painter.cut_shape(mut p: Painter, at: u64) -> bvideo.contract.RoundedRect {
+    p.check_corners(at)
     let shape = p.inside(at)
     if p.boxes[at].style.border == NO_BORDERS || !p.is_cut_thin(at) { return shape }
     if p.shape(at).radii != SQUARE_RADII && p.is_box_on_page(at) { p.refuse(at, "overflow", "a box with a border and round corners is thinner than half a pixel inside", "Round its size to whole pixels.") }
@@ -928,6 +957,7 @@ fn Painter.image(mut p: Painter, images: Vec<ImageFacts>, at: u64, image: u64) {
     let (width, height) = (images[image].width, images[image].height)
     if w == 0 || h == 0 || width == 0 || height == 0 { return }
     p.clip_to(p.sites[at].clips.clone(), at)
+    p.check_corners(at)
     let whole = p.fitted(images, at, image)
     let content = p.raw(at, p.placed[at].border, p.placed[at].padding)
     // What does not fit is cut off, and all of it is shown with `overflow: visible`. Then round corners do not count.
@@ -1069,6 +1099,12 @@ fn Painter.fragment(mut p: Painter, images: Vec<ImageFacts>, at: u64, item: Line
     if !p.is_seen(at, outward(with_shadows(p.place_of(at, part), s.shadows))) { return }
     let long = Fragment { x: part.x - item.before, width: item.before + part.width + item.after, ..part }
     let is_round = s.corners != SQUARE
+    if is_round {
+        // Before the radii are in pixels.
+        let new = p.stand_in(at, part, Style { corners: ends_of(part, s.corners) })
+        p.check_corners(new)
+        p.drop_stand_in()
+    }
     s.corners = p.corners_of(at, part, s.corners)
     let (x, y) = (p.sites[at].x + part.x, p.sites[at].y + part.y)
     let (left, top) = (snap(x).to_f64(), snap(y).to_f64())
@@ -1166,10 +1202,14 @@ priv fn is_part(v: f64) -> bool { (v - (v + 0.5).floor()).abs() > 0.000001 }
 /// The place that is on a whole pixel after this scale and this move, nearest to `v`.
 priv fn nearest(v: f64, scale: f64, by: f64) -> f64 { ((v * scale + by + 0.5).floor() - by) / scale }
 
-/// The round corners of a part of an inline element, in pixels. Where the element goes on in another line, there are none.
+/// The corners of a part of an inline element. Where the element goes on in another line, there are none.
+priv fn ends_of(part: Fragment, c: Four<Corner>) -> Four<Corner> {
+    Four { a: if part.is_first { c.a } else { SHARP }, b: if part.is_last { c.b } else { SHARP }, c: if part.is_last { c.c } else { SHARP }, d: if part.is_first { c.d } else { SHARP } }
+}
+
+/// The same in pixels.
 fn Painter.corners_of(p: Painter, at: u64, part: Fragment, c: Four<Corner>) -> Four<Corner> {
-    let own = Four { a: if part.is_first { c.a } else { SHARP }, b: if part.is_last { c.b } else { SHARP }, c: if part.is_last { c.c } else { SHARP }, d: if part.is_first { c.d } else { SHARP } }
-    let r = rounded_box(p.sites[at].x + part.x, p.sites[at].y + part.y, part.width, part.height, own).radii
+    let r = rounded_box(p.sites[at].x + part.x, p.sites[at].y + part.y, part.width, part.height, ends_of(part, c)).radii
     Four { a: corner(r.top_left), b: corner(r.top_right), c: corner(r.bottom_right), d: corner(r.bottom_left) }
 }
 
@@ -1180,7 +1220,7 @@ fn Painter.stand_in(mut p: Painter, at: u64, part: Fragment, move s: Style) -> u
     let source = p.boxes[at].paragraph.looks[part.look].source.clone()
     p.sites.push(Site { x: p.sites[at].x + part.x, y: p.sites[at].y + part.y, clips: p.clips_of_lines(at), is_turned: p.sites[at].is_turned })
     p.placed.push(Placed { x: part.x, y: part.y, width: part.width, height: part.height, border: borders(s) })
-    p.boxes.push(LayoutBox { place: part.node, is_anonymous: false, was_inline: true, source, style: s, content: .Blocks, isolated: true, children: [], inline: [], paragraph: Paragraph {} })
+    p.boxes.push(LayoutBox { place: part.node, is_anonymous: false, owner: p.boxes.len(), was_inline: true, source, style: s, content: .Blocks, isolated: true, children: [], inline: [], paragraph: Paragraph {} })
     p.boxes.len() - 1
 }
 

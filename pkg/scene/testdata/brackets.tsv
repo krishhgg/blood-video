@@ -1,0 +1,46 @@
+width	(5px)	0
+width	((5px))	0
+height	(50%)	0
+margin	1px (2px)	0
+padding	(1px) 2px	0
+top	(0)	0
+gap	(1px + 2px)	0
+font-size	(20px)	0
+line-height	(1.5)	0
+line-height	(20px)	0
+letter-spacing	(1px)	0
+border-radius	(5px)	0
+border-width	(2px)	0
+translate	((5px))	0
+transform	translateX((5px))	0
+rotate	(20deg)	0
+box-shadow	(1px) 1px red	0
+background	linear-gradient(red (10%), blue)	0
+color	rgb((255) 0 0)	0
+color	rgb((255), 0, 0)	0
+color	rgb(1 (2) 3)	0
+color	rgb(1 2 (3%))	0
+color	rgb(1 2 3 / (0.5))	0
+color	rgb((none) 0 0)	0
+color	rgb((1 + 2) 0 0)	0
+color	hsl((20) 50% 50%)	0
+color	hsl((20deg) 50% 50%)	0
+color	hwb((20deg) 10% 10%)	0
+color	lab((50) 0 0)	0
+color	lch(50 (20) 0)	0
+color	oklab(0.5 (0.1) 0)	0
+color	oklch((0.5) 0.1 20)	0
+color	oklch(0.5 0.1 (20deg))	0
+color	color(srgb 0 (1) 0)	0
+color	color(srgb 0 1 0 / (50%))	0
+color	((red))	0
+width	calc((5px))	1
+width	min((5px), 6px)	1
+line-height	calc((1.5))	1
+translate	calc((5px))	1
+font-size	max(((20px)), 1px)	1
+color	rgb(calc((255)) 0 0)	1
+color	rgb(min((2), 3) 0 0)	1
+color	rgb(1 2 3 / calc((0.5)))	1
+color	hsl(calc((20deg)) 50% 50%)	1
+color	oklch(clamp(0, (0.5), 1) 0.1 20)	1

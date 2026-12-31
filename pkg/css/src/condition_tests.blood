@@ -1,0 +1,62 @@
+namespace bvideo.css
+
+@derive(std.Json)
+priv struct ConditionCase { media: Option<str>, supports: Option<str>, width: Option<u32>, height: Option<u32>, scale: Option<f64>, answer: bool }
+
+/// Compares with the recorded answers. Gives the wrong ones, and how many of all are not known.
+priv fn compare_conditions(file: str) -> (str, str) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let bad: Vec<str> = []
+    let (medias, open_medias, supported, open_supported) = (0u64, 0u64, 0u64, 0u64)
+    for line in std.sys.Fs.read_text(file)?.lines() {
+        let one: ConditionCase = std.json.decode(line)?
+        let answer = Answer.NotKnown
+        if one.media is .Some(text) {
+            answer = media(text, Window { width: one.width ?? 0, height: one.height ?? 0, scale: one.scale ?? 1.0 })
+            medias += 1
+            if answer == .NotKnown { open_medias += 1 }
+        }
+        if one.supports is .Some(text) {
+            answer = supports(text)
+            supported += 1
+            if answer == .NotKnown { open_supported += 1 }
+        }
+        if answer != .NotKnown && (answer == .Yes) != one.answer { bad.push("$answer $line") }
+    }
+    if bad.len() > 12 { bad.truncate(12) }
+    (std.text.join(bad, "\n"), "$open_medias of $medias, $open_supported of $supported")
+}
+
+test "conditions have the answers of Chromium" {
+    provide { std.sys.Host } {
+        let (bad, open) = compare_conditions("pkg/css/testdata/conditions.jsonl")?
+        assert bad == ""
+        assert open == "142 of 944, 86 of 600"
+    }
+}
+
+test "the conditions of real style sheets" {
+    let yes: Vec<str> = [
+        "", "screen", "(min-width: 768px)", "screen and (min-width: 769px), print", "(width >= 64rem)", "(min-width: 1200px)", "(max-width: 1399.98px) and (prefers-reduced-motion: no-preference)"
+        "(prefers-color-scheme: light)", "only screen and (400px <= width < 1300px)", "not print", "(orientation: landscape)", "(min-aspect-ratio: 16/9)",
+    ]
+    assert std.text.join([q.clone() for q in yes if media(q, Window { width: 1280, height: 720 }) != .Yes], "; ") == ""
+    let no: Vec<str> = [
+        "print", "(prefers-color-scheme: dark)", "(prefers-reduced-motion: reduce)", "(max-width: 767.98px)", "only screen and (prefers-color-scheme: dark)", "(min-width: 1280.02px)", "not all"
+        "(prefers-reduced-motion)", "(orientation: portrait)", "print and (hover: hover)",
+    ]
+    assert std.text.join([q.clone() for q in no if media(q, Window { width: 1280, height: 720 }) != .No], "; ") == ""
+    let open: Vec<str> = [
+        "(hover: hover)", "(hover: hover) and (pointer: fine)", "(min-resolution: 0.99dppx)", "(forced-colors: active)", "(min-width: 50vw)", "(min-width: 1280.0155px)", "zed", "(min-width: 10)", "not (zed)"
+        "(width) and (height) or (width)", "(width) and", "print,", "(width < 1280.001px)", "(min-aspect-ratio: 1.77778)",
+    ]
+    assert std.text.join([q.clone() for q in open if media(q, Window { width: 1280, height: 720 }) != .NotKnown], "; ") == ""
+    let taken: Vec<str> = [
+        "(color: color-mix(in lab, red, red))", "((-webkit-hyphens: none) and (not (margin-trim: block))) or ((-moz-orient: inline) and (not (color:rgb(from red r g b)))) or (color: red)"
+        "(not (-webkit-appearance: -apple-pay-button))  or (contain-intrinsic-size: 1px)", "(--a: b)", "not (zed: 1)", "selector(:has(*))", "(Display:  GRID)", "(color: COLOR-MIX(in lab, red, red)) or (color: red)",
+    ]
+    assert std.text.join([q.clone() for q in taken if supports(q) != .Yes], "; ") == ""
+    assert supports("((-webkit-hyphens: none) and (not (margin-trim: block))) or ((-moz-orient: inline) and (not (color:rgb(from red r g b))))") == .No
+    assert supports("(top: 12345px)") == .NotKnown && supports("(--a: b !important)") == .NotKnown && supports("(color: Color-mix(in lab, red, red))") == .NotKnown && supports("selector(.zed)") == .NotKnown
+    let deep = "${"(".repeat(40)}width${")".repeat(40)}"
+    assert media(deep, Window { width: 1280, height: 720 }) == .NotKnown
+}
