@@ -39,6 +39,8 @@ export const CODES = {
   timeFollows: "BV3033",
   randomRepeats: "BV3034",
   tooLate: "BV3035",
+  fetchFailed: "BV3040",
+  fetchDiffers: "BV3041",
   fontSource: "BV4001",
   fontFailed: "BV4002",
   fontForgotten: "BV4003",

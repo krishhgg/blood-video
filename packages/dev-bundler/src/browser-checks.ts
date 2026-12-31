@@ -1,5 +1,5 @@
 // `typeof window` is "undefined" in a video, without an error, so the code for a browser is left out in silence. It is the same
-// for `"fetch" in globalThis` and `globalThis.matchMedia`, and for every other name that only a browser has.
+// for `"caches" in globalThis` and `globalThis.matchMedia`, and for every other name that only a browser has.
 // esbuild replaces only the global, not a local variable, a string, a comment or a type. The name that it puts there is not in
 // the file, so it can be found in the output, and the source map says where it was written.
 import { SourceMap, type SourceMapPayload } from "node:module";

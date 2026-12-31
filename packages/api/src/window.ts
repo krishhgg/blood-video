@@ -57,11 +57,14 @@ const PARTS: Record<string, () => unknown> = {
   removeEventListener: () => methods.removeEventListener,
   matchMedia: () => methods.matchMedia,
 };
+const loader = (name: string) => (globalThis as Record<string, unknown>)[name] ?? refuse("browserGlobal", `window.${name}`, "this renderer cannot load files for a project", "Load the data before the render, and pass it in as a prop.");
+/** Not in PARTS: openWindow() puts those on globalThis, where these three already are, or a stand-in for them. */
+const LOADERS = Object.fromEntries(["fetch", "Headers", "Response"].map((name) => [name, () => loader(name)]));
 const readOnly = ([name, get]: [string, () => unknown]): [string, PropertyDescriptor] => [
   name,
   { get, set: () => refuse("browserGlobal", `window.${name} =`, "a project cannot change the window here", "Keep the value in the project."), enumerable: true },
 ];
-const FIXED_PARTS: object = Object.freeze(Object.defineProperties({}, Object.fromEntries(Object.entries(PARTS).map(readOnly))));
+const FIXED_PARTS: object = Object.freeze(Object.defineProperties({}, Object.fromEntries(Object.entries({ ...PARTS, ...LOADERS }).map(readOnly))));
 
 // ---- The window, if the time follows the video. Every frame comes after the one before, so what a project writes to it can stay.
 

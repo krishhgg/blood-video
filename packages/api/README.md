@@ -329,6 +329,30 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 
 Most projects never ask for the time, and their frames can be made in any order. So a host can first use `time: "asks"`. As long as the project does not ask, every frame is as without it. The API calls `bloodVideo.usesTime()` once the project asks for the time, a timer or a random number, also inside `try`. The call also comes if the project only looks whether `requestAnimationFrame` exists. It is `undefined` then, so an error about it does not name the missing part (BV3007). **The answer holds only for the frames that were made.** If frame 40 starts a timer, somebody who wants frame 90 has to ask frames 0 to 90. If any of them asks, start again from frame 0 with `time: "video"`, because a project can also keep state that has nothing to do with the time.
 
+### Files and data with `fetch()`
+
+`fetch()` works with a host that loads files. Without one it is BV3007, as every other missing part of the browser. **The host loads each request once for the whole render,** so every frame and every worker gets the same answer.
+
+```tsx
+const [data, setData] = useState(null);
+const [handle] = useState(() => delayRender("the data"));
+useEffect(() => {
+  fetch("https://example.com/data.json").then((r) => r.json()).then((d) => { setData(d); continueRender(handle); });
+}, [handle]);
+```
+
+- **Addresses:** a file of the project by `staticFile()`, and `https://`. Any other address is BV3040, also `/data.json` for a file in `public/`, which gives 404 in Remotion.
+- **`GET` only,** and `HEAD` for a file of the project. Other methods, a `body`, `new Request()`, `new Response()`, and values of `redirect`, `mode` and `integrity` that need more are BV3003.
+- **A `Response` has** `ok`, `status`, `statusText`, `url`, `redirected`, `type`, `headers`, `text()`, `json()`, `arrayBuffer()`, `bytes()`, `clone()` and `bodyUsed`. `blob()`, `formData()`, `body` as a stream and the `url` of a file of the project are BV3003.
+- **No answer is an error,** BV3040, also if the project catches it. Otherwise it would draw something else without a word. The promise rejects with a `TypeError`, as in a browser.
+- **A status of 400 or higher is an answer,** with `ok: false` and a warning, BV3041. So is a file that is not in `public/`, with 404. Reading the content of that one is an error, because in Remotion it is a text of its own server.
+- **Without `delayRender()` there is a warning.** In Remotion the picture may be taken before the answer is there. Two of its renders with 4 tabs differed. Here every frame has the answer. `calculateMetadata()` needs none.
+- **A server that does not let other pages read its answer** gives a warning. In Remotion the call fails, because the page of a render has another address. We take the answer. We do not ask the server in advance whether it takes a header such as `Authorization`, as a browser does.
+- A project sees the headers that a browser would show it, and cannot set those that a browser keeps for itself, such as `Cookie`.
+- All calls of one moment go to the host together, and their promises settle in the order of the calls.
+
+**For a host:** put `fetch` and `body` into `globalThis.bloodVideo` before the bundle runs. `src/host.ts` describes both. The first takes and returns JSON text and may take as long as it needs. The second gives the content of an answer by its number, so a large file comes into JavaScript only if the project reads it.
+
 ### Google Fonts
 
 `loadFont()` from `@remotion/google-fonts/Inter` and the other families takes font files that are in the project. **A render never loads them from the network.** The [font lock file](../../docs/contracts/font-lock.md) lists them with their SHA-256. For now you write it by hand.

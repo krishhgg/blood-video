@@ -20,7 +20,7 @@
       "react-dom/client": ["createRoot", "hydrateRoot"]
     },
     "googleFont": "./src/google-fonts.ts",
-    "window": { "file": "./src/window.ts", "names": ["innerWidth", "innerHeight", "devicePixelRatio", "addEventListener", "removeEventListener", "matchMedia"] },
+    "window": { "file": "./src/window.ts", "names": ["innerWidth", "innerHeight", "devicePixelRatio", "addEventListener", "removeEventListener", "matchMedia", "fetch", "Headers", "Response"] },
     "provides": {
       "remotion": "./src/index.ts",
       "@remotion/transitions": "./src/transitions.ts",

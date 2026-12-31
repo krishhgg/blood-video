@@ -11,6 +11,7 @@ import { commitCount, finishReactWork, Mount } from "./reconciler.ts";
 import { countsByItself, couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE } from "./tree.ts";
 import { isSameSnapshot } from "./snapshot.ts";
 import { inputProps, tellLoaded } from "./host.ts";
+import { setCalculating } from "./fetch.ts";
 import { calculate, type Calculating, finishMetadata } from "./metadata.ts";
 import { listKey, objectText } from "./text.ts";
 import { MOST_FRAMES_IN_ORDER } from "./video-time.ts";
@@ -233,6 +234,7 @@ function start(given: Request): void {
   unanswered = false;
   done = null;
   calculating = null;
+  setCalculating(false);
   stillLoading ||= !loaded && pendingFonts().length > 0;
   if (order !== null && (next.kind === "list" || mounted?.key !== keyOf(next) || next.frame <= order.frame)) {
     throw new Error("The time follows the video, so the frames of one composition have to come in order. Load the bundle again to go back.");
@@ -428,6 +430,7 @@ function poll(): Result {
       const same = compositions.filter(({ id }) => id === composition);
       const asked = same.length === 1 && !same[0]!.diagnostics.some(({ severity }) => severity === "error") ? calculationOf(same[0]!) : undefined;
       if (asked !== undefined) {
+        setCalculating(true);
         calculating = calculate({ ...asked, inputProps: parse(request.props ?? inputProps ?? "{}") as Record<string, unknown>, overrides: parse(request.overrides ?? "{}") as Record<string, unknown> });
         return waiting([calculating.name], []);
       }
