@@ -1,0 +1,117 @@
+/// Properties that are only other names here, or that stand for two others. Text and boxes go from left to right
+/// and from top to bottom: `direction: rtl`, `dir` and `writing-mode` are errors.
+namespace bvideo.scene
+
+/// CSS Logical Properties and Values 1: the name of the same side or size in this one direction.
+priv fn physical(name: str) -> str {
+    match name {
+        "inline-size" => "width",
+        "block-size" => "height",
+        "min-inline-size" => "min-width",
+        "min-block-size" => "min-height",
+        "max-inline-size" => "max-width",
+        "max-block-size" => "max-height",
+        "inset-block-start" => "top",
+        "inset-block-end" => "bottom",
+        "inset-inline-start" => "left",
+        "inset-inline-end" => "right",
+        "margin-block-start" => "margin-top",
+        "margin-block-end" => "margin-bottom",
+        "margin-inline-start" => "margin-left",
+        "margin-inline-end" => "margin-right",
+        "padding-block-start" => "padding-top",
+        "padding-block-end" => "padding-bottom",
+        "padding-inline-start" => "padding-left",
+        "padding-inline-end" => "padding-right",
+        _ => name.clone(),
+    }
+}
+
+/// The two properties that these stand for. The last three are from CSS Box Alignment 3, and `flex-flow` from CSS
+/// Flexible Box Layout, section 5.3.
+priv fn pair_of(name: str) -> Option<(str, str)> {
+    .Some(match name {
+        "inset-block" => ("top", "bottom"),
+        "inset-inline" => ("left", "right"),
+        "margin-block" => ("margin-top", "margin-bottom"),
+        "margin-inline" => ("margin-left", "margin-right"),
+        "padding-block" => ("padding-top", "padding-bottom"),
+        "padding-inline" => ("padding-left", "padding-right"),
+        "flex-flow" => ("flex-direction", "flex-wrap"),
+        "place-content" => ("align-content", "justify-content"),
+        "place-items" => ("align-items", "justify-items"),
+        "place-self" => ("align-self", "justify-self"),
+        _ => return .None,
+    })
+}
+
+/// Reads any property that `docs/css.md` lists.
+fn declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue, UnknownProperty } {
+    let .Some((first, second)) = pair_of(name) else { return declare_one(mut c, physical(name), mut v)? }
+    if name == "flex-flow" { return read_flow(mut v, mut c.style)? }
+    let start = v.at
+    declare_one(mut c, first, mut v)?
+    // One value stands for both.
+    if v.is_empty() { v.at = start }
+    declare_one(mut c, second, mut v)?
+}
+
+/// The direction and the wrapping in any order, or only one of them. What is missing gets its initial value.
+priv fn read_flow(mut v: Values, mut s: Style) -> () fails { BadValue } {
+    let direction: Option<Direction> = .None
+    let wrap: Option<Wrap> = .None
+    if v.is_empty() { fail BadValue {} }
+    while !v.is_empty() {
+        if v.tokens[v.at] is .Word { name: "wrap" | "nowrap" | "wrap-reverse", .. } {
+            if wrap.is_some() { fail BadValue {} }
+            wrap = .Some(read_wrap(mut v)?)
+        } else {
+            if direction.is_some() { fail BadValue {} }
+            direction = .Some(read_direction(mut v)?)
+        }
+    }
+    s.direction = direction ?? Direction {}
+    s.wrap = wrap ?? .NoWrap
+}
+
+/// The parts of `font` that we have. The others, such as `font-stretch`, can only have their initial value.
+priv const FONT: [str; 6] = ["font-size", "font-family", "font-weight", "font-style", "font-kerning", "line-height"]
+
+/// CSS Fonts 4, section 2.7. It is read twice. The size counts only with `first`, and the others the second time, when
+/// the size that wins is known, because `em` in the line height means that one. Not read: `oblique`, `small-caps`, `condensed` and the like, sizes as
+/// words, and the fonts of the system, such as `caption`.
+fn read_font(mut c: Cascade, mut v: Values, first: bool) -> () fails { BadValue } {
+    let weight: Option<u32> = .None
+    let italic = false
+    // Up to four of them, each for one property. `normal` can stand for any.
+    for _ in 0..4 {
+        if v.is_empty() { fail BadValue {} }
+        if v.take_word("normal") { continue }
+        if !italic && v.take_word("italic") {
+            italic = true
+            continue
+        }
+        let is_weight = match v.tokens[v.at] {
+            .Word { name, .. } => name is "bold" | "bolder" | "lighter",
+            // 0 is no weight, but a size.
+            .Number { value, .. } => value != 0.0,
+            _ => false,
+        }
+        if !is_weight { break }
+        if weight.is_some() { fail BadValue {} }
+        weight = .Some(read_any_weight(mut v, c.weight)?)
+    }
+    let (size, has_size) = (c.style.text.size, c.style.text.has_size)
+    read_font_size(mut v, mut c)?
+    if !first {
+        c.style.text.size = size
+        c.style.text.has_size = has_size
+    }
+    let line = if v.take(.Slash) { read_line_height(mut v, c.style.text.size, c.style.text.letter_size())? } else { LineHeight.Normal }
+    let families = read_families(mut v)?
+    c.style.text.weight = weight ?? 400
+    c.style.text.italic = italic
+    c.style.text.line_height = line
+    c.style.text.families = move families
+    c.style.text.kerning = .None
+}

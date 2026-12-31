@@ -1,0 +1,96 @@
+namespace bvideo.css
+
+@derive(std.Json)
+priv struct CaseRule { text: str, around: Option<u64> }
+@derive(std.Json)
+priv struct RulesOfCase { rules: Vec<CaseRule> }
+
+/// An answer of selectors.mjs without the letters, which say what elements match.
+priv fn without_matches(line: str) -> str {
+    std.text.join([piece[0..piece.rfind(",\"") ?? piece.len()].clone() for piece in line.split("\"]")], "]")
+}
+
+priv fn read_rules(rules: Vec<CaseRule>) -> str fails { SelectorError } {
+    let s = Selectors.new()
+    let lists: Vec<Option<u64>> = []
+    let out: Vec<str> = []
+    for CaseRule { text, around } in rules {
+        let list: Option<u64> = .None
+        if around is .Some(i) {
+            // Everything inside of a dropped rule goes with it.
+            if lists[i] is .Some(parent) { list = s.add(text, .Some(parent))? }
+        } else {
+            list = s.add(text, .None)?
+        }
+        lists.push(list)
+        let .Some(l) = list else {
+            out.push("null")
+            continue
+        }
+        let selectors: Vec<str> = []
+        for i in 0..s.count(l) {
+            let one = s.get(l, i)
+            let w = one.specificity
+            let pseudo = one.pseudo_element.clone() ?? ""
+            selectors.push("[${w.ids},${w.classes},${w.tags},${std.json.encode(pseudo)}]")
+        }
+        out.push("[${s.lists[l].is_sure},[${std.text.join(selectors, ",")}]]")
+    }
+    "[${std.text.join(out, ",")}]"
+}
+
+// Random selectors of selectors.mjs, and what this package said when there was no difference to Chromium: which rules
+// it drops, the specificity and the pseudo-element.
+test "reads the selectors that Chromium reads" { provide { std.sys.Host } {
+    let lines: Vec<str> = [line.clone() for line in std.sys.Fs.read_text("pkg/css/testdata/selectors.jsonl")?.lines()]
+    assert lines.len() >= 200 && lines.len() % 2 == 0
+    let wrong: Vec<u64> = []
+    let dropped = 0u64
+    let i = 0u64
+    while i < lines.len() {
+        let read = read_rules(std.json.decode<RulesOfCase>(lines[i])?.rules)?
+        if read != without_matches(lines[i + 1]) { wrong.push(i + 1) }
+        dropped += read.count("null")
+        i += 2
+    }
+    assert wrong == []
+    assert dropped == 862
+} }
+
+test "the three numbers of a specificity" {
+    let s = Selectors.new()
+    let weights: Vec<(str, u32, u32, u32)> = [
+        ("#a.b c::before", 1, 1, 2), (":is(#a, b):where(#c)", 1, 0, 0), (":not(.a, #b c)", 1, 0, 1), (":nth-child(2n of .a, #b)", 1, 1, 0), ("*", 0, 0, 0)
+        (":has(> #a)", 1, 0, 0)
+    ]
+    for (text, ids, classes, tags) in weights {
+        let list = s.add(text, .None)? ?? 0
+        assert s.get(list, 0).specificity == Specificity { ids, classes, tags }
+    }
+    // None of them goes over into the next.
+    let many = s.add("${"#a".repeat(256)}${".a".repeat(300)}${" a".repeat(400)}", .None)? ?? 0
+    assert s.get(many, 0).specificity == Specificity { ids: 255, classes: 255, tags: 255 }
+}
+
+/// "read", "dropped" or the error.
+priv fn outcome_of(text: str) -> str {
+    let s = Selectors.new()
+    match try s.add(text, .None) { .Ok(.Some(_)) => "read", .Ok(.None) => "dropped", .Err(e) => "$e" }
+}
+
+test "a long or deep selector is an error" {
+    let most = "div ".repeat(MAX_SIMPLE)
+    assert outcome_of(most) == "read" && outcome_of("$most div") == "SelectorError.TooLong"
+    let deep = ":is(".repeat(MAX_DEPTH)
+    let ends = ")".repeat(MAX_DEPTH)
+    assert outcome_of("${deep}div$ends") == "read" && outcome_of(":is($deep") == "SelectorError.TooDeep"
+    // Numbers that are not whole ones.
+    for text in [":nth-child(.5)", ":nth-child(.5n)", ":nth-child(+.5)", ":nth-child(n+.5)", ":nth-child(1.0n)", ":nth-child(1e1)", ":nth-child(5%)"] { assert outcome_of(text) == "dropped" }
+}
+
+test "every list of names for selectors is in order" {
+    let lists: Vec<[str]> = [NEVER, CONTROL, MEDIA, LINK, WITH_ARGUMENT, ELEMENTS_WITH_ARGUMENT]
+    for list in lists { for i in 1u64..list.len() { assert list[i - 1] < list[i] } }
+    for name in NEVER { assert knows(PSEUDO_CLASSES, name) }
+    for name in ELEMENTS_WITH_ARGUMENT { assert knows(PSEUDO_ELEMENTS, name) }
+}

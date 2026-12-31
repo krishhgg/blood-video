@@ -1,10 +1,12 @@
 namespace bvideo.scene
 
 /// What an `<svg>` of 40 by 40 px draws, one word for each command, with the rectangle and the alpha of a fill. Then its reports.
-priv fn drawn(inside: str, attributes: str = "", around: str = "") -> (str, Vec<str>) fails { BadScene } {
+/// With a style sheet, the elements have the classes c1 for the <div>, c2 for the <svg>, and so on.
+priv fn drawn(inside: str, attributes: str = "", around: str = "", css: str = "") -> (str, Vec<str>) fails { BadScene } {
     let t = Tree.new()
     t.apply(operations("<div style=\"display: flex; $around\"><svg width=\"40\" height=\"40\" $attributes>$inside</svg></div>"))?
-    let laid = lay_out(t, [], [], 640, 360)
+    if css != "" { for i in 1..t.nodes.len() { t.nodes[i].class = "c$i" } }
+    let laid = lay_out(t, [], [], 640, 360, if css == "" { .MayHaveRules } else { Sheets.read([("a.css", css.clone())], false, 640, 360) })
     let painted = paint(move laid, [], [], 640, 360)
     // What the renderer reads has to be valid, whatever the numbers are.
     let bytes = painted.list.encode() catch { e => return ("not written: $e", []) }
@@ -103,6 +105,23 @@ test "the line around an upright <rect> with sharp corners is a ring" {
     }
 }
 
+test "style sheets reach the shapes, and what they take over from a group" {
+    let inside = "<g fill=\"#0002\"><rect width=\"3\" height=\"3\"></rect><rect width=\"4\" height=\"4\" fill=\"#0004\"></rect></g>"
+    let (weak, own) = ("${34.0f32 / 255.0}", "${68.0f32 / 255.0}")
+    for (css, a, b) in [
+        // A rule on the group is stronger than its attribute, and an attribute on the shape than what it takes over.
+        ("i { top: 0 }", weak.clone(), own.clone()), (".c3 { fill: black }", "1", own.clone()), ("g { fill-opacity: 0 } rect { fill-opacity: 1 }", weak.clone(), own.clone())
+        ("rect { fill: black }", "1", "1"), (".c5 { fill: inherit }", weak.clone(), weak.clone()), (".c4 { fill: currentColor } .c1 { color: #0004 }", own.clone(), own.clone()), (":where(.c5) { fill: revert }", weak.clone(), weak.clone())
+    ] {
+        let (words, reports) = drawn(inside, "", "", css)?
+        assert reports == [] && std.text.join([w.clone() for w in words.split(" ") if w.starts_with("a")], " ") == "a$a) a$b)"
+    }
+    assert !drawn(inside, "", "", "g { display: none }")?.0.contains("rect(")
+    // The `<svg>` is a box, and the shapes are not.
+    assert drawn(inside, "", "", "svg { width: 20px }")?.0.contains("clip(20 40)")
+    assert drawn(inside, "", "", "* { width: 40px }")?.1.contains("BV2001 * { width: 40px } (a.css:1)")
+}
+
 test "viewBox puts the drawing into the middle" {
     let rect = "<rect width=\"20\" height=\"10\"></rect>"
     let (words, reports) = drawn(rect, "viewBox=\"0 0 20 10\" style=\"width: 40px; height: 40px\"")?
@@ -111,6 +130,18 @@ test "viewBox puts the drawing into the middle" {
     assert words == "move(1 0 0) clip(40 40) move(2 10 10) rect(0 0 20 10 a1) back end back"
     // These place an `<img>`, and do nothing here: `testdata/capture_svg_object_fit.mjs`.
     for view in ["", "viewBox=\"0 0 20 10\""] { assert drawn(rect, "$view style=\"object-fit: none; object-position: 0 0\"")? == drawn(rect, view)? }
+}
+
+test "an <svg> has the sizes and the moves of every other box" {
+    let (rect, plain) = ("<rect width=\"3\" height=\"3\"></rect>", "move(1 0 0) clip(40 40) move(1 0 0) rect(0 0 3 3 a1) back end back")
+    for style in ["", "width: calc(30px + 10px)", "inline-size: 40px; block-size: min(40px, 50px)", "width: inherit; height: inherit"] { assert drawn(rect, "style=\"$style\"", "width: 40px; height: 40px")? == (plain.clone(), []) }
+    // The attribute belongs to the author, so `revert` does not bring it back.
+    for style in ["width: revert", "width: auto", "width: unset", "inline-size: initial"] { assert drawn(rect, "viewBox=\"0 0 9 5\" style=\"$style\"")?.1 == ["BV5001 <svg> with two ratios"] }
+    // Each of the three moves the whole drawing.
+    for (style, wanted) in [("translate: 3px 5px", "move(1 3 5) $plain back"), ("scale: 2", "move(2 -20 -20) $plain back"), ("transform: translate(3px, 5px)", "move(1 3 5) $plain back")] { assert drawn(rect, "style=\"$style\"")? == (wanted.clone(), []) }
+    // On a shape they are not read.
+    for name in ["translate: 3px", "rotate: 3deg", "scale: 2", "inline-size: 3px", "all: unset"] { assert drawn("<rect style=\"$name\"></rect>")?.1 == ["BV2001 $name"] }
+    for style in ["padding-inline: 3px", "padding: inherit", "overflow: initial", "border: inherit"] { assert drawn(rect, "style=\"$style\"", "padding: 1px; border: 1px solid red")?.1 == ["BV5010 <svg> with a box"] }
 }
 
 test "what an <svg> cannot have yet is reported" {

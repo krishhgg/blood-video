@@ -62,7 +62,9 @@ test "letters change as in Chromium" {
             if part[0].starts_with("page ") {
                 let t = Tree.new()
                 t.apply(operations("<div style=\"font-family: 'PT Serif'; text-transform: ${part[0][5..]}\">${part[1]}</div>"))?
-                let b = build(t, images, fonts, false, Style { display: .Block, position: .Relative }, Findings { list: [] })
+                let found = Findings { list: [] }
+                let matches = match_all(t, bvideo.css.Styles.new(640, 360), 640, 360, mut found)
+                let b = build(t, images, fonts, false, move matches, move found)
                 let own = shown_lines(if part[0] == "page capitalize" { [box.paragraph.clone() for box in b.boxes] } else { texts_again(t, images, fonts, mut b) })
                 if own != part[2] { wrong.push("$line: $own") }
                 pages += 1
@@ -156,7 +158,9 @@ test "texts with characters of every kind change as in Chromium or are refused" 
             } else if part[0] == "capitalize" || part[0] == "lowercase" {
                 let t = Tree.new()
                 t.apply(operations("<div style=\"font-family: 'PT Serif'; text-transform: ${part[0]}\">${part[1].replace("<span>", "<span style=\"\">")}</div>"))?
-                let b = build(t, [], fonts, false, Style { display: .Block, position: .Relative }, Findings { list: [] })
+                let found = Findings { list: [] }
+                let matches = match_all(t, bvideo.css.Styles.new(640, 360), 640, 360, mut found)
+                let b = build(t, [], fonts, false, move matches, move found)
                 // Once more, because a text is dropped if the fonts do not have its characters.
                 b.last = 0
                 b.found = Findings { list: [] }

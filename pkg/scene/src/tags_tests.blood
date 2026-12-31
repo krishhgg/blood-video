@@ -3,7 +3,7 @@ namespace bvideo.scene
 /// The style of an element with this tag and `style`, in a parent with this text style.
 priv fn tag_style(tag: str, parent: TextStyle, own: str, mut found: Findings) -> Style {
     let n = Node { style: declarations(own), ..element(tag, [], "") }
-    style_of(n, parent, false, mut found)
+    plain_style(n, Style { text: parent.clone() }, false, mut found)
 }
 
 /// The browser writes six digits.
@@ -47,7 +47,7 @@ priv fn has_value(s: Style, name: str, value: str, reports: Vec<str>) -> Option<
         "overflow-clip-margin" if value == "content-box" => return .None,
         // What no picture shows, and what `text-decoration-line` says.
         "cursor" | "text-decoration-style" | "-webkit-text-decorations-in-effect" => return .None,
-        // Only text from right to left could show it.
+        // `isolates_text` knows these.
         "unicode-bidi" if value == "isolate" => return .None,
         _ => false,
     })
@@ -91,23 +91,20 @@ test "every tag has the computed style of Chromium or is refused" { provide { st
         let own = p[2].clone()
         let parent = styled(p[1]).text
         if !p[1].contains("color") { parent.color = BLACK }
+        let in_list = false
         let above = Findings { list: [] }
         for step in path[0..path.len() - 1] {
-            parent = style_of(element(step, [], ""), parent, false, mut above).text
+            parent = plain_style(element(step, [], ""), Style { text: parent.clone() }, false, mut above, Units {}, in_list).text
+            in_list = in_list || holds(LISTS, step)
         }
         // Everything in it counts from a size that is reported.
         if above.list.any({ f => f.code == "BV4004" }) { continue }
         let n = Node { style: declarations(own), ..element(tag, attributes, "") }
         let found = Findings { list: [] }
-        let s = style_of(n, parent, false, mut found)
+        let s = plain_style(n, Style { text: parent.clone() }, false, mut found, Units {}, in_list)
         let reports = [f.feature.clone() for f in found.list]
-        if own_styles(n, false) is .None {
+        if own_styles(n, in_list) is .None {
             if found.list.len() != 1 || found.list[0].code != "BV3020" { wrong.push(line.clone()) }
-            continue
-        }
-        // What inline styles cannot say yet.
-        if own.contains("inherit") || own.starts_with("font:") {
-            if !found.list.any({ f => f.code.starts_with("BV200") }) { wrong.push(line.clone()) }
             continue
         }
         // They have rules of their own.
@@ -141,12 +138,12 @@ test "layouts with the browser's own styles are as in Chromium" {
 }
 
 test "lists, links and italic text are as in Chromium" {
-    provide { std.sys.Host } { assert compare_texts("lists.txt")? == (400, 11, 0) }
+    provide { std.sys.Host } { assert compare_texts("lists.txt")? == (400, 0, 0) }
 }
 
 test "own values win, and what they count from is the parent" {
     let found = Findings { list: [] }
-    let parent = TextStyle { size: 10.0, weight: 300, color: color(1, 2, 3) }
+    let parent = TextStyle { size: 10.0, weight: 300, color: color(1, 2, 3), wide: old_srgb(1, 2, 3, 1.0) }
     // Not twice as large as the heading would be.
     assert tag_style("h1", parent, "font-size: 3em; margin-bottom: 1em", mut found).text.size == 30.0
     assert tag_style("h1", parent, "font-size: 150%", mut found).text.size == 15.0
@@ -167,13 +164,13 @@ test "a list needs `list-style: none`, and one in it needs it again" {
         let fonts = faces()?
         for (html, wanted) in [
             ("<ul style=\"list-style: none\"><li>a</li></ul>", ""), ("<ul><li>a</li><li>a</li></ul>", "BV5001"), ("<ul></ul>", ""), ("<li>a</li>", ""),
-            ("<ul style=\"list-style: none\"><li><ul><li>a</li></ul></li></ul>", "BV5001"), ("<ol style=\"list-style-type: none\"><li>a</li></ol>", ""), ("<ol style=\"list-style: inherit\"><li>a</li></ol>", "BV2002 BV5001"),
+            ("<ul style=\"list-style: none\"><li><ul><li>a</li></ul></li></ul>", "BV5001"), ("<ol style=\"list-style-type: none\"><li>a</li></ol>", ""), ("<ol style=\"list-style: inherit\"><li>a</li></ol>", ""),
             ("<ul><li style=\"display: block\">a</li><li style=\"display: flex\">a</li><li style=\"display: none\">a</li></ul>", ""), ("<ul><li style=\"list-style: none\">a</li></ul>", ""),
             ("<div style=\"display: list-item; list-style-type: disc\">a</div>", "BV5001"), ("<li style=\"list-style: none inside\">a</li>", ""), ("<li style=\"list-style: none none\">a</li>", ""), ("<li style=\"list-style: inside\">a</li>", "BV5001"),
             ("<li style=\"list-style: none square\">a</li>", "BV5001"), ("<li style=\"list-style: none inside outside\">a</li>", "BV5001"), ("<li style=\"list-style: none url('a.png')\">a</li>", "BV5001"), ("<li style=\"list-style-image: url('a.png')\">a</li>", "BV5001"), ("<li style=\"list-style-image: url(a.png)\">a</li>", "BV2002"), ("<li style=\"list-style-type: '-'\">a</li>", "BV5001"),
-            ("<dl><dd>a</dd></dl>", ""),
+            ("<ul style=\"list-style: none\"><li style=\"list-style: revert\">a</li></ul>", ""), ("<dl><dd>a</dd></dl>", ""),
         ] {
-            let codes = [f.code.clone() for f in lay_out_page(fonts, "$box$html</div>", 640, 360)?.1.found.list]
+            let (_, codes) = page("$box$html</div>", 640, 360, fonts, false)?
             assert "$html: ${std.text.join(codes, " ")}" == "$html: $wanted"
         }
     }
@@ -256,14 +253,15 @@ test "no value of `list-style` is taken that Chromium drops, and the marker is t
     let (taken, gaps) = (0u64, 0u64)
     for line in std.sys.Fs.read_text("pkg/scene/testdata/list_styles.tsv")?.lines() {
         let p = line.split("\t")
-        if p[0] == "list-style-position" { continue }
+        // What the words for every property give is in `keywords.tsv`.
+        if p[0] == "list-style-position" || p[1] == "initial" || p[1] == "inherit" { continue }
         let found = Findings { list: [] }
         // What it had before is told apart from what the value gives.
         let s = tag_style("li", TextStyle { has_marker: false, has_marker_image: true }, "${p[0]}: ${p[1]}", mut found).text
         if !found.list.is_empty() {
             if p.len() > 2 { gaps += 1 }
             // Only these are left out, and all of them are reported.
-            if p.len() > 2 && !["url(a.png)", "gradient(", "symbols(", "initial", "inherit"].any({ w => p[1].contains(w) }) { wrong.push(line.clone()) }
+            if p.len() > 2 && !["url(a.png)", "gradient(", "symbols("].any({ w => p[1].contains(w) }) { wrong.push(line.clone()) }
             continue
         }
         taken += 1
@@ -272,7 +270,7 @@ test "no value of `list-style` is taken that Chromium drops, and the marker is t
         if p.len() < 3 || s.has_marker != has_type || s.has_marker_image != has_image { wrong.push(line.clone()) }
     }
     assert wrong == []
-    assert (taken, gaps) == (201, 92)
+    assert (taken, gaps) == (201, 86)
 } }
 
 test "links are refused that Chromium paints as visited" { provide { std.sys.Host } {
@@ -310,7 +308,7 @@ test "text in a link is painted in the colour of links" { provide { std.sys.Host
     let links = 0u64
     for i in 0..lines.len() / 3 {
         let (t, laid) = lay_out_page(fonts, lines[3 * i], 640, 360)?
-        if !laid.found.list.is_empty() { continue }
+        assert laid.found.list.is_empty()
         let in_link = Vec.filled(t.nodes.len(), false)
         for place in in_order(t) {
             for child in t.children(place) { in_link[child] = in_link[place] || t.node(place).text == "a" && t.node(place).kind != .Text }
@@ -318,10 +316,12 @@ test "text in a link is painted in the colour of links" { provide { std.sys.Host
         let wanted = (0u64, 0u64)
         for line in laid.lines { for piece in line.pieces { if in_link[piece.node] { wanted.0 += piece.glyphs.len() } else { wanted.1 += piece.glyphs.len() } } }
         links += wanted.0
-        let got = painted_glyphs(paint(move laid, [], fonts, 640, 360).list, blue, BLACK)
+        let painted = paint(move laid, [], fonts, 640, 360)
+        assert painted.found.list.is_empty()
+        let got = painted_glyphs(painted.list, blue, BLACK)
         assert "${lines[3 * i]} $got" == "${lines[3 * i]} $wanted"
     }
-    assert links == 3064
+    assert links == 3067
     for (html, reports, wanted) in [
         ("<a href=\"#a\" style=\"text-decoration: none\">ab<u>cde</u></a>f", "BV2001 text-decoration-line: underline", (5u64, 1u64)),
         ("<a href=\"#a\" style=\"text-decoration: none\">ab<u style=\"text-decoration: none\">cde</u></a>f", "", (5, 1)),
@@ -351,3 +351,36 @@ test "kerning goes over the border of an element only if the size has the same 3
     }
     assert kerned == 28
 } }
+
+test "the last declaration decides whether a line or a space of the browser counts" {
+    for (tag, style, wanted) in [
+        ("u", "text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
+        ("u", "text-decoration-line: none; text-decoration: revert", "BV2001 text-decoration-line: underline"),
+        ("u", "text-decoration-line: revert; text-decoration: none", ""),
+        ("u", "text-decoration: revert; text-decoration-line: none", ""),
+        ("u", "text-decoration: none; text-decoration: revert; text-decoration-line: none", ""),
+        ("u", "text-decoration: revert; text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
+        ("u", "text-decoration: initial; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
+        ("u", "text-decoration-line: revert; text-decoration: unset", ""),
+        ("s", "text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: line-through"),
+        // It is not read, and reported itself.
+        ("u", "text-decoration: none !important; text-decoration-line: revert", "BV2001 text-decoration-line: underline, BV2002 text-decoration: none !important"),
+        ("u", "text-decoration: none; text-decoration-line: revert !important", "BV2002 text-decoration-line: revert !important"),
+    ] {
+        let found = Findings { list: [] }
+        let _ = tag_style(tag, TextStyle {}, style, mut found)
+        let got = std.text.join(["${d.code} ${d.feature}" for d in found.list], ", ")
+        assert "<$tag> $style: $got" == "<$tag> $style: $wanted"
+    }
+    // The spaces of `<pre>` can be drawn, so nothing is reported, and the style has to say it.
+    for (style, spaces, wraps) in [
+        ("white-space: normal; white-space: revert", KeptSpaces.Keep, false)
+        ("white-space: revert; white-space: nowrap", .Collapse, false)
+        ("white-space: revert; white-space: normal", .Collapse, true)
+    ] {
+        let found = Findings { list: [] }
+        let s = tag_style("pre", TextStyle {}, "font-family: A; $style", mut found)
+        assert found.list.is_empty()
+        assert "$style: ${s.text.spaces} ${s.text.wraps}" == "$style: $spaces $wraps"
+    }
+}
