@@ -17,6 +17,7 @@ const { engine } = await import("../src/engine.ts");
 const { linearTiming, springTiming, TransitionSeries, useTransitionProgress } = await import("../src/transitions.ts");
 const { fade } = await import("../src/transitions-fade.ts");
 const { none } = await import("../src/transitions-none.ts");
+const { slide } = await import("../src/transitions-slide.ts");
 const { classes: classNames, trees: developmentTrees } = await import("./fixtures/observe/src/development.ts");
 const { confirm, confirm2, confirm3 } = await import("./fixtures/observe/src/confirm.ts");
 const { edges, edges2 } = await import("./fixtures/observe/src/edges.ts");
@@ -47,14 +48,15 @@ const ProgressProbe = ({ id }: { id: string }) => {
 };
 const Shown = ({ children, presentationDirection, presentationProgress, presentationDurationInFrames, passedProps }: TransitionPresentationComponentProps) =>
   h("u", null, h("s", null, JSON.stringify(plain([presentationDirection, presentationProgress, presentationDurationInFrames, passedProps, useCurrentFrame(), useVideoConfig().durationInFrames]))), children);
-const presentations: Record<string, (options: never) => unknown> = { fade, none, shown: (props) => ({ component: Shown, props }) };
+const presentations: Record<string, (options: never) => unknown> = { fade, none, slide, shown: (props) => ({ component: Shown, props }) };
 const prepare = ({ timing, presentation, ...props }: { timing?: [string]; presentation?: [string, never] }) => ({
   ...props,
   ...(timing ? { timing: timingOf({ Easing: api.Easing, linearTiming, springTiming } as unknown as Api, timing) } : {}),
   ...(presentation ? { presentation: presentations[presentation[0]]!(presentation[1]) } : {}),
 });
+const Box = ({ id }: { id: string }) => h(AbsoluteFill, { id, ...{ "data-box": "" } });
 const WrappedScene = (props: { durationInFrames: number }) => h(TransitionSeries.Sequence, props);
-const inTransitions = { ProgressProbe, TransitionSeries, "TransitionSeries.Overlay": TransitionSeries.Overlay, "TransitionSeries.Sequence": TransitionSeries.Sequence, "TransitionSeries.Transition": TransitionSeries.Transition, "#TransitionSeries.Transition": prepare, WrappedScene };
+const inTransitions = { Box, ProgressProbe, TransitionSeries, "TransitionSeries.Overlay": TransitionSeries.Overlay, "TransitionSeries.Sequence": TransitionSeries.Sequence, "TransitionSeries.Transition": TransitionSeries.Transition, "#TransitionSeries.Transition": prepare, WrappedScene };
 const parts = { ...inTransitions, AbsoluteFill, Config, Context, Folder, Fragment, Freeze, FreezeBelow, FreezeWhen, Img, Loop, LoopProbe, Probe, Sequence, Series, "Series.Sequence": Series.Sequence, Track, Wrapped };
 
 const Trees = ({ set, index }: { set: string; index: number }) => build(h as never, parts, sets[set]![index]!) as ReactNode;
@@ -73,7 +75,7 @@ registerRoot(() =>
   ),
 );
 
-type Seen = { error: true } | { text: string | [string, string][]; elements?: { tag: string; style: string; attributes: Record<string, string> }[] };
+type Seen = { error: true } | { text: string | [string, string][]; elements?: { tag: string; style: string; box?: number[]; attributes: Record<string, string> }[] };
 type Run = [first: number, last: number, seen: Seen];
 const read = (set: string) => JSON.parse(readFileSync(join(import.meta.dirname, `observed-${set}.json`), "utf8")) as { trees: Run[][]; classes: [string, string][] };
 
@@ -110,6 +112,16 @@ const rounded = ([id, text]: (string | undefined)[]) => {
   return [id, Math.round(frame * 1e9) + 0, ...rest]; // Without -0.
 };
 
+/** Where slide() puts the boxes of a 64 x 48 picture: the recorded places, and ours from our transforms. */
+const MOVE = / ?transform: translate([XY])\(([-\d.e]+)%\);/;
+const placesOf = (nodes: ReplayedNode[], x = 0, y = 0): number[][] =>
+  nodes.flatMap((node) => {
+    if (!node.tag) return [];
+    const [, axis, percent] = MOVE.exec(browserText(node.style!)) ?? [];
+    const [left, top] = [x + (axis === "X" ? (64 * Number(percent)) / 100 : 0), y + (axis === "Y" ? (48 * Number(percent)) / 100 : 0)];
+    return [...(new Map(node.attributes).has("data-box") ? [[left, top, 64, 48]] : []), ...placesOf(node.children!, left, top)];
+  });
+
 const host = { engine, runJobs };
 const replayer = new Replayer();
 /** Of the last page that was shown. */
@@ -126,6 +138,7 @@ for (const [set, trees] of Object.entries(sets)) {
   test(`trees match the ${set} set`, async (t) => {
     let compared = 0;
     const lastDigit: string[] = [];
+    let furthest = 0;
     for (const [index, tree] of trees.entries()) {
       const name = JSON.stringify(tree);
       if (/"Handles"|^\["div"/.test(name)) continue; // See elements.test.ts.
@@ -158,11 +171,27 @@ for (const [set, trees] of Object.entries(sets)) {
           const isWrapper = ({ tag, style, attributes }: (typeof seen.elements)[0]) => tag === "div" && style === "display: contents;" && Object.keys(attributes).length === 0;
           const wrapper = name.includes('"TransitionSeries.Overlay"') ? seen.elements.findIndex(isWrapper) : -1;
           const theirs = seen.elements.filter((_, at) => at !== wrapper).map(({ attributes: { decoding: _, ...attributes }, tag, style }) => ({ tag, style, attributes }));
+          if (set === "slides") {
+            // slide() is made from the documentation and not from these pages. Two known differences, see the README: Remotion's scene that
+            // leaves is a little further back, so places are compared and not styles, and Remotion centers what is in a slide.
+            const places = placesOf(ours);
+            const boxes = seen.elements.flatMap(({ box }) => (box ? [box] : []));
+            assert.equal(places.length, boxes.length);
+            // The browser had not placed the page yet in the first two frames of the recording.
+            boxes.forEach((box, i) => box[1] !== -999999 && box.forEach((value, side) => (furthest = Math.max(furthest, Math.abs(value - places[i]![side]!)))));
+            for (const element of theirs.filter(({ style }) => MOVE.test(style))) {
+              assert.match(element.style, / justify-content: center; align-items: center;/);
+              element.style = element.style.replace(" justify-content: center; align-items: center;", "");
+            }
+            for (const element of [...mine, ...theirs]) element.style = element.style.replace(MOVE, "");
+          }
           assert.deepEqual(mine, theirs, `${name} at ${frame}`);
         }
       }
     }
     t.diagnostic(`${compared} pages compared`);
+    // 0.01% of the scene is 0.0064 of the 64 pixels here, plus what the browser rounds.
+    if (set === "slides") assert.ok(furthest < 0.00641, `slide() is ${furthest} pixels away`);
     assert.deepEqual(lastDigit, LAST_DIGIT[set] ?? [], "pages with another last digit");
   });
 }

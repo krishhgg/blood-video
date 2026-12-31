@@ -1,4 +1,4 @@
-// <TransitionSeries>, its timings and presentations. Chosen by hand, and recorded before the code was written. The sets from `halves` on were
+// <TransitionSeries>, its timings and presentations. Chosen by hand, and recorded before the code was written. The sets from `slides` on were
 // recorded after it, and `drawn` and `drawn2` come from a fixed seed. See the README.
 import type { Case, Curve, Tree } from "./evaluate.ts";
 
@@ -171,6 +171,15 @@ const timings: Case[] = [
   }),
 ];
 
+/** Where slide() puts the scenes. "Box" writes down its place in the page, from the outermost element of the tree. */
+const box = (durationInFrames: number, id: string): Tree => ["TransitionSeries.Sequence", { durationInFrames }, ["Box", { id }]];
+const slides: Tree[] = [
+  ...[null, ["slide"], ...["from-left", "from-right", "from-top", "from-bottom"].map((direction) => ["slide", { direction }])].map((presentation) => series(box(20, "a"), change(linear(10), presentation), box(20, "b"))),
+  series(box(20, "a"), change(["spring", { config: { damping: 200 }, durationInFrames: 14 }], ["slide"]), box(20, "b")),
+  series(box(20, "a"), change(linear(7, { easing: ["quad"] }), ["slide", { direction: "from-bottom", enterStyle: { color: "red" }, exitStyle: { color: "blue" } }]), box(20, "b")),
+  series(change(linear(10), ["slide"]), box(30, "a"), change(linear(12), ["slide", { direction: "from-top" }])),
+];
+
 /** Series of any shape, also wrong ones. */
 function drawn(seed: number, count: number): Tree[] {
   let state = seed;
@@ -203,4 +212,4 @@ function drawn(seed: number, count: number): Tree[] {
 }
 
 const set = (...trees: Tree[]) => ({ cases: [] as Case[], trees });
-export const transitions = { looks: set(...looks), order: set(...order), scenes: set(...scenes), whole: set(...whole), overlays: set(...overlays), timings: { cases: timings, trees: [] as Tree[] }, halves: set(...halves), drawn: set(...drawn(20270601, 150)), drawn2: set(...drawn(20270602, 150)) };
+export const transitions = { looks: set(...looks), order: set(...order), scenes: set(...scenes), whole: set(...whole), overlays: set(...overlays), timings: { cases: timings, trees: [] as Tree[] }, slides: set(...slides), halves: set(...halves), drawn: set(...drawn(20270601, 150)), drawn2: set(...drawn(20270602, 150)) };

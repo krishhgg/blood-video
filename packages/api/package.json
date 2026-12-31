@@ -24,7 +24,8 @@
       "remotion": "./src/index.ts",
       "@remotion/transitions": "./src/transitions.ts",
       "@remotion/transitions/fade": "./src/transitions-fade.ts",
-      "@remotion/transitions/none": "./src/transitions-none.ts"
+      "@remotion/transitions/none": "./src/transitions-none.ts",
+      "@remotion/transitions/slide": "./src/transitions-slide.ts"
     }
   },
   "dependencies": {
