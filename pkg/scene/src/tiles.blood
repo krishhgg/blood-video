@@ -41,9 +41,13 @@ priv fn copy_at(size: Size, place: Length, repeat: Repeat, side: BoxSide) -> Opt
     // A gradient has no size of its own, so `auto` is all of the box.
     let own = if size is .Set(length) { resolve(length, side.size) } else { side.size }
     if own <= 0 { return .None }
-    // Chromium makes such a copy as large as the box, and stretches the gradient.
-    if own != side.size && (own - side.size).abs() * 2 <= PX { fail NoTiles { feature: "background-size", why: "a gradient that is up to half a pixel larger or smaller than its box is not supported", fix: "Use `100%`, or another size." } }
-    if own < PX { fail NoTiles { feature: "background-size", why: "a gradient smaller than one pixel is not supported", fix: "Use a larger size." } }
+    let is_plain = side.size == side.raw && side.after == 0
+    let is_alone = is_plain && repeat is .Never
+    // Of repeated copies Chromium makes such a one as large as the box, and stretches the gradient.
+    if !is_alone && own != side.size && (own - side.size).abs() * 2 <= PX { fail NoTiles { feature: "background-size", why: "a gradient that is up to half a pixel larger or smaller than its box is not supported", fix: "Use `100%`, or another size." } }
+    // One copy gives its share to a single pixel. Up to 1/16 px nothing is left of it.
+    if is_alone && own * 16 <= PX { return .None }
+    if !is_alone && own < PX { fail NoTiles { feature: "background-size", why: "a gradient smaller than one pixel is not supported", fix: "Use a larger size." } }
     let start = resolve(place, side.raw - own)
     match repeat {
         .Never => {
@@ -102,11 +106,11 @@ priv fn copies_of(l: Lie, width: BoxSide, height: BoxSide) -> Copies fails { NoT
 fn CopyAt.covers(c: CopyAt, side: i64) -> bool { c.start <= 0 && c.start + c.size >= side }
 
 /// What can be seen of one copy in a box with this side, from its start, in px. A copy that starts in the box starts on a whole
-/// pixel. Its last pixel is there only if the copy covers at least half of it, or if it repeats.
+/// pixel. Its last pixel is there only if the copy covers at least half of it, or if it repeats, or if it is the only one of a copy below 1 px.
 fn CopyAt.seen(c: CopyAt, side: i64) -> (f64, f64) {
     let start = c.shown()
     let end = start + c.size.to_f64() / 64.0
-    if !c.repeats && end - end.floor() < 0.5 { end = end.floor() }
+    if !c.repeats && c.size >= PX && end - end.floor() < 0.5 { end = end.floor() }
     (std.f64.max(start, 0.0), std.f64.min(end, side.to_f64() / 64.0))
 }
 

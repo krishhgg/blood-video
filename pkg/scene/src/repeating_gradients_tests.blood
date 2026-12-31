@@ -4,6 +4,11 @@ namespace bvideo.scene
 /// drawn with a warning. Of those without one, how many have a value that is more than 2 steps off, how many are below an SSIM of
 /// 0.985, and how many are also right if the picture of Chromium is one pixel further to the right. The squares of round corners
 /// do not count for the steps: a round box of one colour is off there too.
+///
+/// The limits for `CLEAR=1` and for `EDGES=1`, written down before the recordings of 100 cells of each kind: at most 20 are refused, of
+/// the ones without a warning at least 95 of 100 are not off, none is below, and at most 10 are also right after the move. With
+/// `EDGES=1` no cell of `wide` and `high` is refused or off, no `diagonal` one is off, and the move is not counted: many of these
+/// cells show nothing or one row.
 priv fn judged_cells(path: str) -> str needs { std.sys.Fs, std.tasks.Tasks } fails { image.Error, std.sys.IoError, std.Malformed, std.NotFound, std.Overflow, bvideo.draw.Error, BadScene, font.Malformed, font.Unsupported } {
     let want = image.decode(std.sys.Fs.read("$path.png")?, image.Caps.default())?
     let fonts = faces()?
@@ -89,6 +94,29 @@ test "circles and gradients that repeat inside of a copy look as in Chromium" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         // The first 20 of each kind of SEED=9601, from Linux x86-64: docs/drawing.md, "Circles and repeats in a copy".
         assert judged_cells("pkg/scene/testdata/repeating_gradients")? == "radial: 17 drawn, 3 refused, 0 warned, 0 off, 0 below, 0 moved\nrepeating: 17 drawn, 3 refused, 1 warned, 0 off, 0 below, 0 moved\nbetween: 17 drawn, 3 refused, 0 warned, 0 off, 0 below, 1 moved\ninline: 19 drawn, 1 refused, 1 warned, 0 off, 0 below, 4 moved\ndressed: 18 drawn, 2 refused, 0 warned, 0 off, 0 below, 0 moved\nround: 20 drawn, 0 refused, 0 warned, 0 off, 0 below, 4 moved\n"
+    }
+}
+
+test "one copy can be almost as large as the box, or below a pixel" {
+    for (size, repeat, wanted) in [
+        ("99.8% 40%", "no-repeat", ""), ("100.2% 40%", "no-repeat", ""), ("0.3px 40%", "no-repeat", ""), ("40% 0.02px", "no-repeat", ""), ("99.8% 40%", "repeat", "BV5010 background-size"), ("0.3px 40%", "repeat", "BV5010 background-size")
+    ] {
+        let html = "<div style=\"position: absolute; left: 8px; top: 8px; width: 100px; height: 50px; background-image: linear-gradient(red, blue); background-size: $size; background-repeat: $repeat\"></div>"
+        assert "$size $repeat ${std.text.join(painted_reports([], html)?, ", ")}" == "$size $repeat $wanted"
+        let between = html.replace("left: 8px", "left: 8.5px")
+        assert painted_reports([], between)? == ["BV5010 background-size"]
+    }
+}
+
+test "a hard edge at 45 degrees has a warning if it goes through the centres of pixels" {
+    for (image, style, wanted) in [
+        ("linear-gradient(45deg, red 50%, blue 50%)", "", "BV5013 background-image"), ("linear-gradient(135deg, red 25%, blue 25%)", "", "BV5013 background-image"), ("linear-gradient(-45deg, red 50%, blue 50%)", "", "BV5013 background-image")
+        ("linear-gradient(45deg, red 50.3%, blue 50.3%)", "", ""), ("linear-gradient(45deg, red, blue)", "", ""), ("linear-gradient(45deg, red 50%, red 50%)", "", ""), ("linear-gradient(40deg, red 50%, blue 50%)", "", "")
+        ("linear-gradient(45deg, red 50%, blue 50%)", "width: 100.5px", ""), ("linear-gradient(45deg, red 50%, blue 50%)", "width: 101px", ""), ("linear-gradient(45deg, red 50%, blue 50%)", "transform: scale(2)", "BV5013 background-image")
+        ("linear-gradient(45deg, red 50%, blue 50%)", "background-size: 40px 40px; background-repeat: no-repeat", "BV5013 background-image")
+    ] {
+        let html = "<div style=\"position: absolute; left: 8px; top: 8px; width: 100px; height: 100px; background-image: $image; $style\"></div>"
+        assert "$image $style ${std.text.join(painted_reports([], html)?, ", ")}" == "$image $style $wanted"
     }
 }
 

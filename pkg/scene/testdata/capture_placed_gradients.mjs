@@ -4,13 +4,16 @@
 // SEE_THROUGH=1 writes see_through_gradients instead, with colours of any alpha and three more kinds: on a page without a ground, in an opacity, and other forms of colour.
 // REPEATING=1 writes repeating_gradients instead: circles, gradients that repeat inside of a copy, both between two pixels, on an element
 // in a line of text, and with a colour, a border, a transform or round corners. A third of their colours are translucent, or in `oklch()`.
+// CLEAR=1 with it makes a fifth of the translucent ones fully clear.
+// EDGES=1 writes edge_gradients instead: one copy that is almost as large as its box or below 1 px, and hard edges at 45 degrees, half of
+// them through the centres of pixels. If more than one of these three is set, EDGES counts first, then REPEATING.
 // The stored files are KEEP=20 of the set that docs/css.md names, from Linux x86-64. Run from the root of the repository, with the packages of tools/reference.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 const require = createRequire(resolve(process.env.LAB ?? "tools/reference/package.json"));
 const { chromium } = require("playwright"), { PNG } = require("pngjs");
-const OUT = process.env.OUT ?? "out", COUNT = Number(process.env.COUNT ?? 100), RADIAL = process.env.RADIAL === "1", SEE = process.env.SEE_THROUGH === "1", REPEATING = process.env.REPEATING === "1", NAME = REPEATING ? "repeating_gradients" : SEE ? "see_through_gradients" : "placed_gradients", W = 160, H = 120;
+const OUT = process.env.OUT ?? "out", COUNT = Number(process.env.COUNT ?? 100), RADIAL = process.env.RADIAL === "1", SEE = process.env.SEE_THROUGH === "1", REPEATING = process.env.REPEATING === "1", EDGES = process.env.EDGES === "1", NAME = EDGES ? "edge_gradients" : REPEATING ? "repeating_gradients" : SEE ? "see_through_gradients" : "placed_gradients", W = 160, H = 120;
 mkdirSync(OUT, { recursive: true });
 let seed = Number(process.env.SEED ?? 7301);
 const random = (a = 0, b = 1) => a + ((seed = (seed * 48271) % 2147483647) / 2147483647) * (b - a);
@@ -52,7 +55,9 @@ if (SEE) Object.assign(kinds, {
   forms: (i) => { forms = true; const all = any([tiles, one])(i); forms = false; return all; },
 });
 if (REPEATING) {
-  const paint = () => { const p = random(); return p < 0.67 ? `rgb(${channels()})` : p < 0.84 ? `rgba(${channels()}, ${random(0.05, 0.95).toFixed(2)})` : `oklch(${random(0.3, 0.9).toFixed(2)} ${random(0, 0.12).toFixed(2)} ${whole(0, 359)})`; };
+  // CLEAR=1 makes a fifth of the translucent ones fully clear, with a hue. All else stays as it is without it.
+  const see = () => { const c = channels(), alpha = random(0.05, 0.95); return `rgba(${c}, ${process.env.CLEAR === "1" && alpha < 0.23 ? 0 : alpha.toFixed(2)})`; };
+  const paint = () => { const p = random(); return p < 0.67 ? `rgb(${channels()})` : p < 0.84 ? see() : `oklch(${random(0.3, 0.9).toFixed(2)} ${random(0, 0.12).toFixed(2)} ${whole(0, 359)})`; };
   const way = () => `${pick([0, 45, 90, 90, 135, 180, 180, 270, whole(1, 359)])}deg`, space = () => pick(["", "", "", " in oklab", " in srgb"]);
   const oval = () => `${pick(["circle", "ellipse", "circle closest-side", "ellipse farthest-side", `circle ${whole(5, 40)}px`, `${whole(5, 60)}% ${whole(5, 60)}%`])} at ${pick(["center", "30% 70%", "0 0", "100% 50%", `${whole(0, 30)}px ${whole(0, 30)}px`])}`;
   const plain = () => { const a = paint(), b = paint(); return pick([() => `${a}, ${b}`, () => `${a}, ${paint()} ${whole(20, 80)}%, ${b}`, () => { const n = pick([1, 2, 4]); return `${a} ${n}px, ${b} ${n}px`; }])(); };
@@ -76,6 +81,21 @@ if (REPEATING) {
     inline: (i) => any(i),
     dressed: (i) => `${any(i)}; ${[() => `background-color: ${paint()}`, () => `border: ${pick([1, 2, 5, 8])}px solid rgb(${channels()})`, () => `transform: ${pick([`translate(${random(-20, 20).toFixed(3)}px, ${random(-20, 20).toFixed(3)}px)`, `scale(${random(0.5, 2).toFixed(3)})`])}`][Math.floor(i / 3) % 3]()}`,
     round: (i) => `${any(i)}; border-radius: ${pick([4, 8, 12, 20, 999])}px`,
+  });
+}
+if (EDGES) {
+  for (const kind of Object.keys(kinds)) delete kinds[kind];
+  const paint = () => { const p = random(), c = channels(); return p < 0.7 ? `rgb(${c})` : p < 0.8 ? `rgba(${c}, 0)` : `rgba(${c}, ${random(0.05, 0.95).toFixed(2)})`; };
+  const plain = () => pick([() => { const c = paint(); return `linear-gradient(${c}, ${c})`; }, () => `linear-gradient(${pick([0, 90, 180, 270, whole(1, 359)])}deg, ${paint()}, ${paint()})`, () => `radial-gradient(circle, ${paint()}, ${paint()})`])();
+  const size = () => pick([() => `${whole(1, 80) / 64}px`, () => `${random(0.02, 2).toFixed(2)}%`, () => `${random(98.6, 100.9).toFixed(2)}%`, () => `calc(100% - ${whole(-40, 40) / 64}px)`])();
+  const other = () => pick(["100%", "40%", `${whole(10, 60)}px`]), where = () => pick(["0", "0", "0", "100%", "50%", `${whole(0, 60)}px`]);
+  Object.assign(kinds, {
+    wide: () => `background-image: ${plain()}; background-size: ${size()} ${other()}; background-position: ${where()} ${where()}; background-repeat: no-repeat`,
+    high: () => `background-image: ${plain()}; background-size: ${other()} ${size()}; background-position: ${where()} ${where()}; background-repeat: no-repeat`,
+    // Its own size is written once more, so that a share of it is a quarter of a pixel.
+    diagonal: (i) => { const n = 4 * whole(10, 25) + pick([0, 0, 1, 2]), [a, b] = [paint(), paint()], at = pick([25, 50, 50, 75]);
+      const image = `linear-gradient(${pick([45, 135, 225, 315])}deg, ${a} ${at}%, ${b} ${at}%)`;
+      return i % 2 ? `width: 130px; height: 100px; background: ${image} ${whole(0, 20)}px ${whole(0, 10)}px / ${n}px ${n}px no-repeat` : `width: ${n}px; height: ${n}px; background-image: ${image}`; },
   });
 }
 const cells = [];
