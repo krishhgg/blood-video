@@ -259,7 +259,17 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                 let filled = trace_path(path, rule, matrix, w, h, room_of(fences, fences.len(), w, h), mut edges, i)?
                 steps.push(Step.Path { path: filled, color: match paint { .Solid { color } => rgba(color, 1.0) } })
             },
-            .StrokePath { .. } => fail Error.Unsupported { command: i, why: "strokes are not drawn yet" },
+            .StrokePath { path, width, cap, join, miter_limit, dashes, smooth, paint, .. } => {
+                if !smooth { fail Error.Unsupported { command: i, why: "paths with hard edges are not drawn yet" } }
+                if !dashes.is_empty() { fail Error.Unsupported { command: i, why: "dashes are not drawn yet" } }
+                // Under a transform that flattens nothing is drawn.
+                let is_flat = flattens(matrix)
+                if !is_flat && is_thin(width, matrix) { fail Error.Unsupported { command: i, why: "strokes of at most 1 px are not drawn yet" } }
+                let stroke = Stroke { width: width.to_f64(), cap, join, miter_limit: miter_limit.to_f64() }
+                let line = if is_flat { [] } else { outline_of_stroke(path, stroke, matrix, edges.pieces, i)? }
+                let filled = trace_path(line, .NonZero, matrix, w, h, room_of(fences, fences.len(), w, h), mut edges, i)?
+                steps.push(Step.Path { path: filled, color: match paint { .Solid { color } => rgba(color, 1.0) } })
+            },
             .DrawImage { image, from, to } => {
                 let .Some(number) = find_picture(d.album, list.resources[image.to_u64()].sha256) else { fail Error.Missing { resource: image.to_u64() } }
                 if !holds(d.album, number, from) { fail Error.OutsidePicture { command: i } }
@@ -381,7 +391,7 @@ priv fn close(mut steps: Vec<Step>, g: Group, list: bvideo.contract.DisplayList,
             _ => paint.clone(),
         } },
         .Ring { outer, inner, color } => Step.Ring { outer: outer.clone(), inner: inner.clone(), color: if list.commands[command] is .FillRing { color, .. } { rgba(color, g.opacity) } else { color } },
-        .Path { path, color } => Step.Path { path: path.clone(), color: if list.commands[command] is .FillPath { paint, .. } { match paint { .Solid { color } => rgba(color, g.opacity) } } else { color } },
+        .Path { path, color } => Step.Path { path: path.clone(), color: if list.commands[command] is .FillPath { paint, .. } | .StrokePath { paint, .. } { match paint { .Solid { color } => rgba(color, g.opacity) } } else { color } },
         .Image { shape, view, plain, .. } => Step.Image { shape: shape.clone(), view: view.clone(), weight, plain: plain && is_plain(around, g.area, list.height.to_u64(), true) },
         _ => return 0
     }

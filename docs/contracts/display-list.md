@@ -82,7 +82,7 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 
 ## Paths
 
-`pkg/draw` draws FillPath, but not StrokePath yet. It refuses a list that has one.
+`pkg/draw` draws FillPath, and StrokePath if the line is wider than 1 px on the surface and has no dashes. It refuses all others for now. [drawing.md](../drawing.md#lines-along-paths) says how it measures the width.
 
 **The path** has 2 to 65,536 segments. A `Move` begins a subpath. The first segment is a `Move`, and so is each one after a `Close`. No `Move` stands before another `Move` or at the end. The writer leaves such a move out, because nothing is drawn for it, and so equal shapes get equal bytes.
 
