@@ -73,6 +73,8 @@ priv struct Painter {
     base: u64
     /// Groups with an opacity that are open.
     layers: u64 = 0
+    /// Pure scales that are open. Each of them is a group too.
+    scales: u64 = 0
     /// How often something was painted that can be seen.
     seen: u64 = 0
 }
@@ -251,6 +253,7 @@ fn Painter.enter(mut p: Painter, at: u64) -> u64 {
         if !(map[0..4].all({ n => n.abs() <= LARGEST_SCALE }) && map[4].abs() <= FARTHEST && map[5].abs() <= FARTHEST) { p.refuse_size(at) }
         p.commands.push(.PushTransform { matrix: m, pure_scale: p.is_pure_scale(at) })
         p.maps.push(map)
+        if p.is_pure_scale(at) { p.scales += 1 }
     }
     if s.opacity < 1.0 {
         p.commands.push(.PushLayer { opacity: f(s.opacity) })
@@ -274,6 +277,7 @@ fn Painter.leave(mut p: Painter, at: u64, before: u64) {
     if !s.transform.is_empty() {
         p.commands.push(.PopTransform)
         p.maps.truncate(p.maps.len() - 1)
+        if p.is_pure_scale(at) { p.scales -= 1 }
     }
     p.base = before
 }
@@ -451,7 +455,7 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     let unrounded = bvideo.contract.Rect { x: f(raw.left), y: f(raw.top), width: f(raw.right - raw.left), height: f(raw.bottom - raw.top) }
     let m = p.map()
     // How such a shadow is cut in a group was only recorded for boxes that are upright and not stretched.
-    if shape.rect != unrounded && (if m[1] != 0.0 || m[2] != 0.0 { p.layers > 0 } else { m[0].abs() != m[3].abs() }) && s.shadows.any({ c => c.blur == 0.0 && c.color.a > 0.0 }) && p.is_on_page(p.reach(at)) {
+    if shape.rect != unrounded && (if m[1] != 0.0 || m[2] != 0.0 { p.layers + p.scales > 0 } else { m[0].abs() != m[3].abs() }) && s.shadows.any({ c => c.blur == 0.0 && c.color.a > 0.0 }) && p.is_on_page(p.reach(at)) {
         p.found.warning("BV5013", "box-shadow", "the element lies between two pixels, is turned or stretched, and has a shadow without a blur. In an element with an opacity or a scale a browser may leave out the last row or column of that shadow, so the picture may differ", p.boxes[at].source.clone(), "Give the element a size and a place in whole px.")
     }
     // The first shadow is on top.
@@ -833,7 +837,18 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
         // The baseline is on a whole pixel before any transform.
         let (left, baseline) = ((x + piece.x).to_f64() / 64.0, snap(y + piece.baseline).to_f64())
         let glyphs = [bvideo.contract.Glyph { id: g.id, x: f(left + g.x.to_f64() / 65536.0), y: f(baseline + g.y.to_f64() / 65536.0) } for g in piece.glyphs]
-        p.commands.push(.DrawGlyphs { font, size: f(piece.size.to_f64() / 65536.0), color: item.color, glyphs })
+        for run in runs_of(faces[piece.face].font, piece) {
+            let r = run.reach
+            let is_there = run.has_pictures && item.color.a > 0.0 && p.is_on_page(Extent { left: left + r.left, top: baseline + r.top, right: left + r.right, bottom: baseline + r.bottom })
+            if is_there {
+                match picture_fit(p.map()) {
+                    .Same => {},
+                    .Close => p.found.warning("BV5013", "font-family", "a character is a picture in colour, and it is turned or changed in height, so the picture may differ. Look at its edge: single pixels can be missing or too many", p.boxes[at].source.clone(), "Do not turn the element, and scale it by the same factor in both directions."),
+                    .Refused => p.refuse(at, "transform", "a character is a picture in colour, and it is mirrored, stretched or skewed, which is not supported", "Use an image instead of the character, or scale it by the same factor in both directions."),
+                }
+            }
+            p.commands.push(.DrawGlyphs { font, size: f(piece.size.to_f64() / 65536.0), color: item.color, glyphs: glyphs[run.from..run.to].to_vec() })
+        }
     }
 }
 

@@ -73,12 +73,16 @@ pub enum Command {
     PopClip,
     /// Draws the contents to a clear surface, then composites it once with `opacity`.
     PushLayer { opacity: f32 },
+    /// Ends a `PushLayer` or a `PushGroup`.
     PopLayer,
     /// Draws nothing. The clips that are open count as used, as by a drawing that reaches into all of them.
     UseClips,
+    /// Draws the contents to a clear surface, then composites it once. The clips around it cover the result once.
+    PushGroup,
     FillRect { rect: Rect, color: Color },
     FillRoundedRect { shape: RoundedRect, color: Color },
-    /// Colour runs along the line from `start` to `end`, whose offsets are 0 and 1.
+    /// The short form of `FillPaint` for a linear gradient with `Mix.Premultiplied` and `Spread.Pad`. Its offsets may lie
+    /// outside of 0 to 1.
     FillLinearGradient { shape: RoundedRect, start: Point, end: Point, stops: Vec<Stop> },
     /// A CSS outer shadow of the box `shape`. Nothing is drawn inside of it. `opaque_box` says that the box is
     /// filled with one opaque colour right after its shadows. Then the shadow goes on for 1 px under its edge.
@@ -91,6 +95,10 @@ pub enum Command {
     /// Draws a line along a path. `width` is measured before the transforms. `dashes` are the lengths of a dash, a
     /// gap, and so on, and the line begins `dash_offset` into them. Without dashes it is one line.
     StrokePath { path: Vec<Segment>, width: f32, cap: Cap, join: Join, miter_limit: f32, dashes: Vec<f32>, dash_offset: f32, smooth: bool, paint: Paint },
+    /// Fills a box with a gradient. The place of the paint does not depend on `shape`.
+    FillPaint { shape: RoundedRect, paint: Paint },
+    /// Fills a box with copies of a tile. `tile` is the place and size of one of them, and `paint` is meant for that one.
+    FillTiles { rect: Rect, tile: Rect, repeat_x: bool, repeat_y: bool, paint: Paint },
     /// Scales the part `from` of the image, in image pixels, to `to`.
     DrawImage { image: u32, from: Rect, to: Rect },
     /// Fills `to` with copies of the whole image. `tile` is the place and size of one of them.
@@ -101,7 +109,8 @@ pub enum Command {
 /// Deepest nesting of pushes.
 pub const MAX_DEPTH: u64 = 1024
 
-/// Most copies of a repeated image between the start of `tile` and either side of `to`, in each direction.
+/// Most copies of a tile between its own start and either side of the box, in each direction. A limit of this contract, chosen
+/// far above any use and not measured.
 pub const MAX_TILES: f64 = 1048576.0
 
 priv const DISPLAY_MAGIC: [u8; 4] = b"BVDL"
@@ -195,6 +204,7 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
             if !(opacity >= 0.0 && opacity <= 1.0) { fail invalid(at, "opacity is outside 0 to 1") }
             s.push(.Layer, at)?
         },
+        .PushGroup => s.push(.Layer, at)?,
         .PopTransform => s.pop(.Transform, at)?,
         .PopClip => s.pop(.Clip, at)?,
         .PopLayer => s.pop(.Layer, at)?,
@@ -233,6 +243,18 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
         .StrokePath { path, width, join, miter_limit, dashes, dash_offset, paint, .. } => {
             check_path(path, at)?
             check_stroke(width, join, miter_limit, dashes, dash_offset, at)?
+            check_paint(paint, at)?
+        },
+        .FillPaint { shape, paint } => {
+            if !shape_is_valid(shape) { fail invalid(at, "size is negative, or radii are negative or overlap") }
+            check_paint(paint, at)?
+        },
+        .FillTiles { rect, tile, repeat_x, repeat_y, paint } => {
+            if !rect_is_valid(rect) || !rect_is_valid(tile) { fail invalid(at, "size is negative, or radii are negative or overlap") }
+            if !(tile.width > 0.0 && tile.height > 0.0) { fail invalid(at, "a tile has no size") }
+            if !repeat_x && !repeat_y { fail invalid(at, "a tile does not repeat") }
+            check_tiles(tile.x, tile.width, rect.x, rect.width, repeat_x, at)?
+            check_tiles(tile.y, tile.height, rect.y, rect.height, repeat_y, at)?
             check_paint(paint, at)?
         },
         .DrawImage { image, from, to } => {
@@ -279,14 +301,15 @@ priv fn Rules.finish(s: Rules, resources: Vec<Resource>, at: u64) -> () fails { 
     if s.used != resources.len() { fail invalid(at, "a resource is never used") }
 }
 
-/// Checks one direction of a repeated image.
+/// Checks one direction of the tiles. That a box may reach 1/64 px out of the only copy is a limit of this contract too: so far the
+/// rounding of a writer can go.
 priv fn check_tiles(tile: f32, size: f32, to: f32, length: f32, repeats: bool, at: u64) -> () fails { Error } {
     let before = to.to_f64() - tile.to_f64()
     let after = before + length.to_f64()
     if repeats {
         let most = MAX_TILES * size.to_f64()
-        if before.abs() > most || after.abs() > most { fail invalid(at, "a repeated image has too many copies") }
-    } else if before < -0.015625 || after > size.to_f64() + 0.015625 { fail invalid(at, "a repeated image reaches out of its row or column") }
+        if before.abs() > most || after.abs() > most { fail invalid(at, "a tile has too many copies") }
+    } else if before < -0.015625 || after > size.to_f64() + 0.015625 { fail invalid(at, "a box reaches out of its row or column of tiles") }
 }
 
 priv fn rect_is_valid(r: Rect) -> bool { r.width >= 0.0 && r.height >= 0.0 }
@@ -500,6 +523,7 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
         },
         .PopLayer => out.push_u16_le(6),
         .UseClips => out.push_u16_le(7),
+        .PushGroup => out.push_u16_le(8),
         .FillRect { rect, color } => {
             out.push_u16_le(32)
             put_rect(mut out, rect)?
@@ -557,6 +581,19 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
             put_bool(mut out, smooth)
             put_paint(mut out, paint)?
         },
+        .FillPaint { shape, paint } => {
+            out.push_u16_le(39)
+            put_shape(mut out, shape)?
+            put_paint(mut out, paint)?
+        },
+        .FillTiles { rect, tile, repeat_x, repeat_y, paint } => {
+            out.push_u16_le(40)
+            put_rect(mut out, rect)?
+            put_rect(mut out, tile)?
+            put_bool(mut out, repeat_x)
+            put_bool(mut out, repeat_y)
+            put_paint(mut out, paint)?
+        },
         .DrawImage { image, from, to } => {
             out.push_u16_le(64)
             out.push_u32_le(image)
@@ -605,6 +642,7 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
         5 => Command.PushLayer { opacity: get_f32(mut r)? },
         6 => Command.PopLayer,
         7 => Command.UseClips,
+        8 => Command.PushGroup,
         32 => {
             let rect = get_rect(mut r)?
             let color = get_color(mut r)?
@@ -661,6 +699,19 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
             let smooth = get_bool(mut r)?
             let paint = get_paint(mut r)?
             Command.StrokePath { path, width, cap, join, miter_limit, dashes, dash_offset, smooth, paint }
+        },
+        39 => {
+            let shape = get_shape(mut r)?
+            let paint = get_paint(mut r)?
+            Command.FillPaint { shape, paint }
+        },
+        40 => {
+            let rect = get_rect(mut r)?
+            let tile = get_rect(mut r)?
+            let repeat_x = get_bool(mut r)?
+            let repeat_y = get_bool(mut r)?
+            let paint = get_paint(mut r)?
+            Command.FillTiles { rect, tile, repeat_x, repeat_y, paint }
         },
         64 => {
             let image = get_u32(mut r)?

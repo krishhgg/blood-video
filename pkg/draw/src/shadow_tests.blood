@@ -424,7 +424,7 @@ test "two shadows at one place are not the same if their sides go to other pixel
 }
 
 test "a huge move does not go through 32 bits" {
-    let way = Way { scale: 0.699999988079071, shift: 33554432.0, offset: 0.0, place: -47934860.0, size: 0.0 }
+    let way = ShadowWay { scale: 0.699999988079071, shift: 33554432.0, offset: 0.0, place: -47934860.0, size: 0.0 }
     assert near(way, 4)[0] == 31
 }
 

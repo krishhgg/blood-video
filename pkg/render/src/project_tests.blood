@@ -40,7 +40,7 @@ priv fn opened(folder: str) -> str needs { bvideo.js.Engine, std.sys.Fs } {
 priv fn reports(s: Stopped) -> str { std.text.join(["${f.diagnostic.code} ${f.diagnostic.feature}: ${f.diagnostic.message}" for f in s.list], "\n") }
 
 priv fn chosen(list: str, id: str) -> str {
-    match try choose(list, id) {
+    match try choose(list, .Some(id.clone())) {
         .Ok(c) => "${c.id} ${c.width}x${c.height}, ${c.duration} at ${c.rate.num()}/${c.rate.den()}"
         .Err(s) => reports(s)
     }
@@ -65,7 +65,7 @@ test "a composition is found by its id, whatever is wrong with the others" {
     assert chosen(list, "A") == "A 8x6, 5 at 30000/1001"
     assert chosen(list, "Bad") == "BV3010 width: is NaN\nBV3004 schema: no"
     assert chosen(list, "a") == "BV3010 a: the project has no composition with this id"
-    let fix_of: fn(str) -> str = { text => match try choose(text, "a") { .Ok(_) => "", .Err(s) => s.list[0].diagnostic.fix.clone() } }
+    let fix_of: fn(str) -> str = { text => match try choose(text, .Some("a")) { .Ok(_) => "", .Err(s) => s.list[0].diagnostic.fix.clone() } }
     assert fix_of(list) == "Use one of: Bad, A." && fix_of("[]") == "Add a <Composition>."
     for (from, to, want) in [
         ("\"width\":8", "\"width\":32768", "A 32768x6, 5 at 30000/1001"), ("\"width\":8", "\"width\":32769", "BV3010 width={32769}: this is too large")
@@ -89,12 +89,12 @@ test "what is wrong with a whole project keeps its code, source, fix and stack" 
     let told: Vec<(str, Vec<Found>)> = []
     for line in provide { std.sys.Host } { std.sys.Fs.read_text("pkg/render/testdata/lists.jsonl")? }.lines() {
         let c = std.json.decode<ListCase>(line)?
-        told.push((c.name.clone(), match try choose(c.list, "A") { .Ok(_) => [], .Err(s) => s.list }))
+        told.push((c.name.clone(), match try choose(c.list, .Some("A")) { .Ok(_) => [], .Err(s) => s.list }))
     }
     let said = [(name.clone(), std.text.join(["${f.diagnostic.code} ${f.diagnostic.feature}: ${f.diagnostic.message} | ${f.diagnostic.fix} | ${if f.diagnostic.source is .Some(p) { "${p.file}:${p.line}:${p.column}" } else { f.stack.clone() }}" for f in list], "\n")) for (name, list) in told]
     assert said == [
         ("twice", "BV3010 composition \"A\": more than one composition has this id | Give each one its own id. | ")
-        ("throws", "BV3001 component: it threw an error: Error: no |  | Error: no")
+        ("throws", "BV3001 component: it threw an error: Error: no | It happened in a component named Throws. | Error: no")
         ("waits", "BV3009 data: the frame waits for this, and nothing is left that could finish it within 30 seconds or 2000 timers | Call continueRender() with the handle, also after an error. | ")
         ("wrong", "BV3010 <Composition id=\"A\">: width must be a whole number above 0, but is 0 | Correct width. | src/Root.tsx:7:3")
     ]
@@ -125,8 +125,8 @@ test "a project opens, and its script runs with the props" {
             bvideo.scene.ImageFacts { url: "d.png", width: 2, height: 5, opaque: true, sha256: std.crypto.sha256(opaque) }
         ]
         assert ["${u.url}: ${u.why}" for u in p.content.unreadable] == ["b.ttf: not supported: this kind of file", "cut.png: the file is damaged or cut off"]
-        for (props, width) in [("{}", 8u32), ("{\"width\":20}", 20)] { assert p.composition(props, "A")?.width == width }
-        assert match try p.composition("{}", "B") { .Ok(_) => "", .Err(s) => reports(s) }.starts_with("BV3010 B")
+        for (props, width) in [("{}", 8u32), ("{\"width\":20}", 20)] { assert p.composition(props, .Some("A"))?.width == width }
+        assert match try p.composition("{}", .Some("B")) { .Ok(_) => "", .Err(s) => reports(s) }.starts_with("BV3010 B")
     }
 }
 
@@ -136,7 +136,7 @@ test "a script of up to 16 MiB opens and runs" {
         write_bundle("/b", std.bytes.of_str("$script${" ".repeat(MAX_SCRIPT - script.len())}"), [])?
         let p = open_project("/b")?
         defer Project.close(move p)
-        assert p.composition("{}", "A")?.width == 8
+        assert p.composition("{}", .Some("A"))?.width == 8
         write_bundle("/c", std.bytes.of_str("$script${" ".repeat(MAX_SCRIPT + 1 - script.len())}"), [])?
         assert opened("/c").contains("16777217 bytes, more than the limit of 16777216")
     }
@@ -197,10 +197,21 @@ test "errors of the script are reports, with their stack" {
             write_bundle("/b", std.bytes.of_str(script), [])?
             let p = open_project("/b")?
             defer Project.close(move p)
-            let list = match try p.composition("{}", "A") { .Ok(_) => [], .Err(s) => s.list }
+            let list = match try p.composition("{}", .Some("A")) { .Ok(_) => [], .Err(s) => s.list }
             assert reports(Stopped { list: list.clone() }) == want
             assert list[0].stack.contains("bundle.js:") == (script.contains("throw") || script.contains("deep"))
             if script.contains("deep") { assert list[0].diagnostic.fix == "Correct the project's code: components are nested too deep, or one calls itself without end." }
         }
     }
+}
+
+test "without a name, the only composition is taken, and none or several are an error with a way on" {
+    let one: fn(str) -> str = { id => "{\"id\":\"$id\",\"width\":8,\"height\":6,\"fps\":30,\"durationInFrames\":5,\"defaultProps\":{},\"diagnostics\":[]}" }
+    let said: fn(str) -> str = { list => match try choose(list, .None) {
+        .Ok(c) => c.id.clone(),
+        .Err(s) => "${s.list[0].diagnostic.message} | ${s.list[0].diagnostic.fix}",
+    } }
+    assert said("[]") == "the project has no composition | Add a <Composition>."
+    assert said("[${one("A")}]") == "A"
+    assert said("[${one("A")},${one("B-2")}]") == "none is given, and the project has more than one | Give one of: A, B-2."
 }
