@@ -1,0 +1,72 @@
+namespace bvideo.scene
+
+/// The families of `testdata/record_emoji.mjs`.
+priv fn emoji_faces() -> Vec<Face> needs { std.sys.Fs } fails { std.sys.IoError, font.Malformed, font.Unsupported } {
+    let out: Vec<Face> = []
+    for (family, file, ranges) in [("Flat", "flat", ""), ("Bits", "bits", ""), ("Pop", "poppins", ""), ("R", "flat", "U+0-4FF"), ("R", "bits", "U+1F000-1FFFF")] {
+        let path = if file == "poppins" { "fixtures/fonts/poppins/Poppins-Regular.ttf" } else { "pkg/font/testdata/emoji_$file.ttf" }
+        out.push(Face { family: family.clone(), weight: 400, italic: false, sha256: [0u8; 32], font: font.parse(std.sys.Fs.read(path)?)?, ranges: if ranges == "" { [] } else { ranges_of(ranges) ?? [] } })
+    }
+    out
+}
+
+test "emoji that a font has, and the text around them, are where Chromium puts them" {
+    provide { std.sys.Host } {
+        let faces = emoji_faces()?
+        let wrong: Vec<str> = []
+        let (rows, refused, places) = (0u64, 0u64, 0u64)
+        for row in std.sys.Fs.read_text("pkg/scene/testdata/emoji.tsv")?.lines() {
+            let c = [cell.clone() for cell in row.split("\t")]
+            rows += 1
+            let width = if c[3] == "0" { "" } else { "; width: ${c[3]}px" }
+            let (t, laid) = lay_out_page(faces, "<div style=\"position: absolute; font-family: ${c[0]}; font-size: ${c[1]}px; letter-spacing: ${c[2]}px$width\">${c[4]}</div>", 2000, 800)?
+            if !laid.found.list.is_empty() {
+                refused += 1
+                // At 13.5 px a spacing of -2 px is longer than a narrow letter.
+                if c[1] == "13.5" && c[2] == "-2" && laid.found.list[0].feature.contains("letter-spacing") { continue }
+                wrong.push("$row: ${laid.found.list[0].feature} ${laid.found.list[0].message}")
+                continue
+            }
+            let got: Vec<(i64, i64)> = []
+            for spots in spots_of(t, laid) {
+                for s in spots {
+                    let letters = std.bytes.of_str(s.piece.text)
+                    for g in s.piece.glyphs { if letters[g.at] != 32 { got.push((s.x + g.x / 1024, s.baseline)) } }
+                }
+            }
+            let wanted = [p.clone() for p in c[6].split(" ")]
+            if got.len() != wanted.len() {
+                wrong.push("$row: ${got.len()} places")
+                continue
+            }
+            for i in 0..got.len() {
+                let p = wanted[i].split(",")
+                places += 1
+                // 2 of 64 are 1/32 px.
+                if (got[i].0.to_f64() - std.num.parse_f64(p[0])?).abs() > 2.0 || (got[i].1.to_f64() - std.num.parse_f64(p[1])?).abs() > 1.0 { wrong.push("$row: $i is at ${got[i].0},${got[i].1}") }
+            }
+        }
+        assert std.text.join(wrong, "\n") == ""
+        assert "$rows $refused $places" == "800 11 4645"
+    }
+}
+
+test "the two fonts with emoji are those that their script builds" {
+    provide { std.sys.Host } {
+        for (name, sha256) in [("flat", "941032a439700c7ded80fafc0a98da078a5f3d83035e43a83e11ac024d3c5bb7"), ("bits", "8c1e2becf716ed0d5eb1c94ae5a4167c8d5537e390e96e0cbf1723590bb27cf1")] {
+            assert std.enc.hex_str(std.crypto.sha256(std.sys.Fs.read("pkg/font/testdata/emoji_$name.ttf")?)) == sha256
+        }
+    }
+}
+
+test "emoji that need more than one code point stay errors in a font that has emoji" {
+    provide { std.sys.Host } {
+        let faces = emoji_faces()?
+        for family in ["Flat", "Bits"] {
+            for text in ["👋\u{FE0F}", "👋\u{FE0E}", "👋🏽", "👋\u{200D}😄", "🇩🇪"] {
+                let (_, laid) = lay_out_page(faces, "<div style=\"font: 100px $family\">$text</div>", 640, 360)?
+                assert "$family $text ${laid.found.list.any({ d => d.severity == .Error })}" == "$family $text true"
+            }
+        }
+    }
+}

@@ -70,7 +70,7 @@ test "only emoji that Chromium sets apart from letters get a box" {
 
 test "without the option an emoji that the font lacks is an error" {
     assert width_of(sample(), "A👋", ShapeOptions {}) == "Feature.MissingGlyph 1 "
-    // A font that has the emoji: not recorded yet.
+    // A font that has the emoji, but with nothing in its glyph.
     let f = two_scripts_with(0x6C61, 0x746E, 0x2614)
     for boxes in [false, true] { assert width_of(f, "☔", ShapeOptions { boxes }) == "Feature.Script 0 " }
 }

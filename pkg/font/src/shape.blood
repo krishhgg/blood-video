@@ -224,12 +224,20 @@ priv fn read_char(f: Font, code: u32, at: u64, boxes: bool, mut work: u64) -> Ch
     }
     let glyph = f.glyph_id(code)?.to_u64()
     if is_emoji(code) {
-        // We have not recorded a font that has the emoji.
-        if glyph != 0 { fail Unsupported { feature: .Script, at, codepoint: code } }
-        if !boxes { fail Unsupported { feature: .MissingGlyph, at, codepoint: code } }
+        if glyph == 0 && !boxes { fail Unsupported { feature: .MissingGlyph, at, codepoint: code } }
+        // An empty glyph can stand for something that we do not read.
+        if glyph != 0 && !is_visible(f, glyph)? { fail Unsupported { feature: .Script, at, codepoint: code } }
     } else if glyph == 0 { fail Unsupported { feature: .MissingGlyph, at, codepoint: code } }
     if glyph_kind(f.data, f.gdef, glyph, mut work)? == 3 { fail Unsupported { feature: .CombiningMark, at, codepoint: code } }
     Char { code, at, glyph, script }
+}
+
+/// Whether the font has a picture or an outline for a glyph.
+priv fn is_visible(f: Font, glyph: u64) -> bool fails { Malformed } {
+    if f.pictures is .Some(p) { if has_picture(p, f.data, glyph)? { return true } }
+    if f.glyf.len == 0 { return false }
+    let (from, to) = range_of(Glyphs { glyf: f.glyf, loca: f.loca, long_loca: f.long_loca, count: f.glyphs }, f.data, glyph)?
+    to > from
 }
 
 priv fn utf8_len(c: u32) -> u64 {

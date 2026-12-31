@@ -76,7 +76,7 @@ It follows the W3C documents [WOFF 2.0](https://www.w3.org/TR/WOFF2/) and [WOFF 
 - Text in Latin, Greek and Cyrillic, with punctuation, currency signs, arrows, mathematical operators and geometric shapes.
 - Pair kerning from GPOS (by glyph and by class, also through extension lookups), or from the kern table if GPOS does not list kerning for the script. `kerning: false` turns it off.
 - [Tabular numbers](#tabular-numbers), with `tabular_numbers: true`.
-- [The box for a missing emoji](#the-box-for-a-missing-emoji), with `boxes: true`.
+- [Emoji](#emoji) of one code point, as outlines or pictures in `CBDT`, and [the box for a missing one](#the-box-for-a-missing-emoji), with `boxes: true`.
 
 ## Reported as unsupported
 
@@ -84,7 +84,7 @@ In fonts: CFF outlines, variable fonts, font collections, WOFF and WOFF2 files t
 
 In text:
 
-- Other scripts, right-to-left text, emoji, combining marks, control characters and invisible formatting characters.
+- Other scripts, right-to-left text, emoji other than [those below](#emoji), combining marks, control characters and invisible formatting characters.
 - Characters the font lacks. A browser would try the next font. For 1,204 emoji, `boxes: true` gives the box instead.
 - Any glyph substitution that browsers apply by default, such as fi in PT Serif. The check follows the font's own rules, so "fan" in PT Serif is fine and "fin" is reported.
 - Digits next to U+2044, if the font can set fractions.
@@ -107,6 +107,17 @@ Some reports are stricter than needed. Fonts with only one of the numr and dnom 
 
 `tabular_fonts.py` makes 40 fonts for this, and `capture_tabular.mjs` records them on Linux x86-64. A Chromium on Linux arm64 gives the same file. `tabular_tests.blood` compares every place with ours: 42 of the 57 lines with these fonts are the same within 1/64 px, and 15 are refused.
 
+### Emoji
+
+The 1,204 emoji of one code point that Chromium sets apart from letters are set with the glyph of the font, an outline or a [picture in colour](#colour-pictures-of-glyphs).
+
+- **The rules of the text around them** are those for [the box](#the-box-for-a-missing-emoji): no kerning between an emoji and a letter, and the kerning of the font between two emoji.
+- **A line can end between two emoji.** The first one stays on it only if it fits both with the kerning to the next one and without it. We recorded 349 such breaks, on arm64.
+- **`font-family` decides which font sets one,** in its order, as for letters. An outline in the first family wins over a picture in the second. We recorded 1,120 cases with outlines and pictures, `unicode-range` and fonts of the computer.
+- **Reported, not drawn:** an emoji whose glyph is empty, and all that needs more than one code point: skin tones, flags, joined emoji, and an emoji before U+FE0E or U+FE0F. In our recording those two make the browser look for a font with the right kind of glyph, whatever the order of `font-family`.
+
+`emoji_fonts.py` makes two fonts for this, with emoji as outlines and as pictures. `pkg/scene/testdata/record_emoji.mjs` records 800 texts with them, alone, together and after Poppins, and `emoji_tests.blood` compares every place and baseline with ours, to 1/32 px across and 1/64 px down.
+
 ### The box for a missing emoji
 
 If no font has a character, a browser draws glyph 0 of the first font of the element, usually a box. `ShapeOptions.boxes` does this for emoji. The caller must know that no other font has them, those of the computer included, so without it the text fails with `MissingGlyph`. `pkg/scene` sets it, and asks the computer first.
@@ -115,7 +126,6 @@ If no font has a character, a browser draws glyph 0 of the first font of the ele
 - **No rule of the font sees an emoji together with a letter.** Emoji next to each other are set together, by the rules of the script around them. So kerning can move two boxes, also by class: glyph 0 is in no class, which makes it class 0.
 - **For the text around it an emoji is a shared character,** like a space: in "я 👋 1" the digit stays Cyrillic.
 - **The box can be empty.** Then it only takes its width.
-- **Reported, not drawn:** an emoji that the font has.
 
 `box_font.py` makes three fonts for this, and `capture_boxes.mjs` records them, Poppins and PT Serif with 272 different short texts, on a computer whose only font is Poppins. `box_tests.blood` compares every place with ours, to 1/32 px.
 
