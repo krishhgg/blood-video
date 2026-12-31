@@ -1,107 +1,431 @@
-/// The command line of `render`.
+/// The command line of `render`. It takes the arguments that Remotion's command takes, and names each one that it does
+/// not follow: https://www.remotion.dev/docs/cli/render.
 namespace bvideo.render
 
 pub const USAGE: str = r#"Renders a video project to PNG files.
 
-  blood-video render <entry> <composition> <output> [options]
+  blood-video render [<entry>] [<composition>] [<output>] [options]
 
-<entry> is the project's entry file, or a folder with a bundle.json.
-<output> is a folder for PNG frames such as frames/ and has to end with a slash.
-This version cannot write video files yet. For a name such as video.mp4 it only checks the project.
+<entry>        The project's entry file, or a folder with a bundle.json. Without it, the entry file is looked for
+               at the usual places, such as src/index.ts.
+<composition>  Its id. It can be left out if the project has only one.
+<output>       A folder for PNG frames. It has to end with a slash, such as frames/.
+               This version cannot write video files yet.
 
   --props <JSON or file.json>   props over the composition's defaultProps
-  --frames <first>-<last>       only these frames, both included
-  --workers <n>                 how many frames are made at the same time
+  --frames <first>-<last>       only these frames, both included. 100- goes on to the end, and 5 is one frame
+  --concurrency <n or n%>       how many frames are made at the same time, or how many percent of the threads
+  --workers <n>                 the same as a number
+  --output <output>             the same as <output>
+  --overwrite=false             stop if the output exists
+  --ignore-bundler-settings     accept that settings of remotion.config.ts are not applied
   --json                        print problems as one JSON report
+  --help                        print this text
+
+Each option can be written as --name value or --name=value. Other options of Remotion's command are named and not applied:
+a warning if the video is the same film without them, and an error if it is not.
 "#
 
-@derive(Copy, Show)
-pub struct BadUsage {}
+/// Every argument that is wrong or not supported.
+@derive(Show)
+pub struct BadUsage { pub wrong: Vec<Found> }
 
 @derive(Copy, Eq, Show)
-pub enum Kind { Mp4, Png }
+pub enum Kind { Mp4, Webm, Png }
+
+@derive(Copy, Eq, Show)
+pub enum Workers {
+    /// The command chooses.
+    Usual
+    Count { n: u64 }
+    /// Of the threads that there are.
+    Percent { n: u64 }
+}
 
 @derive(Show)
 pub struct Options {
-    pub entry: str
-    pub composition: str
+    /// Without it, the bundler looks for the entry file.
+    pub entry: Option<str> = .None
+    pub composition: Option<str> = .None
+    /// Without the slashes at its end.
     pub output: str
     pub kind: Kind
     pub props: str = "{}"
-    /// First and last.
-    pub frames: Option<(u32, u32)> = .None
-    /// 0 lets the command choose.
-    pub workers: u64 = 0
+    /// The first and the last one. Without the last one, up to the end.
+    pub frames: Option<(u32, Option<u32>)> = .None
+    pub workers: Workers = .Usual
+    /// Nothing if no argument says it.
+    pub overwrite: Option<bool> = .None
+    pub ignore_settings: bool = false
     pub json: bool = false
+    /// Arguments that are not applied, while the video is still the right film.
+    pub warnings: Vec<Found> = []
+    /// The same command with a folder of PNG files as its output.
+    pub with_pictures: str = ""
 }
 
 /// More would only wait for each other.
 pub const MOST_WORKERS: u64 = 64
 
-priv fn digits(text: str) -> u32 fails { BadUsage } { std.num.parse_u32(text) catch { std.Malformed { .. } | std.Overflow { .. } => fail BadUsage {} } }
+/// Options of Remotion's command that change how a video is made, but not what is in it. Nothing is said about them.
+priv const QUIET: [str; 15] = ["--gl", "--hardware-acceleration", "--log", "--port", "--bundle-cache", "--browser-executable", "--chrome-mode", "--user-agent", "--media-cache-size-in-bytes", "--offthreadvideo-cache-size-in-bytes", "--offthreadvideo-video-threads", "--binaries-directory", "--preferred-effect-backend", "--license-key", "--public-license-key"]
+priv const QUIET_SWITCHES: [str; 8] = ["--disable-shared-memory-capture", "--disallow-parallel-encoding", "--ignore-certificate-errors", "--disable-web-security", "--disable-headless", "--enable-multiprocess-on-linux", "--rspack", "--is-production"]
 
-priv fn range(text: str) -> (u32, u32) fails { BadUsage } {
+/// Not applied, but the video is the same film.
+priv const DIFFERS: [(str, str); 24] = [
+    ("--crf", QUALITY), ("--x264-preset", QUALITY), ("--video-bitrate", QUALITY), ("--buffer-size", QUALITY), ("--max-rate", QUALITY), ("--gop", QUALITY), ("--jpeg-quality", QUALITY),
+    ("--prores-profile", QUALITY), ("--prores-bits-per-macroblock", QUALITY),
+    ("--audio-codec", SOUND), ("--audio-bitrate", SOUND), ("--sample-rate", SOUND), ("--enforce-audio-track", SOUND),
+    ("--color-space", "a video is stored in BT.709"), ("--pixel-format", "the colours of a video are stored as yuv420p"),
+    ("--metadata", "the file does not have this text about itself"), ("--image-sequence-pattern", "pictures have their number as their name, such as 000000.png"),
+    ("--number-of-gif-loops", "no GIF is made"), ("--timeout", "the limits of time are fixed"), ("--captions-to", "no file with captions is made"),
+    ("--chromium-flags", CHROME), ("--chromium-features", CHROME), ("--chromium-blink-features", CHROME), ("--separate-audio-to", "no file with sound is made"),
+]
+priv const DIFFERS_SWITCHES: [(str, str); 4] = [
+    ("--muted", "sound of the composition is not left out"), ("--for-seamless-aac-concatenation", SOUND),
+    ("--dark-mode", "a style for dark mode is not used"), ("--repro", "no ZIP file is made"),
+]
+priv const QUALITY: str = "the quality and the size of the file differ"
+priv const SOUND: str = "the sound in the file differs"
+priv const CHROME: str = "there is no Chrome here, and the picture may differ"
+
+/// Another film would come out, or the command would read other files. The last text is the value that changes nothing.
+priv const WRONG: [(str, str, str); 9] = [
+    ("--scale", "the picture would have another size", "1"), ("--every-nth-frame", "every frame would be drawn", "1"),
+    ("--width", "the composition would keep its own width", ""), ("--height", "the composition would keep its own height", ""),
+    ("--fps", "the composition would keep its own frame rate", ""), ("--duration", "the composition would keep its own length", ""),
+    ("--public-dir", "public/ or the folder of setPublicDir would be used", ""), ("--env-file", "its variables do not reach the video", ""),
+    ("--config", "remotion.config.ts would be read", ""),
+]
+
+priv fn bad(name: str, message: str, fix: str) -> Found { Found { frame: .None, diagnostic: problem("BV6023", name, message, .Some(fix.clone())) } }
+
+priv fn text_in(list: [(str, str)], name: str) -> Option<str> {
+    for (known, text) in list { if known == name { return .Some(text.clone()) } }
+    .None
+}
+
+priv fn is_in(list: [str], name: str) -> bool {
+    for one in list { if one == name { return true } }
+    false
+}
+
+priv fn number(text: str) -> Option<u32> { .Some(std.num.parse_u32(text) catch { std.Malformed { .. } | std.Overflow { .. } => return .None }) }
+
+/// `5`, `3-9` or `100-`.
+priv fn range(text: str) -> Option<(u32, Option<u32>)> {
     let parts = text.split("-")
-    if parts.len() != 2 { fail BadUsage {} }
-    let (first, last) = (digits(parts[0])?, digits(parts[1])?)
-    if last < first { fail BadUsage {} }
-    (first, last)
+    let .Some(first) = number(parts[0]) else { return .None }
+    if parts.len() == 1 { return .Some((first, .Some(first))) }
+    if parts.len() != 2 { return .None }
+    if parts[1].is_empty() { return .Some((first, .None)) }
+    let .Some(last) = number(parts[1]) else { return .None }
+    if last < first { .None } else { .Some((first, .Some(last))) }
+}
+
+priv fn workers(text: str) -> Option<Workers> {
+    let is_percent = text.ends_with("%")
+    let .Some(n) = number(if is_percent { text[0..text.len() - 1] } else { text }) else { return .None }
+    let most = if is_percent { 100 } else { MOST_WORKERS }
+    if n == 0 || n.to_u64() > most { return .None }
+    .Some(if is_percent { .Percent { n: n.to_u64() } } else { .Count { n: n.to_u64() } })
+}
+
+/// How many threads make frames, of `threads` that there are.
+fn Workers.threads(w: Workers, threads: u64) -> u64 {
+    match w {
+        .Usual => std.num.clamp(threads / 2, 1, 8),
+        .Count { n } => n,
+        .Percent { n } => std.num.clamp(threads * n / 100, 1, MOST_WORKERS),
+    }
+}
+
+/// An id has neither a dot nor a slash, so this is a file or a folder.
+priv fn is_path(text: str) -> bool { text.contains(".") || text.contains("/") }
+
+priv fn is_bundle(path: str) -> bool needs { std.sys.Fs } { std.sys.Fs.exists(std.path.join(path, "bundle.json")) catch { std.sys.IoError { .. } => false } }
+
+/// What is read so far.
+priv struct Reading { o: Options, plain: Vec<str> = [], output: Option<str> = .None, codec: Option<str> = .None, wrong: Vec<Found> = [], is_unknown: bool = false }
+
+/// A switch. `value` is what comes after `=`. Says whether there is one with this name.
+fn Reading.switch(mut r: Reading, name: str, value: Option<str>) -> bool {
+    let is_on = match value { .None | .Some("true") => true, .Some("false") => false, .Some(_) => {
+        if !is_switch(name) { return false }
+        r.wrong.push(bad(name, "this is switched on by its name alone", "Remove the value."))
+        return true
+    } }
+    match name {
+        "--json" => r.o.json = is_on,
+        "--ignore-bundler-settings" => r.o.ignore_settings = is_on,
+        "--overwrite" => r.o.overwrite = .Some(is_on),
+        "--sequence" => if is_on { r.wrong.push(bad(name, "pictures are chosen by the name of the output", "Give the name of a folder with a slash at its end, such as frames/, and remove this.")) },
+        _ => {
+            if !is_switch(name) { return false }
+            if is_on { if text_in(DIFFERS_SWITCHES, name) is .Some(text) { r.differs(name, text) } }
+        }
+    }
+    true
+}
+
+priv fn is_switch(name: str) -> bool {
+    is_in(["--json", "--ignore-bundler-settings", "--overwrite", "--sequence"], name) || is_in(QUIET_SWITCHES, name) || text_in(DIFFERS_SWITCHES, name).is_some()
+}
+
+fn Reading.differs(mut r: Reading, name: str, text: str) {
+    let f = bad(name, "this is not applied: $text", "Remove it if the video is right without it.")
+    f.diagnostic.severity = .Warning
+    r.o.warnings.push(f)
+}
+
+/// Whether an option with this name has a value.
+priv fn takes_value(name: str) -> bool {
+    if is_in(["--props", "--frames", "--concurrency", "--workers", "--output", "--codec", "--image-format"], name) || is_in(QUIET, name) || text_in(DIFFERS, name).is_some() { return true }
+    for (known, _, _) in WRONG { if known == name { return true } }
+    false
+}
+
+fn Reading.option(mut r: Reading, name: str, value: str) {
+    match name {
+        "--props" => r.o.props = value.clone(),
+        "--output" => r.output = .Some(value.clone()),
+        "--codec" => r.codec = .Some(value.clone()),
+        "--frames" => match range(value) {
+            .Some(frames) => r.o.frames = .Some(frames),
+            .None => r.wrong.push(bad(name, "this is not a range of frames", "Give one number, or a first and a last frame such as 0-99, or 100- for all from there on.")),
+        },
+        "--concurrency" | "--workers" => match workers(value) {
+            .Some(.Percent { .. }) if name == "--workers" => r.wrong.push(bad(name, "this has to be a number", "Give 1 to $MOST_WORKERS.")),
+            .Some(w) => r.o.workers = w,
+            .None => r.wrong.push(bad(name, "this number is not possible", "Give 1 to $MOST_WORKERS, or 1% to 100% with --concurrency.")),
+        },
+        "--image-format" => if value != "jpeg" && value != "png" { r.wrong.push(bad(name, "a video without a picture is not supported", "Remove it.")) },
+        _ => {
+            for (known, text, same) in WRONG {
+                if known == name && (same.is_empty() || value != same) { r.wrong.push(bad(name, "this is not supported: $text", "Remove it, or change the project.")) }
+            }
+            if text_in(DIFFERS, name) is .Some(text) {
+                let is_same = (name == "--color-space" && (value == "bt709" || value == "default")) || (name == "--pixel-format" && value == "yuv420p") || (name == "--enforce-audio-track" && value == "false") || (name == "--sample-rate" && value == "48000")
+                if name == "--pixel-format" && value.starts_with("yuva") {
+                    r.wrong.push(bad(name, "a video with transparency is not supported", "Remove it. A folder of PNG files keeps the transparency."))
+                } else if !is_same { r.differs(name, text) }
+            }
+        },
+    }
+}
+
+/// Entry, composition and output by their places. The entry can be left out, and then the first one is an id.
+fn Reading.places(mut r: Reading) needs { std.sys.Fs } {
+    let plain = r.plain.clone()
+    let at = 0u64
+    if !plain.is_empty() && (is_path(plain[0]) || is_bundle(plain[0])) {
+        if plain[0].contains("://") { r.wrong.push(bad("entry", "a project cannot be rendered from an address", "Give the entry file of the project.")) }
+        r.o.entry = .Some(plain[0].clone())
+        at = 1
+    }
+    if at < plain.len() {
+        if is_path(plain[at]) { r.wrong.push(bad(shown(plain[at]), "this is in the place of the composition's id, and no id has a dot or a slash", "Give the id before the output, or give the output with --output.")) }
+        r.o.composition = .Some(plain[at].clone())
+        at += 1
+    }
+    if at < plain.len() {
+        if r.output.is_some() { r.wrong.push(bad("--output", "the output is given twice", "Remove one of them.")) }
+        r.output = .Some(plain[at].clone())
+        at += 1
+    }
+    while at < plain.len() {
+        r.wrong.push(bad(shown(plain[at]), "there are only an entry, a composition and an output", "Remove it. A value with spaces needs quotes."))
+        at += 1
+    }
+}
+
+/// What is shown of an argument that has no name. It could be a value with something private in it.
+priv fn shown(text: str) -> str { if text.is_empty() || text.len() > 100 || text.contains("{") { "argument" } else { text.clone() } }
+
+/// For a shell.
+priv fn quoted(text: str) -> str {
+    let is_plain = !text.is_empty() && std.bytes.of_str(text).all({ b => (b >= '0' && b <= '9') || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || std.bytes.of_str("-_./:=@%+,").contains(b) })
+    if is_plain { text.clone() } else { "'${text.replace("'", "'\\''")}'" }
+}
+
+priv fn without_ending(path: str) -> str {
+    for end in [".mp4", ".webm"] { if path.ends_with(end) { return path[0..path.len() - end.len()].clone() } }
+    path.clone()
+}
+
+/// The command with another output. Props that are written in it are left out, because they can hold something private.
+priv fn with_output(args: Vec<str>, old: Option<str>, new: str) -> str {
+    let out = "blood-video render"
+    let is_done = false
+    let hide_next = false
+    for arg in args {
+        if hide_next && arg.contains("{") { out.push(" ..."); hide_next = false; continue }
+        hide_next = arg == "--props"
+        if arg.starts_with("--props=") && arg.contains("{") { out.push(" --props=..."); continue }
+        if old is .Some(output) {
+            if !is_done && (arg == output || arg == "--output=$output") {
+                out.push(" ${quoted(if arg == output { new } else { "--output=$new" })}")
+                is_done = true
+                continue
+            }
+        }
+        out.push(" ${quoted(arg)}")
+    }
+    if !is_done { out.push(" ${quoted("--output=$new")}") }
+    out
+}
+
+/// The kind of output that a name stands for, and the name without slashes at its end.
+priv fn kind_of(output: str) -> Result<(Kind, str), Found> {
+    if output.ends_with("/") {
+        let name = output.clone()
+        while name.len() > 1 && name.ends_with("/") { name = name[0..name.len() - 1].clone() }
+        return .Ok((.Png, name))
+    }
+    if output.ends_with(".mp4") { return .Ok((.Mp4, output.clone())) }
+    if output.ends_with(".webm") { return .Ok((.Webm, output.clone())) }
+    .Err(bad(shown(output), "no output of this kind can be made", "Give a folder for PNG files, with a slash at its end, such as frames/."))
 }
 
 /// `args` come after the word `render`.
-pub fn parse(args: Vec<str>) -> Options fails { BadUsage } {
-    let plain: Vec<str> = []
-    let o = Options { entry: "", composition: "", output: "", kind: .Mp4 }
+pub fn parse(args: Vec<str>) -> Options needs { std.sys.Fs } fails { BadUsage } {
+    let r = Reading { o: Options { output: "", kind: .Mp4 } }
     let i = 0u64
     while i < args.len() {
-        let name = args[i].clone()
+        let arg = args[i].clone()
         i += 1
-        if !name.starts_with("--") {
-            plain.push(name)
+        if !arg.starts_with("-") || arg == "-" {
+            r.plain.push(arg)
             continue
         }
-        if name == "--json" {
-            o.json = true
+        let at = arg.find("=") catch { std.NotFound { .. } => arg.len() }
+        let name = arg[0..at].clone()
+        let value: Option<str> = if at < arg.len() { .Some(arg[at + 1..arg.len()].clone()) } else { .None }
+        if r.switch(name, value) { continue }
+        if !takes_value(name) {
+            r.wrong.push(bad(name, "this option is not known", "Look at how it is written, or remove it."))
+            r.is_unknown = true
             continue
         }
-        if i == args.len() { fail BadUsage {} }
-        let value = args[i].clone()
-        i += 1
-        match name {
-            "--props" => { o.props = value },
-            "--frames" => { o.frames = .Some(range(value)?) },
-            "--workers" => {
-                o.workers = digits(value)?.to_u64()
-                if o.workers == 0 || o.workers > MOST_WORKERS { fail BadUsage {} }
-            },
-            _ => fail BadUsage {},
+        if value.is_none() && i < args.len() && !args[i].starts_with("--") {
+            value = .Some(args[i].clone())
+            i += 1
+        }
+        match value {
+            .Some(text) if !text.is_empty() => r.option(name, text),
+            _ => r.wrong.push(bad(name, "this needs a value", "Write it as $name=value.")),
         }
     }
-    if plain.len() != 3 { fail BadUsage {} }
-    o.entry = plain[0].clone()
-    o.composition = plain[1].clone()
-    o.output = plain[2].clone()
-    if o.output.ends_with("/") {
-        o.kind = .Png
-        while o.output.len() > 1 && o.output.ends_with("/") { o.output = o.output[0..o.output.len() - 1].clone() }
-    } else if !o.output.ends_with(".mp4") {
-        fail BadUsage {}
+    // What comes after an option that is not known could be its value.
+    if !r.is_unknown { r.places() }
+    let output = r.output ?? "out/${r.o.composition ?? "video"}.mp4"
+    match kind_of(output) {
+        .Ok((kind, name)) => { r.o.kind = kind; r.o.output = name },
+        .Err(f) => r.wrong.push(f),
     }
-    o
+    if r.codec is .Some(codec) {
+        let kind = match codec { "h264" => Option<Kind>.Some(.Mp4), "vp9" => Option<Kind>.Some(.Webm), _ => Option<Kind>.None }
+        if kind.is_none() {
+            r.wrong.push(bad("--codec", "this format is not supported", "Remove it. The name of the output decides the format."))
+        } else if r.o.kind == .Png {
+            r.differs("--codec", "a folder of PNG files is made")
+        } else if kind != .Some(r.o.kind) && r.wrong.is_empty() {
+            r.wrong.push(bad("--codec", "this is another format than the one that the output's name stands for", "Use .mp4 for h264 and .webm for vp9."))
+        }
+    }
+    r.o.with_pictures = with_output(args, r.output, "${without_ending(r.o.output)}/")
+    if !r.wrong.is_empty() { fail BadUsage { wrong: r.wrong } }
+    r.o
 }
 
-test "arguments are read or refused" {
-    let o = parse(["src/index.ts", "Title", "out/video.mp4", "--workers", "4", "--frames", "3-9", "--json"])?
-    assert o.entry == "src/index.ts" && o.composition == "Title" && o.output == "out/video.mp4" && o.kind == .Mp4
-    assert o.workers == 4 && o.frames == .Some((3, 9)) && o.json && o.props == "{}"
-    let png = parse(["a", "b", "frames//"])?
-    assert png.kind == .Png && png.output == "frames"
-    let wrong: Vec<Vec<str>> = [
-        [], ["a", "b"], ["a", "b", "c.mov"], ["a", "b", "frames"], ["a", "b", "c.mp4", "d"], ["a", "b", "c.mp4", "--workers"], ["a", "b", "c.mp4", "--workers", "0"],
-        ["a", "b", "c.mp4", "--frames", "9-3"], ["a", "b", "c.mp4", "--frames", "3"], ["a", "b", "c.mp4", "--quality", "3"],
-    ]
-    for args in wrong {
-        let refused = try { let _ = parse(args)?; false } catch { BadUsage {} => true }
-        assert refused
+/// Reads the arguments in a system that has one bundle, in the folder `build`.
+priv fn read(args: Vec<str>) -> Options fails { BadUsage, std.sys.IoError } {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("build")?
+        std.sys.Fs.write("build/bundle.json", [])?
+        parse(args)?
     }
+}
+
+/// The options that are named as wrong.
+priv fn wrong(args: Vec<str>) -> Vec<str> fails { std.sys.IoError } {
+    try { let _ = read(args)?; [] } catch { BadUsage { wrong } => [f.diagnostic.feature.clone() for f in wrong], e => fail e }
+}
+
+priv fn warned(args: Vec<str>) -> Vec<str> fails { BadUsage, std.sys.IoError } { [f.diagnostic.feature.clone() for f in read(args)?.warnings] }
+
+test "an entry, a composition and an output can each be left out" {
+    let cases: Vec<(Vec<str>, Option<str>, Option<str>, str, Kind)> = [
+        (["src/index.ts", "Title", "out/video.mp4"], .Some("src/index.ts"), .Some("Title"), "out/video.mp4", .Mp4),
+        (["Title", "frames//"], .None, .Some("Title"), "frames", .Png),
+        (["build", "Title", "a.webm"], .Some("build"), .Some("Title"), "a.webm", .Webm),
+        (["src/index.ts"], .Some("src/index.ts"), .None, "out/video.mp4", .Mp4),
+        (["Title"], .None, .Some("Title"), "out/Title.mp4", .Mp4),
+        ([], .None, .None, "out/video.mp4", .Mp4),
+        (["src/index.ts", "--output=frames/"], .Some("src/index.ts"), .None, "frames", .Png),
+        (["--output", "frames/", "Title"], .None, .Some("Title"), "frames", .Png),
+    ]
+    for (args, entry, composition, output, kind) in cases {
+        let o = read(args)?
+        assert o.entry == entry && o.composition == composition && o.output == output && o.kind == kind && o.warnings.is_empty()
+    }
+    assert wrong(["a.ts", "A", "b/", "c", "d"])? == ["c", "d"]
+    assert wrong(["a.ts", "A", "b/", "--output=c/"])? == ["--output"]
+    assert wrong(["a.ts", "out/x/"])? == ["out/x/"]
+    assert wrong(["https://example.invalid/x", "A", "b/"])? == ["entry"]
+    for output in ["c.mov", "frames", "c.gif", "c.mp4.txt"] { assert wrong(["a.ts", "A", output.clone()])? == [output.clone()] }
+}
+
+test "a value comes after a space or an equals sign" {
+    for args in [["A", "f/", "--props", "{\"a\":\"b=c\"}", "--frames", "3-9", "--concurrency", "4", "--codec", "vp9"].to_vec(), ["--props={\"a\":\"b=c\"}", "--frames=3-9", "A", "--concurrency=4", "f/"].to_vec()] {
+        let o = read(args)?
+        assert o.props == "{\"a\":\"b=c\"}" && o.frames == .Some((3, .Some(9))) && o.workers == .Count { n: 4 } && o.composition == .Some("A") && o.output == "f"
+    }
+    let o = read(["A", "f/", "--json", "--overwrite=false", "--ignore-bundler-settings"])?
+    assert o.json && o.overwrite == .Some(false) && o.ignore_settings
+    let usual = read(["A", "f/", "--json=false"])?
+    assert !usual.json && usual.overwrite == .None && !usual.ignore_settings && usual.props == "{}" && usual.workers == .Usual
+    assert read(["A", "f/", "--overwrite"])?.overwrite == .Some(true)
+    for args in [["A", "f/", "--props"].to_vec(), ["A", "f/", "--props="].to_vec(), ["A", "f/", "--props", "--json"].to_vec()] { assert wrong(args)? == ["--props"] }
+    assert wrong(["A", "f/", "--json=x"])? == ["--json"]
+}
+
+test "frames and threads have the forms of Remotion's command" {
+    for (text, frames) in [("5", (5u32, Option<u32>.Some(5))), ("0-0", (0, .Some(0))), ("100-", (100, .None))] { assert read(["A", "f/", "--frames", text.clone()])?.frames == .Some(frames) }
+    for text in ["9-3", "a", "-5", "1-2-3", "0,30-59", "-", "99999999999"] { assert wrong(["A", "f/", "--frames=$text"])? == ["--frames"] }
+    for text in ["0", "65", "0%", "101%", "%", "2.5", "x"] { assert wrong(["A", "f/", "--concurrency", text.clone()])? == ["--concurrency"] }
+    assert wrong(["A", "f/", "--workers", "50%"])? == ["--workers"]
+    assert read(["A", "f/", "--concurrency", "50%"])?.workers.threads(10) == 5
+    assert Workers.Percent { n: 1 }.threads(10) == 1 && Workers.Percent { n: 100 }.threads(500) == MOST_WORKERS && Workers.Usual.threads(10) == 5 && Workers.Usual.threads(100) == 8 && Workers.Count { n: 64 }.threads(2) == 64
+}
+
+test "each option that is not followed is named, and only a wrong film stops" {
+    for (name, _) in DIFFERS { assert warned(["A", "f/", name.clone(), "x"])? == [name.clone()] && warned(["A", "f/", "$name=x"])? == [name.clone()] }
+    for (name, _) in DIFFERS_SWITCHES { assert warned([name.clone(), "A", "f/"])? == [name.clone()] && warned(["A", "f/", "$name=false"])?.is_empty() }
+    for (name, _, _) in WRONG { assert wrong(["A", "f/", name.clone(), "x"])? == [name.clone()] }
+    for name in QUIET { assert warned(["A", "f/", name.clone(), "x"])?.is_empty() }
+    for name in QUIET_SWITCHES { assert warned([name.clone(), "A", "f/"])?.is_empty() }
+    // The value that is what happens anyway.
+    for arg in ["--scale=1", "--every-nth-frame=1", "--color-space=bt709", "--pixel-format=yuv420p", "--enforce-audio-track=false", "--sample-rate=48000", "--image-format=jpeg"] { assert warned(["A", "f/", arg.clone()])?.is_empty() }
+    assert wrong(["A", "f/", "--sequence"])? == ["--sequence"] && wrong(["A", "f/", "--image-format=none"])? == ["--image-format"] && wrong(["A", "f/", "--pixel-format=yuva420p"])? == ["--pixel-format"]
+    // Every wrong one at once. What comes after an option that is not known could be its value.
+    assert wrong(["A", "--scale", "2", "--fps=3", "c.mov"])? == ["--scale", "--fps", "c.mov"]
+    assert wrong(["a.ts", "A", "f/", "--new", "3", "-y"])? == ["--new", "-y"]
+}
+
+test "the codec has to fit to the name of the output" {
+    for args in [["A", "a.mp4", "--codec=h264"].to_vec(), ["A", "a.webm", "--codec=vp9"].to_vec()] { assert warned(args)?.is_empty() }
+    assert warned(["A", "f/", "--codec=h264"])? == ["--codec"]
+    for args in [["A", "a.mp4", "--codec=vp9"].to_vec(), ["A", "a.webm", "--codec=h264"].to_vec(), ["A", "a.mp4", "--codec=prores"].to_vec(), ["A", "f/", "--codec=gif"].to_vec()] { assert wrong(args)? == ["--codec"] }
+}
+
+test "the command with pictures can be typed, and shows no props" {
+    assert read(["src/index.ts", "A", "out/a.mp4", "--frames=0-9"])?.with_pictures == "blood-video render src/index.ts A out/a/ --frames=0-9"
+    assert read(["my film.ts", "A", "it's.webm"])?.with_pictures == "blood-video render 'my film.ts' A 'it'\\''s/'"
+    assert read(["A"])?.with_pictures == "blood-video render A --output=out/A/"
+    assert read(["A", "--output=a.mp4"])?.with_pictures == "blood-video render A --output=a/"
+    assert read(["A", "--output", "a.mp4"])?.with_pictures == "blood-video render A --output a/"
+    for args in [["A", "a.mp4", "--props", "{\"key\":\"SECRET\"}"].to_vec(), ["A", "a.mp4", "--props={\"key\":\"SECRET\"}"].to_vec()] { assert !read(args)?.with_pictures.contains("SECRET") }
+    assert read(["A", "a.mp4", "--props=a.json"])?.with_pictures == "blood-video render A a/ --props=a.json"
+    assert wrong(["A", "f/", "x", "{\"key\":\"SECRET\"}"])? == ["x", "argument"]
 }

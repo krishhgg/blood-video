@@ -51,8 +51,6 @@ priv fn close_signals(move signals: std.sys.SignalWatcher) needs { std.sys.Signa
     std.sys.Signals.close(move signals) catch { std.sys.IoError { kind, .. } => std.sys.Stdio.eprintln("Ctrl-C is still watched: ${kind.message()}") }
 }
 
-priv fn default_workers() -> u64 needs { std.tasks.Tasks } { std.num.clamp(std.tasks.Tasks.width() / 2, 1, 8) }
-
 /// Asks for a stop at the first signal. `ready` hears whether signals can be read.
 priv fn watch(stop: Stop, over: std.sync.Atomic<bool>, ready: std.sync.Channel<bool>) needs { std.sys.Signals, std.sys.Stdio } {
     let signals = std.sys.Signals.open([.Int, .Term]) catch { std.sys.IoError { kind, .. } => {
@@ -68,16 +66,26 @@ priv fn watch(stop: Stop, over: std.sync.Atomic<bool>, ready: std.sync.Channel<b
     }
 }
 
+/// This version has no encoder in the command, so it stops before any work. The command in `fix` works.
+priv fn no_video(o: Options) -> Stopped {
+    let format = if o.kind == .Mp4 { "H.264" } else { "VP9" }
+    stopped(problem("BV6005", o.output, "this version cannot write a video with $format yet", .Some("Render a folder of PNG files: ${o.with_pictures}")))
+}
+
 /// Bundles the project if it is not a bundle, and renders it. Returns the warnings.
 priv fn render(o: Options, folder: str, stop: Stop) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
-    if o.kind == .Png { is_free(o.output)? }
+    if o.kind != .Png { fail no_video(o) }
+    let _ = look_at_place(o.output, o.overwrite ?? true)?
     let props = read_props(o.props)?
-    let is_bundle = std.sys.Fs.exists(std.path.join(o.entry, "bundle.json")) catch { std.sys.IoError { .. } => false }
+    let ready = if o.entry is .Some(path) && is_bundle(path) { Option<str>.Some(path.clone()) } else { Option<str>.None }
     // The bundler gets Ctrl-C too, and then fails. That is no problem of the project.
-    let bundled: Result<Vec<Found>, Stopped> = if is_bundle { .Ok([]) } else { try bundle(o.entry, folder) }
+    let bundled: Result<Bundled, Stopped> = if ready.is_some() { .Ok(Bundled {}) } else { try bundle(o.entry, folder, o.ignore_settings) }
     if stop.is_asked() { fail interrupted() }
-    let all = bundled?
-    let more = try render_bundle(o, if is_bundle { o.entry } else { folder }, props, stop)
+    let Bundled { found: all, overwrite: by_config } = bundled?
+    let overwrite = o.overwrite ?? by_config ?? true
+    if !overwrite { let _ = look_at_place(o.output, false)? }
+    collect(mut all, o.warnings.clone())
+    let more = try render_bundle(o, ready ?? folder, props, overwrite, stop)
     if stop.is_asked() && more.is_err() { return more? }
     match move more {
         .Ok(list) => { collect(mut all, move list); all }
@@ -85,21 +93,17 @@ priv fn render(o: Options, folder: str, stop: Stop) -> Vec<Found> needs { bvideo
     }
 }
 
-priv fn render_bundle(o: Options, folder: str, props: str, stop: Stop) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
+priv fn render_bundle(o: Options, folder: str, props: str, overwrite: bool, stop: Stop) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
     let project = open_project(folder)?
     defer Project.close(move project)
     let video = project.composition(props, o.composition)?
-    let (first, last) = o.frames ?? (0, video.duration - 1)
-    if last >= video.duration { fail stopped(problem("BV3010", "--frames", "the composition ends at frame ${video.duration - 1}", .Some("Give frames that it has."))) }
-    let workers = if o.workers == 0 { default_workers() } else { o.workers }
-    if o.kind == .Png { return project.save_pngs(video, props, first, last, workers, stop, o.output)? }
-    let found = project.check(video, props, first, last, workers, stop)?
-    found.push(Found { frame: .None, diagnostic: problem("BV6005", o.output, "this version has no H.264 encoder for this system", .Some("Give a folder for PNG files, with a slash at its end.")) })
-    fail Stopped { list: move found }
+    let (first, end) = o.frames ?? (0, .None)
+    let last = end ?? video.duration - 1
+    if last >= video.duration || first > last { fail stopped(problem("BV3010", "--frames", "the composition ends at frame ${video.duration - 1}", .Some("Give frames that it has."))) }
+    project.save_pngs(video, props, first, last, o.workers.threads(std.tasks.Tasks.width()), stop, o.output, overwrite)?
 }
 
 priv fn run(o: Options) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Signals, std.sys.Stdio, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
-    if o.kind == .Mp4 { std.sys.Stdio.eprintln("This version writes only folders of PNG files. It checks the project, and then ends without a video.") }
     // A signal ends the process if one thread does not hold it back. Threads take that over from the one that starts
     // them, so this comes before the first task. Only the thread that opened a watcher can read it, so `watch` has its own.
     let held = std.sys.Signals.open([.Int, .Term]) catch { std.sys.IoError { kind, .. } => fail stopped(problem("BV9004", "signals", "Ctrl-C cannot be watched: ${kind.message()}", .None)) }
@@ -135,11 +139,20 @@ priv fn run(o: Options) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Env, std
 pub fn main() -> u8 {
     provide { std.sys.Host, std.tasks.PoolTasks, std.sys.Threads.Live, bvideo.js.Engine } {
         let args = std.os.args()
+        if args.is_empty() { std.sys.Stdio.eprintln(USAGE); return 2 }
+        if args.contains("--help") || args[0] == "help" || args[0] == "-h" {
+            std.sys.Stdio.write_out(USAGE) catch { std.sys.IoError { .. } => return 1 }
+            return 0
+        }
         let options = try {
-            if args.is_empty() || args[0] != "render" { fail BadUsage {} }
+            if args[0] != "render" { fail BadUsage { wrong: [bad(shown(args[0]), "this command is not known", "Only `render` is supported.")] } }
             parse(args.slice(1, args.len()))?
         } catch {
-            BadUsage {} => { std.sys.Stdio.eprintln(USAGE); return 2 }
+            BadUsage { wrong } => {
+                print(wrong, args.contains("--json"))
+                std.sys.Stdio.eprintln("Nothing was rendered. `blood-video render --help` shows the arguments.")
+                return 2
+            }
         }
         try {
             print(run(options)?, options.json)

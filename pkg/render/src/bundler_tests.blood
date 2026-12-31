@@ -7,10 +7,10 @@ priv fn said(ok: bool, move list: Vec<bvideo.contract.Diagnostic>) -> str {
 /// A system whose bundler gives the answer that belongs to the name of the entry. It gets no other command.
 priv layer Answers: std.sys.Process {
     fn run_status(cmd: std.sys.Command) -> std.sys.Output fails { std.sys.IoError } {
-        if cmd.program != "node" || cmd.args.len() != 5 || cmd.args[0] != "/repo/packages/dev-bundler/src/cli.ts" || cmd.args[2..5].to_vec() != ["--out", "a folder", "--json"] { fail std.sys.io(.Invalid, cmd.program) }
+        if cmd.program != "node" || cmd.args.len() != 6 || cmd.args[0] != "/repo/packages/dev-bundler/src/cli.ts" || cmd.args[1..5].to_vec() != ["--out", "a folder", "--json", "--"] { fail std.sys.io(.Invalid, cmd.program) }
         let warning = bvideo.contract.Diagnostic { severity: .Warning, ..problem("BV1002", "a", "a warning", .None) }
         let error = problem("BV1001", "b", "an error", .None)
-        let (code, stdout, stderr): (u8, str, str) = match cmd.args[1] {
+        let (code, stdout, stderr): (u8, str, str) = match cmd.args[5] {
             "good.tsx" => (0, said(true, []), "")
             "warned.tsx" => (0, said(true, [warning]), "")
             "wrong.tsx" => (1, said(false, [warning, error]), "")
@@ -32,7 +32,7 @@ priv layer Answers: std.sys.Process {
 
 /// `ok` or `stopped`, then code and message of each report.
 priv fn answer(entry: str) -> Vec<str> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
-    let (word, list) = match try bundle(entry, "a folder") { .Ok(list) => ("ok", list), .Err(s) => ("stopped", s.list) }
+    let (word, list) = match try bundle(.Some(entry.clone()), "a folder", false) { .Ok(b) => ("ok", b.found), .Err(s) => ("stopped", s.list) }
     let out = [word.clone()]
     for f in list { out.push("${f.diagnostic.code} ${f.diagnostic.message}") }
     out

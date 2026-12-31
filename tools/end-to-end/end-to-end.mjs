@@ -3,11 +3,11 @@
 //   node tools/end-to-end/end-to-end.mjs PROGRAM [--update]
 //
 //  - The projects in fixtures/refusals stop with the problems in their expected.json, each with a code
-//    and a fix. No folder appears. For the name of a video, BV6005 comes on top, and a video that had the
-//    name stays as it was.
+//    and a fix. No folder appears, and frames that had the name stay as they were.
 //  - The title card stops with exactly the problems in its unsupported.json, or renders all of its frames if that
 //    list is empty, without a warning. --update writes the list.
-//  - Ctrl-C while frames are written leaves nothing. A name that is in use is refused.
+//  - Ctrl-C while frames are written leaves the older frames as they were, and a whole render replaces them. A name that is in use by something else than frames is refused.
+//  - The name of a video stops before any work, and so does a wrong argument.
 //
 // Exit code: 0 passed, 1 failed.
 import { execFile, spawn } from "node:child_process";
@@ -87,20 +87,18 @@ async function refusal(project) {
 
   const [empty, used] = [join(folder, project, "empty"), join(folder, project, "used")];
   for (const path of [empty, used]) mkdirSync(path, { recursive: true });
-  writeFileSync(join(used, "out.mp4"), "the video from before");
-  const [asText, asJson] = await Promise.all([render(entry, composition, `${join(empty, "out")}/`), render(entry, composition, join(used, "out.mp4"), "--json")]);
+  mkdirSync(join(used, "out"));
+  writeFileSync(join(used, "out/000000.png"), "a frame from before");
+  const [asText, asJson] = await Promise.all([render(entry, composition, `${join(empty, "out")}/`), render(entry, composition, `${join(used, "out")}/`, "--json")]);
   if (asText.status !== 1) problems.push(`the exit code is ${asText.status}, not 1`);
   if (readdirSync(empty).length > 0) problems.push(`these files appeared: ${readdirSync(empty).join(", ")}`);
 
   if (asJson.status !== 1) problems.push(`with --json the exit code is ${asJson.status}, not 1`);
-  if (!isDeepStrictEqual(readdirSync(used), ["out.mp4"])) problems.push(`beside the video from before there is now: ${readdirSync(used).join(", ")}`);
-  else if (readFileSync(join(used, "out.mp4"), "utf8") !== "the video from before") problems.push("the video from before was changed");
+  if (!isDeepStrictEqual([readdirSync(used), readdirSync(join(used, "out"))], [["out"], ["000000.png"]])) problems.push(`beside the frames from before there is now: ${readdirSync(used, { recursive: true }).join(", ")}`);
+  else if (readFileSync(join(used, "out/000000.png"), "utf8") !== "a frame from before") problems.push("the frame from before was changed");
 
   const { diagnostics } = JSON.parse(asJson.stdout);
-  const video = diagnostics.findIndex((d) => d.code === "BV6005");
-  if (video !== diagnostics.length - 1) problems.push("the report about the missing encoder is not there, or not the last one");
-  diagnostics.splice(video, 1);
-  const found = problemsOf(asText, { stdout: JSON.stringify({ diagnostics }) }).map(({ code, ...rest }) => rest);
+  const found = problemsOf(asText, asJson).map(({ code, ...rest }) => rest);
   const wanted = unsupported.map(({ text, ...rest }) => rest);
   if (!isDeepStrictEqual(found, wanted)) problems.push(`found ${JSON.stringify(found)}`, `wanted ${JSON.stringify(wanted)}`);
   for (const d of diagnostics) if (!/^BV\d{4}$/.test(d.code) || d.severity !== "error" || d.fix === "") problems.push(`${d.feature} has no code, no fix, or is not an error`);
@@ -137,7 +135,10 @@ async function titleCard() {
 /** Sends Ctrl-C as soon as the first frames are stored. */
 async function interrupted() {
   const at = join(folder, "interrupted");
-  mkdirSync(at);
+  // One frame more than the new render has.
+  const old = join(at, "frames", "000150.png");
+  mkdirSync(join(at, "frames"), { recursive: true });
+  writeFileSync(old, "from before");
   const child = spawn(program, ["render", join(root, "fixtures/title-card/src/index.ts"), "TitleCard", `${join(at, "frames")}/`, "--workers", "1"], { cwd: root, stdio: ["ignore", "ignore", "pipe"] });
   let text = "";
   child.stderr.on("data", (more) => (text += more));
@@ -151,22 +152,48 @@ async function interrupted() {
   const problems = [];
   if ((await ended) !== 130) problems.push(`the exit code is ${status}, not 130`);
   if (!text.includes("BV6021")) problems.push(`the text does not say that the user stopped it: ${text}`);
-  if (readdirSync(at).length > 0) problems.push(`these files are left: ${readdirSync(at).join(", ")}`);
+  if (!isDeepStrictEqual(readdirSync(at, { recursive: true }).sort(), ["frames", join("frames", "000150.png")]) || readFileSync(old, "utf8") !== "from before") problems.push(`the older frames did not stay as they were: ${readdirSync(at, { recursive: true }).join(", ")}`);
+  const again = await render("title-card/src/index.ts", "TitleCard", `${join(at, "frames")}/`, "--frames=0-1");
+  const now = readdirSync(at, { recursive: true }).sort();
+  if (again.status !== 0 || !isDeepStrictEqual(now, ["frames", ...["000000.png", "000001.png"].map((name) => join("frames", name))])) problems.push(`after a render over older frames there is: ${now.join(", ")}, with exit code ${again.status}`);
   return problems;
 }
 
 async function inUse() {
   const at = join(folder, "in-use");
-  mkdirSync(join(at, "frames"), { recursive: true });
-  const { status, stderr } = await render("title-card/src/index.ts", "TitleCard", `${join(at, "frames")}/`);
   const problems = [];
-  if (status !== 1 || !stderr.includes("BV6020")) problems.push(`the exit code is ${status}, with this text: ${stderr}`);
-  if (!isDeepStrictEqual(readdirSync(at), ["frames"]) || readdirSync(join(at, "frames")).length > 0) problems.push("the folder was changed, or files appeared");
+  for (const [name, file, ...more] of [["mine", "notes.txt"], ["frames", "000000.png", "--overwrite=false"]]) {
+    mkdirSync(join(at, name), { recursive: true });
+    writeFileSync(join(at, name, file), "from before");
+    const { status, stderr } = await render("title-card/src/index.ts", "TitleCard", `${join(at, name)}/`, ...more);
+    if (status !== 1 || !stderr.includes("BV6020")) problems.push(`${name}: the exit code is ${status}, with this text: ${stderr}`);
+    if (!isDeepStrictEqual(readdirSync(join(at, name)), [file]) || readFileSync(join(at, name, file), "utf8") !== "from before") problems.push(`${name} was changed`);
+  }
+  if (!isDeepStrictEqual(readdirSync(at).sort(), ["frames", "mine"])) problems.push(`files appeared: ${readdirSync(at).join(", ")}`);
+  return problems;
+}
+
+/** Arguments that stop the command before any work. */
+async function early() {
+  const at = join(folder, "early");
+  mkdirSync(at);
+  const problems = [];
+  const entry = "title-card/src/index.ts";
+  for (const [code, text, output, ...more] of [
+    [1, `blood-video render ${join(root, "fixtures", entry)} TitleCard ${join(at, "a")}/ --crf=18`, "a.mp4", "--crf=18"],
+    [1, `${join(at, "a")}/`, "a.webm"],
+    [2, "error[BV6023]: --scale", "a/", "--scale", "2"],
+    [2, "error[BV6023]: --new", "a/", "--new=2"],
+  ]) {
+    const { status, stderr } = await render(entry, "TitleCard", join(at, output.replace("/", "")) + (output.endsWith("/") ? "/" : ""), ...more);
+    if (status !== code || !stderr.includes(text)) problems.push(`${output} ${more.join(" ")}: the exit code is ${status}, with this text: ${stderr}`);
+  }
+  if (readdirSync(at).length > 0) problems.push(`files appeared: ${readdirSync(at).join(", ")}`);
   return problems;
 }
 
 try {
-  await Promise.all([part("a name that is in use", inUse), ...readdirSync(join(root, "fixtures/refusals")).map((project) => part(`refusal of ${project}`, () => refusal(project))), part("title card", titleCard)]);
+  await Promise.all([part("a name that is in use", inUse), part("arguments", early), ...readdirSync(join(root, "fixtures/refusals")).map((project) => part(`refusal of ${project}`, () => refusal(project))), part("title card", titleCard)]);
   if (JSON.parse(readFileSync(UNSUPPORTED, "utf8")).length > 0) skipped("Ctrl-C", "the title card cannot be rendered yet.");
   else await part("Ctrl-C", interrupted);
 } finally {
