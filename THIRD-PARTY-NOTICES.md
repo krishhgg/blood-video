@@ -14,6 +14,7 @@ Each part of the repository keeps its notices in a file next to the code. A file
 - [pkg/picture/THIRD-PARTY-NOTICES.md](pkg/picture/THIRD-PARTY-NOTICES.md): the programs behind its test pictures
 - [pkg/scene/THIRD-PARTY-NOTICES.md](pkg/scene/THIRD-PARTY-NOTICES.md): fonts for its tests, Unicode data, and where its reference data comes from
 - [pkg/svg/THIRD-PARTY-NOTICES.md](pkg/svg/THIRD-PARTY-NOTICES.md): where its reference data comes from
+- [pkg/sysfont/THIRD-PARTY-NOTICES.md](pkg/sysfont/THIRD-PARTY-NOTICES.md): where its reference data comes from
 - [pkg/woff/THIRD-PARTY-NOTICES.md](pkg/woff/THIRD-PARTY-NOTICES.md): the Brotli dictionary, and two fonts for its tests
 - [scripts/THIRD-PARTY-NOTICES.md](scripts/THIRD-PARTY-NOTICES.md): the script that installs Blood
 - [tools/reference/THIRD-PARTY-NOTICES.md](tools/reference/THIRD-PARTY-NOTICES.md): Playwright, Chrome Headless Shell and pngjs
