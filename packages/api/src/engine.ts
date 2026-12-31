@@ -6,7 +6,7 @@ import { type CompositionInfo, Playhead, rootComponent, Selected } from "./compo
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
 import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepForAllFrames, keepNoted, keepRandom, leaveOut, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, setPageSize, settleFont, undoChanges, videoTime } from "./environment.ts";
 import { addNew, type Diagnostic, errorText, problem, refusalOf, stackOf, takeNoted } from "./problem.ts";
-import { callPageListeners, hasPageListeners } from "./page-events.ts";
+import { callPageListener, callPageListeners, type Heard, hasPageListeners } from "./page-events.ts";
 import { commitCount, finishReactWork, isChanging, Mount } from "./reconciler.ts";
 import { countsByItself, couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE, writeCount } from "./tree.ts";
 import { measureWith } from "./sizes.ts";
@@ -15,7 +15,7 @@ import { forgetObservers, isTelling, resizeStep } from "./resize-observer.ts";
 import { isSameSnapshot } from "./snapshot.ts";
 import { inputProps, tellLoaded } from "./host.ts";
 import { listKey } from "./text.ts";
-import { MOST_FRAMES_IN_ORDER } from "./video-time.ts";
+import { type Again, MOST_FRAMES_IN_ORDER } from "./video-time.ts";
 
 /** `props` is a JSON object. */
 export type Request = { kind: "list"; props?: string } | { kind: "frame"; composition: string; props: string; frame: number };
@@ -82,7 +82,8 @@ function sendPageEvents(mount: Mount, stage: HostElement): boolean {
   if (done !== null && done.more.length > 0) return false;
   if (calls === 0 && hasPageListeners(true)) {
     calls = 1;
-    for (const name of callPageListeners(true)) heard.add(name);
+    videoTime?.beginEvent();
+    for (const name of callPageListeners(true, listen)) heard.add(name);
     return true;
   }
   if (calls < 2) {
@@ -103,7 +104,7 @@ function sendPageEvents(mount: Mount, stage: HostElement): boolean {
     }
     remembered = mount.snapshot();
     videoTime?.watchStops();
-    heardAgain = callPageListeners(false);
+    heardAgain = callPageListeners(false, listen);
     for (const name of heardAgain) heard.add(name);
     return true;
   }
@@ -112,11 +113,7 @@ function sendPageEvents(mount: Mount, stage: HostElement): boolean {
     const name = listenerFor(heardAgain);
     heardAgain = [];
     heard.clear(); // One report is enough.
-    const isLarge = remembered === null;
-    const what = isLarge ? "the components remember too much to check that the listener does the same each time" : "it changed something when it was called again, so the picture depends on how often the event came. In Remotion that differs with the number of tabs and the order of the frames";
-    const found = problem("notRepeatable", name, what, "Let it do the same each time, such as setWidth(window.innerWidth), or remove it and use width and height from useVideoConfig().");
-    addNew(diagnostics, found);
-    if (order !== null) addNew(order.soFar, found);
+    reportChange(name, remembered === null);
   } else if (pictured !== null && heardAgain.length > 0) {
     if (!isRenderedAgain) return renderEverything(order!.frame);
     if (!isSameSnapshot(pictured, pictureOf(stage.children))) {
@@ -125,11 +122,44 @@ function sendPageEvents(mount: Mount, stage: HostElement): boolean {
       addNew(order!.soFar, found);
     }
   }
-  // Compared once. If the time follows the video, timers run after this, and what they change is no fault of a listener.
+  // Compared once. If the time follows the video, timers run after this. retryPutOff() looks at those that a listener has started.
   heardAgain = [];
   remembered = null;
   pictured = null;
   return false;
+}
+function reportChange(name: string, isLarge: boolean): void {
+  const what = isLarge ? "the components remember too much to check that the listener does the same each time" : "it changed something when it was called again, so the picture depends on how often the event came. In Remotion that differs with the number of tabs and the order of the frames";
+  const found = problem("notRepeatable", name, what, "Let it do the same each time, such as setWidth(window.innerWidth), or remove it and use width and height from useVideoConfig().");
+  addNew(diagnostics, found);
+  if (order !== null) addNew(order.soFar, found);
+}
+const listen = (one: Heard, run: () => void): void => (videoTime === null ? run() : videoTime.listen(one, run));
+/** A listener whose work was put off and has run, and was called again: what the components remembered before, and what is still to run. */
+let retried: { one: Heard; before: unknown[] | null; again: Again | null } | null = null;
+/**
+ * What a listener has put off with a timer or an animation frame must not change anything either when it comes again. So once it has run, the
+ * listener is called again, and what it puts off then runs at once. Returns false when there is nothing left to do.
+ */
+function retryPutOff(mount: Mount): boolean {
+  if (retried === null) {
+    const one = videoTime!.takeRun() as Heard | null;
+    if (one === null) return false;
+    const before = mount.snapshot();
+    let isThere = false;
+    const again = videoTime!.again(one, () => void (isThere = callPageListener(one)));
+    if (isThere) retried = { one, before, again };
+    return true;
+  }
+  const { one, before, again } = retried;
+  const next = again?.now.shift();
+  if (next !== undefined) {
+    videoTime!.runNow(next);
+    return true;
+  }
+  retried = null;
+  if (again === null || !isSameSnapshot(before, mount.snapshot(), (old, now) => again.numbers.get(old) === now)) reportChange(listenerFor([one.type]), before === null);
+  return true;
 }
 /**
  * What a listener writes to a variable of a module is only seen when a component runs again. So everything that reads the frame or the size of
@@ -403,6 +433,8 @@ function poll(): Result {
   if (order !== null) {
     const tooMuch = videoTime!.tooMuch();
     if (tooMuch !== null) return fail(tooMuch);
+    const { mount } = mounted;
+    if (runs(() => retryPutOff(mount))) return waiting([], pendingFonts());
     if (order.isBetween) {
       if (!runs(() => videoTime!.before())) {
         order.isBetween = false;

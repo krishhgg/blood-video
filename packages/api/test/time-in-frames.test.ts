@@ -337,7 +337,7 @@ test("every frame hears resize, whichever frames were asked for, and what timers
   assert.deepEqual([heard.text, errors(heard.diagnostics)], ["heard 14", ["BV3008"]]);
 });
 
-test("a listener for resize may put off its work with a timer", async () => {
+test("a listener for resize may put off its work with a timer, and then has to do the same each time too", async (t) => {
   const script = await scriptOf(`
     const useResize = (run) => useEffect(() => { window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []);
     const later = (change) => () => {
@@ -346,21 +346,54 @@ test("a listener for resize may put off its work with a timer", async () => {
       useResize(() => change(kept.current, () => set((n) => n + 1)));
       return h("p", null, useCurrentFrame() + " " + n);
     };
+    /** make gives a listener, which can have variables of its own. */
+    const own = (make) => () => {
+      const [n, set] = useState(0);
+      const id = useRef(0);
+      useEffect(() => { const run = make(set, id); window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []);
+      return h("p", null, useCurrentFrame() + " " + n);
+    };
+    let inModule = 0;
     const scenes = {
       // At 30 frames in a second it is put off before it runs, in every frame.
       Long: later((kept, run) => { clearTimeout(kept.id); kept.id = setTimeout(run, 200); }),
+      // What it does is the same each time, with the number of the timer in a ref or in a variable, and with a new function or always the same one.
+      Width: own((set, id) => () => { clearTimeout(id.current); id.current = setTimeout(() => set(window.innerWidth), 10); }),
+      WidthInFrame: own((set, id) => () => { cancelAnimationFrame(id.current); id.current = requestAnimationFrame(() => set(window.innerWidth)); }),
+      WidthOfOwn: own((set) => { let id; const measure = () => set(window.innerWidth); return () => { clearTimeout(id); id = setTimeout(measure, 10); }; }),
+      WidthNotStopped: own((set) => () => { setTimeout(() => set(window.innerWidth), 50); }),
+      WidthOnce: own((set) => { let waits = false; return () => { if (waits) return; waits = true; requestAnimationFrame(() => { waits = false; set(window.innerWidth); }); }; }),
+      // Two timers of one listener, and neither is late because the other one was looked at.
+      Two: own((set) => { let [a, b] = [0, 0]; const got = { a: 0, b: 0 }; const show = () => set(got.a + "," + got.b); return () => { clearTimeout(a); clearTimeout(b); a = setTimeout(() => { got.a = window.innerWidth; show(); }, 10); b = setTimeout(() => { got.b = window.innerHeight; show(); }, 30); }; }),
+      TwoFrames: own((set) => { let [a, b] = [0, 0]; const got = { a: 0, b: 0 }; return () => { cancelAnimationFrame(a); cancelAnimationFrame(b); a = requestAnimationFrame(() => { got.a = window.innerWidth; }); b = requestAnimationFrame(() => { got.b = window.innerHeight; set(got.a + "," + got.b); }); }; }),
+      TwoListeners: () => {
+        const [a, setA] = useState(0), [b, setB] = useState(0);
+        for (const [set, wait] of [[setA, 10], [setB, 30]]) useEffect(() => { let id; const run = () => { clearTimeout(id); id = setTimeout(() => set(window.innerWidth), wait); }; window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []);
+        return h("p", null, useCurrentFrame() + " " + a + "," + b);
+      },
+      // These count how often they were called.
       Short: later((kept, run) => { clearTimeout(kept.id); kept.id = setTimeout(run, 10); }),
       Frame: later((kept, run) => { cancelAnimationFrame(kept.id); kept.id = requestAnimationFrame(run); }),
       Stacks: later((kept, run) => { kept.id = setTimeout(run, 200); }),
       Longer: later((kept, run) => { clearTimeout(kept.id); kept.id = setTimeout(run, 200 + ++kept.count); }),
       Counts: later((kept, run) => { clearTimeout(kept.id); kept.id = setTimeout(run, 200); kept.count++; }),
       Other: later((kept, run) => { cancelAnimationFrame(kept.id); clearTimeout(kept.id); kept.id = setTimeout(run, 200 * (kept.count = 1 - kept.count)); }),
+      InClosure: own((set, id) => { let k = 0; return () => { clearTimeout(id.current); const now = ++k; id.current = setTimeout(() => set(now), 10); }; }),
+      InModule: own((set, id) => () => { clearTimeout(id.current); inModule++; id.current = setTimeout(() => set(inModule), 10); }),
+      InClosureFrame: own((set, id) => { let k = 0; return () => { cancelAnimationFrame(id.current); const now = ++k; id.current = requestAnimationFrame(() => set(now)); }; }),
+      Toggles: own((set, id) => { let on = 0; return () => { clearTimeout(id.current); on = 1 - on; id.current = setTimeout(() => set(on), 10); }; }),
+      AllInClosure: own((set) => { let k = 0, id; const show = () => set(k); return () => { clearTimeout(id); k++; id = setTimeout(show, 10); }; }),
+      CountsBeforeItWaits: own((set) => { let k = 0, waits = false; return () => { k++; if (waits) return; waits = true; requestAnimationFrame(() => { waits = false; set(k); }); }; }),
     };`);
-  const said: Record<string, unknown> = {};
-  for (const scene of ["Long", "Short", "Frame", "Stacks", "Longer", "Counts", "Other"]) {
-    const { text, diagnostics } = await viewer(await open(script))(scene, 6);
-    said[scene] = [text, errors(diagnostics)];
+  const same = { Long: "6 0", Width: "6 6", WidthInFrame: "6 6", WidthOfOwn: "6 6", WidthNotStopped: "6 6", WidthOnce: "6 6", Two: "6 6,4", TwoFrames: "6 6,4", TwoListeners: "6 6,6" };
+  for (const [scene, wanted] of Object.entries(same)) {
+    // A new realm for each: the time does not go back.
+    for (const [engine, realm] of await engines(t)) {
+      const { text, diagnostics } = await viewer(await load(realm, FOLLOWS + script))(scene, 6);
+      assert.deepEqual([text, errors(diagnostics)], [wanted, []], `${scene}, ${engine}`);
+    }
   }
-  // After each frame before this one, the short timer has run once. An animation frame is there once more at the time of the frame itself.
-  assert.deepEqual(said, { Long: ["6 0", []], Short: ["6 6", []], Frame: ["6 7", []], ...Object.fromEntries(["Stacks", "Longer", "Counts", "Other"].map((scene) => [scene, [(said[scene] as [string])[0], ["BV3008"]]])) });
+  for (const scene of ["Short", "Frame", "Stacks", "Longer", "Counts", "Other", "InClosure", "InModule", "InClosureFrame", "Toggles", "AllInClosure", "CountsBeforeItWaits"]) {
+    for (const [engine, realm] of await engines(t)) assert.deepEqual(errors((await viewer(await load(realm, FOLLOWS + script))(scene, 6)).diagnostics), ["BV3008"], `${scene}, ${engine}`);
+  }
 });

@@ -43,17 +43,28 @@ export function removePageListener(target: object, type: string, run: unknown, o
 
 export const hasPageListeners = (onlyCertain: boolean): boolean => listeners.some(({ isCertain }) => isCertain || !onlyCertain);
 
+function call({ run, target, event }: Listener): void {
+  if (typeof run === "function") Reflect.apply(run, target, [event()]);
+  else (run as { handleEvent?: (event: object) => void }).handleEvent?.(event());
+}
+/** Who listens, for whoever has to call the same one again. */
+export type Heard = Pick<Listener, "type">;
+/** False if it is gone. */
+export function callPageListener(one: Heard): boolean {
+  const isThere = listeners.includes(one as Listener);
+  if (isThere) call(one as Listener);
+  return isThere;
+}
+
 /** Calls them once, and returns the names of the events that somebody heard. The next frame starts from a fresh tree, because it would be called there again. */
-export function callPageListeners(onlyCertain: boolean): string[] {
+export function callPageListeners(onlyCertain: boolean, around: (one: Heard, run: () => void) => void = (_, run) => run()): string[] {
   startNextFrameFresh();
   const heard = new Set<string>();
   for (const one of listeners.filter(({ isCertain }) => isCertain || !onlyCertain)) {
     if (!listeners.includes(one)) continue; // Taken away by one before it.
     if (one.once) change(listeners.filter((other) => other !== one));
     heard.add(one.type);
-    const { run, target } = one;
-    if (typeof run === "function") Reflect.apply(run, target, [one.event()]);
-    else (run as { handleEvent?: (event: object) => void }).handleEvent?.(one.event());
+    around(one, () => call(one));
   }
   return [...heard];
 }
