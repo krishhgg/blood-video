@@ -392,9 +392,11 @@ export function tellAsked(name: string): void {
 /** Packages that move things by the clock on their own. If frames come in any order, they have no correct use of it, so for them it stays an error. */
 const MOVES_BY_CLOCK = ["motion", "framer-motion", "motion-dom"];
 
+export const movesByClock = (name: string | null): boolean => name !== null && MOVES_BY_CLOCK.includes(name);
+
 /** Not if the time follows the video: then the clock is that of the frame, and an element takes what such a package writes into it. */
 function refuseMover(name: string | null): void {
-  if (name !== null && MOVES_BY_CLOCK.includes(name)) refuse("notRepeatable", `the time in ${name}`, "this package moves things by the clock and not by the frame, so the picture would be wrong", "Use useCurrentFrame() with interpolate() or spring().");
+  if (movesByClock(name)) refuse("notRepeatable", `the time in ${name}`, "this package moves things by the clock and not by the frame, so the picture would be wrong", "Use useCurrentFrame() with interpolate() or spring().");
 }
 
 /** In milliseconds. */

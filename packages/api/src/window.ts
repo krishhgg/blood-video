@@ -3,7 +3,8 @@
 // follows the video, there is one, for the project and for packages, because a browser has one for both. See the end of this file.
 // The values were recorded with Remotion 4.0.550 on Linux x64 and macOS.
 import { openBody } from "./body.ts";
-import { addToDocument, isEvaluating, only, pageSize, videoTime } from "./environment.ts";
+import { callingPackage } from "./caller.ts";
+import { addToDocument, isEvaluating, movesByClock, only, pageSize, videoTime } from "./environment.ts";
 import { AbortController, AbortSignal } from "./abort.ts";
 import { MessageChannel, MessagePort } from "./message-channel.ts";
 import { Animation, KeyframeEffect } from "./animation.ts";
@@ -25,6 +26,9 @@ const quiet = quietListeners((part, why) => refuse("browserGlobal", `window.${pa
 const eventOf = (type: string, target: object, more: object = {}) => only(`the "${type}" event`, { type, target, currentTarget: target, ...more }, "this part of the event is not supported", "Read the size from useVideoConfig().");
 function addEventListener(type: unknown, run: unknown, options?: unknown): void {
   if (String(type) !== "resize") return quiet.addEventListener(type, run, options);
+  // The size never changes, and a page at rest gets no such event. Recorded: with one in every frame, `motion` takes the first change of the layout
+  // for one that the window has made, and what has `layout` jumps. A listener of the project gets it all the same.
+  if (videoTime !== null && movesByClock(callingPackage())) return;
   addPageListener(pageWindow, "resize", run, options, true, () => eventOf("resize", pageWindow));
 }
 const removeEventListener = (type: unknown, run: unknown, options?: unknown): void => {

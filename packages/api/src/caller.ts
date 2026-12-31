@@ -28,6 +28,9 @@ export function takePackageLines(): void {
   delete globals.__bloodVideoLoadFailed; // Nothing can fail to load any more.
 }
 
+/** Whether the bundle says which lines belong to which package. */
+export const knowsPackages = (): boolean => table.length > 0;
+
 function ownerOf(line: number): string | null | undefined {
   if (line in known) return known[line];
   let at = 0;
