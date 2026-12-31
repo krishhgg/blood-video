@@ -78,7 +78,7 @@ function spectrum(samples: Float64Array<ArrayBuffer>): number[] {
 function barsAt(channel: ArrayLike<number>, sampleRate: number, frame: number, fps: number, count: number): number[] {
   const peak = peakOf(channel);
   if (peak === 0) return new Array<number>(count).fill(0);
-  // Recorded: `count` samples on each side of the frame's place. What lies outside the sound is silent.
+  // Recorded: `count` samples on each side of the frame's place. What lies outside the sound is silent, and so is a frame that is undefined, NaN or infinite.
   const from = Math.floor((frame / fps) * sampleRate) - count;
   let bars = spectrum(Float64Array.from({ length: 2 * count }, (_, i) => wholeSteps(channel[from + i] ?? 0))).map((size) => size / count / peak);
   // Recorded: three times, each bar becomes the average of itself and its neighbours. The first and the last stay.

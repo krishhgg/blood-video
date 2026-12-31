@@ -65,6 +65,15 @@ test("visualizeAudio() takes the first channel, smooths by itself and says what 
   assert.deepEqual(takeNoted(), []);
 });
 
+test("visualizeAudio() gives silence for a frame that is no finite number", () => {
+  // Recorded with version 4.0.552 in the same calls: only zeros, and no error.
+  const audioData = data([sound({ kind: "noise", length: 9000, amp: 1, seed: 7 })]);
+  for (const frame of [undefined as never, NaN, Infinity, -Infinity]) for (const smoothing of [true, false]) {
+    assert.deepEqual(visualizeAudio({ audioData, frame, fps: 30, numberOfSamples: 8, smoothing }), new Array(8).fill(0), `${frame} ${smoothing}`);
+  }
+  assert.deepEqual(takeNoted(), []);
+});
+
 test("what needs the samples of a file is an error by name, also if it is caught", async () => {
   assert.throws(() => useAudioData("/a.wav"), /do not reach a project yet/);
   await assert.rejects(getAudioData("/a.wav"), /do not reach a project yet/);
