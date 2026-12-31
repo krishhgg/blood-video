@@ -58,6 +58,10 @@ test "the shapes of an <svg> are drawn in the order of the document" {
     assert shapes("<path d=\"M1 2h3q1 1 2 2c1 1 1 1 1 2z\" fill-rule=\"evenodd\"></path><polygon points=\"0 0 9 9 0 9\"></polygon>")? == "fill(1,2:MLQCZ EvenOdd a1) fill(0,0:MLLZ NonZero a1)"
     let icon = "fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\""
     assert shapes("<line x1=\"1\" x2=\"9\" y2=\"9\"></line><polyline points=\"1 1 2 2 3 1\"></polyline>", icon)? == "line(1,0:ML w2 Round Round 4 [] 0 a1) line(1,1:MLL w2 Round Round 4 [] 0 a1)"
+    // An odd list of dashes counts twice, and dashes without a length are none. An offset outside of them goes around.
+    let line = "<path d=\"M0 0h9\"></path>"
+    assert shapes(line, "stroke=\"#000\" stroke-dasharray=\"3, 1 2\" stroke-dashoffset=\"-1\" fill=\"none\"")? == "line(0,0:ML w1 Butt Miter 4 [3, 1, 2, 3, 1, 2] 11 a1)"
+    assert shapes(line, "stroke=\"#000\" stroke-dasharray=\"0\" stroke-dashoffset=\"3\" fill=\"none\"")? == "line(0,0:ML w1 Butt Miter 4 [] 0 a1)"
     // Only a miter has a limit.
     for (join, words) in [("miter", "Miter 8"), ("bevel", "Bevel 4")] {
         assert shapes("<path d=\"M0 0h9\"></path>", "stroke=\"#000\" stroke-width=\"3\" stroke-miterlimit=\"8\" stroke-linejoin=\"$join\" fill=\"none\"")? == "line(0,0:ML w3 Butt $words [] 0 a1)"
@@ -88,8 +92,11 @@ test "the line around an upright <rect> with sharp corners is a ring" {
     assert shapes(around(two))? == ring && shapes(around("$two stroke-miterlimit=\"1.4143\""))? == ring && shapes(around("$two rx=\"0\""))? == ring
     // A line that leaves nothing free inside is a box.
     assert shapes(around("stroke-width=\"7.5\""))?.starts_with("ring(") && shapes(around("stroke-width=\"8\""))? == "rect(1 2 18 16 a1)"
+    // A line of at most 1 px too, if it is scaled the same in both directions.
+    assert shapes(around("stroke-width=\"0.5\""))? == "ring(4.75 5.75 10.5 8.5 to 5.25 6.25 9.5 7.5 a1)"
+    assert drawn(around("stroke-width=\"1\""), "style=\"transform: scale(0.5, 0.9)\"")?.1 == ["BV5010 <rect>"]
     // With other corners, or as a path, it is the outline of a line.
-    for more in ["$two stroke-miterlimit=\"1.4142\"", "$two stroke-linejoin=\"round\"", "$two stroke-linejoin=\"bevel\"", "$two rx=\"1\""] { assert shapes(around(more))?.starts_with("line(") }
+    for more in ["$two stroke-dasharray=\"4\"", "$two stroke-miterlimit=\"1.4142\"", "$two stroke-linejoin=\"round\"", "$two stroke-linejoin=\"bevel\"", "$two rx=\"1\""] { assert shapes(around(more))?.starts_with("line(") }
     assert shapes("<path d=\"M5 6H15V14H5Z\" fill=\"none\" stroke=\"#000\" $two></path>")?.starts_with("line(")
     // Any scale is fine, and so is a quarter of a turn. Another turn or a skew is not.
     for (transform, word) in [("scale(3, 0.7)", "ring("), ("scale(-1, 1)", "ring("), ("matrix(0, 1, -1, 0, 0, 0)", "ring("), ("rotate(1deg)", "line("), ("skewX(1deg)", "line("), ("skewY(1deg)", "line(")] {
@@ -140,7 +147,8 @@ test "an <svg> has the sizes and the moves of every other box" {
 test "what an <svg> cannot have yet is reported" {
     for (inside, attributes, wanted) in [
         ("<path d=\"M0 0h9v\"></path>", "", "BV3022 d of a <path>"), ("<polygon points=\"0 0 9\"></polygon>", "", "BV3022 points of a <polygon>")
-        ("<path d=\"M0 0h9\" stroke=\"red\"></path>", "", "BV5010 <path>"), ("<circle r=\"9\" stroke=\"red\" stroke-width=\"3\"></circle>", "viewBox=\"0 0 120 120\"", "BV5010 <circle>"), ("<line x2=\"9\" stroke=\"red\" stroke-width=\"3\" stroke-dasharray=\"4 2\"></line>", "", "BV5010 <line>")
+        ("<path d=\"M0 0h9\" stroke=\"red\"></path>", "style=\"transform: scale(1, 0.5)\"", "BV5010 <path>"), ("<circle r=\"9\" stroke=\"red\" stroke-dasharray=\"4 2\"></circle>", "", "BV5013 stroke-dasharray")
+        ("<path stroke-dasharray=\"3 -1\"></path>", "", "BV2002 stroke-dasharray: 3 -1")
         ("<path stroke-miterlimit=\"0.5\"></path>", "", "BV2002 stroke-miterlimit: 0.5")
         ("<text>a</text>", "", "BV3020 <text> in an <svg>"), ("<rect width=\"50%\" height=\"9\"></rect>", "", "BV3021 width=\"50%\""), ("<rect width=\"-1\" height=\"9\"></rect>", "", "BV3021 width=\"-1\"")
         ("<g transform=\"scale(2)\"></g>", "", "BV3021 transform=\"scale(2)\""), ("<g clip-path=\"url(#a)\"></g>", "", "BV3021 clip-path=\"url(#a)\""), ("<rect fill=\"url(#a)\"></rect>", "", "BV2002 fill: url(#a)")
@@ -151,7 +159,7 @@ test "what an <svg> cannot have yet is reported" {
         assert reports == [wanted.clone()]
         // In something that nobody can see, only what is wrong wherever it is.
         let (_, hidden) = drawn(inside, attributes, "opacity: 0")?
-        assert hidden == if wanted.starts_with("BV5010 <") && !inside.is_empty() { [] } else { [wanted.clone()] }
+        assert hidden == if (wanted.starts_with("BV5010 <") || wanted.starts_with("BV5013")) && !inside.is_empty() { [] } else { [wanted.clone()] }
     }
     let t = Tree.new()
     t.apply(operations("<div style=\"display: flex\"><svg viewBox=\"0 0 9 9\"></svg></div>"))?
@@ -232,4 +240,25 @@ test "an inline block takes no baseline from an <svg> in it, as in Chromium" {
             assert laid.found.list.is_empty() && laid.placed[1].height == 97 * 64
         }
     }
+}
+
+test "dashes that end along a curve give one warning" {
+    let circle: fn(str) -> str = { style => "<circle cx=\"20\" cy=\"20\" r=\"10\" stroke=\"#000\" stroke-width=\"3\" fill=\"none\" $style></circle>" }
+    // The circle is 62.83 long.
+    for (inside, wanted) in [
+        (circle("stroke-dasharray=\"40 90\""), true), (circle("stroke-dasharray=\"30 90\" stroke-dashoffset=\"-32.83\""), true), (circle("stroke-dasharray=\"5 3\""), true)
+        // All of it in one dash, or in one gap: the last and the first frame of a line that draws itself.
+        (circle("stroke-dasharray=\"62.83\""), false), (circle("stroke-dasharray=\"62.83\" stroke-dashoffset=\"62.83\" stroke-linecap=\"round\""), false), (circle("stroke-dasharray=\"62.83\" stroke-dashoffset=\"30\""), true)
+        // Dots, which butt caps do not have.
+        (circle("stroke-dasharray=\"0 8\""), false), (circle("stroke-dasharray=\"0 8\" stroke-linecap=\"round\""), true)
+        // Straight lines, and a curve that is whole beside a line with dashes.
+        ("<line x2=\"30\" stroke=\"#000\" stroke-dasharray=\"5 3\"></line><polygon points=\"0 0 20 0 9 20\" stroke=\"#000\" stroke-dasharray=\"5 3\"></polygon>", false)
+        ("<path d=\"M0 0H40M5 20q5 5 10 0\" stroke=\"#000\" stroke-dasharray=\"15 5\"></path>", false)
+    ] {
+        let (_, reports) = drawn(inside)?
+        let expected: Vec<str> = if wanted { ["BV5013 stroke-dasharray"] } else { [] }
+        assert "$inside $reports" == "$inside $expected"
+    }
+    let (_, reports) = drawn("${circle("stroke-dasharray=\"5 3\"")}${circle("stroke-dasharray=\"9 3\"")}")?
+    assert reports.len() == 1
 }

@@ -203,12 +203,8 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
             if width < 0.0 { fail BadValue {} }
             c.style.text.shape.stroke_width = width
         },
-        "stroke-dasharray" => {
-            c.style.text.shape.has_dashes = !v.take_word("none")
-            // Whatever they are, dashes are reported where they would show.
-            while !v.is_empty() { let _ = v.next()? }
-        },
-        "stroke-dashoffset" => { let _ = read_line(mut v, em)? },
+        "stroke-dasharray" => c.style.text.shape.dashes = read_dashes(mut v, em)?,
+        "stroke-dashoffset" => c.style.text.shape.dash_offset = read_line(mut v, em)?,
         "stroke-miterlimit" => {
             let limit = read_factor(mut v)?
             // SVG 2, 13.5.5: less than 1 is a mistake.
@@ -351,6 +347,24 @@ priv fn read_line(mut v: Values, em: f64) -> f64 fails { BadValue } {
     } else { read_px(mut v, em)? }
     if n.abs() > MAX_LENGTH { fail BadValue {} }
     n
+}
+
+/// `stroke-dasharray`. SVG 2, 13.5.6: an odd list counts twice, and with a sum of 0 the line is whole.
+priv fn read_dashes(mut v: Values, em: f64) -> Vec<f64> fails { BadValue } {
+    if v.take_word("none") { return [] }
+    let out: Vec<f64> = []
+    let sum = 0.0
+    while !v.is_empty() {
+        if !out.is_empty() { let _ = v.take(.Comma) }
+        let n = read_line(mut v, em)?
+        if n < 0.0 || out.len() * 2 >= bvideo.contract.MAX_DASHES { fail BadValue {} }
+        out.push(n)
+        sum += n
+    }
+    if out.is_empty() { fail BadValue {} }
+    if sum == 0.0 { return [] }
+    if out.len() % 2 != 0 { for i in 0..out.len() { out.push(out[i]) } }
+    out
 }
 
 /// Whether `justify-items` or `justify-self` is anything but `normal` and `stretch`. These two change nothing in

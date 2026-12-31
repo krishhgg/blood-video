@@ -1,0 +1,60 @@
+/// What a page has to know about a line before it is drawn: whether it is refused, or its dashes lie elsewhere in a browser.
+namespace bvideo.draw
+
+/// Whether a line of this width is too thin to be drawn under a transform that stretches. The list is refused then.
+pub fn is_thin_and_stretched(width: f32, transform: bvideo.contract.Transform) -> bool {
+    let .Some(m) = combine(IDENTITY, transform) else { return false }
+    !flattens(m) && is_thin(width, m) && is_unsure_width(width, m)
+}
+
+/// Whether a dash begins or ends somewhere along a subpath that has a curve. Chromium has another length for curves, so that
+/// end can be a little further along there. The start and the end of the subpath do not count, and neither does a subpath
+/// that is in one dash or in one gap as a whole. "Dashes on curves" in docs/drawing.md has the numbers.
+pub fn has_dash_end_on_curve(path: Vec<bvideo.contract.Segment>, dashes: Vec<f32>, offset: f32, cap: bvideo.contract.Cap, transform: bvideo.contract.Transform) -> bool {
+    let .Some(m) = combine(IDENTITY, transform) else { return false }
+    let lengths = [v.to_f64() for v in dashes]
+    // A dash without a length is a dot, and with butt caps nothing.
+    let has_dots = cap != .Butt
+    let is_drawn = false
+    for i in 0..lengths.len() { if i % 2 == 0 && (has_dots || lengths[i] > 0.0) { is_drawn = true } }
+    if !is_drawn || flattens(m) { return false }
+    let tail = TAIL / largest_scale(m)
+    let from = 0u64
+    for i in 1..path.len() + 1 {
+        if i < path.len() && !(path[i] is .Move { .. }) { continue }
+        let whole = length_with_curves(path[from..i].to_vec())
+        if whole > 0.0 && ends_inside(lengths, offset.to_f64(), has_dots, whole * TINY, whole - tail) { return true }
+        from = i
+    }
+    false
+}
+
+/// The length of a subpath, or 0 if it has no curve.
+priv fn length_with_curves(subpath: Vec<bvideo.contract.Segment>) -> f64 {
+    if !subpath.any({ s => s is .Quad { .. } | .Cubic { .. } | .Conic { .. } }) { return 0.0 }
+    let start = spot_of(end_of(subpath[0]))
+    let (at, whole, bent) = (start, 0.0f64, false)
+    for s in subpath[1..subpath.len()] {
+        let segment: bvideo.contract.Segment = if s is .Close { .Line { to: point_of(start) } } else { s }
+        let ends = measure(at, segment, whole).ends
+        if !(segment is .Line { .. }) && ends[ends.len() - 1] > whole { bent = true }
+        whole = ends[ends.len() - 1]
+        at = spot_of(end_of(segment))
+    }
+    if bent { whole } else { 0.0 }
+}
+
+/// Whether a dash begins or ends between `low` and `high`. At least one dash of the list is drawn, so this looks at no more
+/// than two rounds of it.
+priv fn ends_inside(lengths: Vec<f64>, offset: f64, has_dots: bool, low: f64, high: f64) -> bool {
+    let (i, place) = (0u64, -offset)
+    while place < high {
+        let end = place + lengths[i]
+        if i % 2 == 0 && (has_dots || lengths[i] > 0.0) && ((place > low && place < high) || (end > low && end < high)) { return true }
+        // This one is all of the line.
+        if i % 2 == 0 && place <= low && end >= high { return false }
+        place = end
+        i = (i + 1) % lengths.len()
+    }
+    false
+}

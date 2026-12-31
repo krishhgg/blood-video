@@ -20,7 +20,9 @@ pub struct ShapeStyle {
     pub cap: bvideo.contract.Cap = .Butt
     pub join: bvideo.contract.Join = .Miter
     pub miter_limit: f64 = 4.0
-    pub has_dashes: bool = false
+    /// Dashes and gaps in turn, an even number of them. Empty if the line is whole.
+    pub dashes: Vec<f64> = []
+    pub dash_offset: f64 = 0.0
 }
 
 /// One step in painting an `<svg>`, in the order of the document.
@@ -367,7 +369,7 @@ fn Painter.drawing(mut p: Painter, at: u64) {
     let start = [1.0f64, 0.0, 0.0, 1.0, x.to_f64(), y.to_f64()]
     p.commands.push(.PushTransform { matrix: matrix_of(start), pure_scale: false })
     p.push_clip(at, "<svg>", bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: w.to_f32(), height: h.to_f32() }, radii: SQUARE_RADII })
-    let map = times(p.map(), times(start, m))
+    let map = matrix_of(times(p.map(), times(start, m)))
     let before = p.layers
     for mark in d.marks {
         match mark {
@@ -385,17 +387,21 @@ fn Painter.drawing(mut p: Painter, at: u64) {
                 if fill.a > 0.0 {
                     p.commands.push(if rect is .Some(rect) { .FillRect { rect, color: fill } } else { .FillPath { path: path.clone(), rule: s.rule, smooth: true, paint: .Solid { color: fill } } })
                 }
-                let is_thin = is_thin_line(s.stroke_width, map)
-                if stroke.a > 0.0 && (s.has_dashes || is_thin) {
-                    if is_on_page { p.found.error("BV5010", "<$tag>", if s.has_dashes { "lines with dashes are not drawn yet" } else { "lines of at most 1 px are not drawn yet" }, source, if s.has_dashes { "Remove `stroke-dasharray`." } else { "Make the line wider, or the <svg> larger." }) }
-                } else if stroke.a > 0.0 && frame_of_line(rect, s, map) is .Some((outer, inner)) {
+                let (width, dashes) = (f(s.stroke_width), [f(v) for v in s.dashes])
+                let dash_offset = dash_start(s.dashes, s.dash_offset)
+                if stroke.a > 0.0 && bvideo.draw.is_thin_and_stretched(width, map) {
+                    if is_on_page { p.found.error("BV5010", "<$tag>", "lines of at most 1 px are not drawn yet if a transform stretches them", source, "Make the line wider, or use the same scale in both directions.") }
+                } else if stroke.a > 0.0 && width > 0.0 && frame_of_line(rect, s, map) is .Some((outer, inner)) {
                     let has_hole = inner.rect.width > 0.0 && inner.rect.height > 0.0
                     p.commands.push(if has_hole { .FillRing { outer, inner, color: stroke } } else { .FillRect { rect: outer.rect, color: stroke } })
-                } else if stroke.a > 0.0 {
+                } else if stroke.a > 0.0 && width > 0.0 {
+                    if is_on_page && bvideo.draw.has_dash_end_on_curve(path, dashes, dash_offset, s.cap, map) {
+                        p.found.warning("BV5013", "stroke-dasharray", "dashes on a curve can sit a little further along than in a browser", source, "Compare this frame with a browser. If you see a difference, draw the curve in one dash, or with straight lines.")
+                    }
                     // Only miter joins have a limit, and only dashes an offset.
                     p.commands.push(.StrokePath {
-                        path: path.clone(), width: f(s.stroke_width), cap: s.cap, join: s.join, miter_limit: if s.join is .Miter { f(s.miter_limit) } else { bvideo.contract.DEFAULT_MITER_LIMIT },
-                        dashes: [], dash_offset: 0.0, smooth: true, paint: .Solid { color: stroke },
+                        path: path.clone(), width, cap: s.cap, join: s.join, miter_limit: if s.join is .Miter { f(s.miter_limit) } else { bvideo.contract.DEFAULT_MITER_LIMIT },
+                        dashes, dash_offset, smooth: true, paint: .Solid { color: stroke },
                     })
                 }
                 p.commands.push(.PopTransform)
@@ -410,11 +416,11 @@ fn Painter.drawing(mut p: Painter, at: u64) {
 /// The outside and the inside of the line around a `<rect>` with sharp corners, if it is upright on the page or turned by 90 degrees.
 /// Chromium covers pixels by the exact place of such a line, as with a box, and not in quarters of rows, as with a `<path>` of the
 /// same shape. "Lines around a rectangle" in docs/drawing.md has the recordings.
-priv fn frame_of_line(sharp: Option<bvideo.contract.Rect>, s: ShapeStyle, map: [f64; 6]) -> Option<(bvideo.contract.RoundedRect, bvideo.contract.RoundedRect)> {
+priv fn frame_of_line(sharp: Option<bvideo.contract.Rect>, s: ShapeStyle, map: bvideo.contract.Transform) -> Option<(bvideo.contract.RoundedRect, bvideo.contract.RoundedRect)> {
     let .Some(rect) = sharp else { return .None }
-    let is_upright = (map[1] == 0.0 && map[2] == 0.0) || (map[0] == 0.0 && map[3] == 0.0)
+    let is_upright = (map.b == 0.0 && map.c == 0.0) || (map.a == 0.0 && map.d == 0.0)
     // SVG 2, 13.5.5: a corner of 90 degrees is a miter if the limit is at least the square root of 2.
-    if !is_upright || s.has_dashes || !(s.join is .Miter) || s.miter_limit * s.miter_limit < 2.0 { return .None }
+    if !is_upright || !s.dashes.is_empty() || !(s.join is .Miter) || s.miter_limit * s.miter_limit < 2.0 { return .None }
     let width = f(s.stroke_width)
     let outer = bvideo.contract.RoundedRect { rect, radii: SQUARE_RADII }.outside(width / 2.0, bvideo.contract.Point { x: 0.0, y: 0.0 }) catch { bvideo.contract.TooFar { .. } => return .None }
     let inner = outer.inside(width, width, width, width) catch { bvideo.contract.BadBorder { .. } => return .None }
@@ -423,11 +429,13 @@ priv fn frame_of_line(sharp: Option<bvideo.contract.Rect>, s: ShapeStyle, map: [
 
 priv fn matrix_of(m: [f64; 6]) -> bvideo.contract.Transform { bvideo.contract.Transform { a: f(m[0]), b: f(m[1]), c: f(m[2]), d: f(m[3]), e: f(m[4]), f: f(m[5]) } }
 
-/// Whether a line of this width has at most 1 px on the page, as `pkg/draw` measures it: docs/drawing.md, "Lines along paths".
-priv fn is_thin_line(width: f64, m: [f64; 6]) -> bool {
-    let rough: fn(f32, f64, f64) -> f32 = { width, x, y =>
-        let (a, b) = ((width * f(x)).abs(), (width * f(y)).abs())
-        if a > b { a + b / 2.0 } else { b + a / 2.0 }
-    }
-    rough(f(width), m[0], m[1]) <= 1.0 && rough(f(width), m[2], m[3]) <= 1.0
+/// The same place in the dashes, but inside of them, as the contract wants it.
+priv fn dash_start(dashes: Vec<f64>, offset: f64) -> f32 {
+    let sum = 0.0
+    for v in dashes { sum += f(v).to_f64() }
+    if sum == 0.0 { return 0.0 }
+    let rest = offset % sum
+    let place = f(if rest < 0.0 { rest + sum } else { rest })
+    // Rounded to an `f32` it can be the end, which is the start.
+    if place.to_f64() >= sum { 0.0 } else { place }
 }

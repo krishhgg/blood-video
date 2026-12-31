@@ -43,7 +43,7 @@ test "words such as inherit and sums mean for a shape what they mean in Chromium
         assert std.text.join(bad, "\n") == ""
         // A sum that is not a length, and a line that is less than nothing.
         assert refused.all({ r => r.contains("calc(") || r.contains("min(") || r.ends_with(": -1px") })
-        assert seen == 594
+        assert seen == 592
     }
 }
 
