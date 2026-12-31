@@ -62,6 +62,7 @@ An option is written as `--name value` or `--name=value`.
 | `--overwrite` | Replaces an older folder of frames, or an older video. That is also what happens without this option, except in a project with a `remotion.config.ts` (or `.js`). [`setOverwriteOutput(false)`](https://www.remotion.dev/docs/config#setoverwriteoutput) could be set there, and this version does not read it. So the command stops with BV6020 if the output exists, and asks for `--overwrite`. |
 | `--codec <h264 or vp9>` | Only says again what the output's name says: `.mp4` or `.webm`. Anything else is an error. |
 | `--ignore-bundler-settings` | Accepts that settings of `remotion.config.ts` are not applied (BV1016) |
+| `--strict-time` | Refuses a project that uses the time or random numbers (BV3008), instead of letting [the time follow the video](#time-that-follows-the-video) |
 | `--concurrency <n or n%>` | As `--workers`, or a part of the threads of the task pool |
 | `--workers <n>` | How many frames are made at the same time, at most 64. The default is half the number of threads of the task pool, at least 1 and at most 8. That is a first choice, not measured. |
 | `--json` | Prints the problems as one [diagnostics report](contracts/diagnostics.md) on standard output, instead of text on standard error |
@@ -83,7 +84,7 @@ Each is BV6023, and none shows its value.
 5. **Draw** the frames and store them in a temporary folder beside the output. For a video, one thread encodes them in their order, and each worker has at most two frames that wait for it.
 6. **Rename** that folder or file to its final name.
 
-Worker `k` of `n` makes the frames `k`, `k + n`, `k + 2n` and so on, in both 4 and 5. Each has its own JavaScript runtime, tree, drawer and caches. A frame of a correct project depends only on its number, so `n` changes nothing in the picture.
+Worker `k` of `n` makes the frames `k`, `k + n`, `k + 2n` and so on, in both 4 and 5. Each has its own JavaScript runtime, tree, drawer and caches. A frame of a correct project depends only on its number, so `n` changes nothing in the picture. If the project uses the time, [each worker goes through all frames](#time-that-follows-the-video).
 
 **Memory for pictures.** The picture files of one frame may take 1 GiB when they are decoded, else the check stops with BV5011. Between frames a worker keeps up to 256 MiB of pictures and smaller copies, and reads the others again when they are needed. All of this is for each worker: at most 1.5 GiB, which are 1 GiB for the pictures of its frame, 256 MiB kept from earlier frames and 256 MiB for new smaller copies. It is that much only if a frame needs it. The number of workers is not chosen by the free memory.
 
@@ -98,6 +99,18 @@ Remotion's page about [shared-memory capture](https://www.remotion.dev/docs/shar
 | H.264 and VP9 with no other options and with `imageFormat: "png"`, H.264 also with `"jpeg"` | 0 |
 | H.264 and VP9 with `disableSharedMemoryCapture: true` | 0 |
 | Both with that and `imageFormat: "png"` | 197 of 255: half-transparent places have their full colour there. We do not follow this. |
+
+## Time that follows the video
+
+Some projects ask for the time, start a timer, wait for an animation frame or use random numbers. In the preview such a project moves by the clock of the computer. In a video, time is the number of the frame: in frame `n` exactly `n / fps` seconds have passed, and the video starts at 1 January 2026, 00:00 UTC. Random numbers are the same in every render. The [writing API](../packages/api/README.md#time-that-follows-the-video) has the rules.
+
+The check finds out whether a project needs this. It first goes through the frames as usual, and for `--frames 90-100` it also lets JavaScript make the frames 0 to 89, because one of them can be the one that starts a timer. If a frame uses the time, or already the start of the project does, the check begins again:
+
+- Every worker now lets JavaScript make every frame, from 0 on and in order. It lays out, checks and draws only its own. So the pictures still do not depend on the number of workers, but more workers save less time.
+- The video renders with a warning, BV3033 for the time and BV3034 for random numbers. Each is printed once, and does not change the exit code.
+- After a frame that cannot be made, no later one can be. The check ends there, and BV3032 says so.
+
+With `--strict-time` a project that asks for the time or for random numbers is refused instead, and the errors say what to write instead. Timers do not run then, except those of 0 ms. One that is left is a warning (BV3014), and the picture is the one without it.
 
 ## Problems
 

@@ -21,6 +21,7 @@ pub const USAGE: str = r#"Renders a video project to a WebM file or to PNG files
   --overwrite=false             stop if the output exists
   --overwrite                   replace older frames, also if the project has a remotion.config.ts
   --ignore-bundler-settings     accept that settings of remotion.config.ts are not applied
+  --strict-time                 stop if the project uses the time or random numbers. Without it, they follow the video
   --json                        print problems as one JSON report
   --help                        print this text
 
@@ -59,6 +60,8 @@ pub struct Options {
     /// Nothing if no argument says it.
     pub overwrite: Option<bool> = .None
     pub ignore_settings: bool = false
+    /// A project that uses the time or random numbers is refused, instead of letting them follow the video.
+    pub strict_time: bool = false
     pub json: bool = false
     /// Arguments that are not applied, while the video is still the right film.
     pub warnings: Vec<bvideo.render.Found> = []
@@ -166,6 +169,7 @@ fn Reading.switch(mut r: Reading, name: str, value: Option<str>) -> bool {
     match name {
         "--json" => r.o.json = is_on,
         "--ignore-bundler-settings" => r.o.ignore_settings = is_on,
+        "--strict-time" => r.o.strict_time = is_on,
         "--overwrite" => r.o.overwrite = .Some(is_on),
         "--sequence" => if is_on { r.wrong.push(bad(name, "pictures are chosen by the name of the output", "Give the name of a folder with a slash at its end, such as frames/, and remove this.")) },
         _ => {
@@ -177,7 +181,7 @@ fn Reading.switch(mut r: Reading, name: str, value: Option<str>) -> bool {
 }
 
 priv fn is_switch(name: str) -> bool {
-    is_in(["--json", "--ignore-bundler-settings", "--overwrite", "--sequence"], name) || is_in(QUIET_SWITCHES, name) || text_in(DIFFERS_SWITCHES, name).is_some()
+    is_in(["--json", "--ignore-bundler-settings", "--strict-time", "--overwrite", "--sequence"], name) || is_in(QUIET_SWITCHES, name) || text_in(DIFFERS_SWITCHES, name).is_some()
 }
 
 fn Reading.differs(mut r: Reading, name: str, text: str) {
@@ -432,10 +436,10 @@ test "a value comes after a space or an equals sign" {
         let o = read(args)?
         assert o.props == "{\"a\":\"b=c\"}" && o.frames == .Some((3, .Some(9))) && o.workers == .Count { n: 4 } && o.composition == .Some("A") && o.output == "f"
     }
-    let o = read(["A", "f/", "--json", "--overwrite=false", "--ignore-bundler-settings"])?
-    assert o.json && o.overwrite == .Some(false) && o.ignore_settings
+    let o = read(["A", "f/", "--json", "--overwrite=false", "--ignore-bundler-settings", "--strict-time"])?
+    assert o.strict_time && o.json && o.overwrite == .Some(false) && o.ignore_settings
     let usual = read(["A", "f/", "--json=false"])?
-    assert !usual.json && usual.overwrite == .None && !usual.ignore_settings && usual.props == "{}" && usual.workers == .Usual
+    assert !usual.strict_time && !usual.json && usual.overwrite == .None && !usual.ignore_settings && usual.props == "{}" && usual.workers == .Usual
     assert read(["A", "f/", "--overwrite"])?.overwrite == .Some(true)
     for args in [["A", "f/", "--props"].to_vec(), ["A", "f/", "--props="].to_vec(), ["A", "f/", "--props", "--json"].to_vec()] { assert wrong(args)? == ["--props"] }
     assert wrong(["A", "f/", "--json=x"])? == ["--json"]
