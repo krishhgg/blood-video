@@ -46,6 +46,32 @@ pub enum Mix {
 @derive(Copy, Eq, Show)
 pub struct PlainStop { pub offset: f32, pub x: f32, pub y: f32, pub z: f32, pub a: f32 }
 
+/// How the two circles of a radial gradient lie.
+@derive(Copy, Eq, Show)
+pub enum FocusPlace {
+    /// The distance of their middles is the difference of their radii, up to the rounding of an `f32`. All circles touch in one point.
+    On,
+    /// Not so, but by less than 1/20 of that difference. Colours change very fast there. The limit is our own choice.
+    Almost,
+    Apart,
+}
+
+/// The circles touch if the two lengths differ by at most this part of the largest number of the two circles. Each `f32`
+/// can be wrong by 1/2^24 of itself, and both lengths together by less than 5 of these.
+priv const TOUCH: f64 = 1.0 / 2097152.0
+
+priv const ALMOST: f64 = 1.0 / 20.0
+
+/// Whether the focus of a radial gradient lies on its circle. Backends and writers have to agree about it.
+pub fn focus_place(focus: Point, focus_radius: f32, centre: Point, radius: f32) -> FocusPlace {
+    let (dx, dy) = (centre.x.to_f64() - focus.x.to_f64(), centre.y.to_f64() - focus.y.to_f64())
+    let more = (radius.to_f64() - focus_radius.to_f64()).abs()
+    let largest = 0.0f64
+    for v in [focus.x, focus.y, focus_radius, centre.x, centre.y, radius] { largest = std.f64.max(largest, v.to_f64().abs()) }
+    let gap = (std.f64.sqrt(dx * dx + dy * dy) - more).abs()
+    if gap <= TOUCH * largest { .On } else if gap < ALMOST * more { .Almost } else { .Apart }
+}
+
 /// Which points are inside of a path that crosses itself.
 @derive(Copy, Eq, Show)
 pub enum FillRule { NonZero, EvenOdd }
