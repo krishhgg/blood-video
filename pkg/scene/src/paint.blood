@@ -889,7 +889,7 @@ fn Painter.items(p: Painter, at: u64) -> Vec<LineItem> {
                     if fragment.look == look { out.push(LineItem { baseline: fragment.y + k.ascent, part, is_text: false, i, color: s.background }) }
                 }
             },
-            .Close { .. } | .Blank { .. } => {},
+            .Close { .. } | .Blank { .. } | .Box { .. } => {},
         }
     }
     out.sort_by { a, b => a.baseline.cmp(b.baseline).then(a.part.cmp(b.part)) }

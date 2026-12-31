@@ -35,7 +35,7 @@ async function errorsOf(t: TestContext, files: Files): Promise<string[]> {
   return errors.map(({ code, severity, feature, source }) => `${severity} ${code} ${feature} ${source ? `${source.file}:${source.line}:${source.column}` : "-"}`).sort();
 }
 
-test("the build for workers is used, in the order of the package", async (t) => {
+test("the build for browsers is used and never the one for workers, in the order of the package", async (t) => {
   const builds = (...names: string[]) => ({
     files: Object.fromEntries(names.map((name) => [`${name}.js`, `export default ${JSON.stringify(name)};\n`])),
     exports: Object.fromEntries(names.map((name) => [name, `./${name}.js`])),
@@ -45,13 +45,47 @@ test("the build for workers is used, in the order of the package", async (t) => 
     "browser-first": builds("browser", "worker", "default"),
     "no-worker": builds("node", "browser", "default"),
     "module-only": builds("node", "module", "default"),
+    "worker-only": builds("worker", "default"),
     neither: builds("node", "deno", "default"),
   };
   const names = Object.keys(packages);
-  const wanted = ["worker", "browser", "browser", "module", "default"];
+  const wanted = ["browser", "browser", "browser", "module", "default", "default"];
   const code = names.map((name, index) => `import p${index} from "${name}"; out.push(p${index});\n`).join("");
   const files = Object.entries(packages).map(([name, { files, exports }]) => pkg(name, files, { exports }));
   assert.deepEqual(await outOf(t, Object.assign({ "src/index.js": code }, ...files) as Files), wanted);
+});
+
+test("a package that makes styles gives its rule in every frame, as its build for browsers does", async (t) => {
+  // The build for servers writes a rule down once, for the one page that it makes. The one for browsers knows what is in the page.
+  const server = 'const given = new Set();\nexport const rule = (name) => given.has(name) ? "" : (given.add(name), `.${name}{color:red}`);\n';
+  const browser = 'export const rule = (name) => `.${name}{color:red}`;\n';
+  const files = {
+    "src/index.js": 'import { rule } from "styles"; for (const frame of [0, 1, 2]) out.push(rule("a"));\n',
+    ...pkg("styles", { "server.js": server, "browser.js": browser }, { exports: { worker: "./server.js", node: "./server.js", browser: "./browser.js", default: "./server.js" } }),
+  };
+  assert.deepEqual(await outOf(t, files), [".a{color:red}", ".a{color:red}", ".a{color:red}"]);
+});
+
+test("decode-named-character-reference gets its default build, from a package, the project and require()", async (t) => {
+  const name = "decode-named-character-reference";
+  const builds = { "index.dom.js": 'const element = document.createElement("i");\nexport const decode = () => element;\n', "index.js": 'export const decode = (name) => name === "amp" && "&";\n' };
+  const targets = { worker: "./index.js", browser: "./index.dom.js", default: "./index.js" };
+  const use = `import { decode } from "${name}"; out.push(decode("amp"));\n`;
+  // Its versions list the builds in these two ways.
+  for (const exports of [targets, { ".": targets }]) {
+    const files = {
+      ...pkg(name, builds, { type: "module", exports }),
+      ...pkg("markdown", { "index.js": use }),
+      ...pkg("older", { "index.js": `out.push(require("${name}").decode("amp"));\n` }, { main: "index.js", module: undefined }),
+      "src/index.js": `import "markdown"; import "older"; ${use}`,
+    };
+    assert.deepEqual(await outOf(t, files), ["&", "&", "&"]);
+  }
+  // Each package keeps the copy that it installed.
+  const own = pkg(name, { ...builds, "index.js": 'export const decode = () => "own";\n' }, { type: "module", exports: targets });
+  const nested = Object.fromEntries(Object.entries(own).map(([path, code]) => [`node_modules/markdown/${path}`, code]));
+  assert.deepEqual(await outOf(t, { "src/index.js": `import "markdown"; ${use}`, ...pkg(name, builds, { type: "module", exports: targets }), ...pkg("markdown", { "index.js": use }), ...nested }), ["own", "&"]);
+  assert.deepEqual(await errorsOf(t, { "src/index.js": use }), [`error BV1004 ${name} src/index.js:1:24`]);
 });
 
 test("flushSync and unstable_batchedUpdates can be imported, in each of these ways", async (t) => {
