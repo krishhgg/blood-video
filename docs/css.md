@@ -142,6 +142,8 @@ These are reported:
 | `background-size` | `cover`, `contain`, or one or two of length, `%` and `auto` |
 | `background-position`, `-x`, `-y` | one or two values. Chromium also takes three or four, such as `right 10px bottom 20px`. |
 | `background-repeat` | all words. For what is drawn, see [Painting](#painting) |
+| `background-clip`, `-webkit-background-clip` | `border-box`, `text` |
+| `-webkit-text-fill-color` | one colour. The letters have it instead of `color`, and `currentcolor` still means `color`. |
 | `box-shadow` | any number of outer shadows |
 | `opacity` | number, `%` |
 | `transform` | `none`, `translate`, `scale`, `rotate`, `skew` with their X, Y and `rotateZ` forms, `matrix` |

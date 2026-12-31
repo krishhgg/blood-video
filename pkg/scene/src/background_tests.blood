@@ -14,11 +14,11 @@ test "a background has a size, a place and repeats" {
     // Several of them, and what would change where they are cut or stand.
     for value in [
         "background: linear-gradient(red, blue), red", "background-image: linear-gradient(red, blue), none", "background-size: 1px, 2px", "background-position: 0 0, 1px 1px", "background-repeat: repeat, repeat"
-        "background: red fixed", "background: red padding-box", "background-size: -1px"
+        "background: red fixed", "background-clip: padding-box", "background-clip: text, text", "background: red text text", "background: red border-box text", "background: red text border-box", "background: red padding-box", "background-size: -1px"
         "background: red / cover", "background: ", "background: red red", "background-position-x: top", "background-position: right 10px bottom 20px"
     ] { assert "$value ${refusals(value) == ["BV2002"]}" == "$value true" }
     // Of these only the initial value is known.
-    for value in ["background-attachment: fixed", "background-clip: text", "background-clip: padding-box", "background-origin: content-box"] { assert "$value ${refusals(value) == ["BV2001"]}" == "$value true" }
+    for value in ["background-attachment: fixed", "background-origin: border-box", "background-origin: content-box"] { assert "$value ${refusals(value) == ["BV2001"]}" == "$value true" }
     assert refusals("background-attachment: scroll; background-clip: border-box; background-origin: padding-box; background: red scroll padding-box border-box") == []
 }
 

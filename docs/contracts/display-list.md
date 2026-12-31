@@ -76,10 +76,13 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 | 64 | DrawImage | `image: u32`, `from: Rect`, `to: Rect` |
 | 65 | TileImage | `image: u32`, `tile: Rect`, `to: Rect`, `repeat_x: bool`, `repeat_y: bool` |
 | 96 | DrawGlyphs | `font: u32`, `size: f32`, `color: Color`, `glyphs: Glyph[]` |
+| 130 | PushMask | |
+| 131 | UseMask | |
+| 132 | PopMask | |
 
 Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–127 text, 128–159 filters and effects. The rest are unassigned.
 
-- **Stacks.** Transforms, clips and layers share one stack. Each pop must match the last push still open, all pushes are closed at the end, and at most 1024 are open at once.
+- **Stacks.** Transforms, clips, layers and masks share one stack. Each pop must match the last push still open, all pushes are closed at the end, and at most 1024 are open at once.
 - **PushTransform** applies to a point before the transforms already on the stack. All shapes, clips included, use the current transform. `pure_scale` says that the element is only scaled, and then what is in it is put together first. [Pure scales](#pure-scales) has the condition and the rule.
 - **PushClip** intersects with the clips already open. Its edges are anti-aliased. [drawing.md](../drawing.md#drawing-like-chromium) says how the edges of a clip that is a box are rounded. That depends on whether more than one PushTransform is open, and not on what their product looks like. Chromium loses digits after each transform, and a backend that multiplies them exactly does not. So a side near the middle of two quarters can go the other way, also after moves that cancel each other out. `unsure_clip_steps` says so for any number of open transforms. Two clips that cover a pixel partly either become one clip first, or their coverage is multiplied. [Clips inside each other](#clips-inside-each-other) says which.
 - **PushLayer** draws its contents to a clear surface, then composites that once with `opacity`, from 0 to 1. The transforms and clips that are open around it hold as for any other command. With an opacity of 1 it changes nothing, not even the rounding. If a layer holds only one FillRect, FillRoundedRect, FillLinearGradient, FillPaint, FillRing, FillPath, StrokePath, FillTiles, DrawImage or TileImage, a backend may give the opacity directly to it. Each of them colours a pixel at most once, so this can only round to another step of 255. DrawGlyphs always needs the layer, because letters can overlap. [drawing.md](../drawing.md#opacity) has the rules of Chromium, which `pkg/draw` follows.
@@ -93,6 +96,18 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 - **DrawImage** scales the part `from`, in image pixels, to `to`. The drawing backend decodes the image to premultiplied sRGB. `from` must lie inside the image. A backend refuses a part that reaches more than 1/64 px outside, and takes less than that as rounding. [Scaling images](#scaling-images) says which colour each pixel gets.
 - **TileImage** fills `to` with copies of the whole image, side by side without gaps. `tile` is the place and size of one copy, and all others lie whole tiles away from it, in both directions. It may lie outside of `to`, and `to` often begins left of it or above it. `repeat_x` and `repeat_y` say in which directions there are more copies, and at least one is true. In a direction that does not repeat, `to` lies inside `tile`, and the reader takes up to 1/64 px outside as rounding. Clips, groups and the hash treat the command like a DrawImage whose box is `to`, and it colours a pixel at most once. [Repeated images](#repeated-images) says which colour each pixel gets, and what the limits are. Under a turn or a skew a backend may draw it, but the painter does not send it yet: turned ones [missed a limit](../drawing.md#known-differences).
 - **DrawGlyphs.** A `Glyph` is `id: u32`, then the baseline origin `x: f32`, `y: f32`. `size` is pixels per em. Anti-aliasing is greyscale, never subpixel. A glyph that has a picture in its font (tables `CBDT` and `CBLC`) is drawn from that picture and not from an outline. Of `color` only the alpha counts then, for each glyph by itself. For the text of a page `size` is its font size, not cut to 1/64 px. [Colour pictures of glyphs](../fonts.md#colour-pictures-of-glyphs) has the rules. The backend reads each picture once, before it draws anything, and never in a thread that draws. It refuses a picture with a side of more than 255 pixels, a file of more than 1 MiB, or sides that differ from those in the font, before it takes memory for the pixels. The frame is the same with any number of threads. A backend that cannot draw such glyphs refuses the list.
+- **PushMask** begins a mask and **UseMask** its content, and **PopMask** ends both. [Masks](#masks) has the rule.
+
+## Masks
+
+What is drawn between PushMask and UseMask is the mask, and what is drawn between UseMask and PopMask is its content. Each of the two may use every command, masks too, and closes in itself all that it opens: on the stack UseMask takes the place of its PushMask.
+
+- **The mask counts by its alpha,** and its colours do not matter. It is drawn to a clear surface like anything else, with the rounding and the dither of what is in it. Where nothing is drawn, nothing of the content is seen. So a mask without a drawing hides everything.
+- **The rounding.** The content is drawn to a clear surface of its own. Each of its bytes is multiplied by the alpha of the mask, `round(byte * alpha / 255)`. Then it is blended to the nearest step, `color + round(there * (255 - alpha) / 255)`, like an image that is not upright.
+- **`background-clip: text`** is a mask too: PushMask, the texts of the element, UseMask, its background, PopMask. After that the writer sends the shadows, the texts and their lines as for any other element, in their own colours, if these are not clear.
+  - The texts in the mask are opaque black, whatever their colour is. The colour of a mask does not matter, but the edges of black letters are other ones than those of light letters: with the text's own colour, single pixels were up to 17 steps off.
+  - Underlines and other lines of the text are in the mask, in opaque black, also if their own colour is clear. Shadows are not.
+  - The background covers its exact part of the pixels at its edges, as always, but a part below one half is not drawn. So under a transform that only moves and scales, the writer cuts the box of the background at `floor(edge + 1/2)` on the surface: an upper or left edge moves to that place if it lies further in, and so does a lower or right one. The gradient keeps its place.
 
 ## Paths
 

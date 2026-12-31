@@ -144,6 +144,14 @@ for (const [name, make] of [["background-size", size], ["background-position", (
     cases.set(`${name}\t${value}`, [name, value]);
   }
 }
+// A background that only the letters show.
+const cut = () => shuffled([() => "text", () => pick(["border-box", "padding-box", "text", "content-box"]), picture, repeat, () => pick(names)].filter((_, i) => i === 0 || below(3) === 0)).map((make) => make()).join(" ");
+for (const [name, make] of [["background", cut], ["background-clip", () => some(1, 2, word("text", "border-box", "padding-box", "border"), pick([" ", ", "]))], ["-webkit-text-fill-color", color]]) {
+  for (let i = 0; i < 40; i++) {
+    const value = make();
+    cases.set(`${name}\t${value}`, [name, value]);
+  }
+}
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage();
 await page.setContent("<!doctype html><body></body>");

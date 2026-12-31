@@ -2519,3 +2519,91 @@ background-size	cover, 1px 0 0	0
 background-size	contain, 1px auto	1	
 background-size	cover, 100%	1	
 background-size	cover, 2px calc(10% - 3px) 1.25px	0	
+background	text	1	
+background	linear-gradient(red, blue) round repeat-x text	0	
+background	text grayish	0	
+background	text currentcolor	1	
+background	text darkslategrey no-repeat repeat-y	0	
+background	text text darkslategrey	0	
+background	tan linear-gradient(red, blue) text	1	
+background	repeat-x repeat-x text	0	
+background	space repeat-y text none content-box	0	
+background	text repeat-y repeat-y	0	
+background	content-box currentcolor repeat text linear-gradient(red, blue)	1	
+background	text rebeccapurple text space repeat-y	0	
+background	grayish text	0	
+background	padding-box linear-gradient(red, blue) text	1	
+background	repeat-x repeat-y tan text	0	
+background	transparent text round	1	
+background	border-box repeat-x text red	1	
+background	padding-box text linear-gradient(red, blue)	1	
+background	linear-gradient(red, blue) text	1	
+background	rebeccapurple text	1	
+background	border-box no-repeat text	1	
+background	none repeat repeat-x text	0	
+background	text round	1	
+background	text transparent	1	
+background	repeat text	1	
+background	text padding-box	1	
+background	no-repeat repeat text text	0	
+background	none text transparent	1	
+background	repeat rebeccapurple padding-box none text	1	
+background	none text tan	1	
+background	no-repeat linear-gradient(red, blue) text	1	
+background-clip	border border-box	0	
+background-clip	border	0	
+background-clip	TEXT	1	
+background-clip	border-box	1	
+background-clip	padding-box	1	
+background-clip	nonsense padding-box	0	
+background-clip	TEXT TEXT	0	
+background-clip	text	1	
+background-clip	text border	0	
+background-clip	border-box TEXT	0	
+background-clip	TEXT, nonsense	0	
+background-clip	nonsense	0	
+background-clip	padding-box nonsense	0	
+background-clip	border-box, padding-box	1	
+background-clip	border, nonsense	0	
+background-clip	TEXT, text	1	
+background-clip	border-box border	0	
+background-clip	text, padding-box	1	
+background-clip	TEXT border	0	
+background-clip	border-box, text	1	
+-webkit-text-fill-color	rgb(10%, 50%, 10%)	1	
+-webkit-text-fill-color	rgba(254.5, 300, 255)	1	
+-webkit-text-fill-color	rgb(87.5% -5% 87.5%)	1	
+-webkit-text-fill-color	rgb(33.3% 120% 100% / 0)	1	
+-webkit-text-fill-color	RGB(-4 0 1 / 0)	1	
+-webkit-text-fill-color	#110f4c	1	
+-webkit-text-fill-color	rgba(255 254.5 300 / 1.5)	1	
+-webkit-text-fill-color	RGB(127.49, 255, 300, 0.25)	1	
+-webkit-text-fill-color	#350ec95a	1	
+-webkit-text-fill-color	#010	1	
+-webkit-text-fill-color	rgb(50% 0% 33.3% / 55%)	1	
+-webkit-text-fill-color	hsl(359, 128, 120%)	0	
+-webkit-text-fill-color	rgb(50%, -5%, 255)	0	
+-webkit-text-fill-color	hsl(120deg, 0%, 100%, 1.5)	1	
+-webkit-text-fill-color	hsla(359 100% 0%)	1	
+-webkit-text-fill-color	hsl(200.5 77 50%)	1	
+-webkit-text-fill-color	rgb(50% 87.5% 128 / 0.25)	1	
+-webkit-text-fill-color	hsl(359 127.49 50%)	1	
+-webkit-text-fill-color	hsl(200.5 -4 0%)	1	
+-webkit-text-fill-color	hsl(359 127.49 10%)	1	
+-webkit-text-fill-color	hsl(0.3turn, 33.3%, 87.5%)	1	
+-webkit-text-fill-color	rebeccapurple	1	
+-webkit-text-fill-color	hsla(0.3turn 87.5% 100% / 0)	1	
+-webkit-text-fill-color	#47733	0	
+-webkit-text-fill-color	hsl(0.3turn 87.5% 50% / 0)	1	
+-webkit-text-fill-color	#019e85	1	
+-webkit-text-fill-color	RGB(-4 0 -4)	1	
+-webkit-text-fill-color	currentcolor	1	
+-webkit-text-fill-color	tan	1	
+-webkit-text-fill-color	rgb(300 -4 1)	1	
+-webkit-text-fill-color	#d7b3cF1F	1	
+-webkit-text-fill-color	darkslategrey	1	
+-webkit-text-fill-color	hsl(400, 1, 87.5%, .5)	0	
+-webkit-text-fill-color	RGB(254.5, 77, 1)	1	
+-webkit-text-fill-color	#b77b1aeb	1	
+-webkit-text-fill-color	red	1	
+-webkit-text-fill-color	grayish	0	

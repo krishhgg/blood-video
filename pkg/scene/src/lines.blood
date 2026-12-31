@@ -1083,7 +1083,7 @@ priv fn write_pieces(p: Paragraph, images: Images, faces: Vec<Face>, s: Shaped, 
         let glyphs = [font.Glyph { at: s.from + g.at - from, ..g } for g in s.glyphs[first..last]]
         let width = if to == s.to { s.width } else { round_up(pen) }
         if from > s.from || !join_piece(glyphs, face, width, p.text[from..to], node, row.width, has_one, mut out) {
-            out.pieces.push(Piece { node, look, text: p.text[from..to].clone(), color: k.style.text.color, face, size: k.size, x: row.width, baseline: 0, line: 0, top: top_of(p, images, look), width, glyphs: move glyphs, ascent: k.ascent, descent: k.descent })
+            out.pieces.push(Piece { node, look, text: p.text[from..to].clone(), color: k.style.text.text_fill ?? k.style.text.color, face, size: k.size, x: row.width, baseline: 0, line: 0, top: top_of(p, images, look), width, glyphs: move glyphs, ascent: k.ascent, descent: k.descent })
         }
         if face != k.face && k.style.text.line_height == .Normal { reach_file(faces[face], k, mut row) }
         from = to
