@@ -140,6 +140,43 @@ test "backdrops have limits for their memory and for what is drawn again" {
     assert (try d.check(covered(64, 4000, 180))) is .Err(Error.TooManyFilters { .. })
 }
 
+test "the end of a group is not the end of what is around it" {
+    let pane = rounded(box(5.0, 5.0, 10.0, 10.0), 0.0, 0.0, 0.0, 0.0)
+    let glass: bvideo.contract.Command = .PushBackdrop { shape: pane, functions: [.Grayscale { amount: 1.0 }], opacity: 1.0 }
+    let first = fill(box(6.0, 6.0, 2.0, 2.0), WHITE)
+    let text: bvideo.contract.Command = .DrawGlyphs { font: 0, size: 10.0, color: hex(0, 1.0), glyphs: [bvideo.contract.Glyph { id: 1, x: 8.0, y: 12.0 }] }
+    // A layer with a backdrop after the group.
+    assert has_backdrop(small(64, 48, [.PushLayer { opacity: 0.5 }, .PushGroup, first.clone(), .PopLayer, glass.clone(), .PopBackdrop, .PopLayer]), 0)
+    assert !has_backdrop(small(64, 48, [.PushLayer { opacity: 0.5 }, .PushGroup, first.clone(), .PopLayer, .PopLayer, glass.clone(), .PopBackdrop]), 0)
+    // A backdrop with a text after the group.
+    assert has_text(small(64, 48, [glass.clone(), .PushGroup, first.clone(), .PopLayer, text.clone(), .PopBackdrop]), 0, IDENTITY, 64, 48)
+    assert !has_text(small(64, 48, [glass.clone(), .PushGroup, first.clone(), .PopLayer, .PopBackdrop, text]), 0, IDENTITY, 64, 48)
+    // A backdrop with a box after the group that sticks out of it by 20 px, and one with that box after its end.
+    let wide = fill(box(5.0, 5.0, 30.0, 10.0), WHITE)
+    assert bounds_with_contents(small(64, 48, [glass.clone(), .PushGroup, first.clone(), .PopLayer, wide.clone(), .PopBackdrop]), 0, .Some(pane.rect)).to.x == 35.0
+    assert bounds_with_contents(small(64, 48, [glass, .PushGroup, first, .PopLayer, .PopBackdrop, wide]), 0, .Some(pane.rect)).to.x == 15.0
+}
+
+test "paths and thin lines count for what is drawn again" {
+    let zigzag: Vec<bvideo.contract.Segment> = [.Move { to: at(0.0, 0.0) }]
+    for i in 0..4000u64 { zigzag.push(.Line { to: at((i % 64).to_f32(), if i % 2 == 0 { 1.0 } else { 63.0 }) }) }
+    let shade: bvideo.contract.Paint = .Solid { color: hex(0x3b6ea5, 1.0) }
+    let drawings: Vec<bvideo.contract.Command> = [
+        .FillPath { path: zigzag.clone(), rule: .NonZero, smooth: true, paint: shade.clone() }
+        .StrokePath { path: zigzag, width: 0.5, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint: shade }
+    ]
+    let d = Drawer.new(0, 0)
+    for drawing in drawings {
+        // Each backdrop draws about 4,000 pieces again, and 2,097,152 are possible.
+        for (count, fits) in [(200u64, true), (1200, false)] {
+            let list = covered(64, 0, count)
+            list.commands.insert(0, drawing.clone())?
+            let has_room = if (try d.check(list)) is .Err(Error.TooManyFilters { .. }) { false } else { true }
+            assert "$count $has_room" == "$count $fits"
+        }
+    }
+}
+
 test "backdrops that would differ from Chromium are refused" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let cases: Vec<(str, str)> = [
