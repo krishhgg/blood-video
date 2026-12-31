@@ -662,9 +662,12 @@ export const fontSet = {
   },
 };
 
-const parts = new WeakSet<object>();
+const parts = new WeakMap<object, string>();
 /** Made by only(). To list what is in one is reported. */
 export const isPagePart = (value: object): boolean => parts.has(value);
+/** The name that a problem with it has. */
+export const pagePartName = (value: unknown): string | undefined => parts.get(value as object);
+export const addPagePart = (value: object, name: string): void => void parts.set(value, name);
 /** An object whose missing parts are reported instead of being undefined. */
 export function only(name: string, known: object, message: string, fix: string): object {
   const report = (part: string | symbol) => refuse("browserGlobal", `${name}.${String(part)}`, message, fix);
@@ -678,7 +681,7 @@ export function only(name: string, known: object, message: string, fix: string):
     setPrototypeOf: () => refuse("browserGlobal", `Object.setPrototypeOf() on ${name}`, message, fix),
     preventExtensions: () => refuse("browserGlobal", `${FREEZING} on ${name}`, message, fix),
   });
-  parts.add(made);
+  parts.set(made, name);
   return made;
 }
 const pageFonts = only("document.fonts", fontSet, "this part of the font list is not supported", "Use FontFace and document.fonts.add().");

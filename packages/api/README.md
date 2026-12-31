@@ -296,7 +296,8 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | `textContent` | The text goes in place of the children |
 | Reading `style.x` and `style.getPropertyValue()` | Only if it is certain which text a browser gives. It writes `#fff` as `rgb(255, 255, 255)`, so that is an error here |
 | `tagName`, `ownerSVGElement`, `compareDocumentPosition()` | The last one only with an element that is in the same element of the project |
-| `x instanceof Node`, `Element`, `HTMLElement`, `SVGElement` | Not the class of one tag, such as `HTMLDivElement`, and nothing of their `prototype` |
+| `x instanceof Node`, `Element`, `HTMLElement`, `SVGElement` | Also for `document` and `document.documentElement`. Not the class of one tag, such as `HTMLDivElement` |
+| Constants of `Node`, such as `Node.DOCUMENT_POSITION_FOLLOWING` | Also on the other three classes and on their `prototype`. Anything else there is BV3007, also if code only asks whether it is there |
 
 - **React and the project take turns.** React writes only what changed between two of its own renders. So a write stays until the project writes the same name again, or until React gets another value for it. Recorded with react-dom 19.3.1 in Chrome on Linux arm64, without comparing pixels: 53 cases with 186 steps, in `test/observed-refs.json`.
 - **Numbers come back as Chrome writes them:** with six digits that count, so `translateX(33.33333333px)` is read as `translateX(33.3333px)`. Of small values, Chrome drops what is after the seventh decimal in some properties and transforms. That was recorded for transforms. For other lengths it is an error where it makes a difference, and so is a number exactly between two.
