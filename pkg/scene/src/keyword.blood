@@ -44,6 +44,8 @@ fn apply_keyword(mut c: Cascade, name: str, keyword: Keyword, own: Vec<(str, str
         copy_value(name, initial_style(), mut c.style)?
     }
     if !(keyword is .Revert) { return }
+    // The browser cuts off an image that is larger than its box, and `visible` would show it.
+    if name == "overflow" { c.style.shows_overflow = false }
     // Those of the browser for this tag, with the size and the colour that the element has in the end.
     let base = Cascade { style: c.style.clone(), size: c.size, has_size: c.has_size, color: c.color, weight: c.weight }
     for (known, value) in own {
@@ -165,7 +167,15 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
         },
         "justify-items" => to.justifies_items = from.justifies_items,
         "justify-self" => to.justifies_self = from.justifies_self,
-        "overflow" => to.clips = from.clips,
+        "overflow" => {
+            to.clips = from.clips
+            to.shows_overflow = !from.clips
+        },
+        "object-fit" => to.fit = from.fit,
+        "object-position" => {
+            to.fit_x = from.fit_x
+            to.fit_y = from.fit_y
+        },
         "opacity" => to.opacity = from.opacity,
         "background-color" => to.background = from.background,
         "background-image" => to.gradient = from.gradient.clone(),

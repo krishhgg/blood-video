@@ -11,6 +11,8 @@ style	border-width: 9px
 style	text-transform: uppercase; white-space: pre-line; vertical-align: 3px
 style	text-transform: lowercase; white-space: pre; vertical-align: top
 style	text-transform: capitalize; white-space: pre-wrap; vertical-align: middle
+style	object-fit: cover; object-position: 25% 10px
+style	object-fit: contain; object-position: 1px 100%
 div	0	1	color: inherit	color: rgb(200, 0, 0)
 div	2	1	color: inherit	color: rgb(0, 0, 200)
 div	3	1	color: inherit	color: rgb(0, 0, 0)
@@ -651,3 +653,19 @@ span	3	11	vertical-align: unset	vertical-align: baseline
 span	10	11	vertical-align: revert	vertical-align: baseline
 span	12	11	vertical-align: revert	vertical-align: baseline
 span	3	11	vertical-align: revert	vertical-align: baseline
+span	13	14	object-fit: inherit	object-fit: cover
+span	3	14	object-fit: inherit	object-fit: fill
+span	13	14	object-fit: initial	object-fit: fill
+span	3	14	object-fit: initial	object-fit: fill
+span	13	14	object-fit: unset	object-fit: fill
+span	3	14	object-fit: unset	object-fit: fill
+span	13	14	object-fit: revert	object-fit: fill
+span	3	14	object-fit: revert	object-fit: fill
+span	13	14	object-position: inherit	object-position: 25% 10px
+span	3	14	object-position: inherit	object-position: 50% 50%
+span	13	14	object-position: initial	object-position: 50% 50%
+span	3	14	object-position: initial	object-position: 50% 50%
+span	13	14	object-position: unset	object-position: 50% 50%
+span	3	14	object-position: unset	object-position: 50% 50%
+span	13	14	object-position: revert	object-position: 50% 50%
+span	3	14	object-position: revert	object-position: 50% 50%

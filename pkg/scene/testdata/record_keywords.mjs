@@ -49,6 +49,12 @@ for (const name of ["text-transform", "white-space", "vertical-align"]) {
     for (const parent of [inLine, "text-transform: capitalize; white-space: pre-wrap; vertical-align: middle", ""]) cases.push(["span", parent, "text-transform: lowercase; white-space: pre; vertical-align: top", `${name}: ${word}`]);
   }
 }
+// How a picture lies in its box. Every element has a computed value for these, so it needs no image.
+for (const name of ["object-fit", "object-position"]) {
+  for (const word of ["inherit", "initial", "unset", "revert"]) {
+    for (const parent of ["object-fit: cover; object-position: 25% 10px", ""]) cases.push(["span", parent, "object-fit: contain; object-position: 1px 100%", `${name}: ${word}`]);
+  }
+}
 
 if (process.argv[2] === "shorthands") {
   cases.length = 0;
@@ -90,7 +96,7 @@ const lines = await page.evaluate((cases) => {
     "color", "font-size", "font-weight", "font-kerning", "line-height", "letter-spacing", "text-align", "text-transform", "vertical-align", "white-space", "display", "position", "z-index", "box-sizing", "width", "height",
     "min-width", "min-height", "max-width", "max-height", ...sides.flatMap((s) => [s, `margin-${s}`, `padding-${s}`, `border-${s}-width`, `border-${s}-style`, `border-${s}-color`]),
     "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius", "flex-grow", "flex-shrink", "flex-basis", "flex-direction", "flex-wrap",
-    "row-gap", "column-gap", "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "overflow", "opacity", "background-color", "background-image", "box-shadow", "transform", "transform-origin",
+    "row-gap", "column-gap", "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "overflow", "object-fit", "object-position", "opacity", "background-color", "background-image", "box-shadow", "transform", "transform-origin",
   ];
   const values = (tag, own) => {
     const e = parent.appendChild(document.createElement(tag));
