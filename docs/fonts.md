@@ -75,6 +75,7 @@ It follows the W3C documents [WOFF 2.0](https://www.w3.org/TR/WOFF2/) and [WOFF 
 - Family and style come from names 16 and 17 if present, else 1 and 2.
 - Text in Latin, Greek and Cyrillic, with punctuation, currency signs, arrows, mathematical operators and geometric shapes.
 - Ligatures, such as fi in PT Serif: every GSUB rule that puts one glyph in the place of several (lookup type 4, also through extension lookups), in any feature that browsers apply by default, and for the language of the text. `ligatures: false` turns off liga, clig and calt.
+- Contextual alternates (`calt`): rules that pick another form of a letter, or a ligature, by the letters around it. Inter raises the colon between digits this way, and JetBrains Mono joins `->`. See "Contextual alternates" below.
 - Pair kerning from GPOS (by glyph and by class, also through extension lookups), or from the kern table if GPOS does not list kerning for the script. `kerning: false` turns it off.
 
 ## Reported as unsupported
@@ -85,7 +86,7 @@ In text:
 
 - Other scripts, right-to-left text, emoji, combining marks, control characters and invisible formatting characters.
 - Characters the font lacks. A browser would try the next font.
-- Any other glyph substitution that browsers apply by default, such as contextual alternates (calt) and most local forms (locl). The check follows the font's own rules, so "Ţara" in PT Serif is reported in Romanian and fine in English.
+- Any other glyph substitution that browsers apply by default, such as most local forms (locl), and the rules of `calt` that are listed under "Contextual alternates". The check follows the font's own rules, so "Ţara" in PT Serif is reported in Romanian and fine in English.
 - A ligature that its font calls a mark, and one around glyphs that its rule passes over.
 - Digits next to U+2044, if the font can set fractions.
 - Any other positioning that browsers apply by default, such as "E˞" in Gentium Plus. Only pair kerning is applied. "Hello" is fine in the same font: a rule counts only where its glyphs, and those it needs around them, are in the text.
@@ -104,7 +105,7 @@ A font can have rules for one language. PT Serif has other forms of Ş and Ţ fo
 
 ## What layout must do
 
-- **Shape each candidate line again after a break.** Kerning crosses spaces, and rules can look at glyphs on both sides, so the widths of words do not add up to the width of a line. Neither can a shaped paragraph be cut in two.
+- **Shape each candidate line again after a break.** Kerning crosses spaces, and rules can look at glyphs on both sides, so the widths of words do not add up to the width of a line. Neither can a shaped paragraph be cut in two. In a font with contextual alternates, a line can also keep forms that depend on text beyond its end: see "Contextual alternates" below.
 - **Pass on the script.** Spaces, digits and punctuation take the script of the text around them, in the whole paragraph. That goes across elements, fonts, `<br>` and wrapped lines, but not into or out of an absolutely positioned element. So ask `font.scripts_of` for the text of the whole paragraph, and give `shape_part` each run with its part of that list. `shape` only looks at its own text. The rules, also for text without letters, are below. Recorded in Chromium 161.0.8219.4 on Linux x86-64 with a font that kerns differently for each script. `testdata/scripts.tsv` has 408 texts in PT Serif with the Cyrillic letters from a second file. All are placed as in Chromium, up to 1/32 px. If each run is shaped with `shape` alone, 34 of them are off by more than half a pixel.
 - **Expect fewer glyphs than characters.** `at` of a ligature is the byte of its first character. The next glyph's `at` tells where it ends. See "Ligatures" below.
 - **Pass on `lang`.** A `lang` attribute can change glyphs, so the nearest one must reach `shape`.
@@ -239,6 +240,29 @@ These rules are for the code that lays out text. They were recorded in the same 
 - **None forms** across a different `lang`, `letter-spacing`, `font-kerning`, weight or size, across padding, a margin or a border, an inline block, `unicode-bidi: isolate` or an absolutely positioned element, even an empty one.
 - **Letter spacing** turns ligatures off, even 0.001px.
 - **Line breaks:** each line is shaped by itself. A break inside "ffi" gives "f" and an fi ligature, for example. A soft hyphen where the line does not break leaves the ligature whole.
+
+### Contextual alternates
+
+A rule of `calt` looks at a few glyphs before and after a place, and calls another lookup there. `shape` applies such a rule if it calls one lookup, for one glyph (type 1) or for a ligature (type 4). The rules are those of the OpenType specification, types 5 and 6:
+
+- The first rule that matches at a place counts, also if it changes nothing. The lookup goes on behind the glyphs that the rule matched.
+- A rule sees the glyphs before its place as the same lookup left them, and those after it as they were.
+
+Recorded in Chromium 161.0.8219.4 on Linux x86-64, because the documents leave it open or because it matters for lines:
+
+- A rule also works across elements that differ only in colour, and across spaces.
+- **The end of a line:** if a space follows the last letter and the line starts at the left, the letters keep the forms that they have in the unbroken text, also if the letter that caused them is on the next line. In lines that are centred or right-aligned, and where no space follows, the end is set again without the text behind it.
+- **The start of a line** is set again up to the next place that no rule looked across. All behind it stays as in the unbroken text.
+- **Room:** a line has to fit with the forms of the unbroken text too, also if its end is then set again and gets narrower.
+- **The narrowest width** of a box comes from the unbroken text, so there both sides keep their forms.
+
+`Run.reaches` lists the stretches that rules looked at, so that layout knows these places. The width does not tell, because another form can be as wide as the usual one.
+
+`testdata/alternates_font.py` builds a font with seven such rules, and every form in it has a width of its own. `testdata/alternates.tsv` has 1,476 texts with the glyphs, places and widths from Chromium. All 1,376 that `shape` can set are equal, up to 1/64 px; the other 100 use values of `font-variant-ligatures` for which it has no option. `pkg/scene/testdata/alternates.txt` has 600 random layouts with lines that end inside such stretches, and `text_tests.blood` finds all of them exact. So were 1,800 others that nobody had looked at before. All of this was recorded on Linux x86-64.
+
+Of the 50 most used families of Google Fonts, 15 have rules in `calt`. They are not in the repository, so they were compared once with Chromium on Linux arm64, with texts that nobody had looked at before. Of 900 texts, 895 have the same glyphs, places and widths, up to 1/64 px, and in the other 5 the font has no "↑". Of 1,500 random boxes with lines, 1,458 are exact in every line, and 42 are reported, because a line could break inside of a ligature such as the arrow for `->`.
+
+Reported as unsupported in `calt`, by name and only where the rule would match: a rule without context for one glyph, one that calls several lookups, one that calls a lookup of another type or with other flags, other forms to choose from (type 3), rules that work backwards (type 8), and a glyph that becomes a mark. So is all text with separate combining marks.
 
 ## Drawing like Chromium
 

@@ -164,7 +164,7 @@ priv fn line_end(p: Paragraph, faces: Vec<Face>, line: Cursor, room: Option<i64>
             if !ends[i].is_last {
                 let (seen, next) = (ends[i].seen, ends[i].next)
                 // The narrowest width is measured without setting anything again.
-                ends[i].past = if is_free { seen } else if is_narrowest && seen == next { glyph_end(p, next) } else { past_of(p, line.part, from, seen, next, is_left, is_narrowest, false) }
+                ends[i].past = if is_free { seen } else if is_narrowest && seen == next { tied_end(p, glyph_end(p, next)) } else { past_of(p, line.part, from, seen, next, is_left, is_narrowest, false) }
             }
             spend(mut l, 1 + (ends[i].next - from) / STEP)?
             let shaped = shape(p, faces, line.part, from, ends[i], mut l.found) ?? []
@@ -179,8 +179,12 @@ priv fn line_end(p: Paragraph, faces: Vec<Face>, line: Cursor, room: Option<i64>
             is_too_long = width > most + 1
             // The width of `width_alone` only helps if it is shorter by a pixel or more.
             let is_near = own > most + 1 && own - width < PX
+            // The line has to fit as it is among the other text, too, also if a rule then does not apply to its end. As in
+            // `needed_width` this counts only if an earlier break is in the same node.
+            let has_other_end = i > 0 && !is_free && is_within(p, line.part, ends[i - 1].next, ends[i - 1].next) && !ends[i].is_last && ends[i].past == ends[i].seen && tied_end(p, ends[i].seen) > ends[i].seen
+            let is_long_before = has_other_end && width_of(p, faces, line.part, from, End { past: tied_end(p, ends[i].next), ..ends[i] }, mut l)? > most + 1
             // Every width is rounded up, and Chromium makes up for that with one unit.
-            ends[i].is_doubtful = is_too_long || is_near || is_space_too_wide(p, faces, line.part, ends[i], most + 1 - width, is_left, is_narrowest, mut l)?
+            ends[i].is_doubtful = is_too_long || is_near || is_long_before || is_space_too_wide(p, faces, line.part, ends[i], most + 1 - width, is_left, is_narrowest, mut l)?
             if i == 0 || !ends[i].is_doubtful { break }
             // From here Chromium goes back to the same place.
             if !is_too_long && element_at(p, line.part, ends[i]) is .Some((_, .Some(_))) { break }
@@ -188,14 +192,14 @@ priv fn line_end(p: Paragraph, faces: Vec<Face>, line: Cursor, room: Option<i64>
             // given up. Then a space before it in the same node is taken away with its effect.
             let end = ends[i]
             if is_left && end.seen == end.next && !end.is_last && is_within(p, line.part, ends[i - 1].next, end.next) {
-                is_left = width_of(p, faces, line.part, from, End { past: glyph_end(p, end.next), ..end }, mut l)? > most + 1
+                is_left = width_of(p, faces, line.part, from, End { past: tied_end(p, glyph_end(p, end.next)), ..end }, mut l)? > most + 1
             }
             i -= 1
         }
         ends[i].is_over = is_too_long
         let end = ends[i]
         if !end.is_last && end.seen < end.next {
-            let is_room = width_of(p, faces, line.part, from, End { seen: end.next, past: glyph_end(p, end.next), reset: end.next, ..end }, mut l)? <= most + 1
+            let is_room = width_of(p, faces, line.part, from, End { seen: end.next, past: tied_end(p, glyph_end(p, end.next)), reset: end.next, ..end }, mut l)? <= most + 1
             ends[i].is_over = !is_room
             if is_room || is_too_long {
                 if !is_free || ends_node(p, line.part, end) { ends[i].past = past_of(p, line.part, from, end.seen, end.next, is_left, is_narrowest, true) }
@@ -278,7 +282,8 @@ priv fn element_at(p: Paragraph, first: u64, end: End) -> Option<(u64, Option<u6
 }
 
 /// Text that goes on after a line can still move the last glyph of the line, as if there was no
-/// break. A space at the end of the line moves it if the line starts at the left. In other lines it
+/// break. A space at the end of the line moves it if the line starts at the left, and so does the text behind the space if a
+/// rule looked across it. In other lines it
 /// is taken away with its effect, and so it is in the text of an element that `is_decorated`. Where a
 /// node ends there are exceptions. `is_whole` says that
 /// Chromium did not have to look for a break in the node: it fits with the space at its end, or it
@@ -289,11 +294,11 @@ priv fn past_of(p: Paragraph, first: u64, from: u64, seen: u64, next: u64, is_le
         if b < next { continue }
         let keeps = keeps_space(p, i, is_left, is_narrowest)
         if b == next && a < seen && seen < next && is_whole {
-            return if keeps || is_alone(p, std.num.max(a, from) + 1, seen) { next } else { seen }
+            return if keeps || is_alone(p, std.num.max(a, from) + 1, seen) { tied_end(p, next) } else { seen }
         }
-        if next < b { return if a < seen && !keeps { seen } else { next } }
+        if next < b { return if a < seen && !keeps { seen } else if seen < next { tied_end(p, next) } else { next } }
         // One more character behind a node, which only the space before a <br> does not have.
-        return if next < p.text.len() { glyph_end(p, next) } else { next }
+        return if next < p.text.len() { tied_end(p, glyph_end(p, next)) } else { next }
     }
     next
 }

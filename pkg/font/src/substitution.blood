@@ -1,6 +1,7 @@
 namespace font
 
-// Browsers replace some glyphs by default. Of these rules, only ligatures are applied. All others are
+// Browsers replace some glyphs by default. Of these rules, ligatures are applied, and in the feature `calt`
+// also those in context that put one glyph in the place of another. All others are
 // tested, so that text they would change is reported and never drawn with the wrong glyphs.
 
 /// Place in the text of the first glyph a rule changes, and the rule's feature.
@@ -14,14 +15,21 @@ priv struct Hit {
 priv enum Outcome {
     /// The rule does not match here.
     Differs
-    /// The rule matches and leaves the glyphs alone. Later rules of the lookup are skipped.
-    Keeps
+    /// The rule matches `count` glyphs and leaves them alone. Later rules of the lookup are skipped. It has also
+    /// looked at `back` glyphs before them and at `ahead` ones after them.
+    Keeps { count: u64, back: u64 = 0, ahead: u64 = 0 }
+    /// The rule changes glyphs in a way that this package does not apply.
     Replaces
+    /// The rule puts another glyph in the place of this one.
+    Becomes { glyph: u64 }
     /// The rule puts one glyph in the place of `parts` glyphs.
     Joins { parts: u64, glyph: u64 }
+    /// The rule matches `count` glyphs and applies another lookup at one of them.
+    Calls { count: u64, index: u64, lookup: u64, back: u64, ahead: u64 }
 }
 
-/// Glyphs of the line that become one: `parts` of them, starting at index `from`.
+/// Glyphs of the line that become one: `parts` of them, starting at index `from`. One part is a glyph that
+/// becomes another one.
 @derive(Copy)
 priv struct Join {
     from: u64
@@ -29,18 +37,22 @@ priv struct Join {
     glyph: u64
 }
 
+/// Features whose rules in context may call other lookups.
+priv const CALLERS: [u32; 1] = [0x63616C74] // calt
+
 /// Applies the ligatures of the font to the line, in the order of its lookups. Returns the first rule
-/// that would change glyphs in another way, or that only another language has.
-priv fn substitute(d: [u8], t: Table, gdef: Option<Table>, rules: [Rule], mut line: Runs, mut starters: Starters, mut work: u64) -> Option<(Hit, Feature)> fails { Malformed } {
+/// that would change glyphs in another way, or that only another language has. `reaches` gets where the first
+/// and the last glyph are that one rule in context looked at, if they are not the same.
+priv fn substitute(d: [u8], t: Table, gdef: Option<Table>, rules: [Rule], mut reaches: Vec<(u64, u64)>, mut line: Runs, mut starters: Starters, mut work: u64) -> Option<(Hit, Feature)> fails { Malformed } {
     for r in rules {
         let l = read_lookup(d, t, r.lookup, mut work)?
         find_starters(mut starters, d, t, l, 7, 5, mut work)?
         if starters.list.is_empty() { continue }
         let joins: Vec<Join> = []
         let found = if l.flags & 6 == 0 {
-            replaced(d, t, gdef, l, line, line, starters, mut joins, mut work)?
+            replaced(d, t, gdef, l, r.feature, line, line, starters, mut joins, mut reaches, mut work)?
         } else {
-            replaced(d, t, gdef, l, seen_by(d, t, gdef, l.flags, line, mut work)?, line, starters, mut joins, mut work)?
+            replaced(d, t, gdef, l, r.feature, seen_by(d, t, gdef, l.flags, line, mut work)?, line, starters, mut joins, mut reaches, mut work)?
         }
         if r.system != 0 {
             // Up to here the line is the same in both languages.
@@ -56,15 +68,23 @@ priv fn substitute(d: [u8], t: Table, gdef: Option<Table>, rules: [Rule], mut li
     .None
 }
 
-/// Finds the ligatures of a lookup. `seen` is the part of the line that the lookup sees. Returns the
+/// Finds what a lookup of this feature changes. `seen` is the part of the line that the lookup sees. Returns the
 /// first place where it changes glyphs in a way that this package does not apply.
-priv fn replaced(d: [u8], t: Table, gdef: Option<Table>, l: Lookup, seen: Runs, line: Runs, starters: Starters, mut joins: Vec<Join>, mut work: u64) -> Option<u64> fails { Malformed } {
+priv fn replaced(d: [u8], t: Table, gdef: Option<Table>, l: Lookup, feature: u32, seen: Runs, line: Runs, starters: Starters, mut joins: Vec<Join>, mut reaches: Vec<(u64, u64)>, mut work: u64) -> Option<u64> fails { Malformed } {
+    let may_call = lists(CALLERS, feature)
     for (start, end) in seen.spans {
-        let ids = seen.ids.view_of()[start..end]
-        spend(mut work, 1 + ids.len(), t, l.at)?
+        // From `i` on the glyphs are as they were.
+        let row = seen.ids[start..end].to_vec()
+        // Those behind this place are as the lookup left them. `origins` says where they were in `seen`.
+        let behind = Vec.with_capacity<u64>(row.len())
+        let origins = Vec.with_capacity<u64>(row.len())
+        spend(mut work, 1 + row.len(), t, l.at)?
         let i = 0u64
-        while i < ids.len() {
-            let step = 1u64
+        while i < row.len() {
+            // How many glyphs the rule used, and how many of them are gone.
+            let (step, gone) = (1u64, 0u64)
+            // The glyph that a rule replaced so that the lookup does not see it any more.
+            let hidden = NO_PLACE
             let place = seen.places[start + i]
             let next = starters.heads[seen.slots[start + i]]
             while next != NONE {
@@ -72,29 +92,81 @@ priv fn replaced(d: [u8], t: Table, gdef: Option<Table>, l: Lookup, seen: Runs, 
                 next = starter.next
                 let sub = read_subtable(d, t, l, starter.subtable.to_u64(), 7)?
                 spend(mut work, 4, t, sub.at)?
-                // A lookup has rules of one kind. In a damaged one, other rules would have to see the
-                // ligatures that are not in the line yet.
-                if sub.kind != 4 && !joins.is_empty() { return .Some(place) }
-                match try_rule(d, t, sub, ids, i, mut work)? {
+                let outcome = try_rule(d, t, sub, behind, row[i..], mut work)?
+                if outcome == .Differs { continue }
+                let (index, is_called) = (0u64, false)
+                if may_call && reach_of(seen, outcome, origins, start + i) is .Some((first, last)) && first != last { reaches.push((first, last)) }
+                if outcome is .Calls { count, index: at, lookup, .. } {
+                    if !may_call || at >= count { return .Some(place) }
+                    step = count
+                    index = at
+                    is_called = true
+                    outcome = called(d, t, l, lookup, row[i + at..], mut work)?
+                }
+                match outcome {
                     .Differs => {},
-                    .Keeps => break,
-                    .Replaces => { return .Some(place) },
-                    .Joins { parts, glyph } => {
+                    .Keeps { count, .. } => { if !is_called { step = count } },
+                    .Replaces | .Calls { .. } => { return .Some(place) },
+                    .Becomes { glyph } => {
+                        // Not measured: a glyph that becomes a mark, and a ligature in a font that does not say which glyphs
+                        // are ligatures.
+                        if !is_called || glyph_kind(d, gdef, glyph, mut work)? == 3 || (seen.joined[start + i + index] && !has_kinds(d, gdef)?) { return .Some(place) }
                         spend(mut work, 32, t, sub.at)?
+                        joins.push(Join { from: first_not_below(line.places, seen.places[start + i + index]), parts: 1, glyph })
+                        row[i + index] = glyph
+                        if !sees(d, gdef, l.flags, glyph, false, mut work)? { hidden = i + index }
+                    },
+                    .Joins { parts, glyph } => {
+                        spend(mut work, 32 + parts, t, sub.at)?
                         let from = first_not_below(line.places, place)
-                        let last = first_not_below(line.places, seen.places[start + i + parts - 1])
-                        // Glyphs that the lookup passes over would end up after the ligature.
-                        if last - from != parts - 1 || glyph_kind(d, gdef, glyph, mut work)? == 3 { return .Some(place) }
+                        let last = first_not_below(line.places, seen.places[start + i + index + parts - 1])
+                        // Glyphs that the lookup passes over would end up after the ligature. And after one that takes more glyphs
+                        // than the rule in context matches, Chromium goes on with the new glyph, not behind it.
+                        if index != 0 || (is_called && parts > step) || last - from != parts - 1 || glyph_kind(d, gdef, glyph, mut work)? == 3 { return .Some(place) }
+                        if is_called && !sees(d, gdef, l.flags, glyph, true, mut work)? { return .Some(place) }
                         joins.push(Join { from, parts, glyph })
-                        step = parts
-                        break
+                        gone = parts - 1
+                        row[i + gone] = glyph
+                        if !is_called { step = parts }
                     },
                 }
+                break
+            }
+            for k in i + gone..std.num.min(i + step, row.len()) {
+                if k == hidden { continue }
+                behind.push(row[k])
+                origins.push(start + k)
             }
             i += step
         }
     }
     .None
+}
+
+/// Where the first and the last glyph are that a rule in context looked at. `behind` has the places in `seen` of the
+/// glyphs before the one at `at`.
+priv fn reach_of(seen: Runs, outcome: Outcome, behind: [u64], at: u64) -> Option<(u64, u64)> {
+    let (back, reach) = match outcome {
+        .Keeps { count, back, ahead } | .Calls { count, back, ahead, .. } => (back, count + ahead),
+        _ => { return .None }
+    }
+    let first = if back > 0 { behind[behind.len() - back] } else { at }
+    .Some((seen.places[first], seen.places[at + reach - 1]))
+}
+
+/// What the lookup that a rule in context calls does to the first of `ahead`. It only knows ligatures and rules
+/// for one glyph, with the flags of the lookup `l` that calls it.
+priv fn called(d: [u8], t: Table, l: Lookup, index: u64, ahead: [u64], mut work: u64) -> Outcome fails { Malformed } {
+    let inner = read_lookup(d, t, index, mut work)?
+    if inner.flags != l.flags { return .Replaces }
+    for i in 0..inner.count {
+        spend(mut work, 4, t, inner.at)?
+        let sub = read_subtable(d, t, inner, i, 7)?
+        if sub.kind != 1 && sub.kind != 4 { return .Replaces }
+        let outcome = try_rule(d, t, sub, [], ahead, mut work)?
+        if outcome != .Differs { return outcome }
+    }
+    .Differs
 }
 
 /// Puts the ligatures into the line, each at the place of its first glyph. `joins` are in order.
@@ -122,19 +194,20 @@ priv fn put_ligatures(mut line: Runs, joins: [Join]) {
     }
 }
 
-priv fn try_rule(d: [u8], t: Table, sub: Subtable, ids: [u64], i: u64, mut work: u64) -> Outcome fails { Malformed } {
+/// What a rule does to the first glyph of `ahead`. `behind` has the glyphs before it.
+priv fn try_rule(d: [u8], t: Table, sub: Subtable, behind: [u64], ahead: [u64], mut work: u64) -> Outcome fails { Malformed } {
     let at = sub.at
     let format = u16_at(d, t, at)?
-    if sub.kind == 5 || sub.kind == 6 { return in_context(d, t, sub, format, ids, i, mut work)? }
-    let covered = coverage(d, t, follow(d, t, at, at + 2)?, ids[i], mut work)?
+    if sub.kind == 5 || sub.kind == 6 { return in_context(d, t, sub, format, behind, ahead, mut work)? }
+    let covered = coverage(d, t, follow(d, t, at, at + 2)?, ahead[0], mut work)?
     let .Some(index) = covered else { return .Differs }
     match sub.kind {
         1 => {
             if format != 1 && format != 2 { fail malformed(t, at, .BadValue) }
             if format == 2 && index >= u16_at(d, t, at + 4)? { fail malformed(t, at + 4, .BadValue) }
             // A font may list a glyph and replace it with itself.
-            let new = if format == 1 { (ids[i] + u16_at(d, t, at + 4)?) & 0xFFFF } else { u16_at(d, t, at + 6 + index * 2)? }
-            if new != ids[i] { .Replaces } else { .Keeps }
+            let new = if format == 1 { (ahead[0] + u16_at(d, t, at + 4)?) & 0xFFFF } else { u16_at(d, t, at + 6 + index * 2)? }
+            if new != ahead[0] { .Becomes { glyph: new } } else { .Keeps { count: 1 } }
         }
         4 => {
             if format != 1 { fail malformed(t, at, .BadValue) }
@@ -145,7 +218,7 @@ priv fn try_rule(d: [u8], t: Table, sub: Subtable, ids: [u64], i: u64, mut work:
                 spend(mut work, 4, t, set)?
                 let ligature = part_at(d, t, set, set + 2 + j * 2)?
                 let parts = u16_at(d, t, ligature + 2)?
-                if parts > 0 && follows(d, t, ligature + 4, parts - 1, ids, i + 1, mut work)? {
+                if parts > 0 && follows(d, t, ligature + 4, parts - 1, ahead, 1, mut work)? {
                     return .Joins { parts, glyph: u16_at(d, t, ligature)? }
                 }
             }
@@ -197,19 +270,19 @@ priv fn stretch(d: [u8], t: Table, how: Match, at: u64, count: u64, ids: [u64], 
 }
 
 /// Contextual rules (kind 5) and chained ones (kind 6), which also look before and after.
-priv fn in_context(d: [u8], t: Table, sub: Subtable, format: u64, ids: [u64], i: u64, mut work: u64) -> Outcome fails { Malformed } {
+priv fn in_context(d: [u8], t: Table, sub: Subtable, format: u64, behind: [u64], ahead: [u64], mut work: u64) -> Outcome fails { Malformed } {
     let at = sub.at
     let chained = sub.kind == 6
     if format == 3 {
         let how = Match.Coverage { base: at }
-        if chained { return chain(d, t, how, how, how, at + 2, 0, ids, i, mut work)? }
+        if chained { return chain(d, t, how, how, how, at + 2, 0, behind, ahead, mut work)? }
         // Both counts come before the coverage list.
         let count = u16_at(d, t, at + 2)?
-        if !stretch(d, t, how, at + 6, count, ids, i.to_i64(), 1, mut work)? { return .Differs }
-        return acts(u16_at(d, t, at + 4)?)
+        if !stretch(d, t, how, at + 6, count, ahead, 0, 1, mut work)? { return .Differs }
+        return acts(d, t, at + 4, at + 6 + 2 * count, 0, count, 0)?
     }
     if format != 1 && format != 2 { fail malformed(t, at, .BadValue) }
-    let .Some(covered) = coverage(d, t, follow(d, t, at, at + 2)?, ids[i], mut work)? else { return .Differs }
+    let .Some(covered) = coverage(d, t, follow(d, t, at, at + 2)?, ahead[0], mut work)? else { return .Differs }
     let before = Match.Id
     let input = Match.Id
     let after = Match.Id
@@ -220,12 +293,12 @@ priv fn in_context(d: [u8], t: Table, sub: Subtable, format: u64, ids: [u64], i:
         input = .Class { table: follow(d, t, at, at + 6)? }
         after = .Class { table: follow(d, t, at, at + 8)? }
         sets_at = at + 10
-        index = class_of(d, t, follow(d, t, at, at + 6)?, ids[i], mut work)?
+        index = class_of(d, t, follow(d, t, at, at + 6)?, ahead[0], mut work)?
     } else if format == 2 {
         let classes = follow(d, t, at, at + 4)?
         input = .Class { table: classes }
         sets_at = at + 6
-        index = class_of(d, t, classes, ids[i], mut work)?
+        index = class_of(d, t, classes, ahead[0], mut work)?
     }
     if index >= u16_at(d, t, sets_at)? { return .Differs }
     let set_offset = u16_at(d, t, sets_at + 2 + index * 2)?
@@ -235,34 +308,40 @@ priv fn in_context(d: [u8], t: Table, sub: Subtable, format: u64, ids: [u64], i:
         spend(mut work, 4, t, set)?
         let rule = part_at(d, t, set, set + 2 + j * 2)?
         if chained {
-            let outcome = chain(d, t, before, input, after, rule, 1, ids, i, mut work)?
+            let outcome = chain(d, t, before, input, after, rule, 1, behind, ahead, mut work)?
             if outcome != .Differs { return outcome }
         } else {
             let count = u16_at(d, t, rule)?
             if count == 0 { fail malformed(t, rule, .BadValue) }
-            if stretch(d, t, input, rule + 4, count - 1, ids, i.to_i64() + 1, 1, mut work)? { return acts(u16_at(d, t, rule + 2)?) }
+            if stretch(d, t, input, rule + 4, count - 1, ahead, 1, 1, mut work)? { return acts(d, t, rule + 2, rule + 2 + 2 * count, 0, count, 0)? }
         }
     }
     .Differs
 }
 
-/// A matching rule replaces glyphs only if it lists an action.
-priv fn acts(actions: u64) -> Outcome { if actions > 0 { .Replaces } else { .Keeps } }
+/// A rule that matches `count` glyphs replaces some only if it lists an action. Their number is at `at`, and the
+/// first one at `first`.
+priv fn acts(d: [u8], t: Table, at: u64, first: u64, back: u64, count: u64, ahead: u64) -> Outcome fails { Malformed } {
+    match u16_at(d, t, at)? {
+        0 => .Keeps { count, back, ahead },
+        1 => .Calls { count, index: u16_at(d, t, first)?, lookup: u16_at(d, t, first + 2)?, back, ahead },
+        _ => .Replaces,
+    }
+}
 
 /// A chained rule: glyphs before (nearest first), the input, glyphs after, then the actions.
 /// `implied` is 1 if the rule leaves out the first input glyph because coverage already matched it.
-priv fn chain(d: [u8], t: Table, before: Match, input: Match, after: Match, start: u64, implied: u64, ids: [u64], i: u64, mut work: u64) -> Outcome fails { Malformed } {
+priv fn chain(d: [u8], t: Table, before: Match, input: Match, after: Match, start: u64, implied: u64, behind: [u64], ahead: [u64], mut work: u64) -> Outcome fails { Malformed } {
     let at = start
-    let here = i.to_i64()
     let back = u16_at(d, t, at)?
-    if !stretch(d, t, before, at + 2, back, ids, here - 1, -1, mut work)? { return .Differs }
+    if !stretch(d, t, before, at + 2, back, behind, behind.len().to_i64() - 1, -1, mut work)? { return .Differs }
     at += 2 + back * 2
     let count = u16_at(d, t, at)?
     if count == 0 { fail malformed(t, at, .BadValue) }
-    if !stretch(d, t, input, at + 2, count - implied, ids, here + implied.to_i64(), 1, mut work)? { return .Differs }
+    if !stretch(d, t, input, at + 2, count - implied, ahead, implied.to_i64(), 1, mut work)? { return .Differs }
     at += 2 + (count - implied) * 2
-    let ahead = u16_at(d, t, at)?
-    if !stretch(d, t, after, at + 2, ahead, ids, here + count.to_i64(), 1, mut work)? { return .Differs }
-    at += 2 + ahead * 2
-    acts(u16_at(d, t, at)?)
+    let after_count = u16_at(d, t, at)?
+    if !stretch(d, t, after, at + 2, after_count, ahead, count.to_i64(), 1, mut work)? { return .Differs }
+    at += 2 + after_count * 2
+    acts(d, t, at, at + 2, back, count, after_count)?
 }

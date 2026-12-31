@@ -70,6 +70,7 @@ priv fn compare_texts(file: str) -> (u64, u64, u64) needs { std.sys.Fs } fails {
     if !file.starts_with("ranges") {
         fonts.push(Face { family: "Cuts", weight: 400, italic: false, sha256: [0u8; 32], font: font.parse(std.sys.Fs.read("pkg/font/testdata/cuts_usual.ttf")?)? })
     }
+    if file == "alternates.txt" { fonts.push(Face { family: "Alternates", weight: 400, italic: false, sha256: [0u8; 32], font: font.parse(std.sys.Fs.read("pkg/font/testdata/compose_alternates.ttf")?)? }) }
     if file == "lists.txt" {
         for (weight, name) in [(400u32, "Regular"), (700, "Bold")] { fonts.push(Face { family: "Poppins", weight, italic: true, sha256: [0u8; 32], font: font.parse(std.sys.Fs.read("fixtures/fonts/ptserif/PT_Serif-Web-$name.ttf")?)? }) }
     }
@@ -181,6 +182,11 @@ test "texts in boxes that are as wide as a part of them are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("edges.txt")? == (150, 0, 0) }
 }
 
+/// Letters that change by their neighbours. A line that ends between them takes the change away.
+test "lines with letters that change by their neighbours are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("alternates.txt")? == (600, 0, 0) }
+}
+
 test "the place of a character that cannot be set counts from the start of the text" {
     provide { std.sys.Host } {
         let fonts = faces()?
@@ -206,6 +212,30 @@ test "the place of a character counts from the start of the text also if another
 
 test "ligatures are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("ligatures.txt")? == (31, 0, 0) }
+}
+
+/// The glyphs of a page, in order.
+priv fn glyphs_on(faces: Vec<Face>, html: str) -> Vec<u32> fails { BadScene } {
+    let (_, laid) = lay_out_page(faces, html, 640, 360)?
+    assert laid.found.list.is_empty()
+    let out: Vec<u32> = []
+    for l in laid.lines { for piece in l.pieces { for g in piece.glyphs { out.push(g.id) } } }
+    out
+}
+
+test "no rule of a font reaches across an absolute box" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        fonts.push(Face { family: "Alternates", weight: 400, italic: false, sha256: [0u8; 32], font: font.parse(std.sys.Fs.read("pkg/font/testdata/compose_alternates.ttf")?)? })
+        // A ligature, and a letter that changes behind another one. Chromium 161 on Linux arm64 gives both the widths of the letters alone.
+        for (family, first, second) in [("PT Serif", "f", "i"), ("Alternates", "b", "x")] {
+            let open = "<div style=\"font-family: '$family'\">"
+            let alone = glyphs_on(fonts, "$open$first</div>")?
+            for id in glyphs_on(fonts, "$open$second</div>")? { alone.push(id) }
+            assert glyphs_on(fonts, "$open$first$second</div>")? != alone
+            assert glyphs_on(fonts, "$open$first<div style=\"position: absolute; left: 0; top: 0\"></div>$second</div>")? == alone
+        }
+    }
 }
 
 test "a line that could break inside of a ligature is refused" {

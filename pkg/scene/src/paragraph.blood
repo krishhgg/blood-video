@@ -86,6 +86,9 @@ priv struct Paragraph {
     starts: Vec<bool> = []
     /// Whether the glyphs before each byte are the same if the text ends there.
     is_safe: Vec<bool> = []
+    /// Whether a rule of a font looked at letters on both sides of each byte, so that they get their glyphs together. Empty if
+    /// none did.
+    is_tied: Vec<bool> = []
     /// Whether each byte belongs to a character without letter spacing after it.
     is_joined: Vec<bool> = []
     /// The first such place from each byte on, or a place behind the text.
@@ -233,7 +236,9 @@ priv fn prepare(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut fo
     p.starts = [b == 0x0A for b in std.bytes.of_str(p.text)]
     let .Some(shaped) = shape(p, faces, 0, 0, End { seen: n, past: n, next: n, reset: n, reset_look: 0, is_over: false, is_doubtful: false, is_kept: false, is_last: true }, mut found) else { return false }
     if !has_scripts(p, p.looks[0].source, mut found) { return false }
+    let reaches: Vec<(u64, u64)> = []
     for s in shaped {
+        for r in s.reaches { reaches.push(r) }
         let .Text { look, to, .. } = p.parts[s.part] else { continue }
         while p.owners.len() < to { p.owners.push(look.to_u32()) }
         for g in s.glyphs {
@@ -256,6 +261,7 @@ priv fn prepare(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut fo
         }
     }
     find_safe(faces, mut p)
+    find_ties(faces, mut p, reaches)
     find_ends(faces, mut p)
     true
 }
@@ -371,8 +377,9 @@ priv fn distance(weight: u32, wanted: u32) -> u32 {
 
 priv fn same_name(a: str, b: str) -> bool { a == b || a.lower() == b.lower() }
 
-/// What one text node has on a line. The width is in layout units.
-priv struct Shaped { part: u64, from: u64, to: u64, glyphs: Vec<font.Glyph>, width: i64, exact: i64 }
+/// What one text node has on a line. The width is in layout units. The first node of a run has in `reaches` where a rule of the
+/// font looked from one letter of the run to others.
+priv struct Shaped { part: u64, from: u64, to: u64, glyphs: Vec<font.Glyph>, width: i64, exact: i64, reaches: Vec<(u64, u64)> = [] }
 
 /// Whether two texts next to each other get their glyphs together, as if they were one. `testdata/kerning.tsv` shows that
 /// this needs the same size, to the last of its 32 bits.
@@ -405,7 +412,43 @@ priv struct End {
 /// The glyphs of a line from `from`, which is in part `first`. The text up to `past` can move them,
 /// but gets none. None if a font cannot set the text, which is reported.
 priv fn shape(p: Paragraph, faces: Vec<Face>, first: u64, from: u64, line: End, mut found: Findings) -> Option<Vec<Shaped>> {
+    let .Some(out) = glyphs_of(p, faces, first, from, line, mut found) else { return .None }
+    for i in 0..out.len() {
+        let .Text { from: a, to: b, .. } = p.parts[out[i].part] else { continue }
+        add_up(p, mut out[i], out[i].from > a, line.seen < b && line.next == line.seen)
+    }
+    .Some(out)
+}
+
+/// The glyphs of a line, without the width of each part in layout units.
+priv fn glyphs_of(p: Paragraph, faces: Vec<Face>, first: u64, from: u64, line: End, mut found: Findings) -> Option<Vec<Shaped>> {
     let (to, past) = (line.seen, line.past)
+    if !p.is_tied.is_empty() && p.is_tied[from] {
+        if line.is_kept { return glyphs_kept(p, faces, from, line, mut found) }
+        // Only the text up to the next safe place is set again. All behind it is as in the middle of the text.
+        let part = first
+        while end_of(p.parts[part]) <= from { part += 1 }
+        let safe = from + 1
+        while safe < end_of(p.parts[part]) && !p.is_safe[safe] { safe += 1 }
+        if safe < to {
+            let .Some(out) = glyphs_of(p, faces, first, from, End { seen: safe, past: safe, next: safe, ..line }, mut found) else { return .None }
+            let rest = first
+            while end_of(p.parts[rest]) <= safe { rest += 1 }
+            let .Some(more) = glyphs_of(p, faces, rest, safe, End { is_kept: true, ..line }, mut found) else { return .None }
+            for s in more {
+                let n = out.len()
+                if n == 0 || out[n - 1].part != s.part {
+                    out.push(s.clone())
+                    continue
+                }
+                let (at, x) = (s.from - out[n - 1].from, out[n - 1].exact)
+                for g in s.glyphs { out[n - 1].glyphs.push(font.Glyph { at: at + g.at, x: x + g.x, ..g }) }
+                out[n - 1].to = s.to
+                out[n - 1].exact += s.exact
+            }
+            return .Some(out)
+        }
+    }
     let out: Vec<Shaped> = []
     let (start, is_cut) = (from, false)
     // The look of the text since `start`, where it ends, and how much of `out` is finished.
@@ -436,9 +479,27 @@ priv fn shape(p: Paragraph, faces: Vec<Face>, first: u64, from: u64, line: End, 
     if last is .Some(l) {
         if !shape_run(p, faces, l, start, end, line, done, mut out, mut found) { return .None }
     }
-    for i in 0..out.len() {
-        let .Text { from: a, to: b, .. } = p.parts[out[i].part] else { continue }
-        add_up(p, mut out[i], out[i].from > a, to < b && line.next == to)
+    .Some(out)
+}
+
+/// The same for a line that keeps the glyphs it has among the text before it, where a rule looked across its start.
+priv fn glyphs_kept(p: Paragraph, faces: Vec<Face>, from: u64, line: End, mut found: Findings) -> Option<Vec<Shaped>> {
+    let back = from
+    while p.is_tied[back] { back -= 1 }
+    let first = 0u64
+    while end_of(p.parts[first]) <= back { first += 1 }
+    let .Some(all) = glyphs_of(p, faces, first, back, line, mut found) else { return .None }
+    let out: Vec<Shaped> = []
+    for s in all {
+        if s.to <= from { continue }
+        if s.from >= from {
+            out.push(s.clone())
+            continue
+        }
+        let lost = 0i64
+        for g in s.glyphs { if s.from + g.at < from { lost += g.advance } }
+        let glyphs = [font.Glyph { at: s.from + g.at - from, x: g.x - lost, ..g } for g in s.glyphs if s.from + g.at >= from]
+        out.push(Shaped { part: s.part, from, to: s.to, glyphs, width: 0, exact: s.exact - lost })
     }
     .Some(out)
 }
@@ -447,6 +508,7 @@ priv fn shape(p: Paragraph, faces: Vec<Face>, first: u64, from: u64, line: End, 
 /// the text before, and those at its end if no space follows. Then it adds up the widths of these parts
 /// in 32 bits, which changes the width of long lines. Measured in Chromium: `testdata/fits.txt`.
 priv fn add_up(p: Paragraph, mut s: Shaped, is_cut_before: bool, is_cut_after: bool) {
+    s.width = round_up(s.exact)
     let (first, last) = (s.from, s.to)
     while is_cut_before && first < s.to && !p.is_safe[first] { first += 1 }
     while is_cut_after && last > s.from && !p.is_safe[last] { last -= 1 }
@@ -530,6 +592,48 @@ priv fn find_safe(faces: Vec<Face>, mut p: Paragraph) {
     }
 }
 
+/// Without one of the letters that a rule looked at, other glyphs can come out, also if they are as wide. So no place between
+/// them is safe. At other places near them, a glyph is safe if it is as wide as without kerning.
+priv fn find_ties(faces: Vec<Face>, mut p: Paragraph, reaches: Vec<(u64, u64)>) {
+    if reaches.is_empty() { return }
+    let n = p.text.len()
+    // How many more rules look across each byte than across the one before.
+    let more: Vec<i64> = Vec.filled(n + 2, 0)
+    for (first, last) in reaches {
+        more[first + 1] += 1
+        more[glyph_end(p, last)] -= 1
+    }
+    p.is_tied = Vec.filled(n + 1, false)
+    let count = 0i64
+    for at in 0..n + 1 {
+        count += more[at]
+        p.is_tied[at] = count > 0
+    }
+    let from = 0u64
+    while from < n {
+        let to = tied_end(p, from + 1)
+        if to > from + 1 && p.is_tied[from + 1] {
+            let k = p.looks[p.owners[from].to_u64()].clone()
+            k.style.text.kerning = .Some(false)
+            // If the font cannot set it, no place here is safe.
+            let glyphs = (try set_text(p, faces, k, from, to)).ok().map({ move run => run.glyphs }) ?? []
+            for at in from + 1..to + 1 { p.is_safe[at] = false }
+            for g in glyphs {
+                let end = glyph_end(p, from + g.at)
+                p.is_safe[end] = !p.is_tied[end] && g.advance == p.pen[end] - p.pen[from + g.at]
+            }
+        }
+        from = to
+    }
+}
+
+/// The next place from `at` on that no rule looked across.
+priv fn tied_end(p: Paragraph, at: u64) -> u64 {
+    let end = at
+    while end < p.is_tied.len() && p.is_tied[end] { end += 1 }
+    end
+}
+
 /// A browser places the glyphs of all text first. In a node that has a break, it does so again from
 /// where the line or the node starts to the next place that no rule of the font reaches across. If
 /// there is none up to `to`, the text behind it no longer moves the last glyph.
@@ -582,6 +686,7 @@ priv fn set_text(p: Paragraph, faces: Vec<Face>, k: Look, from: u64, to: u64) ->
         }
         if at == from && end == to { return part }
         for g in part.glyphs { run.glyphs.push(font.Glyph { at: at - from + g.at, x: run.width + g.x, ..g }) }
+        for (first, last) in part.reaches { run.reaches.push((at - from + first, at - from + last)) }
         run.width += part.width
         at = end
     }
@@ -614,6 +719,7 @@ priv fn shape_run(p: Paragraph, faces: Vec<Face>, look: u64, from: u64, to: u64,
         }
         // The next glyph, and where it is without letter spacing.
         let (at, pen) = (0u64, 0i64)
+        if first < out.len() { out[first].reaches = [(from + a, from + b) for (a, b) in run.reaches] }
         for i in first..out.len() {
             let (start, added) = (pen, 0i64)
             while at < run.glyphs.len() && from + run.glyphs[at].at < out[i].to {
