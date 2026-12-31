@@ -194,3 +194,21 @@ priv fn mark_parts(boxes: Vec<LayoutBox>, placed: Vec<Placed>, sites: Vec<Site>,
         for child in boxes[at].children { if parts[child] { parts[at] = true } }
     }
 }
+
+/// How far the letters of a text reach from its start and its baseline, in px, or none if it has only spaces. A curve lies
+/// within the points of its outline. A letter that cannot be read is reported where it is drawn.
+priv fn reach_of_letters(piece: Piece, file: font.Font) -> Option<Extent> {
+    let scale = piece.size.to_f64() / 65536.0 / file.units_per_em().to_f64() / font.UNIT.to_f64()
+    let all: Option<Extent> = .None
+    for g in piece.glyphs {
+        let outline = file.outline(g.id) catch { font.Malformed { .. } => continue }
+        let (x, y) = (g.x.to_f64() / 65536.0, g.y.to_f64() / 65536.0)
+        for q in outline.points {
+            // In a font, y points up.
+            let (left, top) = (x + q.x.to_f64() * scale, y - q.y.to_f64() * scale)
+            let e = all ?? Extent { left, top, right: left, bottom: top }
+            all = .Some(Extent { left: std.f64.min(e.left, left), top: std.f64.min(e.top, top), right: std.f64.max(e.right, left), bottom: std.f64.max(e.bottom, top) })
+        }
+    }
+    all
+}

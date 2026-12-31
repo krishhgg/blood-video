@@ -181,7 +181,7 @@ An element that is not turned out of the screen looks nearly the same with a dep
 
 Two kinds of flat planes in others are errors (BV5010), because their pictures were too far from Chromium: `preserve-3d` together with `overflow: hidden`, an `opacity` below 1 or an animation of the opacity, which make the element flat, and an element with a depth in a turned one without `preserve-3d` on every element between them.
 
-Elements are not sorted by their depth. They are painted in the usual order, and if an element is behind one that was painted before it and both overlap on the screen, that is an error (BV5010). So is one that cuts through another.
+Elements are not sorted by their depth. They are painted in the usual order, and if an element is behind one that was painted before it and both overlap on the screen, that is an error (BV5010). So is one that cuts through another. Text counts as far as its letters reach, and not as far as its box.
 
 Chromium draws an element with one of these functions, or with `backface-visibility: hidden`, on a layer of its own, as with `will-change: transform`. If it is turned, scaled or between two pixels, or has something in it that is between two pixels, the picture may differ, and there is a warning (BV5013). `will-change-pictures.tsv` has how far such pictures are from others.
 

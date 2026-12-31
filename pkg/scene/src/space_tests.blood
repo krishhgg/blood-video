@@ -136,3 +136,31 @@ test "a depth other than 0 has a warning if the element is not turned" {
         ("<div style=\"$box; transform: translateZ(4px) scaleX(0)\"></div>", true)
     ] { assert "$html: ${drawn_in_space(html)?.0}" == "$html: ${if is_silent { "" } else { "BV5013 transform" }}" }
 }
+
+test "letters have a place in the order of the depth" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let fonts = faces()?
+        let own = "position: absolute; width: 60px; height: 20px"
+        let text: fn(str, str) -> str = { style, words => "<div style=\"position: absolute; width: 60px; height: 20px; $style\">$words</div>" }
+        let red = "<div style=\"$own; left: 0; top: 0; background: #f00; transform: translateZ(5px)\"></div>"
+        for (inner, is_known) in [
+            // The later one is farther away, or nearer, or at the same depth.
+            ("${text("left: 0; top: 0; transform: translateZ(5px)", "Hill")}${text("left: 0; top: 0; transform: translateZ(1px)", "Hill")}", false)
+            ("${text("left: 0; top: 0; transform: translateZ(1px)", "Hill")}${text("left: 0; top: 0; transform: translateZ(5px)", "Hill")}", true)
+            ("${text("left: 0; top: 0; transform: translateZ(5px)", "Hill")}${text("left: 0; top: 0; transform: translateZ(5px)", "Hill")}", true)
+            // Behind a box, and in front of it.
+            ("$red${text("left: 0; top: 0; transform: translateZ(1px)", "Hill")}", false), ("$red${text("left: 0; top: 0; transform: translateZ(9px)", "Hill")}", true)
+            // The boxes meet, and the letters do not: "l" is narrow, and the box is 60 px wide.
+            ("${text("left: 0; top: 0; transform: translateZ(5px)", "l")}${text("left: 40px; top: 0; transform: translateZ(1px)", "l")}", true)
+            // The letters reach out of their boxes, and only they meet.
+            ("${text("left: 0; top: 0; white-space: nowrap; transform: translateZ(5px)", "Hill Hill Hill")}${text("left: 70px; top: 0; transform: translateZ(1px)", "Hill")}", false)
+            // Nothing of the second one is drawn.
+            ("${text("left: 0; top: 0; transform: translateZ(5px)", "Hill")}${text("left: 0; top: 0; backface-visibility: hidden; transform: rotateY(180deg)", "Hill")}", true)
+            ("${text("left: 0; top: 0; transform: translateZ(5px)", "Hill")}${text("left: 0; top: 0; color: transparent; transform: translateZ(1px)", "Hill")}", true)
+            ("${text("left: 0; top: 0; transform: translateZ(5px)", "Hill")}${text("left: 0; top: 0; transform: translateZ(1px)", " ")}", true)
+        ] {
+            let codes = painted_reports(fonts, "<div style=\"position: absolute; left: 20px; top: 20px; width: 200px; height: 80px; font: 16px Poppins; color: #000; transform-style: preserve-3d\">$inner</div>")?
+            assert "$inner: ${codes.contains("BV5010 transform-style: preserve-3d")}" == "$inner: ${!is_known}"
+        }
+    }
+}
