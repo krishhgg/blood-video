@@ -74,6 +74,7 @@ It follows the W3C documents [WOFF 2.0](https://www.w3.org/TR/WOFF2/) and [WOFF 
 - Tables: head, hhea, maxp, hmtx, OS/2, name, cmap formats 4 and 12, loca, and glyf with simple and composite glyphs.
 - Family and style come from names 16 and 17 if present, else 1 and 2.
 - Text in Latin, Greek and Cyrillic, with punctuation, currency signs, arrows, mathematical operators and geometric shapes.
+- 36 other signs that we found in films, such as ✓, ✔, ★, ❤, ⚠, ⚙ and ⌘. Chromium sets each of them like an arrow: 20 texts around each sign, with letters of the same font and of another one, and with letter spacing, are as wide as with → (`capture_signs.mjs`). Others are added when they are recorded. Before U+FE0E or U+FE0F they are not supported.
 - Pair kerning from GPOS (by glyph and by class, also through extension lookups), or from the kern table if GPOS does not list kerning for the script. `kerning: false` turns it off.
 - [Tabular numbers](#tabular-numbers), with `tabular_numbers: true`.
 - [Emoji](#emoji) of one code point, as outlines or pictures in `CBDT`, and [the box for a missing one](#the-box-for-a-missing-emoji), with `boxes: true`.

@@ -143,3 +143,26 @@ test "characters that belong to some scripts only are refused next to others" {
     for c in [0x204Fu32, 0x205A, 0x2072, 0x208F, 0x209D, 0x209F, 0x20C2, 0x20CF, 0x218C, 0x218F] { assert script_of(c) is .Err(.Script) }
     for c in [0x204Eu32, 0x205B, 0x2074, 0x208E, 0x20A0, 0x20C1, 0x218B, 0x2190] { assert script_of(c) is .Ok(COMMON) }
 }
+
+test "signs that films use are set like the arrow, as in Chromium" {
+    provide { std.sys.Host } {
+        let signs: Vec<u32> = []
+        for row in std.sys.Fs.read_text("pkg/font/testdata/signs.tsv")?.lines() {
+            let p = row.split("\t")
+            // The emoji in the last line is set in another way.
+            if p[1] != "20" || p[2] != "20" || p[3] != "20" { continue }
+            for char in p[0].chars() {
+                let c: u32 = char
+                signs.push(c)
+                assert script_of(c) is .Ok(COMMON)
+                // Alone by the default rules, and next to a letter by those of the letter.
+                let sample = two_scripts_with(0x6C61, 0x746E, c.to_i64())
+                assert width_of(sample, p[0], ShapeOptions {}) == "Feature.Substitution 0 rlig"
+                assert width_of(sample, "${p[0]}A", ShapeOptions {}) == "Feature.Substitution 0 ccmp"
+            }
+        }
+        assert signs == SIGNS.to_vec()
+        // Their neighbours are not recorded.
+        for c in [0x2763u32, 0x2765, 0x2712, 0x2716, 0x2604, 0x2849] { assert script_of(c) is .Err(.Script) }
+    }
+}
