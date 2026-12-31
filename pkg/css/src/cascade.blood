@@ -1,0 +1,675 @@
+/// Which declarations win for an element, by CSS Cascading and Inheritance Level 5, section 6. It knows which
+/// properties stand for others, but not what a value means.
+namespace bvideo.css
+
+/// Most declarations in all style sheets of a project.
+pub const MAX_DECLARATIONS: u64 = 1_000_000
+
+/// All style sheets of a project, read once.
+pub struct Styles {
+    priv selectors: Selectors
+    priv index: Index
+    /// The declarations for each list of selectors. The place is that of the list.
+    priv blocks: Vec<Vec<Block>>
+    priv declarations: Vec<Stated>
+    priv rules: Vec<RuleText>
+    priv sheets: Vec<str>
+    priv names: Names
+    /// The numbers of custom properties, and values with `var()`.
+    priv custom: CustomNames
+    priv templates: Templates
+    /// The `@property` rules that count, and all with their layers.
+    priv registered: Map<u32, Registered>
+    priv registrations: Vec<(u32, u32, Registered)>
+    priv layers: Layers
+    /// For `@media`.
+    pub window: Window
+    /// The classes that any selector names, also where a condition around it is false.
+    priv classes: Set<str>
+    pub notes: Vec<Note>
+}
+
+/// Something about a whole style sheet that the caller has to report.
+@derive(Eq, Show)
+pub struct Note { pub kind: NoteKind, pub text: str, pub sheet: str, pub line: u64 }
+
+@derive(Copy, Eq, Show)
+pub enum NoteKind {
+    /// It is too large or nested too deep, so that nothing of it is used.
+    Limit
+    /// An `@import` that the bundler has left there, of a style sheet on another server.
+    Import
+    /// A rule that could change any element and is not read.
+    Unread
+    /// A layer whose place in the order depends on a condition that is not known.
+    LayerOrder
+    /// A name that Chromium does not know. It drops what the name stands for, and so do we.
+    Dropped
+    /// An `@font-face`, with the value of its `font-family`. It says nothing by itself.
+    FontFace
+}
+
+/// Declarations that stand together in a rule. A nested rule between them makes two of it.
+@derive(Copy)
+priv struct Block { from: u64, to: u64, is_sure: bool, layer: u32 }
+
+/// A declaration of a style sheet. `rule` is a place in `rules`.
+priv struct Stated { name: str, value: str, important: bool, own: Own, rule: u64 }
+
+/// `condition` is what stands around it and is not known, such as `@media (hover)`.
+priv struct RuleText { selector: str, sheet: u64, line: u64, condition: Option<str> }
+
+/// What the cascade has to know about a declaration.
+@derive(Copy, Eq, Ord)
+pub struct Own {
+    /// A place in `PROPERTIES`, or the number of a custom property.
+    priv property: u32
+    priv roll: Roll
+    priv is_custom: bool = false
+    priv template: u32 = NO_TEMPLATE
+}
+
+/// A value without `var()`.
+priv const NO_TEMPLATE: u32 = 0xFFFF_FFFF
+/// One with a wrong `var()`. A browser drops it, and here it is reported if it wins.
+priv const BAD_TEMPLATE: u32 = 0xFFFF_FFFE
+
+/// The words that take back declarations, section 7.3.
+@derive(Copy, Eq, Ord)
+priv enum Roll { None, Revert, Layer, Rule }
+
+/// Properties are numbers here: their places in `PROPERTIES`.
+priv struct Names {
+    /// What each one stands for. A property that stands for nothing else has itself.
+    parts: Vec<Vec<u32>>
+    /// The place of `all`.
+    all: u32
+}
+
+priv fn place_of(name: str) -> Option<u32> {
+    let low = 0u64
+    let high = PROPERTIES.len()
+    while low < high {
+        let middle = (low + high) / 2
+        if PROPERTIES[middle] < name { low = middle + 1 } else { high = middle }
+    }
+    if low < PROPERTIES.len() && PROPERTIES[low] == name { .Some(low.to_u32()) } else { .None }
+}
+
+/// Whether two properties stand for one that is the same, such as `margin` and `margin-inline-start`.
+pub fn is_shared(a: str, b: str) -> bool {
+    if a == b || a == "all" || b == "all" { return true }
+    let theirs = longhands(b)
+    longhands(a).any({ one => theirs.contains(one) })
+}
+
+priv fn longhands(name: str) -> Vec<str> {
+    for (shorthand, list) in PARTS { if shorthand == name { return [one.clone() for one in list.split(" ")] } }
+    [name.clone()]
+}
+
+/// The name that a property has today, for an old one that takes the same values.
+pub fn modern_name(name: str) -> str {
+    let low = 0u64
+    let high = OLD_NAMES.len()
+    while low < high {
+        let middle = (low + high) / 2
+        if OLD_NAMES[middle].0 < name { low = middle + 1 } else { high = middle }
+    }
+    if low < OLD_NAMES.len() && OLD_NAMES[low].0 == name { OLD_NAMES[low].1.clone() } else { name.clone() }
+}
+
+priv fn Names.new() -> Names {
+    let parts: Vec<Vec<u32>> = [[i.to_u32()] for i in 0..PROPERTIES.len()]
+    for (name, list) in PARTS {
+        let places: Vec<u32> = []
+        for one in list.split(" ") { if place_of(one) is .Some(at) { places.push(at) } }
+        if place_of(name) is .Some(at) { parts[at.to_u64()] = places }
+    }
+    let all = place_of("all") ?? 0
+    // Section 3.2: `all` leaves out these two and custom properties.
+    let every: Vec<u32> = []
+    for i in 0..PROPERTIES.len() {
+        let is_single = parts[i].len() == 1 && parts[i][0].to_u64() == i
+        if is_single && i != all.to_u64() && PROPERTIES[i] != "direction" && PROPERTIES[i] != "unicode-bidi" { every.push(i.to_u32()) }
+    }
+    parts[all.to_u64()] = every
+    Names { parts, all }
+}
+
+/// Without a style sheet there is only what the page of a video says: every element has `border-box`, and `body` no
+/// margin. A rule of the
+/// project wins against it, except in an `@layer`. docs/style-sheets.md has the recording, from the
+/// output of an installed copy, version 4.0.550, on Linux x64 with Chromium 158.
+///
+/// The size is that of the composition, which is the window of the page, whatever the scale of the output. That counts only for `resolution` in `@media`.
+pub fn Styles.new(width: u32, height: u32, scale: f64 = 1.0) -> Styles {
+    let s = Styles { selectors: Selectors.new(), index: Index.new(), blocks: [], declarations: [], rules: [], sheets: [], names: Names.new(), custom: CustomNames { places: Map.new() }, templates: Templates { list: [] }, registered: Map.new(), registrations: [], layers: Layers.new(), window: Window { width, height, scale }, classes: Set.new(), notes: [] }
+    s.add("page", ":where(*) { box-sizing: border-box } :where(body) { margin: 0 }")
+    s
+}
+
+/// Whether a selector names this class. One such as `[class*=a]` does not count.
+pub fn Styles.names_class(s: Styles, name: str) -> bool { s.classes.contains(name) }
+
+/// Whether there is no rule that could apply to an element.
+pub fn Styles.is_empty(s: Styles) -> bool { s.rules.len() == 2 }
+
+/// A declaration without a rule. None if Chromium does not know the property, or if it is a custom one.
+pub fn Own.of(name: str, value: str) -> Option<Own> { .Some(Own { property: place_of(name)?, roll: roll_of(value) }) }
+
+/// Whether an inline style needs its texts in [[Cascader.look]], for custom properties and `var()`.
+pub fn has_variables(name: str, value: str) -> bool { is_custom_name(name) || has_variable(value) }
+
+/// Also custom properties and `var()`.
+priv fn own_of(name: str, value: str, mut templates: Templates, mut names: CustomNames) -> Option<Own> {
+    let template = match try add_template(mut templates, value, mut names) {
+        .Ok(.Some(number)) => number.to_u32(),
+        .Ok(.None) => NO_TEMPLATE,
+        .Err(_) => BAD_TEMPLATE,
+    }
+    if is_custom_name(name) { return .Some(Own { property: number_of(mut names, name), roll: .None, is_custom: true, template }) }
+    let own = Own.of(name, value)?
+    own.template = template
+    .Some(own)
+}
+
+priv fn roll_of(value: str) -> Roll {
+    // Nearly all values are not one of these.
+    if value.len() < 6 || (value.byte(0) != 'r' && value.byte(0) != 'R') { return .None }
+    match ascii_lower(value) {
+        "revert" => .Revert,
+        "revert-layer" => .Layer,
+        "revert-rule" => .Rule,
+        _ => .None,
+    }
+}
+
+/// Where the rules that are added stand.
+@derive(Copy)
+priv struct Around {
+    list: Option<u64>
+    rule: u64
+    sheet: u64
+    layer: u32
+    /// Whether an `@media` or `@supports` that is not known decides if a layer gets its place here. An `@container`
+    /// does not, because it is asked for each element. Recorded.
+    is_open: bool = false
+}
+
+/// The text without comments that have white space or an end beside them. One between two characters separates them,
+/// but is no white space, so it stays, and the value is reported.
+priv fn without_comments_in(value: str) -> str {
+    if !value.contains("/*") { return value.clone() }
+    let .Ok(Tokens { list, .. }) = try tokens_of(value) else { return value.clone() }
+    let out = ""
+    let from = 0u64
+    for i in 0..list.len() {
+        if list[i].kind != .Comment { continue }
+        let is_apart = i == 0 || i + 1 == list.len() || list[i - 1].kind == .Space || list[i + 1].kind == .Space
+        if !is_apart { continue }
+        out.push(value[from..list[i].start])
+        from = list[i].end
+    }
+    out.push(value[from..])
+    out.trim()
+}
+
+/// Adds a style sheet after the others. `name` is for the reports.
+pub fn Styles.add(mut s: Styles, name: str, css: str) {
+    let read = try read(css)
+    let .Ok(sheet) = read else {
+        let (text, line) = match read {
+            .Err(.TooDeep { line }) => ("more than 256 open brackets", line),
+            .Err(.TooManyRules { line }) => ("more than $MAX_RULES rules", line),
+            _ => ("more than $MAX_BYTES bytes", 1u64),
+        }
+        s.notes.push(Note { kind: .Limit, text, sheet: name.clone(), line })
+        return
+    }
+    let at = s.sheets.len()
+    s.sheets.push(name.clone())
+    for one in sheet.dropped { s.notes.push(Note { kind: .Dropped, text: one.name.clone(), sheet: name.clone(), line: one.line }) }
+    let around = Around { list: .None, rule: 0, sheet: at, layer: NO_LAYER }
+    for rule in sheet.rules { s.rule(rule, around, .None) }
+    s.layers.sort()
+    s.registered = Map.new()
+    let ranks: Map<u32, u32> = Map.new()
+    for (property, layer, one) in s.registrations {
+        // The strongest layer counts, and there the last one. Recorded.
+        let rank = s.layers.normal(layer)
+        if rank < (ranks.lookup(property) ?? 0) { continue }
+        ranks.insert(property, rank)
+        s.registered.insert(property, one.clone())
+    }
+}
+
+priv fn Styles.note(mut s: Styles, kind: NoteKind, text: str, rule: Rule, sheet: u64) {
+    s.notes.push(Note { kind, text: text.clone(), sheet: s.sheets[sheet].clone(), line: rule.line })
+}
+
+/// At-rules that say nothing by themselves about an element that is drawn. `@counter-style`, `@position-try` and
+/// the like need a property that is reported, and so do `@keyframes`. A font that a sheet brings has to be loaded
+/// in another way, and otherwise the text is reported. `@page` is for paper, and the starting style for transitions.
+priv const WITHOUT_ELEMENTS: [str; 9] = ["color-profile", "counter-style", "font-feature-values", "font-palette-values", "function", "page", "position-try", "starting-style", "view-transition"]
+
+priv fn Styles.rule(mut s: Styles, rule: Rule, around: Around, condition: Option<str>) {
+    match rule.kind {
+        .Style => s.style_rule(rule, around, condition),
+        .Media => s.when(media(rule.prelude, s.window), "@media ${rule.prelude}", rule, around, condition),
+        .Supports => s.when(supports(rule.prelude), "@supports ${rule.prelude}", rule, around, condition),
+        .Layer { name } => {
+            let .Some(layer) = s.layer(name, rule, around, condition) else { return }
+            s.body(rule.body, Around { layer, ..around }, condition)
+        },
+        .LayerOrder { names } => for name in names { if s.layer(name, rule, around, condition).is_none() { break } },
+        .Property => {
+            let name = name_of(std.bytes.of_str(rule.prelude))
+            if !is_custom_name(name) { return }
+            let .Some(one) = registered(rule) else { return }
+            if condition.is_some() { return s.note(.Unread, "@property $name", rule, around.sheet) }
+            s.registrations.push((number_of(mut s.custom, name), around.layer, one))
+        },
+        .FontFace => for item in rule.body { if item is .Declaration(d) && d.name == "font-family" { s.note(.FontFace, d.value, rule, around.sheet) } },
+        .Keyframes { .. } => {},
+        .Import => s.note(.Import, "@import ${rule.prelude}", rule, around.sheet),
+        .Unread { name, text } => {
+            if knows(WITHOUT_ELEMENTS, name) { return }
+            if name != "container" { return s.note(.Unread, "@$name", rule, around.sheet) }
+            // Its body is like that of `@media`.
+            let block = block_of(text)
+            let sheet = try read(if around.list.is_some() { "a{@media all$block}" } else { "@media all$block" })
+            let .Ok(Sheet { rules, .. }) = sheet else { return s.note(.Unread, "@$name", rule, around.sheet) }
+            let inside = joined(condition, "@container ${text[10..text.len() - block.len()].trim_view()}")
+            for outer in rules {
+                if outer.kind == .Media { s.body(outer.body, around, inside) }
+                for item in outer.body { if item is .Rule(media) && outer.kind == .Style { s.body(media.body, around, inside) } }
+            }
+        },
+        .Unknown { name, .. } => s.note(.Unread, "@$name", rule, around.sheet),
+    }
+}
+
+/// The rules in a condition. Those where it is false are gone, with the names of their layers.
+priv fn Styles.when(mut s: Styles, answer: Answer, text: str, rule: Rule, around: Around, condition: Option<str>) {
+    match answer {
+        .Yes => s.body(rule.body, around, condition),
+        .No => s.note_classes(rule.body),
+        .NotKnown => s.body(rule.body, Around { is_open: true, ..around }, joined(condition, text)),
+    }
+}
+
+/// The classes of rules that never apply.
+priv fn Styles.note_classes(mut s: Styles, items: Vec<Item>) {
+    for item in items {
+        let .Rule(rule) = item else { continue }
+        if rule.kind == .Style { add_classes(rule.prelude, mut s.classes) }
+        s.note_classes(rule.body)
+    }
+}
+
+priv fn add_classes(selectors: str, mut classes: Set<str>) {
+    let .Ok(Tokens { text, list }) = try tokens_of(selectors) else { return }
+    for i in 1..list.len() {
+        if list[i].kind != .Word || list[i - 1].kind != .Other || text.byte(list[i - 1].start) != '.' { continue }
+        let _ = classes.insert(name_of(std.bytes.of_str(text[list[i].start..list[i].end])))
+    }
+}
+
+priv fn joined(condition: Option<str>, text: str) -> Option<str> { .Some(if condition is .Some(outer) { "$outer $text" } else { text.clone() }) }
+
+/// The layer with this name inside of the one around it. No parts are one without a name. None after too many.
+priv fn Styles.layer(mut s: Styles, name: Vec<str>, rule: Rule, around: Around, condition: Option<str>) -> Option<u32> {
+    if s.layers.list.len() + name.len() >= MAX_LAYERS {
+        s.note(.Limit, "more than $MAX_LAYERS layers", rule, around.sheet)
+        return .None
+    }
+    if name.is_empty() { return .Some(s.layers.add(around.layer, .None, .None)) }
+    let layer = around.layer
+    let place: Option<str> = if around.is_open { condition.clone() } else { .None }
+    for part in name {
+        let found = s.layers.find(layer, part, place)
+        if found.is_unsure { s.note(.LayerOrder, "@layer ${std.text.join(name, ".")}", rule, around.sheet) }
+        layer = found.layer
+    }
+    .Some(layer)
+}
+
+/// The block of an at-rule, with its brackets.
+priv fn block_of(text: str) -> str {
+    let .Ok(Tokens { list, .. }) = try tokens_of(text) else { return "{}" }
+    let i = 0u64
+    while i < list.len() {
+        if list[i].kind == .Open && text.byte(list[i].start) == '{' { return text[list[i].start..].clone() }
+        i = if list[i].kind == .Open || list[i].kind == .Function { list[i].pair + 1 } else { i + 1 }
+    }
+    "{}"
+}
+
+priv fn Styles.style_rule(mut s: Styles, rule: Rule, around: Around, condition: Option<str>) {
+    add_classes(rule.prelude, mut s.classes)
+    let list = match try s.selectors.add(rule.prelude, around.list) {
+        .Ok(.Some(list)) => list,
+        .Ok(.None) => return s.note(.Dropped, rule.prelude, rule, around.sheet),
+        .Err(_) => return s.note(.Limit, "a selector with more than $MAX_SIMPLE parts", rule, around.sheet),
+    }
+    s.index.add(s.selectors, list)
+    s.rules.push(RuleText { selector: rule.prelude.clone(), sheet: around.sheet, line: rule.line, condition: condition.clone() })
+    s.body(rule.body, Around { list: .Some(list), rule: s.rules.len() - 1, ..around }, condition)
+}
+
+/// What is inside of a rule. Declarations belong to the style rule around them, also in an `@media` in it.
+priv fn Styles.body(mut s: Styles, items: Vec<Item>, around: Around, condition: Option<str>) {
+    let from = s.declarations.len()
+    let place = around
+    for item in items {
+        match item {
+            .Declaration(d) => {
+                let .Some(list) = around.list else { continue }
+                if s.declarations.len() == MAX_DECLARATIONS {
+                    if s.notes.is_empty() || s.notes[s.notes.len() - 1].kind != .Limit {
+                        s.notes.push(Note { kind: .Limit, text: "more than $MAX_DECLARATIONS declarations", sheet: s.sheets[around.sheet].clone(), line: d.line })
+                    }
+                    return
+                }
+                if from == s.declarations.len() && condition != s.rules[around.rule].condition {
+                    // A rule of its own for the reports, because the condition is another one.
+                    s.rules.push(RuleText { selector: s.rules[around.rule].selector.clone(), sheet: around.sheet, line: d.line, condition: condition.clone() })
+                    place.rule = s.rules.len() - 1
+                }
+                let value = without_comments_in(d.value)
+                let .Some(own) = own_of(d.name, value, mut s.templates, mut s.custom) else { continue }
+                s.declarations.push(Stated { name: d.name.clone(), value, important: d.important, own, rule: place.rule })
+            },
+            .Rule(rule) => {
+                s.end_block(around, from, condition)
+                s.rule(rule, place, condition)
+                from = s.declarations.len()
+            },
+        }
+    }
+    s.end_block(around, from, condition)
+}
+
+priv fn Styles.end_block(mut s: Styles, around: Around, from: u64, condition: Option<str>) {
+    let .Some(list) = around.list else { return }
+    if s.declarations.len() == from { return }
+    for _ in s.blocks.len()..list + 1 { s.blocks.push([]) }
+    s.blocks[list].push(Block { from, to: s.declarations.len(), is_sure: condition.is_none(), layer: around.layer })
+}
+
+/// Where a declaration of an element comes from. The numbers are places in what the caller gave, and in the
+/// style sheets for [[Styles.text]].
+@derive(Copy, Eq, Ord, Show)
+pub enum From { Browser(u64), Sheet(u64), Inline(u64) }
+
+/// A declaration that gives at least one property its value.
+@derive(Eq, Show)
+pub struct Win {
+    pub from: From
+    /// What it says too, but is taken from a weaker declaration, or from none. This needs `revert-layer` or the like.
+    pub kept: Vec<u64>
+    /// The value, if it had a `var()`. If a browser cannot work it out, this is `unset`, by section 3 of the standard
+    /// for custom properties. If we cannot, there is none, and the declaration still has its `var()`.
+    pub value: Option<str>
+}
+
+/// A declaration of a style sheet that would win if its rule applies, which is not known.
+@derive(Copy, Eq, Show)
+pub struct Doubt { pub declaration: u64, pub why: Why }
+
+@derive(Copy, Eq, Show)
+pub enum Why { Selector, Condition, PseudoElement }
+
+pub struct Winners {
+    /// The weakest one first, so that each may overwrite what is there.
+    pub wins: Vec<Win>
+    pub doubts: Vec<Doubt>
+}
+
+/// A declaration of a style sheet, for the caller to read.
+@derive(Eq, Show)
+pub struct SheetText { pub name: str, pub value: str, pub selector: str, pub condition: Option<str>, pub sheet: str, pub line: u64 }
+
+pub fn Styles.text(s: Styles, declaration: u64) -> SheetText {
+    let d = s.declarations[declaration]
+    let rule = s.rules[d.rule]
+    SheetText { name: d.name.clone(), value: d.value.clone(), selector: rule.selector.clone(), condition: rule.condition.clone(), sheet: s.sheets[rule.sheet].clone(), line: rule.line }
+}
+
+/// The name of a property that is a number in [[Win]].
+pub fn property_name(property: u64) -> str { PROPERTIES[property].clone() }
+
+/// A declaration that could win. The strongest has the highest `key`: the level, then the specificity, then the place.
+/// `layer` is the level that it would have without `!important`.
+@derive(Copy, Eq, Ord)
+priv struct Candidate { key: u64, from: From, own: Own, layer: u32, is_sure: bool }
+
+priv fn key_of(level: u32, specificity: Specificity, place: u64) -> u64 {
+    let weight = specificity.ids.to_u64() * 65536 + specificity.classes.to_u64() * 256 + specificity.tags.to_u64()
+    (level.to_u64() * 16777216 + weight) * 16777216 + place
+}
+
+/// Finds the winners for the elements of one page, one after the other.
+pub struct Cascader {
+    priv matcher: Matcher
+    /// For each property its winner among the candidates, if `turns` has the number of the current element.
+    priv winners: Vec<u64>
+    priv turns: Vec<u64>
+    priv turn: u64
+    /// Properties and the layers that they skip.
+    priv skips: Vec<(u32, Skip)>
+    priv variables: Variables
+    /// Kept only so that not every element needs new memory.
+    priv candidates: Vec<Candidate>
+    priv open: Vec<u32>
+}
+
+@derive(Copy, Eq)
+priv enum Skip { Project, Layer(u32), Rule(u64) }
+
+pub fn Cascader.new() -> Cascader {
+    Cascader { matcher: Matcher.new(), winners: Vec.filled(PROPERTIES.len(), 0), turns: Vec.filled(PROPERTIES.len(), 0), turn: 0, skips: [], variables: no_variables(), candidates: [], open: [] }
+}
+
+/// `browser` and `inline` are the declarations of the browser for this tag and those of the `style` attribute.
+/// None stands for one that has no property. `texts` are the names and values of `inline`. They can be empty if
+/// [[has_variables]] is false for all. Elements have to come after their parents, because of what these pass on.
+pub fn Cascader.look(mut c: Cascader, s: Styles, page: Page, at: u64, browser: [Option<Own>], inline: [Option<Own>], texts: [(str, str)]) -> Winners fails { TooMuchWork } {
+    let all = std.mem.take(mut c.candidates)
+    all.clear()
+    let doubts: Vec<Doubt> = []
+    let inline_level = s.layers.inline()
+    for i in 0..browser.len() {
+        if browser[i] is .Some(own) { all.push(Candidate { key: key_of(BROWSER, NO_WEIGHT, i), from: .Browser(i), own, layer: BROWSER, is_sure: true }) }
+    }
+    c.matched(s, page, at, mut all, mut doubts)?
+    for i in 0..inline.len() {
+        if inline[i] is .Some(own) { all.push(Candidate { key: key_of(inline_level, NO_WEIGHT, i), from: .Inline(i), own, layer: inline_level, is_sure: true }) }
+    }
+    c.add_texts(s, texts, mut all)
+    all.sort()
+    let custom = [one for one in all if one.own.is_custom]
+    if !custom.is_empty() { all.retain({ one => !one.own.is_custom }) }
+    for _ in c.variables.scopes.len()..at + 1 { c.variables.scopes.push(Scope { parent: NONE, list: [] }) }
+    c.variables.scopes[at] = Scope { parent: page.elements[at].parent, list: move custom }
+    let values: Vec<Option<str>> = []
+    c.turn += 1
+    c.skips.clear()
+    for back in 0..all.len() {
+        let i = all.len() - 1 - back
+        values.push(c.claim(s, at, all, i, mut doubts)?)
+    }
+    let wins: Vec<Win> = []
+    for i in 0..all.len() {
+        let has_won = false
+        let kept: Vec<u64> = []
+        for p in s.names.parts[all[i].own.property.to_u64()] {
+            let is_won = c.turns[p.to_u64()] == c.turn
+            if is_won && c.winners[p.to_u64()] == i { has_won = true } else if !is_won || c.winners[p.to_u64()] < i { kept.push(p.to_u64()) }
+        }
+        if has_won { wins.push(Win { from: all[i].from, kept, value: std.mem.take(mut values[all.len() - 1 - i]) }) }
+    }
+    c.candidates = move all
+    Winners { wins, doubts }
+}
+
+/// What the `style` attribute says with custom properties or `var()`, by its place there.
+priv fn own_texts(mut v: Variables, s: Styles, texts: [(str, str)]) -> Vec<(u64, Own)> {
+    if v.names.places.len() == 0 { v.names.places = s.custom.places.clone() }
+    let templates = s.templates.list.len().to_u32()
+    let out: Vec<(u64, Own)> = []
+    for i in 0..texts.len() {
+        let (name, value) = texts[i]
+        if !has_variables(name, value) { continue }
+        let own = own_of(name, value, mut v.templates, mut v.names) ?? continue
+        if own.template < BAD_TEMPLATE { own.template += templates }
+        out.push((i, own))
+    }
+    out
+}
+
+priv fn Cascader.add_texts(mut c: Cascader, s: Styles, texts: [(str, str)], mut all: Vec<Candidate>) {
+    if texts.is_empty() { return }
+    let inline_level = s.layers.inline()
+    for (i, own) in own_texts(mut c.variables, s, texts) {
+        if own.is_custom {
+            all.push(Candidate { key: key_of(inline_level, NO_WEIGHT, i), from: .Inline(c.variables.texts.len()), own, layer: inline_level, is_sure: true })
+            c.variables.texts.push(texts[i].1.trim())
+        } else {
+            for k in 0..all.len() { if all[k].from == .Inline(i) && !all[k].own.is_custom { all[k].own = own } }
+        }
+    }
+}
+
+/// Takes the properties of a candidate that no stronger one has. Gives its value, if that had a `var()`.
+priv fn Cascader.claim(mut c: Cascader, s: Styles, at: u64, all: Vec<Candidate>, i: u64, mut doubts: Vec<Doubt>) -> Option<str> fails { TooMuchWork } {
+    let one = all[i]
+    let open = std.mem.take(mut c.open)
+    open.clear()
+    for p in s.names.parts[one.own.property.to_u64()] {
+        if c.turns[p.to_u64()] != c.turn && (c.skips.is_empty() || !is_skipped(c.skips, s, p, one)) { open.push(p) }
+    }
+    if open.is_empty() || !one.is_sure {
+        if !open.is_empty() && one.from is .Sheet(declaration) { doubts.push(doubt_of(s, declaration)) }
+        c.open = move open
+        return .None
+    }
+    let roll = one.own.roll
+    let text: Option<str> = .None
+    if one.own.template != NO_TEMPLATE {
+        let (value, _) = c.value_of(s, at, one)?
+        match value {
+            // No property takes nothing as its value.
+            .Known(known) => {
+                roll = roll_of(known)
+                text = .Some(if known.is_empty() { "unset" } else { known.clone() })
+            },
+            .Invalid => text = .Some("unset"),
+            .Doubted(doubt) => {
+                doubts.push(doubt)
+                text = .Some("unset")
+            },
+            .Unsupported => {},
+        }
+    }
+    for p in open {
+        match roll {
+            .None => {
+                c.turns[p.to_u64()] = c.turn
+                c.winners[p.to_u64()] = i
+            },
+            .Revert => c.skips.push((p, .Project)),
+            .Layer => c.skips.push((p, .Layer(one.layer))),
+            .Rule => c.skips.push((p, .Rule(rule_of(s, one.from)))),
+        }
+    }
+    c.open = move open
+    text
+}
+
+priv fn doubt_of(s: Styles, declaration: u64) -> Doubt {
+    Doubt { declaration, why: if s.rules[s.declarations[declaration].rule].condition.is_some() { .Condition } else { .Selector } }
+}
+
+/// The number of a rule. The style attribute is one too.
+priv fn rule_of(s: Styles, from: From) -> u64 { if from is .Sheet(declaration) { s.declarations[declaration].rule } else { NONE } }
+
+priv fn is_skipped(skips: Vec<(u32, Skip)>, s: Styles, property: u32, one: Candidate) -> bool {
+    if one.layer == BROWSER { return false }
+    skips.any({ skip => skip.0 == property && match skip.1 {
+        .Project => true,
+        // Also those between, if it is `!important`: the `style` attribute and all stronger layers count no more.
+        .Layer(layer) => one.layer >= layer,
+        .Rule(rule) => rule_of(s, one.from) == rule,
+    } })
+}
+
+/// Adds the declarations of the style sheets that match, or that might.
+priv fn Cascader.matched(mut c: Cascader, s: Styles, page: Page, at: u64, mut all: Vec<Candidate>, mut doubts: Vec<Doubt>) -> () fails { TooMuchWork } {
+    let found = c.matcher.all(s.selectors, s.index, page, at)?
+    // The strongest `content` of `::before` and `::after`.
+    let contents: (Vec<Candidate>, Vec<Candidate>) = ([], [])
+    // Those of one list follow each other. The strongest selector counts, section 6.4.3.
+    let i = 0u64
+    while i < found.len() {
+        let list = found[i].list
+        let sure: Option<Specificity> = .None
+        let maybe: Option<Specificity> = .None
+        while i < found.len() && found[i].list == list {
+            let Found { selector, answer, .. } = found[i]
+            i += 1
+            let one = s.selectors.get(list, selector)
+            if one.pseudo_element is .Some(name) {
+                pseudo_element(s, list, name, one.specificity, answer == .Yes, mut contents, mut doubts)
+            } else if answer == .Yes {
+                sure = .Some(std.num.max(sure ?? one.specificity, one.specificity))
+            } else {
+                maybe = .Some(std.num.max(maybe ?? one.specificity, one.specificity))
+            }
+        }
+        if sure is .Some(weight) { add_blocks(s, list, weight, true, mut all) }
+        if maybe is .Some(weight) && (sure is .None || weight > (sure ?? weight)) { add_blocks(s, list, weight, false, mut all) }
+    }
+    box_doubt(s, contents.0, mut doubts)
+    box_doubt(s, contents.1, mut doubts)
+}
+
+/// Whether there might be a `::before` or `::after`, from all its declarations of `content`.
+priv fn box_doubt(s: Styles, contents: Vec<Candidate>, mut doubts: Vec<Doubt>) {
+    let sorted = contents.clone()
+    sorted.sort()
+    for back in 0..sorted.len() {
+        let one = sorted[sorted.len() - 1 - back]
+        let .Sheet(declaration) = one.from else { continue }
+        // Without `content` there is no such element. Recorded.
+        let is_empty = ascii_lower(s.declarations[declaration].value) is "none" | "normal" | "initial" | "unset" | "revert"
+        if !is_empty { doubts.push(Doubt { declaration, why: .PseudoElement }) }
+        if one.is_sure { break }
+    }
+}
+
+priv fn add_blocks(s: Styles, list: u64, weight: Specificity, is_sure: bool, mut all: Vec<Candidate>) {
+    if list >= s.blocks.len() { return }
+    for block in s.blocks[list] {
+        let (normal, important) = (s.layers.normal(block.layer), s.layers.important(block.layer))
+        for i in block.from..block.to {
+            let d = s.declarations[i]
+            all.push(Candidate { key: key_of(if d.important { important } else { normal }, weight, i), from: .Sheet(i), own: d.own, layer: normal, is_sure: is_sure && block.is_sure })
+        }
+    }
+}
+
+/// What rules for a part of the element could draw. All other parts belong to form controls, to list items, or to
+/// what the mouse or a search selects, so that they are not in a video or not without a report of the element.
+priv fn pseudo_element(s: Styles, list: u64, name: str, weight: Specificity, is_sure: bool, mut contents: (Vec<Candidate>, Vec<Candidate>), mut doubts: Vec<Doubt>) {
+    let is_box = name is "before" | "after"
+    if !is_box && !(name is "first-letter" | "first-line") { return }
+    let all: Vec<Candidate> = []
+    add_blocks(s, list, weight, is_sure, mut all)
+    for one in all {
+        let .Sheet(declaration) = one.from else { continue }
+        if one.own.is_custom { continue }
+        if !is_box { doubts.push(Doubt { declaration, why: .PseudoElement }) } else if s.declarations[declaration].name == "content" { if name == "before" { contents.0.push(one) } else { contents.1.push(one) } }
+    }
+}

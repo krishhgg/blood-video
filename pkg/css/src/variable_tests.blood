@@ -1,0 +1,139 @@
+namespace bvideo.css
+
+/// The value of `top` for `<div class="a" style="…"><p class="b">`, first that of the `div` and then that of the `p`.
+priv fn tops(css: str, inline: [(str, str)]) -> str fails { TooMuchWork } {
+    let s = Styles.new(640, 360)
+    s.add("a.css", css)
+    let page = Page.new()
+    let above = page.add(.None, "div", true, [Attribute { name: "class", value: "a" }])
+    let below = page.add(.Some(above), "p", true, [Attribute { name: "class", value: "b" }])
+    let c = Cascader.new()
+    let out: Vec<str> = []
+    for at in [above, below] {
+        let own: [(str, str)] = if at == above { inline } else { [] }
+        let won = c.look(s, page, at, [], [Own.of(n, v) for (n, v) in own], own)?
+        for win in won.wins {
+            let (name, value) = match win.from {
+                .Sheet(i) => (s.text(i).name, s.text(i).value),
+                .Inline(i) => (own[i].0.clone(), own[i].1.clone()),
+                .Browser(_) => ("", ""),
+            }
+            if name == "top" { out.push((win.value ?? value).clone()) }
+        }
+        for doubt in won.doubts { out.push("${doubt.why}? ${s.text(doubt.declaration).value}") }
+    }
+    std.text.join(out, " | ")
+}
+
+test "a variable has the value of the element, or of what is around it" {
+    assert tops(".a { --x: 1px } .b { top: var(--x) }", [])? == "1px"
+    assert tops(".a { --x: 1px } .b { --x: 2px; top: var(--x) }", [])? == "2px"
+    assert tops(".a { --x: 1px; top: var( --x ) } .b { --x: inherit; top: VAR(--x) }", [])? == "1px | 1px"
+    assert tops(".a { --x: 1px } .b { --x: 2px } p.b { --x: unset; top: var(--x) }", [])? == "1px"
+    // The names keep their case, and escapes count.
+    assert tops(".a { --X: 1px; --\\61: 2px; top: var(--x, 3px) } .b { top: var(--a) }", [])? == "3px | 2px"
+    assert tops(".b { top: var(--x) }", [("--x", "4px")])? == "4px"
+    assert tops(".a { --x: 1px !important }", [("--x", "4px"), ("top", "var(--x)")])? == "1px"
+    assert tops("", [("--x", "4px"), ("top", "calc(var(--y, 1px) + var(--x))")])? == "calc( 1px + 4px)"
+    assert tops(".a { --x: /* a */ 1px /* b */; top: var(/* c */--x/* d */) }", [])? == "1px"
+}
+
+test "without a value the fallback counts, then nothing" {
+    assert tops(".a { top: var(--x) } .b { top: var(--x, var(--y, 1px)) }", [])? == "unset | 1px"
+    assert tops(".a { --x: initial; top: var(--x, 1px) } .b { --x: ; top: var(--x, 1px) }", [])? == "1px | unset"
+    assert tops(".a { top: var(--x, inherit) } .b { top: 1px var(--x,) }", [])? == "inherit | 1px"
+    // The word goes back to a weaker rule, also if it comes from a fallback.
+    assert tops("p { top: 1px } .b { top: var(--x, revert-rule) }", [])? == "1px"
+    assert tops("p { top: 1px } .b { top: var(--x, revert) }", [])? == ""
+    // Two parts never make one token, and a wrong `var()` stays, so that it is reported.
+    assert tops(".a { --x: 1; top: var(--x)px } .b { top: var(x, 1px) }", [])? == "1/**/px | var(x, 1px)"
+}
+
+test "variables that use each other have no value" {
+    assert tops(".a { --x: var(--x, 1px); top: var(--x, 2px) }", [])? == "2px"
+    assert tops(".a { --x: var(--y, 1px); --y: var(--x, 1px); --z: var(--x, 3px); top: var(--z) }", [])? == "3px"
+    // A fallback that is not needed makes no circle.
+    assert tops(".a { --y: 1px; --x: var(--y, var(--x)); top: var(--x, 2px) }", [])? == "1px"
+    // Three in two circles, whichever is asked first.
+    for first in ["--x", "--y", "--z"] {
+        assert tops(".a { --x: var(--y) var(--z, 1px); --y: var(--x); --z: var(--y, 1px); right: var($first); top: var(--z, 2px) }", [])? == "2px"
+    }
+    // Recorded: what stands in the fallback of a circle is not in it.
+    assert tops(".a { --x: var(--x, var(--y)); --y: var(--x, 1px); top: var(--y) }", [])? == "1px"
+    // The parent has another variable of the same name.
+    assert tops(".a { --x: 1px } .b { --y: var(--x); --x: var(--y); top: var(--x, 2px) }", [])? == "2px"
+}
+
+/// `--x1` to the one with this number, each from the one before.
+priv fn chain(n: u64) -> str { std.text.join(["--x${i + 1}: var(--x$i);" for i in 0..n], "") }
+
+test "growing and long chains end with a report" {
+    let doubled = std.text.join(["--x${i + 1}: var(--x$i) var(--x$i);" for i in 0..40], "")
+    assert tops(".a { --x0: 1px; $doubled top: var(--x40) } .b { top: var(--x2) }", [])? == "var(--x40) | 1px 1px 1px 1px"
+    assert tops(".a { --x0: 1px; ${chain(100)} top: var(--x100) }", [])? == "1px"
+    assert tops(".a { --x0: 1px; ${chain(5000)} top: var(--x5000) }", [])? == "var(--x5000)"
+    let deep = "${"var(--no, ".repeat(200)}1px${")".repeat(200)}"
+    assert tops(".a { top: $deep }", [])? == deep
+}
+
+test "a rule that is not known to apply makes the variable a doubt" {
+    assert tops("@media (hover) { .a { --x: 1px } } .a { top: var(--x, 2px) }", [])? == "unset | Why.Condition? 1px"
+    assert tops("@media (hover) { .a { --x: 1px } }", [])? == ""
+    assert tops("@media print { .a { --x: 1px } } .a { top: var(--x, 2px) }", [])? == "2px"
+    assert tops("@media screen { .a { --x: 1px } } .a { top: var(--x, 2px) }", [])? == "1px"
+    assert tops("@media (hover) { .a { --x: 1px } } .b { --x: 3px; top: var(--x) }", [])? == "3px"
+}
+
+priv fn rule(syntax: str, rest: str) -> str { "@property --x { syntax: \"$syntax\"; $rest }" }
+
+test "the @property of the strongest layer counts" {
+    // Recorded.
+    let two = "@layer b { @property --x { syntax: \"*\"; inherits: false; initial-value: 9px } } @layer c { @property --x { syntax: \"*\"; inherits: false; initial-value: 8px } } .a { top: var(--x) }"
+    assert tops("@layer c, b; $two", [])? == "9px"
+    assert tops("@layer b, c; $two", [])? == "8px"
+    assert tops("@media print { ${two} }", [])? == ""
+}
+
+test "properties with an @property" {
+    assert tops("${rule("*", "inherits: false")} .a { --x: 1px } .b { top: var(--x, 2px) }", [])? == "2px"
+    assert tops("${rule("<length>", "inherits: false; initial-value: 5px")} .a { --x: 1px; top: var(--x) } .b { top: var(--x) }", [])? == "1px | 5px"
+    assert tops("${rule("<length> | <percentage>", "inherits: true; initial-value: 5px")} .a { --x: 7%; top: var(--x) } .b { top: var(--x) }", [])? == "7% | 7%"
+    // Recorded: in a circle a property with a type has its initial value, and one without has nothing.
+    assert tops("${rule("<length>", "inherits: false; initial-value: 5px")} .a { --x: var(--x); top: var(--x, 2px) }", [])? == "5px"
+    assert tops("${rule("*", "inherits: false; initial-value: 5px")} .a { --x: var(--x); top: var(--x, 2px) }", [])? == "2px"
+    // Without all that it needs, a browser drops the rule.
+    assert tops("${rule("<length>", "inherits: false")} .a { --x: 1px } .b { top: var(--x) }", [])? == "1px"
+    assert tops("${rule("*", "initial-value: 3px")} .b { top: var(--x, 2px) }", [])? == "2px"
+    // `1em` would be a number of pixels where it is set, and `red` is no length.
+    for value in ["1em", "red", "calc(1px + 1px)", "1px 1px"] {
+        assert tops("${rule("<length>", "inherits: true; initial-value: 5px")} .a { --x: $value; top: var(--x) }", [])? == "var(--x)"
+    }
+    assert typed("<color>", "#fff") == .Known("#fff") && typed("<color>", "rgb(1 2 3)") == .Known("rgb(1 2 3)")
+    assert typed("<number>", "1.5") == .Known("1.5") && typed("<number>", "1px") == .Unsupported
+    // Recorded with Chromium 161 on Linux arm64: a length of 0 gets its unit, and in a list the first type that fits decides.
+    for (syntax, value, wanted) in [
+        ("<length>", "0", "0px"), ("<length>", "-0", "0px"), ("<length>", "+0.0", "0px"), ("<length>", "0px", "0px"), ("<length-percentage>", "0", "0px"), ("<length-percentage>", "0%", "0%"), ("<length-percentage>", "3px", "3px")
+        ("<number>", "0", "0"), ("*", "0", "0"), ("<length> | <percentage>", "0", "0px"), ("<number> | <length>", "0", "0"), ("<length> | <number>", "0", "0px"), ("<length> | <number>", "2", "2")
+    ] { assert typed(syntax, value) == .Known(wanted.clone()) }
+    assert typed("<length>", "10") == .Unsupported
+    // Recorded: what is no colour leaves the initial value, or what the parent has.
+    for value in ["notacolor", "foo(1)", "5px", "red blue", "#12345"] {
+        let css = ".a { --x: lime; top: var(--x, blue) } .b { --x: $value; top: var(--x, blue) }"
+        assert "$value: ${tops("${rule("<color>", "inherits: true; initial-value: red")} $css", [])?}" == "$value: lime | lime"
+        assert "$value: ${tops("${rule("<color>", "inherits: false; initial-value: red")} $css", [])?}" == "$value: lime | red"
+        // An `@property` with such an initial value is none.
+        assert tops("${rule("<color>", "inherits: true; initial-value: $value")} .a { --x: 5px; top: var(--x) }", [])? == "5px"
+        // In a list it could be something else.
+        assert typed("<color> | auto", value) == .Unsupported
+    }
+    assert tops("${rule("<color>", "inherits: true; initial-value: red")} .a { --y: nope; --x: var(--y); top: var(--x, blue) }", [])? == "red"
+    // What cannot be judged here stays a `var()`, and is reported.
+    for value in ["canvas", "rgb(from red r g b)", "rgb(calc(1 + 1) 2 3)", "light-dark(red, blue)"] {
+        assert "$value: ${tops("${rule("<color>", "inherits: true; initial-value: red")} .a { --x: $value; top: var(--x, blue) }", [])?}" == "$value: var(--x, blue)"
+    }
+    // As Tailwind writes them.
+    for value in ["#0000", "oklch(62.3% .214 259.815)", "color-mix(in oklab, oklch(62.3% .214 259.815) 20%, transparent)", "currentcolor"] {
+        assert typed("<color>", value) == .Known(value.clone())
+    }
+    assert tops("${rule("<length>", "inherits: true; initial-value: 0")} .a { top: var(--x) } .b { --x: 0; top: var(--x) }", [])? == "0px | 0px"
+}

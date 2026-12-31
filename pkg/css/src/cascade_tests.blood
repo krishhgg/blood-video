@@ -1,0 +1,214 @@
+namespace bvideo.css
+
+priv fn page_of(class: str, id: str) -> Page {
+    let page = Page.new()
+    let _ = page.add(.None, "div", true, [Attribute { name: "class", value: class.clone() }, Attribute { name: "id", value: id.clone() }])
+    page
+}
+
+/// What wins for `<div class="a b" id="x">` with `color: browser` from the browser, and what might.
+priv fn winners(sheets: Vec<str>, inline: Vec<(str, str)>) -> str fails { TooMuchWork } {
+    let s = Styles.new(640, 360)
+    for i in 0..sheets.len() { s.add("$i.css", sheets[i]) }
+    let own = [("color", "browser"), ("display", "block")]
+    let c = Cascader.new()
+    let won = c.look(s, page_of("a b", "x"), 0, [Own.of(n, v) for (n, v) in own], [Own.of(n, v) for (n, v) in inline], inline)?
+    let out: Vec<str> = []
+    for win in won.wins {
+        let (name, value) = match win.from {
+            .Browser(i) => (own[i].0.clone(), own[i].1.clone()),
+            .Inline(i) => (inline[i].0.clone(), inline[i].1.clone()),
+            .Sheet(i) => (s.text(i).name, s.text(i).value),
+        }
+        if win.value is .Some(text) { value = text.clone() }
+        if name == "box-sizing" || name == "display" { continue }
+        let kept = std.text.join([property_name(p) for p in win.kept], " ")
+        out.push(if kept.is_empty() { "$name: $value" } else { "$name: $value but not $kept" })
+    }
+    for doubt in won.doubts { out.push("${doubt.why}? ${s.text(doubt.declaration).name}: ${s.text(doubt.declaration).value}") }
+    std.text.join(out, "; ")
+}
+
+test "the strongest declaration wins" {
+    assert winners([], [])? == "color: browser"
+    assert winners(["* { color: one }"], [])? == "color: one"
+    // The specificity, then the order, also over several sheets.
+    assert winners(["#x { color: one } .a.b { color: two } .a { color: three }"], [])? == "color: one"
+    assert winners([".a { color: one }", ".b { color: two }"], [])? == "color: two"
+    assert winners([".a { color: one; color: two }"], [])? == "color: two"
+    assert winners([":where(#x) { color: one } div { color: two }"], [])? == "color: two"
+    // The strongest selector of a list that matches.
+    assert winners([".a, #x { color: one } .a.b { color: two }"], [])? == "color: one"
+    assert winners([".a, #y { color: one } .a.b { color: two }"], [])? == "color: two"
+    assert winners(["#x { color: one }"], [("color", "inline")])? == "color: inline"
+    assert winners(["div { color: one !important } #x { color: two }"], [("color", "inline")])? == "color: one"
+    assert winners(["#x { color: one !important } div { color: two !important }"], [])? == "color: one"
+    assert winners([".c { color: one }"], [])? == "color: browser"
+}
+
+test "going back leaves out all that is as strong" {
+    assert winners(["div { color: one } .a { color: revert }"], [("color", "inline")])? == "color: inline"
+    assert winners(["div { color: one } .a { color: revert }"], [])? == "color: browser"
+    assert winners(["div { color: one }"], [("color", "revert")])? == "color: browser"
+    assert winners(["div { color: one }"], [("color", "revert-layer")])? == "color: one"
+    assert winners(["div { color: one } .a { color: revert-layer }"], [])? == "color: browser"
+    assert winners(["div { color: one } .a { color: REVERT-rule; color: Revert-Rule }"], [])? == "color: one"
+    // Recorded: with `!important` they leave out the style attribute too.
+    assert winners(["div { color: revert !important }"], [("color", "inline")])? == "color: browser"
+    assert winners(["div { color: revert-layer !important }"], [("color", "inline")])? == "color: browser"
+    assert winners(["div { color: revert-rule !important }"], [("color", "inline")])? == "color: inline"
+}
+
+test "a shorthand stands for its parts" {
+    assert winners([".a { margin: 1px } div { margin-top: 2px }"], [])? == "color: browser; margin: 1px"
+    assert winners([".a { margin-top: 2px } div { margin: 1px }"], [])? == "color: browser; margin: 1px; margin-top: 2px"
+    assert winners([".a { margin-top: revert } div { margin: 1px }"], [])? == "color: browser; margin: 1px but not margin-top"
+    // Another name for the same side.
+    assert winners([".a { margin-inline-start: 1px } div { margin-left: 2px }"], [])? == "color: browser; margin-inline-start: 1px"
+    assert winners(["div { all: unset; opacity: 1 }"], [])? == "all: unset; opacity: 1"
+    assert winners(["div { all: unset } * { direction: rtl }"], [])? == "direction: rtl; all: unset"
+}
+
+test "what is not known is a doubt only if it could win" {
+    assert winners([":nth-child(2 of .c) { color: one }"], [])? == "color: browser; Why.Selector? color: one"
+    // One selector matches, and a stronger one might.
+    assert winners([".a, #x:has(b) { color: one } .a.b { color: two }"], [])? == "color: two; Why.Selector? color: one"
+    assert winners(["@media (hover) { .a { color: one } }"], [])? == "color: browser; Why.Condition? color: one"
+    assert winners(["@media (hover) { .a { color: one } } #x { color: two }"], [])? == "color: two"
+    assert winners(["@media (hover) { .a { color: one } }"], [("color", "inline")])? == "color: inline"
+    assert winners(["@media (hover) { .a { color: one !important } }"], [("color", "inline")])? == "color: inline; Why.Condition? color: one"
+    assert winners(["@media (hover) { .c { color: one } }"], [])? == "color: browser"
+    assert winners(["div { @supports (top: 0) { color: one } color: two }"], [])? == "color: two"
+    assert winners(["div { color: two; @supports (top: var(--a)) { color: one } }"], [])? == "color: two; Why.Condition? color: one"
+    assert winners(["div { color: two; @container (width > 1px) { color: one } }"], [])? == "color: two; Why.Condition? color: one"
+}
+
+test "conditions that hold count, and the others are gone" {
+    assert winners(["@media print { .a { color: one } }"], [])? == "color: browser"
+    assert winners(["@media (width: 640px) { .a { color: one } }"], [])? == "color: one"
+    assert winners(["@media (min-height: 361px) { .a { color: one } }"], [])? == "color: browser"
+    assert winners([".a { @media screen { color: one; .zed & { color: two } } @supports (zed: 1) { color: three } }"], [])? == "color: one"
+    assert winners(["@media print { @media (hover) { .a { color: one } } }"], [])? == "color: browser"
+    assert winners(["@media (hover) { @media print { .a { color: one } } @media screen { .a { color: two } } }"], [])? == "color: browser; Why.Condition? color: two"
+    let s = Styles.new(640, 360)
+    s.add("a.css", "@media (hover) { @media screen { @supports (top: 1zed) { .a { top: 0 } } } }")
+    assert s.text(2).condition == .Some("@media (hover) @supports (top: 1zed)")
+}
+
+test "layers have the order of their first names" {
+    // All recorded with testdata/record_cascade.mjs of pkg/scene, or by hand with the same Chromium.
+    assert winners(["@layer c, b; @layer b { .a { color: one } } @layer c { #x { color: two } } "], [])? == "color: one"
+    assert winners(["@layer c { #x { color: one } } div { color: two }"], [])? == "color: two"
+    assert winners(["@layer c { .a { color: one } }", "@layer b { .a { color: two } }", "@layer c { .a { color: three } }"], [])? == "color: two"
+    assert winners(["@layer c { .a { color: one } @layer b { #x { color: two } } }"], [])? == "color: one"
+    assert winners(["@layer c.b, c.d; @layer c { @layer d { .a { color: one } } @layer b { #x { color: two } } }"], [])? == "color: one"
+    assert winners(["@layer { #x { color: one } } @layer { .a { color: two } }"], [])? == "color: two"
+    assert winners(["@layer C, c; @layer c { .a { color: one } } @layer C { .a { color: two } }"], [])? == "color: one"
+    assert winners([".a { @layer c { color: one } @layer b { color: two } @layer c { color: three } }"], [])? == "color: two"
+    // The other way round with `!important`.
+    assert winners(["@layer c { div { color: one !important } } @layer b { .a { color: two !important } } #x { color: three !important }"], [("color", "inline")])? == "color: one"
+    assert winners(["@layer c { div { color: one !important; @layer b { & { color: two !important } } } }"], [])? == "color: two"
+    // The page itself has a rule without a layer.
+    let s = Styles.new(640, 360)
+    s.add("a.css", "@layer c { #x { box-sizing: content-box } }")
+    let c = Cascader.new()
+    let won = c.look(s, page_of("a b", "x"), 0, [], [], [])?
+    assert won.wins.len() == 1 && s.text(if won.wins[0].from is .Sheet(i) { i } else { 9 }).sheet == "page"
+}
+
+test "revert-layer goes back to the layer below" {
+    assert winners(["@layer c { .a { color: one } } @layer b { .a { color: revert-layer } }"], [])? == "color: one"
+    assert winners(["@layer c { .a { color: one } } @layer b { .a { color: two } } #x { color: revert-layer } div { color: three }"], [])? == "color: two"
+    assert winners(["@layer c { .a { color: one } } @layer b { .a { color: revert } }"], [])? == "color: browser"
+    assert winners(["@layer c { .a { color: one } } @layer b { div { color: two } .a { color: revert-rule } }"], [])? == "color: two"
+    // Recorded: with `!important` everything above this layer is left out as well.
+    let rest = "@layer c { div { color: one } } @layer b { div { color: two } #x { color: revert-layer !important } } div { color: three }"
+    assert winners([rest.clone()], [("color", "inline")])? == "color: one"
+    assert winners(["$rest #x { color: four !important }"], [("color", "inline")])? == "color: one"
+    assert winners(["@layer c { div { color: one } #x { color: revert-layer !important } } @layer b { #x { color: two !important } }"], [])? == "color: browser"
+}
+
+/// What is wrong with the order of the layers.
+priv fn layer_notes(css: str) -> str {
+    let s = Styles.new(640, 360)
+    s.add("a.css", css)
+    std.text.join(["${n.kind} ${n.text}" for n in s.notes], "; ")
+}
+
+test "a layer in a condition has a place only if the condition holds" {
+    assert winners(["@media print { @layer b { } } @layer c { .a { color: one } } @layer b { .a { color: two } }"], [])? == "color: two"
+    assert winners(["@media screen { @layer b { } } @layer c { .a { color: one } } @layer b { .a { color: two } }"], [])? == "color: one"
+    assert winners(["@media print { @layer b; } @layer c { .a { color: one } } @layer b { .a { color: two } }"], [])? == "color: two"
+    // A container is asked for each element, so its layers have a place in any case.
+    assert winners(["@container (width > 1px) { @layer b { } } @layer c { .a { color: one } } @layer b { .a { color: two } }"], [])? == "color: one"
+    assert layer_notes("@media (hover) { @layer b { } } @layer c { } @layer b { }") == "NoteKind.LayerOrder @layer b"
+    assert layer_notes("@media (hover) { @layer b, c; } @layer d { } @media (pointer) { @layer c { } }") == "NoteKind.LayerOrder @layer c"
+    // Here the order is the same without it.
+    for css in [
+        "@media (hover) { @layer b { } } @layer b { } @layer c { } @layer b { }", "@media (hover) { @layer b { } } @layer c { }"
+        "@layer b; @media (hover) { @layer b { } } @layer c { } @layer b { }", "@media (hover) { @layer b { } } @layer c { } @media (hover) { @layer b { } }"
+        "@container (width > 1px) { @layer b { } } @layer c { } @layer b { }",
+    ] { assert layer_notes(css) == "" }
+    assert layer_notes("@media (hover) { @property --a { syntax: \"*\"; inherits: false } }") == "NoteKind.Unread @property --a"
+    let many = std.text.join(["b$i" for i in 0..MAX_LAYERS], ",")
+    assert layer_notes("@layer $many;") == "NoteKind.Limit more than $MAX_LAYERS layers"
+}
+
+test "a pseudo-element counts only with a content" {
+    assert winners([".a::before { color: one }"], [])? == "color: browser"
+    assert winners(["*, ::before, ::after { box-sizing: border-box; top: 0 }"], [])? == "color: browser; top: 0"
+    assert winners([".a::before { content: \"\" }"], [])? == "color: browser; Why.PseudoElement? content: \"\""
+    assert winners([".a::before { content: none }"], [])? == "color: browser"
+    assert winners([".a::before { content: \"\" } #x::before { content: none }"], [])? == "color: browser"
+    assert winners([".a::first-line { color: one }"], [])? == "color: browser; Why.PseudoElement? color: one"
+    assert winners([".a::marker { color: one } .a::selection { color: one }"], [])? == "color: browser"
+}
+
+test "comments beside white space are left out" {
+    assert without_comments_in("a /* b */ c") == "a  c"
+    assert without_comments_in("/* a */b/* c */") == "b"
+    assert without_comments_in("a/**/b") == "a/**/b"
+    assert without_comments_in("\"/* a */\" b") == "\"/* a */\" b"
+    assert winners([".a { color: revert /* to nothing */ }"], [])? == "color: browser"
+}
+
+test "what a sheet has besides rules is noted" {
+    let s = Styles.new(640, 360)
+    assert s.is_empty()
+    s.add("a.css", "@import \"b.css\";\n@page { margin: 0 }\n@font-face { font-family: A }\n.a { colour: red }\n@scope (.a) { b { top: 0 } }\n@unknown;")
+    assert std.text.join(["${n.kind} ${n.text} ${n.sheet}:${n.line}" for n in s.notes], "; ") == "NoteKind.Dropped colour a.css:4; NoteKind.Import @import \"b.css\" a.css:1; NoteKind.FontFace A a.css:3; NoteKind.Unread @scope a.css:5; NoteKind.Unread @unknown a.css:6"
+    assert !s.is_empty()
+    let large = Styles.new(640, 360)
+    large.add("b.css", " ".repeat(MAX_BYTES + 1))
+    assert large.notes.len() == 1 && large.notes[0].kind == .Limit
+}
+
+priv fn answer(page: Page, css: str, at: u64) -> Answer fails { TooMuchWork, SelectorError } {
+    let s = Selectors.new()
+    let .Some(list) = s.add(css, .None)? else { return .No }
+    let m = Matcher.new()
+    m.look(s, list, 0, page, at)?
+}
+
+test "unknown elements beside one make only siblings unknown" {
+    let page = Page.new()
+    let top = page.add(.None, "main", true, [Attribute { name: "class", value: "a" }])
+    let at = page.add_among_others(.Some(top), "div", [])
+    let below = page.add(.Some(at), "p", true, [])
+    for css in ["b + div", "b ~ div", ".a > b + i ~ div", "main b + div", "div:first-child", ":last-child", ":nth-child(2)", "b + div > p", ":not(b + div)"] {
+        assert answer(page, css, if css.ends_with("p") { below } else { at })? == .NotKnown
+    }
+    for css in [".b > b + div", ".b b ~ i + div", "b + p", ".b > b + div > p"] {
+        assert answer(page, css, if css.ends_with("> p") { below } else { at })? == .No
+    }
+    for css in ["div", ".a > div", "p:first-child", "main > div > p:only-child"] {
+        assert answer(page, css, if css.contains("p:") { below } else { at })? == .Yes
+    }
+}
+
+test "the classes that selectors name" {
+    let s = Styles.new(640, 360)
+    s.add("a.css", ".a .b > p.c:not(.d) { color: red } @media (width < 1px) { .e { .f & { top: 0 } } } @supports (x: y) { .md\\:g {} } @container (width > 1px) { .h {} } @layer i { .j {} }")
+    s.add("b.css", "k { background: url(a.l); --m: .n } [title=\".o\"], [class~=p] {} /* .q */ .r /* a */ {} . s {} .5t {}")
+    assert std.text.join([name.clone() for name in ["a", "b", "c", "d", "e", "f", "md:g", "h", "i", "j", "k", "l", "n", "o", "p", "q", "r", "s", "5t", "A", ""] if s.names_class(name)], " ") == "a b c d e f md:g h j r"
+}
