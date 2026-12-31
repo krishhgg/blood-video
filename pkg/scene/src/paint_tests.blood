@@ -809,6 +809,14 @@ test "an infinite radius gives the corners that every larger number gives, or is
                 assert "$page: ${std.text.join(painted_reports([], page)?, " ")}" == "$page: ${if is_reported { "BV5010 border-radius" } else { "" }}"
             }
         }
+        // Each piece of an inline element over several lines has its own corners.
+        for (radius, text, is_reported) in [
+            ("$far 10px 0 0", "b", true), ("$far 10px 0 0", "b<br />c", false), ("$far 0 0 10px", "b<br />c", true), ("0 $far 10px 0", "b<br />c", true)
+            ("$far", "b<br />c", false), ("10px $far $far 10px", "b<br />c", false)
+        ] {
+            let html = "<div style=\"font-family: 'Poppins'; width: 90px; height: 60px\">a<span style=\"background-color: #000; border-radius: $radius\">$text</span></div>"
+            assert "$html: ${std.text.join(painted_reports(faces()?, html)?, " ")}" == "$html: ${if is_reported { "BV5010 border-radius" } else { "" }}"
+        }
     }
 }
 
