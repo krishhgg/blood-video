@@ -423,7 +423,7 @@ priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u3
         }
     }
     if in_block { matches.page = Style { text: matches.page.text.clone(), display: .Block, position: .Relative } }
-    let Builder { boxes, found, .. } = build(t, images, faces, !(sheets is .MayHaveRules) && !t.has_sheet(), move matches, move first)
+    let Builder { boxes, found, matches: Matches { if_above, .. }, .. } = build(t, images, faces, !(sheets is .MayHaveRules) && !t.has_sheet(), move matches, move first)
     let n = boxes.len()
     let (letters, looks) = (0u64, 0u64)
     for b in boxes {
@@ -444,6 +444,10 @@ priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u3
         true
     } catch {
         TooComplex { .. } => false,
+    }
+    // What follows the video on the page starts below that.
+    if !if_above.list.is_empty() && boxes.len() > 3 && l.placed[1].y + l.placed[2].y + l.placed[3].y + l.placed[3].height < h {
+        for d in if_above.list { l.found.list.push(d.clone()) }
     }
     if !done {
         l.found.error("BV5002", "layout", "flex boxes are nested in a way that takes too long to lay out", .None, "Use fewer flex boxes inside each other.")

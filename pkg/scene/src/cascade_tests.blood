@@ -107,7 +107,7 @@ test "whole pages with style elements have the computed styles of Chromium" {
     provide { std.sys.Host } {
         let (bad, refused) = compare_cascade("pkg/scene/testdata/embedded.jsonl")?
         assert bad == ""
-        assert std.text.join(["${name} $n" for (name, n) in refused], ", ") == "BV2012 31, below 11, page 22, elements 449"
+        assert std.text.join(["${name} $n" for (name, n) in refused], ", ") == "BV2012 28, below 10, page 26, elements 428"
     }
 }
 
@@ -115,7 +115,7 @@ test "whole pages with layers and conditions have the computed styles of Chromiu
     provide { std.sys.Host } {
         let (bad, refused) = compare_cascade("pkg/scene/testdata/conditions.jsonl")?
         assert bad == ""
-        assert std.text.join(["${name} $n" for (name, n) in refused], ", ") == "BV2002 2, BV2012 11, below 7, page 15, elements 458"
+        assert std.text.join(["${name} $n" for (name, n) in refused], ", ") == "BV2002 2, BV2012 8, below 6, page 16, elements 454"
     }
 }
 
@@ -238,10 +238,10 @@ test "font and the view on the page around the video" {
     let s = style_of(t.nodes[1], 1, m, m.page, true, mut found)
     assert found.list.is_empty() && s.text.size == 32.0 && s.text.weight == 600 && s.text.line_height == .Times(1.5) && s.text.families == ["Inter", "serif"]
     assert s.height == .Set(.Px(180.0)) && s.width == .Set(.Px(48.0))
-    // The initial size counts for `rem` on `html`.
+    // The initial size counts for `rem` on `html`, also if the rules are read once more for boxes.
     assert match_all(t, styles_of(["html { font-size: 2rem; position: relative }"], 640, 360), 640, 360, mut found).units.rem == 32.0
-    // It is inherited, and so it is not what changes the page.
-    assert sheet_reports("body { font: 12px A; position: relative }")? == "BV2013 body { position: relative } (1.css:1)"
+    // `font` is not a property of the page around the video alone, so it has no report.
+    assert sheet_reports("body { font: 12px A; position: relative }")? == ""
     // One report each, though `font` is read twice.
     assert sheet_reports("body { font: caption }")? == "BV2002 body { font: caption } (1.css:1)"
     assert sheet_reports(".a { font: oblique 1rem A }")? == "BV2002 .a { font: oblique 1rem A } (1.css:1)"
@@ -259,18 +259,18 @@ test "every rule that could change something is reported" {
     // The page around the video.
     assert sheet_reports("body { background: red !important }")? == "BV2013 body { background: red } (1.css:1)"
     assert sheet_reports("html { background: red }")? == "BV2013 html { background: red } (1.css:1)"
-    assert sheet_reports("body > div { position: relative }")? == "BV2013 body > div { position: relative } (1.css:1)"
+    assert sheet_reports("body > div { position: relative }")? == ""
     assert sheet_reports("script { display: none }")? == ""
     // On anything but an image these change nothing.
     assert sheet_reports("div { overflow: visible; object-fit: cover; object-position: 0 0 }")? == ""
     assert sheet_reports("* { display: flex }")? == "BV2013 * { display: flex } (1.css:1)"
     assert sheet_reports("#remotion-canvas { display: inline !important }")? == ""
-    assert sheet_reports("#remotion-canvas { display: inline !important; opacity: 0.5 }")? == "BV2013 #remotion-canvas { opacity: 0.5 } (1.css:1); BV2013 #remotion-canvas { display: inline } (1.css:1)"
+    assert sheet_reports("#remotion-canvas { display: inline !important; opacity: 0.5 }")? == "BV2013 #remotion-canvas { display: inline } (1.css:1)"
     // The page has a `div` with `position: fixed` and `top: -999999px`.
-    assert sheet_reports("div:empty { background: red; padding: 1px; margin: 0 }")? == "BV2013 div:empty { background: red } (1.css:1); BV2013 div:empty { padding: 1px } (1.css:1); BV2013 div:empty { margin: 0 } (1.css:1)"
+    assert sheet_reports("div:empty { background: red; padding: 1px; margin: 0 }")? == ""
     assert sheet_reports("div:empty { background: red; padding: 1px; bottom: 0 }")? == "BV2013 div:empty { background: red } (1.css:1); BV2013 div:empty { padding: 1px } (1.css:1); BV2013 div:empty { bottom: 0 } (1.css:1)"
-    assert sheet_reports("#remotion-canvas > div { width: fit-content !important }")? == "BV2013 #remotion-canvas > div { width: fit-content } (1.css:1)"
-    assert sheet_reports("#remotion-canvas > div { width: 1zed !important }")? == "BV2002 #remotion-canvas > div { width: 1zed } (1.css:1); BV2013 #remotion-canvas > div { width: 1zed } (1.css:1)"
+    assert sheet_reports("#remotion-canvas > div { width: fit-content !important }")? == ""
+    assert sheet_reports("#remotion-canvas > div { width: 1zed !important }")? == "BV2002 #remotion-canvas > div { width: 1zed } (1.css:1)"
     assert sheet_reports("body > div + div { color: red }")? == "BV2011 body > div + div { color: red } (1.css:1)"
     assert sheet_reports("body > :first-child { height: 0 }")? == ""
     // What the outer elements would take over from one with an unknown value.
@@ -309,13 +309,153 @@ test "the deepest tree with style sheets fits on the stack of a thread" {
         // Everything is taken over from the parent, by the longest selector way, and with variables that use each other.
         let chain = std.text.join(["--x${i + 1}: var(--x$i, var(--y, 1px));" for i in 0..127], "")
         let css = "@layer a { .a { all: inherit; position: absolute; $chain padding-left: var(--x127) } } .a .a .a, .zed .a > .a { color: red; --x0: inherit } @media (width: 640px) { .a { opacity: .9; overflow: hidden } }"
-        for style in ["position: absolute", "", "display: flex"] {
+        // With the second one, the page around the video has boxes too.
+        for (around, boxes) in [("", 257u64), ("body { position: relative } #video-container, #remotion-canvas { display: flex !important }", 262)] { for style in ["position: absolute", "", "display: flex"] {
             // An absolute box after white space takes the most stack.
             for open in ["<div class=\"a\" style=\"$style\">", " <div class=\"a\" style=\"$style\">"] {
                 // More than one, so that they run in threads of the pool and not only in this one.
-                for found in std.tasks.for_n_bounded(4, 4, { _ => deep_styled_page(css, open, 256) }) { assert "$open: $found" == "$open: 257 " }
+                for found in std.tasks.for_n_bounded(4, 4, { _ => deep_styled_page("$css $around", open, 256) }) { assert "$open: $found" == "$open: $boxes " }
+            }
+        } }
+    }
+}
+
+/// Where the boxes are that the page has around the video, and those of the video, or the reports.
+priv fn boxes_around(css: str, html: str) -> str fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations(html))?
+    let laid = lay_out(t, [], [], 640, 360, Sheets.read([("1.css", css.clone())], false, 640, 360))
+    if !laid.found.list.is_empty() { return std.text.join(["${d.code} ${d.feature}" for d in laid.found.list], "; ") }
+    // Counted from the page, as in a browser.
+    let spots = Vec.filled(laid.boxes.len(), (0i64, 0i64))
+    let out: Vec<str> = []
+    for at in 1..laid.boxes.len() {
+        let p = laid.placed[at]
+        spots[at] = (spots[at].0 + p.x, spots[at].1 + p.y)
+        for child in laid.boxes[at].children { spots[child] = spots[at] }
+        out.push(std.text.join([if v % 64 == 0 { "${v / 64}" } else { "${v.to_f64() / 64.0}" } for v in [spots[at].0, spots[at].1, p.width, p.height]], ","))
+    }
+    std.text.join(out, " ")
+}
+
+// Recorded from the page of a video, version 4.0.550, on Linux x64 with Chromium 158. `html` and `body` can be higher
+// there, because of elements beside the video that have no boxes here.
+test "the page around the video has boxes if a rule changes it" {
+    let fill = "<div style=\"box-sizing: border-box; position: absolute; inset: 0; width: 100%; height: 100%; display: flex; flex-direction: column\"></div>"
+    for (css, boxes) in [
+        ("body { position: relative; margin: 20px }", "0,0,640,400 20,20,600,360 20,20,600,360 20,20,640,360 20,20,600,360 20,20,600,360"),
+        ("body { display: flex; justify-content: center } #video-container { position: relative }", "0,0,640,360 0,0,640,360 0,0,640,360 0,0,640,360 0,0,640,360 0,0,640,360"),
+        ("#remotion-canvas { position: relative; margin: 10px }", "0,0,640,380 0,10,640,360 0,10,640,360 10,10,640,360 10,10,640,360 10,10,640,360"),
+        ("div { padding: 10px; background: red }", "0,0,640,380 0,0,640,380 0,0,640,380 10,10,640,360 0,0,640,360 0,0,640,360"),
+    ] { assert boxes_around(css, fill)? == boxes }
+    assert boxes_around("body { margin: 20px } div { margin: 3px; padding: 10px } #video-container { display: flex }", fill)? == "0,0,640,426 20,20,600,386 23,20,594,386 36,33,568,360 3,3,640,360 6,6,640,360"
+    // The page has empty elements beside the video, which would be in the picture.
+    assert boxes_around("div { height: 100px !important; background: blue !important }", fill)? == "BV2013 div { height: 100px } (1.css:1); BV2013 div { background: blue } (1.css:1)"
+    assert boxes_around("div { position: relative !important; width: 300px !important; height: 150px !important; display: block !important; background-color: blue !important }", fill)? == "BV2013 div { position: relative } (1.css:1); BV2013 div { width: 300px } (1.css:1); BV2013 div { height: 150px } (1.css:1); BV2013 div { display: block } (1.css:1); BV2013 div { background-color: blue } (1.css:1)"
+}
+
+/// A line of `outside.jsonl`. `rows` has a letter for the colour of each point, 10 px apart, such as `32b32.`. A row like
+/// the one before is empty.
+@derive(std.Json)
+priv struct OutsideCase { css: str, boxes: str, rows: str }
+
+priv const OUTSIDE_VIDEO: str = "<div style=\"box-sizing: border-box; position: absolute; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; display: flex; flex-direction: column\"><div style=\"box-sizing: border-box; width: 50%; height: 50%; background: rgb(0, 0, 200)\"></div></div><section style=\"box-sizing: border-box; height: 30px; background: rgb(200, 200, 0)\"></section>"
+
+priv fn covers(r: bvideo.contract.Rect, x: f32, y: f32) -> bool { x >= r.x && y >= r.y && x < r.x + r.width && y < r.y + r.height }
+
+/// The colours of a picture without round corners, turns, or an opacity between 0 and 1.
+priv fn colors_of(list: bvideo.contract.DisplayList) -> Vec<str> {
+    let points = Vec.filled(2304, bvideo.contract.Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 })
+    for i in 0..points.len() {
+        let (x, y) = ((i % 64 * 10 + 5).to_f32() + 0.5, (i / 64 * 10 + 5).to_f32() + 0.5)
+        let shift = [(0.0f32, 0.0f32)].to_vec()
+        let clips = [true].to_vec()
+        for command in list.commands {
+            let (dx, dy) = shift[shift.len() - 1]
+            let shows = clips[clips.len() - 1]
+            match command {
+                .PushTransform { matrix, .. } => shift.push((dx + matrix.e, dy + matrix.f)),
+                .PopTransform => { let _ = shift.try_pop() },
+                .PushClip { shape } => clips.push(shows && covers(shape.rect, x - dx, y - dy)),
+                .PopClip => { let _ = clips.try_pop() },
+                .FillRect { rect, color } => if shows && covers(rect, x - dx, y - dy) { points[i] = color },
+                .FillRing { outer, inner, color } => if shows && covers(outer.rect, x - dx, y - dy) && !covers(inner.rect, x - dx, y - dy) { points[i] = color },
+                _ => return ["$command"],
             }
         }
+    }
+    [match std.text.join(["${(v * 255.0).round().to_u32()}" for v in [c.r, c.g, c.b, c.a]], ",") {
+        "0,0,0,0" => ".", "0,0,200,255" => "b", "200,200,0,255" => "y", "200,0,0,255" => "r", "0,200,0,255" => "g", "200,0,200,255" => "m", "90,90,90,255" => "k", _ => "?"
+    } for c in points]
+}
+
+/// Compares recorded sheets. Gives how many change the page and have boxes, how many are reported, and what differs.
+priv fn compare_outside(file: str) -> (u64, u64, Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad, BadScene } {
+    let changed = 0u64
+    let refused = 0u64
+    let bad: Vec<str> = []
+    for line in std.sys.Fs.read_text(file)?.lines() {
+        let one: OutsideCase = std.json.decode(line)?
+        let t = Tree.new()
+        t.apply(operations(OUTSIDE_VIDEO))?
+        // The helper gives each element the start of a browser first.
+        let laid = lay_out(t, [], [], 640, 360, Sheets.read([("1.css", one.css.clone())], false, 640, 360))
+        let has_boxes = laid.boxes.len() > 1 && laid.boxes[laid.boxes.len() - 1].place != ROOT && laid.boxes.len() == 9
+        let boxes = laid.boxes.len()
+        let spots = Vec.filled(boxes, (0i64, 0i64, 0i64, 0i64))
+        for at in 0..boxes {
+            let p = laid.placed[at]
+            spots[at] = (spots[at].0 + p.x, spots[at].1 + p.y, p.width, p.height)
+            for child in laid.boxes[at].children { spots[child] = spots[at] }
+        }
+        let painted = paint(laid, [], [], 640, 360)
+        if painted.found.list.any({ f => f.severity == .Error }) {
+            refused += 1
+            continue
+        }
+        if has_boxes { changed += 1 }
+        let wanted: Vec<str> = []
+        let last = ""
+        for row in one.rows.split("/") {
+            if !row.is_empty() { last = row.clone() }
+            let many = 0u64
+            for c in last.chars() {
+                if c >= '0' && c <= '9' {
+                    many = many * 10 + (c - '0').to_u64()
+                    continue
+                }
+                let letter = ""
+                letter.push_char(c)
+                for _ in 0..many { wanted.push(letter.clone()) }
+                many = 0
+            }
+        }
+        let got = colors_of(painted.list)
+        let off = 0u64
+        for i in 0..std.num.min(got.len(), wanted.len()) { if got[i] != wanted[i] { off += 1 } }
+        if off > 0 || got.len() != wanted.len() { bad.push("$off points: ${one.css}") }
+        // `html` and `body` can be higher in the browser, because of the empty elements beside the video.
+        let marks = [w.clone() for w in one.boxes.split(" ")]
+        if has_boxes {
+            for at in 3..boxes {
+                if marks[at - 1] == "-" { bad.push("box $at: ${one.css}") } else {
+                    let n = [std.num.parse_f64(v)? for v in marks[at - 1].split(",")]
+                    let (x, y, w, h) = spots[at]
+                    if (n[0] - x.to_f64()).abs() + (n[1] - y.to_f64()).abs() + (n[2] - w.to_f64()).abs() + (n[3] - h.to_f64()).abs() > 2.0 { bad.push("box $at $x,$y,$w,$h not ${marks[at - 1]}: ${one.css}") }
+                }
+            }
+        }
+    }
+    (changed, refused, bad)
+}
+
+test "sheets that change the page around the video give the boxes and colours of Chromium" {
+    // Refused are those that show the empty elements beside the video or need their size, a background of `html` or
+    // `body`, `display: inline`, `display: flex` on scripts, and layouts that docs/css.md lists.
+    provide { std.sys.Host } {
+        let (changed, refused, bad) = compare_outside("pkg/scene/testdata/outside.jsonl")?
+        assert std.text.join([b.clone() for b in bad[0..std.num.min(bad.len(), 3)]], "; ") == ""
+        assert "$changed $refused" == "175 78"
     }
 }
 

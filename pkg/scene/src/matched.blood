@@ -12,6 +12,10 @@ priv struct Matches {
     texts: Map<u64, bvideo.css.SheetText>
     /// The style of the element around the video.
     page: Style
+    /// If the page around the video is not the usual one: the styles of all elements of `PAGE`, that one included.
+    around: Vec<Style> = []
+    /// What to report if the end of the second `div` around the video is in the picture.
+    if_above: Findings = Findings { list: [] }
     /// What `rem` and `vw` count from.
     units: Units
     /// While the style of `html` is worked out. Its own `rem` count from its new size, but in `font-size` from the

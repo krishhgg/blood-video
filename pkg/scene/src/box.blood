@@ -35,6 +35,8 @@ priv struct LayoutBox {
     /// An absolute box that would be inline without that.
     was_inline: bool
     is_flex_item: bool = false
+    /// The box of `html`, which holds its layers together: CSS 2.2, section 9.9.1.
+    is_root: bool = false
     /// An inline element with blocks in it, see `as_block`.
     holds_blocks: bool = false
     /// Such an element has text or something else for a line in it too, or right beside it.
@@ -84,17 +86,34 @@ priv struct Builder {
 /// Whether heights in % of the children refer to the box around this one.
 priv fn passes_height(b: LayoutBox) -> bool { b.is_anonymous || b.holds_blocks }
 
-/// The box at 0 is the element around the video, as large as the frame.
+/// The box at 0 is the element around the video, as large as the frame. If rules of the project have changed the page
+/// around the video, it is the picture itself, and the elements of the page have boxes too.
 priv fn build(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, allows_classes: bool, move matches: Matches, move found: Findings) -> Builder {
-    let style = matches.page.clone()
+    let around = std.mem.take(mut matches.around)
+    let style = if around.is_empty() { matches.page.clone() } else { Style { display: .Block, position: .Relative } }
     let b = Builder { boxes: [], allows_classes, matches, found: move found, choices: Choices { lists: Map.new(), files: Map.new(), searches: 0 } }
     let root = LayoutBox {
         place: ROOT, is_anonymous: false, owner: 0, was_inline: false, source: .None, content: if style.display == .Flex { Content.Flex } else { Content.Blocks }, style, isolated: true, children: [], inline: [], paragraph: Paragraph {}
     }
     b.boxes.push(move root)
-    fill(t, images, faces, 0, mut b)
+    if open_page(t, images, around, mut b) is .Some(at) { fill(t, images, faces, at, mut b) }
     mark_widths(mut b.boxes)
     b
+}
+
+/// Makes the boxes of the page around the video. Gives that of the element around the video, if nothing hides it.
+priv fn open_page(t: Tree, images: Vec<ImageFacts>, move around: Vec<Style>, mut b: Builder) -> Option<u64> {
+    let at = 0u64
+    for i in 0..around.len() {
+        if around[i].display == .None { return .None }
+        at = open_box(t, images, at, ROOT, std.mem.replace(mut around[i], Style {}), [], mut b)
+        // Margins do not leave the root.
+        if i == 0 {
+            b.boxes[at].isolated = true
+            b.boxes[at].is_root = true
+        }
+    }
+    .Some(at)
 }
 
 /// White space that collapses. Chromium draws a form feed like any other character.

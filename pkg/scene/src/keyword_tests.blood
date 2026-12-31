@@ -191,6 +191,16 @@ test "loose text beside a block does not hide the parent" {
     }
 }
 
+test "what stands beside a video that is not shown is reported" {
+    let borders = "body > div { border: 10px solid red }"
+    assert sheet_reports(borders)? == ""
+    for id in ["video-container", "remotion-canvas"] {
+        let hides = "#$id { display: none !important }"
+        assert sheet_reports("$borders $hides")? == "BV2013 body > div { border: 10px solid red } (1.css:1)"
+        assert sheet_reports(hides)? == ""
+    }
+}
+
 /// The computed style of the element at `place`, from its box or from the line that it is in.
 priv fn style_at(b: Builder, place: u64) -> Option<Style> {
     for one in b.boxes {
