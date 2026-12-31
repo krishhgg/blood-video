@@ -19,9 +19,10 @@ interface Locked {
   folder?: string;
   license?: string;
   subset?: string;
-  weights?: [weight: number, style: string, from: string, range?: string][];
+  weights?: [weight: number, style: string, from: string, range?: string, subset?: string][];
   available?: unknown;
 }
+const EXT = "U+0100-02BA";
 const BOTH: Locked["weights"] = [[400, "normal", "Poppins-Regular.ttf"], [700, "normal", "Poppins-Bold.ttf"]];
 
 function project(t: TestContext, code: string, families: Locked[] = [{}]): string {
@@ -37,7 +38,7 @@ function project(t: TestContext, code: string, families: Locked[] = [{}]): strin
     family,
     ...(available === undefined ? {} : { available }),
     license: add("OFL.txt", license ?? `fonts/${index}/OFL.txt`, fonts),
-    files: weights!.map(([weight, style, from, range = LATIN], at) => ({ style, weight, subset, unicode_range: range, ...add(from, `${folder ?? `fonts/${index}`}/${weight}-${style}${range === LATIN ? "" : at}.ttf`, fonts), source: null })),
+    files: weights!.map(([weight, style, from, range = LATIN, own = subset], at) => ({ style, weight, subset: own, unicode_range: range, ...add(from, `${folder ?? `fonts/${index}`}/${weight}-${style}${range === LATIN ? "" : at}.ttf`, fonts), source: null })),
   }));
   if (families.length > 0) writeFileSync(join(root, "blood-video.fonts.json"), JSON.stringify({ version: 0, families: listed }));
   writeFileSync(join(root, "package.json"), "{}");
@@ -153,7 +154,7 @@ test("names every font that is missing, and where it belongs", async (t) => {
     [[], ["normal 400", "normal 500", "normal 700", "italic 400"]],
   ] as [Locked[], string[]][]) {
     const { files, assets } = await bundled(project(t, code, families));
-    assert.equal(assets.length, fonts.length === 2 ? 3 : 0, "only fonts that can be used are in the bundle, with their licence");
+    assert.equal(assets.length, families.length > 0 && families[0]!.family === undefined ? 3 : 0, "the fonts of the imported family are in the bundle, with their licence");
     await inBoth(files["bundle.js"], async (host, engine) => {
       const { bytes, diagnostics } = await frame(host, "Shows", 0);
       assert.deepEqual(said(diagnostics), fonts.map(missing), engine);
@@ -169,21 +170,21 @@ test("names every font that is missing, and where it belongs", async (t) => {
 /** Three faces: two weights, and one that is slanted. */
 const ALL: Locked = {
   weights: [...BOTH!, [400, "italic", "Poppins-Bold.ttf"]],
-  available: { styles: { normal: [400, 700], italic: [400] }, subsets: ["latin", "latin-ext"] },
+  available: { styles: { normal: [700, 400], italic: [400] }, subsets: ["latin", "latin-ext"] },
 };
 
 // Recorded with version 4.0.550 for Titan One, Inter and IBM Plex Mono: what a call leaves out, it loads all of. An empty list loads nothing.
 test("loads all styles and weights that a call does not name", async (t) => {
   const FEW = "BV4010 subsets of @remotion/google-fonts/TitanOne";
   for (const [call, wanted, reports] of [
-    ["loadFont()", ["normal 400", "normal 700", "italic 400"], [FEW]],
-    ["loadFont(undefined, {})", ["normal 400", "normal 700", "italic 400"], [FEW]],
-    ["loadFont(undefined, LATIN)", ["normal 400", "normal 700", "italic 400"], []],
+    ["loadFont()", ["italic 400", "normal 400", "normal 700"], [FEW]],
+    ["loadFont(undefined, {})", ["italic 400", "normal 400", "normal 700"], [FEW]],
+    ["loadFont(undefined, LATIN)", ["italic 400", "normal 400", "normal 700"], []],
     ['loadFont("normal")', ["normal 400", "normal 700"], [FEW]],
     ['loadFont("normal", LATIN)', ["normal 400", "normal 700"], []],
     ['loadFont("italic", LATIN)', ["italic 400"], []],
     ['loadFont("normal", { weights: ["700"] })', ["normal 700"], [FEW]],
-    ['loadFont(undefined, { weights: ["400"], ...LATIN })', ["normal 400", "italic 400"], []],
+    ['loadFont(undefined, { weights: ["400"], ...LATIN })', ["italic 400", "normal 400"], []],
   ] as [string, string[], string[]][]) {
     await inBoth((await bundled(project(t, `${call};\n${SHOW("1")}`, [ALL]))).files["bundle.js"], async (host, engine) => {
       const { fonts, diagnostics } = await frame(host, "Shows", 0);
@@ -198,9 +199,12 @@ test("a call for all of a family names what the project does not have", async (t
   const MODULE = "@remotion/google-fonts/TitanOne";
   for (const [call, family, reports] of [
     // A browser takes the nearest weight of all that exist, so also one that no style asks for has to be there.
-    ["loadFont()", { available: more }, [`BV4010 ${MODULE}: normal 550, latin`, `BV4010 ${MODULE}: italic 400, latin`]],
+    ["loadFont()", { available: more }, [`BV4010 ${MODULE}: italic 400, latin`, `BV4010 ${MODULE}: normal 550, latin`]],
     ['loadFont("normal", { weights: ["900"] })', { available: more }, [`BV3003 loadFont() of ${MODULE}`]],
     ['loadFont("italic")', { available: { styles: { normal: [400, 700] }, subsets: ["latin"] } }, [`BV3003 loadFont() of ${MODULE}`]],
+    ['loadFont("normal", { weights: ["400"], subsets: ["greek"] })', { available: more }, [`BV3003 loadFont() of ${MODULE}`]],
+    // A weight without any file is one error. It names the first subset if the family has no latin.
+    ['loadFont("normal", { weights: ["550"] })', { available: { ...more, subsets: ["greek", "latin-ext"] }, subset: "greek" }, [`BV4010 ${MODULE}: normal 550, greek`]],
     ["loadFont()", null, [`BV3003 loadFont() of ${MODULE}`]],
     // Without "available" only the call says which subsets the text may need.
     ['loadFont("normal", { weights: ["400"] })', {}, [`BV4010 subsets of ${MODULE}`]],
@@ -211,6 +215,66 @@ test("a call for all of a family names what the project does not have", async (t
       assert.deepEqual(diagnostics.filter(({ severity }) => severity === "warning").map(({ feature }) => feature), reports.some((one) => one.includes("subsets of")) ? [`subsets of ${MODULE}`] : [], engine);
     });
   }
+});
+
+// Recorded with version 4.0.550 for Inter and Poppins, from document.fonts: weight by weight as the call names them, and in each the subsets
+// as the call names them. Without a list, they have the order of Google's style sheet. A slow file changes nothing.
+test("loads the subsets in the order that counts where their ranges overlap", async (t) => {
+  const MODULE = "@remotion/google-fonts/TitanOne";
+  const [regular, bold] = ["Poppins-Regular.ttf", "Poppins-Bold.ttf"];
+  const four: Locked = {
+    weights: [[400, "normal", regular!, EXT, "latin-ext"], [400, "normal", regular!], [700, "normal", bold!, EXT, "latin-ext"], [700, "normal", bold!]],
+    available: { styles: { normal: [400, 700] }, subsets: ["latin", "latin-ext"] },
+  };
+  const three: Locked = { ...four, weights: four.weights!.filter((_, at) => at !== 2) };
+  for (const [call, family, wanted, reports] of [
+    ['loadFont("normal", { weights: ["700", "400"], subsets: ["latin", "latin-ext"] })', four, ["700 latin", "700 ext", "400 latin", "400 ext"], []],
+    ['loadFont("normal", { weights: ["400"], subsets: ["latin-ext", "latin"] })', four, ["400 ext", "400 latin"], []],
+    ['loadFont("normal", { weights: ["400"], subsets: ["latin-ext"] })', four, ["400 ext"], []],
+    ["loadFont()", four, ["400 ext", "400 latin", "700 ext", "700 latin"], []],
+    // Named, a missing file is an error. Not named, it is a warning.
+    ['loadFont("normal", { subsets: ["latin", "latin-ext"] })', three, ["400 latin", "400 ext", "700 latin"], [`error BV4010 ${MODULE}: normal 700, latin-ext`]],
+    ["loadFont()", three, ["400 ext", "400 latin", "700 latin"], [`warning BV4010 subsets of ${MODULE}`]],
+  ] as [string, Locked, string[], string[]][]) {
+    await inBoth((await bundled(project(t, `${call};\n${SHOW("1")}`, [family]))).files["bundle.js"], async (host, engine) => {
+      const { fonts, diagnostics } = await frame(host, "Shows", 0);
+      assert.deepEqual(fonts.map(({ weight, unicodeRange }) => `${weight} ${unicodeRange === EXT ? "ext" : "latin"}`), wanted, `${engine}: ${call}`);
+      assert.deepEqual(diagnostics.map(({ severity, code, feature }) => `${severity} ${code} ${feature}`), reports, `${engine}: ${call}`);
+      if (reports[0]?.startsWith("warning")) assert.match(diagnostics[0]!.message, /latin-ext \(normal 700\)/, engine);
+      if (reports[0]?.startsWith("error")) assert.match(diagnostics[0]!.fix, /700-latin-ext\.woff2/, engine);
+    });
+  }
+});
+
+test("takes one file for several weights", async (t) => {
+  const root = project(t, `loadFont("normal", { weights: ["400", "700"], ...LATIN });\n${SHOW("1")}`);
+  const lock = JSON.parse(readFileSync(join(root, "blood-video.fonts.json"), "utf8")) as { families: { files: object[] }[] };
+  const [first] = lock.families[0]!.files;
+  lock.families[0]!.files = [first!, { ...first, weight: 700 }];
+  writeFileSync(join(root, "blood-video.fonts.json"), JSON.stringify(lock));
+  const { files, assets } = await bundled(root);
+  const url = assets.find(({ path }) => path === "fonts/0/400-normal.ttf")!.url;
+  assert.equal(assets.length, 2, "the font is in the bundle once, with its licence");
+  await inBoth(files["bundle.js"], async (host, engine) => {
+    const { fonts, diagnostics } = await frame(host, "Shows", 0);
+    assert.deepEqual([fonts.map((font) => [font.weight, font.url]), diagnostics], [[["400", url], ["700", url]], []], engine);
+  });
+});
+
+test("says once for each style and weight that it has no file, however many subsets the family has", async (t) => {
+  const MODULE = "@remotion/google-fonts/TitanOne";
+  const weights = [100, 200, 300, 400, 500, 600, 700, 800, 900];
+  const subsets = ["cyrillic", "cyrillic-ext", "greek", "greek-ext", "latin", "latin-ext", "vietnamese"];
+  const family: Locked = { weights: [BOTH![0]!], available: { styles: { normal: weights, italic: weights }, subsets } };
+  const all = ["italic", "normal"].flatMap((style) => weights.map((weight) => `${style} ${weight}`));
+  const errors = all.filter((font) => font !== "normal 400").map((font) => `error ${MODULE}: ${font}, latin`);
+  await inBoth((await bundled(project(t, `loadFont();\n${SHOW("1")}`, [family]))).files["bundle.js"], async (host, engine) => {
+    const { diagnostics } = await frame(host, "Shows", 0);
+    assert.equal(diagnostics.length, 18, engine);
+    assert.deepEqual(diagnostics.map(({ severity, feature }) => `${severity} ${feature}`), [...errors, `warning subsets of ${MODULE}`], engine);
+    // The other subsets of the one weight that has a file.
+    assert.equal(diagnostics.at(-1)!.message.match(/\(normal 400\)/g)?.length, 6, engine);
+  });
 });
 
 test("refuses what it cannot do yet, by name", async (t) => {
@@ -225,7 +289,6 @@ test("refuses what it cannot do yet, by name", async (t) => {
     ['loadFont("normal", { weights: ["400"], subsets: [] })', "loadFont()", /subsets must be a list/],
     ['loadFont("normal", { weights: ["400"], ...LATIN, document: {} })', "loadFont({ document })", /not supported/],
     ['loadFont("normal", { weights: ["400"], ...LATIN, variants: 1 })', "loadFont({ variants })", /not supported/],
-    ['loadFont("normal", { weights: ["400"], subsets: ["latin", "cyrillic"] })', 'loadFont({ subsets: ["cyrillic"] })', /only the subset "latin"/],
     ["titan.getInfo()", "getInfo()", /not supported/],
     ['titan.loadVariableFont("normal", LATIN)', "loadVariableFont()", /variable fonts/],
   ];
@@ -290,7 +353,7 @@ test("every error stays for later frames, if only the first one runs the module 
   const kinds: [value: string, reported: string, families?: Locked[]][] = [
     [load('"normal"', '{ weights: ["400"], subsets: ["latin"] }'), "BV4010 @remotion/google-fonts/TitanOne: normal 400, latin", []],
     [load('"normal"', '{ weights: ["500"], subsets: ["latin"] }'), "BV4010 @remotion/google-fonts/TitanOne: normal 500, latin"],
-    [load('"normal"', '{ weights: ["400"], subsets: ["latin", "greek"] }'), `BV3003 loadFont({ subsets: ["greek"] }) ${MODULE}`],
+    [load('"normal"', '{ weights: ["400"], subsets: ["latin", "greek"] }'), "BV4010 @remotion/google-fonts/TitanOne: normal 400, greek"],
     [load('"normal"', '{ weights: ["400"] }'), `BV4010 subsets ${MODULE}`],
     [load('"normal"', '{ weights: [], subsets: ["latin"] }'), `BV3003 loadFont() ${MODULE}`],
     [load("undefined", "{}"), `BV3003 loadFont() ${MODULE}`],

@@ -26,10 +26,11 @@ export interface LoadFontOptions {
 }
 
 const LOCK = "blood-video.fonts.json";
-const STYLES = ["normal", "italic"];
-/** With another one, a font has several files, and layout takes only one yet. */
-const SUBSET = "latin";
-const EXAMPLE = `loadFont("normal", { weights: ["400"], subsets: ["${SUBSET}"] })`;
+/** In the order in which they are loaded, as recorded with version 4.0.550 for Poppins. */
+const STYLES = ["italic", "normal"];
+/** Without a list of subsets, this one has to be there. The others are a warning. */
+const LATIN = "latin";
+const EXAMPLE = `loadFont("normal", { weights: ["400"], subsets: ["${LATIN}"] })`;
 
 /**
  * Everything here is reported in this frame and in all later ones. A component can be what loads the module that calls loadFont().
@@ -65,21 +66,22 @@ export function googleFont(name: string, family: string | null, files: readonly 
     if (available === null) unsupported("loadFont()", `without a style or without weights, it loads all that the family has, and ${LOCK} does not say what that is`, `Add "available" to the family there, or name what you need: ${EXAMPLE}. docs/contracts/font-lock.md describes the format.`);
     return available!;
   }
-  /** A character of another subset would come from the next font of the text, if that one has it. A browser takes it from this family. */
-  function onlyLatin(): void {
-    const others = available?.subsets.filter((one) => one !== SUBSET);
-    if (others?.length === 0) return;
-    const which = others === undefined ? "the others" : others.join(", ");
+  /** A character of a subset that is not here would come from the next font of the text, if that one has it. A browser takes it from this family. */
+  function warnOf(absent: ReadonlyMap<string, string[]>): void {
+    const which = [...absent].map(([subset, fonts]) => `${subset} (${fonts.join(", ")})`).join(", ");
+    const said = available === null ? [`${LOCK} does not say which subsets the family has`] : [];
+    if (absent.size > 0) said.push(`these are not in the project: ${which}`);
+    if (said.length === 0) return;
     report(
-      problem("fontMissing", `subsets of ${module}`, `without a list of subsets, loadFont() loads all of them. Only "${SUBSET}" is supported yet, and not ${which}. Other characters are an error, or come from the next font in font-family that has them`, `Write subsets: ["${SUBSET}"], if the text needs no other characters.`, null, "warning"),
+      problem("fontMissing", `subsets of ${module}`, `without a list of subsets, loadFont() loads all of them, but ${said.join(", and ")}. Characters of a subset that is not there are an error, or come from the next font in font-family that has them`, `Write the subsets that the text needs, for example subsets: ["${LATIN}"], or list the files of all subsets in ${LOCK}, with "available".`, null, "warning"),
     );
   }
-  function missing(style: string, weight: string): void {
-    const path = `fonts/${name.toLowerCase()}/${weight}${style === "normal" ? "" : `-${style}`}-${SUBSET}.woff2`;
+  function missing(style: string, weight: string, subset: string): void {
+    const path = `fonts/${name.toLowerCase()}/${weight}${style === "normal" ? "" : `-${style}`}-${subset}.woff2`;
     report(
       problem(
         "fontMissing",
-        `${module}: ${style} ${weight}, ${SUBSET}`,
+        `${module}: ${style} ${weight}, ${subset}`,
         `this font is not in the project's ${LOCK}, and a render never loads fonts from the network`,
         `Put the font file and its licence text into the project, for example as ${path}, and list both in ${LOCK} beside package.json. docs/contracts/font-lock.md describes the format.`,
       ),
@@ -121,24 +123,37 @@ export function googleFont(name: string, family: string | null, files: readonly 
       if (value !== undefined) unsupported(`loadFont({ ${option} })`, "this option is not supported", option === "document" ? "Remove it. The video is the only document." : "Remove it.");
     }
     const named = weights === undefined ? null : listOf("weights", weights);
-    if (subsets !== undefined) {
-      for (const subset of listOf("subsets", subsets)) {
-        if (subset !== SUBSET) report(problem("apiPart", `loadFont({ subsets: ["${subset}"] }) of ${module}`, `only the subset "${SUBSET}" is supported yet`, `Use subsets: ["${SUBSET}"], if the text needs no other characters.`));
-      }
+    const asked = subsets === undefined ? null : listOf("subsets", subsets);
+    for (const subset of asked ?? []) {
+      if (available !== null && !available.subsets.includes(subset)) unsupported("loadFont()", `${fontFamily} has no subset "${subset}"`, `It has ${available.subsets.join(", ")}.`);
     }
+    const expected = asked ?? available?.subsets ?? [...new Set([LATIN, ...files.map(({ subset }) => subset)])];
+    const absent = new Map<string, string[]>();
     const faces: FontFace[] = [];
     for (const one of style === undefined ? STYLES.filter((all) => everything().styles[all] !== undefined) : [style]) {
       const all = available?.styles[one];
       if (available !== null && all === undefined) unsupported("loadFont()", `${fontFamily} has no style "${one}"`, `Use "${Object.keys(available.styles).join('" or "')}".`);
-      for (const weight of named ?? everything().styles[one]!.map(String)) {
+      for (const weight of named ?? [...everything().styles[one]!].sort((a, b) => a - b).map(String)) {
         if (all !== undefined && !all.map(String).includes(weight)) unsupported("loadFont()", `${fontFamily} has no weight "${weight}" in style "${one}"`, `It has ${all.join(", ")}.`);
-        const found = files.filter((file) => file.style === one && String(file.weight) === weight);
-        if (found.length === 0) missing(one, weight);
+        const there = files.filter((file) => file.style === one && String(file.weight) === weight);
+        const gone = expected.filter((subset) => !there.some((file) => file.subset === subset));
+        if (asked !== null) for (const subset of gone) missing(one, weight, subset);
+        // A family has many subsets. A weight without any file is one thing that is missing, and not one for each of them.
+        else if (there.length === 0) missing(one, weight, gone.includes(LATIN) ? LATIN : gone[0]!);
+        else {
+          for (const subset of gone) {
+            if (subset === LATIN) missing(one, weight, subset);
+            else absent.set(subset, [...(absent.get(subset) ?? []), `${one} ${weight}`]);
+          }
+        }
+        // Where two ranges overlap, the later face wins. Recorded with version 4.0.550: weight by weight, and in each the subsets
+        // as the call names them, or else as Google's style sheet has them, which is the order of the lock file.
+        const found = asked === null ? there : asked.flatMap((subset) => there.filter((file) => file.subset === subset));
         faces.push(...found.map(faceOf));
       }
     }
     const described = describe();
-    if (subsets === undefined) onlyLatin();
+    if (asked === null) warnOf(absent);
     // This loads them too. A font that is there already stays where it is.
     for (const face of faces) fontSet.add(face);
     return { ...described, waitUntilDone: () => Promise.all(faces.map((face) => face.loaded)).then(() => undefined) };

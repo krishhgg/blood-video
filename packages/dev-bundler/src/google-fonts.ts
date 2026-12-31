@@ -6,8 +6,6 @@ import type { LockedFamily } from "./font-lock.ts";
 
 /** Google's families start with a capital letter or a digit, except for a few. Those need an entry in the lock file. */
 const FAMILY = /^@remotion\/google-fonts\/([A-Za-z0-9]+)$/;
-/** The only one that loadFont() takes yet. */
-const SUBSET = "latin";
 const NAMES = "loadFont, getInfo, loadVariableFont";
 const PREFIX = "google-font/";
 
@@ -25,9 +23,7 @@ const find = (name: string, families: readonly LockedFamily[]) => families.find(
 export function googleFontModule(path: string, families: readonly LockedFamily[], implementation: string, useAsset: (path: string) => Asset): string {
   const name = path.slice(PREFIX.length);
   const locked = find(name, families);
-  const files = (locked?.files ?? [])
-    .filter(({ subset }) => subset === SUBSET)
-    .map(({ style, weight, subset, unicode_range: unicodeRange, path }) => ({ style, weight, subset, unicodeRange, url: useAsset(path).url }));
+  const files = (locked?.files ?? []).map(({ style, weight, subset, unicode_range: unicodeRange, path }) => ({ style, weight, subset, unicodeRange, url: useAsset(path).url }));
   const args = [name, locked?.family ?? null, files, locked?.available ?? null].map((value) => JSON.stringify(value)).join(", ");
   // esbuild leaves out what is marked as pure and not used. So the error for an unknown name comes only if the project uses it.
   const family = locked === undefined ? "/* @__PURE__ */ font.unknownFamily()" : "font.fontFamily";
