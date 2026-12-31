@@ -139,7 +139,7 @@ An element with `left`, `top` or another origin, or in another transform, has th
 
 ## Clips inside each other
 
-Two clips that both cover half of the same pixel can leave half or a quarter of it. Every backend follows these rules, which come from captures of Chromium (`pkg/draw/testdata/clips.tsv`).
+Two clips that both cover half of the same pixel can leave half or a quarter of it. Every backend follows these rules, which were checked against captures of Chromium (`pkg/draw/testdata/clips.tsv`).
 
 **A clip becomes one with the clip directly around it** if all of this holds:
 

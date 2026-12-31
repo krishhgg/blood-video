@@ -13,7 +13,7 @@ The [`image`](https://github.com/anomalyco/blood) package of the Blood toolchain
 
 ## The same pixels as Chromium
 
-Everything here is measured with Chrome Headless Shell 161.0.8219.4 from its output. `pkg/picture/testdata/make_files.py` writes 130 small files, and `capture_files.mjs` records how Chrome shows each on a black and on a white page. We show 110 of them, and every channel of every pixel is the same: the largest and the mean difference are 0. The other 20 are refused.
+Everything here was checked against the output of Chrome Headless Shell 161.0.8219.4. `pkg/picture/testdata/make_files.py` writes 130 small files, and `capture_files.mjs` records how Chrome shows each on a black and on a white page. We show 110 of them, and every channel of every pixel is the same: the largest and the mean difference are 0. The other 20 are refused.
 
 The hashes were recorded on Linux arm64. On Linux x86-64, the reference for this project, all 130 files gave the same ones.
 
@@ -31,7 +31,7 @@ The hashes were recorded on Linux arm64. On Linux x86-64, the reference for this
 | The eight EXIF rotations | 0 | 0 |
 | Extra chunks that are damaged or there twice, as far as they are shown | 0 | 0 |
 
-These rules come from the measurement:
+These rules were checked in the same way:
 
 - **Rotation.** The first EXIF segment of a JPEG decides, and in a PNG the first `eXIf` chunk before the pixels. An orientation that is damaged or unknown counts as upright.
 - **Alpha.** Colours are multiplied by alpha and rounded to the nearest step.

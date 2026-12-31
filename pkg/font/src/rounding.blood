@@ -3,7 +3,7 @@ namespace font
 // Chromium does not fill the exact outline. Its points act as if rounded to 1/64 px, and their
 // height then to 1/4 px. Curves become a few straight pieces, whose inner ends are rounded relative to
 // the upper end of the curve.
-// docs/fonts.md has the measurements. These rules were fitted to random shapes, not to letters.
+// docs/fonts.md has the measurements. These rules were checked against captures of random shapes, not of letters.
 
 @derive(Copy, Eq)
 priv enum Rounding {
