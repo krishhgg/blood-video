@@ -27,7 +27,7 @@ The answer can name a font that our font code cannot read, such as one with CFF 
 
 1. **A name.** fontconfig is asked for the name with weight and slant. Its answer counts only if it is a font of that family, or of a twin with the same widths: Arial, Helvetica, Arimo and Liberation Sans; Times New Roman, Times, Tinos and Liberation Serif; Courier New, Courier, Cousine and Liberation Mono; Calibri and Carlito; Cambria and Caladea. Otherwise the next name is asked. For `monospace`, `sans` and `serif`, also in quotes, each answer counts.
 2. **Weights** between two that fontconfig knows lie on a straight line and are rounded down.
-3. **Generic names.** `sans-serif` is Arial by rule 1, and only without a twin of it fontconfig's `sans-serif`. `serif` is Times New Roman in the same way. `monospace` is fontconfig's. `system-ui` is fontconfig's `sans`. `emoji` is the colour emoji font, if there is one. All others, such as `ui-monospace` or `cursive`, count as names.
+3. **Generic names.** `sans-serif` is Arial by rule 1, and only without a twin of it fontconfig's `sans-serif`. `serif` is Times New Roman in the same way. `monospace` is fontconfig's. `system-ui` is fontconfig's `sans`. `emoji` is the colour emoji font, if there is one. All others, such as `ui-monospace` or `fangsong`, count as names, but not `cursive`, `fantasy` and `math`: see "No claim".
 4. **The end of the list.** Times New Roman by rule 1. Without a twin of it, and without a generic name in the list, fontconfig's `sans`.
 5. **A character that the chosen font lacks.** The first that has it is taken:
    1. the fonts of the list, then the one of rule 4
@@ -41,19 +41,24 @@ The answer can name a font that our font code cannot read, such as one with CFF 
 
 The language of the page changes nothing (4,260 texts with fonts for Chinese, Japanese and Korean, as `en`, `ja`, `zh-CN`, `zh-TW` and `ko`).
 
-**No claim.** In five cases the rules name no font, and the renderer has to stop with an error there:
+**No claim.** In six cases the rules name no font, and the renderer has to stop with an error there:
 
 - A font of the list lacks the character but has its parts, such as `U` and an accent for `Ủ`. Chromium may write it with them.
 - A family has some weights or slants only as Type 1. Once Chromium has asked for such a one, the whole family is missing for all later text of the page.
 - The names of two families differ only in spaces, such as `Cabin Sketch` and `CabinSketch`. fontconfig takes one for the other, Chromium does not, and then the same happens.
 - Rule 5 leads to a slanted font that does not call itself slanted in its file, such as the Caslon of the package `fonts-georgewilliams`. fontconfig takes it for slanted. In the three recorded texts Chromium did not.
-- The font would be one that we cannot use: without a file or family name, or with a name or path that is longer than 4,096 bytes or not UTF-8. Chromium can still take it; it did with a path that is not UTF-8.
+- The list comes to `cursive`, `fantasy` or `math`, in quotes or not, and no font before it has the character. For these words Chromium has fonts of its own: with a font of the right name installed, it took that one. The recordings here have no such font. The same holds for `Sans-Serif` without quotes and `'System-UI'` in quotes, when they have a capital letter: Chromium did not take them for what they are in small letters.
+- The font would be one that we cannot use: without a file or family name, with more than 64 family names, or with a name or path that is longer than 4,096 bytes or not UTF-8. Chromium can still take it; it did with a path that is not UTF-8.
 
-Such a font does not touch the others. `count_unusable` counts them, and `has_unusable` tells whether one is of a family. Fonts with a damaged name table mostly do not belong to them: fontconfig 2.15.0 names those after their file, and leaves out files that are no font.
+A font that we cannot use does not touch the others. `count_unusable` counts them, and `has_unusable` tells whether one is of a family. Fonts with a damaged name table mostly do not belong to them: fontconfig 2.15.0 names those after their file, and leaves out files that are no font.
 
 **Known difference.** Rarely, Chromium gives a text the font of another text on the same page; alone on a page it follows the rules. All recorded cases have the weights 631, 815, 839 or 933.
 
 **Not measured:** web font files (WOFF) among the installed fonts, fontconfig settings of a user, other distributions than Ubuntu 24.04, Debian 12 and Fedora 45, emoji made of several characters, scripts that join letters or run from right to left. Of variable fonts, DevTools only tells the family, so their weights are not checked.
+
+**On Fedora with its usual fonts, nearly every text without a font of the project stops with an error.** The rules choose the right font there, but it is a variable one, and the renderer cannot use those yet. This holds for `sans-serif`, `serif`, `monospace`, `system-ui` and `Arial`.
+
+**The language of the computer** can change the choice, because fontconfig reads `LANG` and `LC_ALL`: with DejaVu as the only fonts, `LC_ALL=ar` changed 24 of 161 texts on arm64, in Chromium and in fontconfig's answers alike.
 
 ## Where the rules come from
 
@@ -92,6 +97,8 @@ arm64 and x86-64 chose the same fonts in all 4,260 rows of the one set that was 
 "By family only" are variable fonts. On Fedora they are the usual ones: `sans-serif`, `serif`, `monospace` and `Arial` all lead to a variable Noto font there. The packages on Debian were DejaVu, Liberation, FreeFont, Noto without Chinese, Japanese and Korean, and Noto Color Emoji.
 
 `testdata/reference.json` is the recording of the reference machine: a GitHub runner with Ubuntu 24.04 after `playwright install --with-deps chromium`, fontconfig 2.15.0. Its 90 fonts include Noto Color Emoji. There `sans-serif` is Liberation Sans, `serif` Liberation Serif, `monospace` DejaVu Sans Mono and `system-ui` DejaVu Sans. `scripts/system-fonts.test.ts` and `src/choose_tests.blood` compare it with the rules.
+
+The counts in both tables are from before `cursive` and the other words above lost their rule. That only takes claims away: the recording of the reference machine now has 4,196 right and 64 without a claim, Debian 4,179 and 81, Fedora 2,822 and 1,351 by family and 87, and nothing is wrong.
 
 ## Record again
 
