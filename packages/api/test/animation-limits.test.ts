@@ -93,8 +93,17 @@ registerRoot(() => <>{Object.entries({ Halfway, Curves }).map(([id, component]) 
 });
 
 test("a value that CSS does not know is left out, and one that nobody can judge here is not", () => {
-  for (const [name, texts] of Object.entries(recorded.texts)) for (const [text, counts] of Object.entries(texts)) assert.equal(isUnknown(name, text), !counts, `${name}: ${text}`);
-  const unsure = { transform: ["translateX(calc(1px + 2%))", "var(--a)", "inherit"], filter: ["url(#a)", "blur(var(--a))"], "clip-path": ["polygon(0 0, 1px 1px)", "path('M0 0')", "circle(5px) border-box"], opacity: ["calc(1 / 2)", "var(--a)"] };
+  for (const [name, texts] of Object.entries(recorded.texts)) for (const [text, counts] of Object.entries(texts)) {
+    // Chrome does not know foo() either. Nobody can say that here, because CSS gets new functions, so it is no longer judged.
+    assert.equal(isUnknown(name, text), !counts && !text.startsWith("foo("), `${name}: ${text}`);
+  }
+  // Chrome takes all of these, but for the ones with a variable that is not there.
+  const unsure = {
+    transform: ["translateX(calc(1px + 2%))", "translateX(abs(-10px))", "rotate(atan2(1, 2))", "scale(--own(1))", "translateX(1px", "var(--a)", "inherit", "revert-rule"],
+    filter: ["url(#a)", "blur(var(--a))", "drop-shadow(1px 2px color-mix(in srgb, rgb(0 0 0) 10%, blue))", "drop-shadow(1px 2px#fff)", "blur(1px"],
+    "clip-path": ["polygon(0 0, 1px 1px)", "path('M0 0')", "circle(5px) border-box", "circle(5%at 10px 20px)", "circle(5px"],
+    opacity: ["calc(1 / 2)", "sibling-index()", "var(--a)"],
+  };
   for (const [name, texts] of Object.entries(unsure)) for (const text of texts) assert.equal(isUnknown(name, text), false, `${name}: ${text}`);
 });
 
@@ -117,5 +126,17 @@ test("a scale that runs is told once for each element, in every later frame, and
         assert.deepEqual(found.map(({ severity, feature }) => `${severity} ${feature}`), told ? ["warning scale in animate()"] : [], `${name}, frame ${frame} of ${asked}`);
       }
     }
+  }
+});
+
+test("a function that is not calculated here stops with its name, and is never left out or mixed", async () => {
+  const pairs = [["transform", "translateX(abs(-10px))", "translateX(abs(50px))"], ["opacity", "sign(-1)", "sign(1)"], ["filter", "blur(1px", "blur(5px"], ["clipPath", "circle(5%at 1px 2px)", "circle(9%at 1px 2px)"]];
+  const script = await bundleOf(`import { useLayoutEffect, useRef } from "react"; import { Composition, registerRoot } from "remotion";
+const pairs: string[][] = ${JSON.stringify(pairs)};
+registerRoot(() => <>{pairs.map(([name, from, to], i) => <Composition key={i} id={"P" + i} component={() => { const ref = useRef<HTMLParagraphElement>(null); useLayoutEffect(() => void ref.current!.animate({ [name!]: [from!, to!] }, 200), []); return <p ref={ref} />; }} width={6} height={4} fps={30} durationInFrames={9} />)}</>);`);
+  for (const [i, [name, from]] of pairs.entries()) {
+    const { diagnostics } = await ask(await load(bareRealm(), script), { kind: "frame", composition: `P${i}`, props: "{}", frame: 2 });
+    const [found] = diagnostics.filter(({ severity }) => severity === "error");
+    assert.ok(found?.code === "BV3007" && found.feature.startsWith(`${hyphened(name!)} from ${from}`), JSON.stringify(diagnostics));
   }
 });
