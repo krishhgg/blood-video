@@ -195,6 +195,7 @@ These have the styles that a browser gives them, from the [HTML standard, "Rende
 | `h1` to `h6` | also bold, with a size of 2, 1.5, 1.17, 1, 0.83 and 0.67 em, and margins above and below |
 | `p` | also margins of 1em above and below |
 | `blockquote`, `figure` | also margins of 1em above and below, and 40 px at the sides |
+| `hr` | `display: block`, `border: 1px inset`, `margin: 0.5em auto`, `color: gray` and `overflow: hidden`, see below |
 | `strong`, `b` | `font-weight: bolder` |
 | `em`, `i`, `cite`, `dfn`, `var` | `font-style: italic` |
 | `address` | `display: block` and `font-style: italic` |
@@ -217,6 +218,7 @@ These have the styles that a browser gives them, from the [HTML standard, "Rende
 - **`monospace`** is a font of the computer, so text in `code` or `pre` needs a `font-family` of its own. `pre` also needs another `white-space`.
 - **`href`** may not be empty, or only spaces: such a link leads to the page itself. Chromium paints `href=""` as visited, in another colour. All other links are painted as not visited, also `#` and the page's own address.
 - **An `h1` is as large in a `section`** as anywhere else. Chromium 161 does the same.
+- **The border of an `hr`** is `inset`, which is not drawn. It is reported with BV2002, unless the project gives the element another `border` or `border-style`, or takes it away. In a flex column an `hr` without a `width` is not longer than its border, because of its `auto` margins.
 - **All other tags** are reported with BV3020 and their name. Tables and forms have a layout of their own, and `sub` and `sup` move text up and down.
 
 ## What elements start with

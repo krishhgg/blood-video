@@ -18,6 +18,8 @@ priv fn own_styles(n: Node, in_list: bool) -> Option<Vec<(str, str)>> {
         "address" => [("display", "block"), ("font-style", "italic")],
         "pre" => [("display", "block"), ("font-family", "monospace"), ("margin-top", "1em"), ("margin-bottom", "1em"), ("white-space", "pre")],
         "blockquote" | "figure" => [("display", "block"), ("margin", "1em 40px")],
+        // 15.3.11 The hr element
+        "hr" => [("display", "block"), ("color", "gray"), ("border-style", "inset"), ("border-width", "1px"), ("margin", "0.5em auto"), ("overflow", "hidden")],
         // 15.3.4 Phrasing content
         "strong" | "b" => [("font-weight", "bolder")],
         "em" | "i" | "cite" | "dfn" | "var" => [("font-style", "italic")],

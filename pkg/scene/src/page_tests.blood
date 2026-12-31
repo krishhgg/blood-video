@@ -43,7 +43,7 @@ priv fn operations(html: str) -> Vec<bvideo.contract.Op> {
             }
         }
         ops.push(.Insert { parent: open[open.len() - 1], id, before: 0 })
-        if name != "img" && name != "br" { open.push(id) }
+        if name != "img" && name != "br" && name != "hr" { open.push(id) }
     }
     ops
 }
