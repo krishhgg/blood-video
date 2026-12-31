@@ -1,0 +1,132 @@
+/// These need the libraries, which only Linux uses. `bash pkg/codecs/build.sh` makes them.
+namespace bvideo.clip_sound
+
+priv const ROOM: u64 = 1_073_741_824
+
+/// The packets of a file in `pkg/codecs/testdata/opus`, as a clip would have them: a millisecond is a tick, and each packet
+/// lasts `every`.
+priv fn track_of(b: [u8], every: i64, start: i64) -> bvideo.clip.OpusTrack {
+    let packets: Vec<bvideo.clip.SoundPacket> = []
+    let at: u64 = 1
+    while at < b.len() {
+        let size = b[at].to_u64() + b[at + 1].to_u64() * 256
+        packets.push(bvideo.clip.SoundPacket { start: start + packets.len().to_i64() * every, offset: at + 2, size: size.to_u32() })
+        at += 2 + size
+    }
+    bvideo.clip.OpusTrack { head: head_of(b[0], 312), delay: 6_500_000, timescale: 1000, packets, discard: 0 }
+}
+
+priv fn head_of(channels: u8, skip: u64) -> Vec<u8> {
+    let h = b"OpusHead".to_vec()
+    h.push_bytes([1u8, channels, (skip & 255).to_u8(), (skip >> 8).to_u8(), 0x80, 0xBB, 0, 0, 0, 0, 0])
+    h
+}
+
+priv fn read_all(b: [u8], track: bvideo.clip.OpusTrack, most: u64) -> ClipSound needs { bvideo.codecs.OpusDecoderLib } fails { Error } {
+    let r = SoundReader.open(track, most)?
+    defer r.close()
+    while r.wants() is .Some((at, size)) { r.take(b[at..at + size])? }
+    r.finish()?
+}
+
+priv fn why(b: [u8], track: bvideo.clip.OpusTrack) -> str needs { bvideo.codecs.OpusDecoderLib } {
+    match try read_all(b, track, ROOM) {
+        .Ok(s) => "${s.samples.len() / s.channels.to_u64()}",
+        .Err(.Unsupported { feature }) => feature,
+        .Err(.Damaged { what }) => "damaged: $what",
+    }
+}
+
+/// By how many samples a tone of 440 Hz is later than one that begins at `start`, and how loud it is. It looks at a
+/// tenth of a second, which has 44 whole turns, so nothing else is left in the two sums.
+priv fn tone_at(s: ClipSound, side: u64, start: u64) -> (f64, f64) {
+    let (a, b) = (0.0f64, 0.0f64)
+    for i in 4800..9600u64 {
+        let turn = 2.0 * std.f64.PI * 440.0 * i.to_f64() / 48000.0
+        let v = s.samples[(start + i) * s.channels.to_u64() + side].to_f64()
+        a += v * std.f64.sin(turn) / 2400.0
+        b += v * std.f64.cos(turn) / 2400.0
+    }
+    (-std.f64.atan2(b, a) / (2.0 * std.f64.PI * 440.0) * 48000.0, std.f64.sqrt(a * a + b * b))
+}
+
+@target(os: "linux")
+test "the sound of a clip is as long as it was, and every part stands at its time" {
+    provide { std.sys.Host, bvideo.codecs.OpusDecoderLib } {
+        // At this low bit rate the codec moves the tone by 2.6 samples. ffmpeg, which reads the files with libopus too,
+        // gives the same number and the same loudness. In the second clip the sound starts with the block at 201 ms.
+        for (name, channels, start, length, volume) in [("sound", 1u16, 0u64, 48000u64, 0.1249f64), ("late-sound", 2, 9648, 14400, 0.0884)] {
+            let b = std.sys.Fs.read("pkg/clip/testdata/webm/$name.webm")?
+            let .Opus(track) = bvideo.clip.read_webm(b)?.packets else { assert false; return }
+            let s = read_all(b, track, ROOM)?
+            assert s.channels == channels && s.samples.len() == (start + length) * channels.to_u64()
+            assert s.samples.view_of()[0..start * channels.to_u64()].all({ v => v == 0.0 })
+            for side in 0..channels.to_u64() {
+                let (late, loud) = tone_at(s, side, start)
+                assert (late + 2.61).abs() < 0.02 && (loud - volume).abs() < 0.0002
+            }
+        }
+    }
+}
+
+@target(os: "linux")
+test "what comes before the first sample is dropped, and what is too loud is cut" {
+    provide { std.sys.Host, bvideo.codecs.OpusDecoderLib } {
+        let b = std.sys.Fs.read("pkg/codecs/testdata/opus/loud.packets")?
+        let whole = read_all(b, track_of(b, 20, 0), ROOM)?
+        // 25 packets of 20 ms, less 312 samples.
+        assert whole.samples.len() == 23688 * 2
+        assert whole.samples.all({ v => v >= -1.0 && v <= 1.0 }) && whole.samples.any({ v => v == 1.0 })
+        // It can be more than one packet: 2000 samples, which are 41 2/3 ms.
+        let late = bvideo.clip.OpusTrack { head: head_of(2, 2000), delay: 41_666_667, ..track_of(b, 20, 0) }
+        let rest = read_all(b, late, ROOM)?
+        assert rest.samples.view_of() == whole.samples.view_of()[(2000 - 312) * 2..whole.samples.len()]
+        // The time of the file goes in front, and the end is cut.
+        let moved = read_all(b, bvideo.clip.OpusTrack { discard: 1_000_000, ..track_of(b, 20, 100) }, ROOM)?
+        assert moved.samples.len() == (4800 + 23688 - 48) * 2 && moved.samples[9599] == 0.0
+        assert moved.samples.view_of()[9600..moved.samples.len()] == whole.samples.view_of()[0..(23688 - 48) * 2]
+    }
+}
+
+@target(os: "linux")
+test "the times of the packets" {
+    provide { std.sys.Host, bvideo.codecs.OpusDecoderLib } {
+        let b = std.sys.Fs.read("pkg/codecs/testdata/opus/music.packets")?
+        assert why(b, track_of(b, 20, 0)) == "23688"
+        // Each time is rounded for itself. After a gap the sound plays on.
+        let rough = track_of(b, 20, 0)
+        rough.packets[3].start -= 1
+        rough.packets[4].start += 1
+        assert why(b, rough) == "23688" && why(b, track_of(b, 30, 0)) == "23688"
+        assert why(b, track_of(b, 18, 0)) == "damaged: the times of its packets, which are too close"
+        assert why(b, track_of(b, 20, -1)) == "a start before the clip"
+    }
+}
+
+@target(os: "linux")
+test "sound that contradicts itself, or that we cannot play, has a reason" {
+    provide { std.sys.Host, bvideo.codecs.OpusDecoderLib } {
+        let b = std.sys.Fs.read("pkg/codecs/testdata/opus/music.packets")?
+        let good = track_of(b, 20, 0)
+        let changed = [("a header of another version", 8u64, 16u8), ("damaged: its header", 9, 0), ("more than two channels, or channels of a special kind", 9, 3),
+            ("more than two channels, or channels of a special kind", 18, 1), ("a volume of its own in the header", 17, 6), ("damaged: its header", 0, 0)]
+        for (want, at, v) in changed {
+            let track = good.clone()
+            track.head[at] = v
+            assert why(b, track) == want
+        }
+        assert why(b, bvideo.clip.OpusTrack { head: [], ..good.clone() }) == "damaged: its header"
+        for delay in [0u64, 20_000_000] { assert why(b, bvideo.clip.OpusTrack { delay, ..good.clone() }) == "two different numbers for its start" }
+        assert why(b, bvideo.clip.OpusTrack { packets: [], ..good.clone() }) == "damaged: the list of its packets"
+        assert why(b, bvideo.clip.OpusTrack { discard: 21_000_000, ..good.clone() }) == "damaged: the end, where more is cut than there is"
+        // One byte of memory too little, and exactly enough. The start of the decoder needs its room for a moment.
+        assert read_all(b, good, 24000 * 8)?.samples.len() == 23688 * 2
+        assert try { read_all(b, good, 23688 * 8 - 1)? } is .Err(_)
+        assert try { read_all(b, track_of(b, 20, 1_000_000_000_000), ROOM)? } is .Err(_)
+        // A packet that contradicts itself, and one that never came.
+        let r = SoundReader.open(good, ROOM)?
+        defer r.close()
+        assert try { r.take([0xfb, 0])? } is .Err(_)
+        assert try { r.finish()? } is .Err(_)
+    }
+}

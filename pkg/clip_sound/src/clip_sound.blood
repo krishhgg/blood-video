@@ -1,0 +1,134 @@
+/// The whole sound of a clip, from its first sample to its last, on the clock of its file. `docs/clip-sound.md` has the
+/// rules. Linux only, as the decoder.
+namespace bvideo.clip_sound
+
+/// Samples of the output for one second.
+pub const SAMPLE_RATE: u64 = 48000
+priv const SECOND: u64 = 1_000_000_000
+/// Two packets can be this much closer than their sound is long: a file rounds each time to whole ticks, mostly to
+/// milliseconds, and each one for itself.
+priv const LOOSE: i64 = 2_000_000
+
+@derive(Eq, Show)
+pub enum Error {
+    /// The sound may be fine, but we cannot play it. `feature` names what it has.
+    Unsupported { feature: str },
+    /// The sound is cut off or contradicts itself. `what` names the part.
+    Damaged { what: str },
+}
+
+/// `samples` has one of each channel in turn. The first is heard at time zero of the file. None is louder than 1, which
+/// is full volume.
+pub struct ClipSound { pub channels: u16, pub samples: Vec<f32> }
+
+/// Reads the sound in steps: as long as `wants` names bytes, give them to `take`. Then `finish` has the answer.
+/// Needs `defer r.close()` right after `open`.
+pub linear struct SoundReader {
+    priv track: bvideo.clip.OpusTrack
+    priv decoder: bvideo.codecs.OpusDecoder
+    priv channels: u16
+    /// Samples of each channel that the decoder gives before the first real one.
+    priv skip: u64
+    /// Of each channel, decoded so far.
+    priv decoded: u64
+    /// Of each channel, the most in `out`.
+    priv most: u64
+    priv next: u64
+    priv out: Vec<f32>
+}
+
+/// `most` is the largest number of bytes that the samples may take.
+pub fn SoundReader.open(track: bvideo.clip.OpusTrack, most: u64) -> SoundReader needs { bvideo.codecs.OpusDecoderLib } fails { Error } {
+    let head = read_head(track.head)?
+    // Both say the same thing: how much the decoder gives before the first real sample.
+    let delay = samples_in(track.delay)
+    if delay != head.skip { fail other("two different numbers for its start") }
+    if track.packets.is_empty() { fail damaged("the list of its packets") }
+    let start = nanos(track, track.packets[0].start)
+    if start < 0 { fail other("a start before the clip") }
+    let silence = samples_in(start.to_u64()) * head.channels.to_u64()
+    let room = most / 4 / head.channels.to_u64()
+    if silence / head.channels.to_u64() > room { fail too_long() }
+    let decoder = bvideo.codecs.OpusDecoder.open(head.channels) catch { e => fail not_read(e) }
+    SoundReader { track: track.clone(), decoder: move decoder, channels: head.channels, skip: head.skip, decoded: 0, most: room, next: 0, out: Vec.filled<f32>(silence, 0.0) }
+}
+
+pub fn SoundReader.close(move r: SoundReader) needs { bvideo.codecs.OpusDecoderLib } {
+    let SoundReader { decoder, .. } = move r
+    bvideo.codecs.OpusDecoder.close(move decoder)
+}
+
+/// The place and the number of the bytes that come next, or nothing after the last packet.
+pub fn SoundReader.wants(r: SoundReader) -> Option<(u64, u64)> {
+    if r.next == r.track.packets.len() { return .None }
+    let p = r.track.packets[r.next]
+    .Some((p.offset, p.size.to_u64()))
+}
+
+/// Takes exactly the bytes that `wants` named.
+pub fn SoundReader.take(mut r: SoundReader, packet: [u8]) -> () needs { bvideo.codecs.OpusDecoderLib } fails { Error } {
+    let (channels, i) = (r.channels.to_u64(), r.next)
+    let first = r.track.packets[0].start
+    let off = nanos(r.track, r.track.packets[i].start - first) - (r.decoded * SECOND / SAMPLE_RATE).to_i64()
+    // After a gap the sound plays on at once: recorded for all three elements.
+    if off < -LOOSE { fail damaged("the times of its packets, which are too close") }
+    let count = bvideo.codecs.opus_samples(packet) catch { e => fail not_read(e) }
+    if r.out.len() / channels + count > r.most { fail too_long() }
+    let from = r.out.len()
+    let _ = r.decoder.decode(packet, mut r.out) catch { e => fail not_read(e) }
+    // Recorded for all three elements: what is too loud is cut here, before any volume.
+    for k in from..r.out.len() { r.out[k] = std.num.clamp(r.out[k], -1.0, 1.0) }
+    // The first samples only start the decoder. They can fill more than one packet.
+    if r.decoded < r.skip {
+        let drop = std.num.min(r.skip - r.decoded, count) * channels
+        for k in from + drop..r.out.len() { r.out[k - drop] = r.out[k] }
+        r.out.truncate(r.out.len() - drop)
+    }
+    r.decoded += count
+    r.next += 1
+    if r.next == r.track.packets.len() {
+        let discard = samples_in(r.track.discard)
+        if discard > count || discard * channels > r.out.len() - from { fail damaged("the end, where more is cut than there is") }
+        r.out.truncate(r.out.len() - discard * channels)
+    }
+}
+
+/// The answer, after `wants` has named nothing more.
+pub fn SoundReader.finish(mut r: SoundReader) -> ClipSound fails { Error } {
+    if r.wants() is .Some(_) { fail damaged("the end, which is missing") }
+    ClipSound { channels: r.channels, samples: std.mem.replace(mut r.out, []) }
+}
+
+@derive(Copy)
+priv struct Head { channels: u16, skip: u64 }
+
+/// The identification header of RFC 7845, section 5.1.
+priv fn read_head(b: [u8]) -> Head fails { Error } {
+    if b.len() < 19 || b[0..8] != b"OpusHead" { fail damaged("its header") }
+    // The high four bits are the version that changes the meaning.
+    if b[8] >> 4 != 0 { fail other("a header of another version") }
+    if b[9] == 0 { fail damaged("its header") }
+    if b[9] > 2 || b[18] != 0 { fail other("more than two channels, or channels of a special kind") }
+    if b[16] != 0 || b[17] != 0 { fail other("a volume of its own in the header") }
+    Head { channels: b[9].to_u16(), skip: b[10].to_u64() + b[11].to_u64() * 256 }
+}
+
+/// To the nearest sample. A track says at most a second here, or a time in a file.
+priv fn samples_in(ns: u64) -> u64 { ns / SECOND * SAMPLE_RATE + (ns % SECOND * SAMPLE_RATE + SECOND / 2) / SECOND }
+
+/// The reader of the file allows at most 1e15 ticks. More than 2.5 years are none that we could play.
+priv fn nanos(track: bvideo.clip.OpusTrack, ticks: i64) -> i64 {
+    let tick = (SECOND / track.timescale.to_u64()).to_i64()
+    let most = 80_000_000_000_000_000 / tick
+    std.num.clamp(ticks, -most, most) * tick
+}
+
+priv fn too_long() -> Error { other("more samples than fit into the memory for sounds") }
+
+priv fn other(feature: str) -> Error { Error.Unsupported { feature: feature.clone() } }
+
+priv fn damaged(what: str) -> Error { Error.Damaged { what: what.clone() } }
+
+priv fn not_read(e: bvideo.contract.MediaError) -> Error {
+    match e { .Unsupported { why } => other(why), .Invalid { why } | .Failed { why } => damaged(why) }
+}

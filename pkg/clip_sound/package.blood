@@ -1,0 +1,10 @@
+Package {
+    name: "bvideo.clip_sound"
+    deps: [
+        Dep { name: "bvideo.clip" }
+        Dep { name: "bvideo.codecs", allow_ffi: true }
+        Dep { name: "bvideo.contract" }
+    ]
+    caps: []
+    test_caps: [.Fs]
+}
