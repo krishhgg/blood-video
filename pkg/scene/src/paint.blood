@@ -178,8 +178,40 @@ fn Painter.raised(p: Painter, at: u64, mut out: Vec<(i64, u64)>) {
 
 /// A stacking context.
 fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
+    let opacity = p.boxes[at].style.opacity
     // Nothing of it can be seen.
-    if p.boxes[at].style.opacity == 0.0 { return }
+    if opacity == 0.0 { return }
+    if bvideo.draw.is_unseen(f(opacity)) { p.unseen_group(images, faces, at) } else { p.group(images, faces, at) }
+}
+
+/// A stacking context that is too faint to change a pixel. How it is painted does not matter then, so that is not reported. It stays in the
+/// list, because the group around it is rounded in another way with it. If something in it cannot be painted it is left out,
+/// as with an opacity of 0. Recorded in `testdata/faint.tsv`.
+fn Painter.unseen_group(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
+    let (known, seen) = (p.found.list.clone(), p.seen)
+    // These stay open after the group, so they are not part of it.
+    p.clip_to(p.sites[at].clips.clone(), at)
+    let (commands, cut_by, resources, shown) = (p.commands.len(), p.cut_by.len(), p.resources.len(), p.shown.len())
+    p.group(images, faces, at)
+    p.seen = seen
+    let all = p.found.list.clone()
+    p.found.list = known
+    let is_broken = false
+    for d in all {
+        if d.code == "BV5010" || d.code == "BV5013" {
+            if d.severity == .Error { is_broken = true }
+        } else if !p.found.list.contains(d) { p.found.list.push(d.clone()) }
+    }
+    if is_broken {
+        p.commands.truncate(commands)
+        p.cut_by.truncate(cut_by)
+        // What only this group used.
+        p.resources.truncate(resources)
+        p.shown.truncate(shown)
+    }
+}
+
+fn Painter.group(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
     let outer = p.enter(at)
     p.decorate(images, at)
     let raised: Vec<(i64, u64)> = []
