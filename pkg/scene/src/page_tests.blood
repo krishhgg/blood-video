@@ -38,7 +38,7 @@ priv fn operations(html: str) -> Vec<bvideo.contract.Op> {
             if parts[i - 1] == "style=" {
                 for d in declarations(parts[i]) { ops.push(.SetStyle { id, name: d.name.clone(), value: d.value.clone() }) }
             }
-            for name in ["src", "lang", "href", "title"] {
+            for name in ["src", "lang", "href", "title", "dir"] {
                 if parts[i - 1] == "$name=" { ops.push(.SetAttribute { id, name: name.clone(), value: parts[i].clone() }) }
             }
         }
@@ -46,6 +46,22 @@ priv fn operations(html: str) -> Vec<bvideo.contract.Op> {
         if name != "img" && name != "br" { open.push(id) }
     }
     ops
+}
+
+/// The inline elements with blocks in them. A browser gives them a box around the letters of the text and the blocks,
+/// and ours is around the lines. Nothing shows either, so these boxes are not compared. What is in them is. This fails if
+/// one shows: if it has text at any depth, and a background, a shadow or a border.
+priv fn split_elements(t: Tree, laid: Laid) -> Vec<u64> {
+    let has_text = Vec.filled(laid.boxes.len(), false)
+    for i in 0..laid.boxes.len() {
+        let at = laid.boxes.len() - 1 - i
+        let b = laid.boxes[at]
+        if !b.holds_blocks { continue }
+        has_text[at] = b.children.any({ child => laid.boxes[child].is_anonymous || has_text[child] })
+        let s = style_of(t.node(b.place), TextStyle {}, false, mut Findings { list: [] })
+        assert !has_text[at] || !laid.found.list.is_empty() || !(is_decorated(s) || s.border != NO_BORDERS)
+    }
+    [b.place for b in laid.boxes if b.holds_blocks]
 }
 
 /// Border boxes in 1/64 px from the top left of the frame, of all elements in the order of the
@@ -216,10 +232,11 @@ test "the layout pages are as in Chromium" {
             assert got.len() == wanted.elements.len()
             let spots = spots_of(t, laid)
             let places = [p for p in in_order(t) if is_element(t, p)]
+            let split = split_elements(t, laid)
             for i in 0..got.len() {
                 let e = wanted.elements[i]
                 // Not only within half a pixel, but exact.
-                assert miss(got[i], .Some((e.box.x * 64.0, e.box.y * 64.0, e.box.width * 64.0, e.box.height * 64.0))) == .Some(0.0)
+                assert split.contains(places[i]) || miss(got[i], .Some((e.box.x * 64.0, e.box.y * 64.0, e.box.width * 64.0, e.box.height * 64.0))) == .Some(0.0)
                 let mine: Vec<Spot> = []
                 for child in t.children(places[i]) { for s in spots[child] { mine.push(s.clone()) } }
                 let lines: Vec<TextLine> = []
@@ -244,7 +261,7 @@ test "the layout pages are as in Chromium" {
             }
         }
         assert refused == []
-        assert letters == 5949
+        assert letters == 6177
     }
 }
 
@@ -426,6 +443,19 @@ test "the deepest inline elements fit on the stack of a thread" {
                 "$pieces"
             }) { assert found == if style.contains("flex") { "BV5002" } else { "254" } }
         }
+        // Around a block, and many next to each other.
+        for (open, count, inner) in [("<span>", 253u64, "<div>b</div>"), ("<span> <div></div><span>", 126, "b<div>c</div>")] {
+            let html = "<div style=\"font-family: 'Poppins'; width: 90px\">${repeated(open, count)}$inner${repeated("</span>", if count == 126 { 252 } else { count })}</div>"
+            for found in std.tasks.for_n_bounded(4, 4, { _ =>
+                let (_, laid) = lay_out_page(fonts, html, 640, 360) catch { e => return "not read: $e" }
+                if laid.found.list.len() > 0 { return laid.found.list[0].code.clone() }
+                let pieces = laid.lines.fold(0u64, { n, l => n + l.pieces.len() })
+                let _ = paint(laid, [], fonts, 640, 360)
+                "$pieces"
+            }) { assert found == if count == 253 { "1" } else { "2" } }
+        }
+        let (_, wide) = lay_out_page(fonts, "<div style=\"font-family: 'Poppins'\">${repeated("<span>a<div>b</div></span><div></div>", 3000)}</div>", 640, 360)?
+        assert wide.found.list.is_empty() && wide.lines.fold(0u64, { n, l => n + l.pieces.len() }) == 6000
     }
 }
 
@@ -562,6 +592,58 @@ test "the work of a line grows evenly with kept spaces" {
     }
 }
 
+test "the work grows evenly with blocks in inline elements" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for one in ["<span><div>a</div></span>", "<span>a<div>b</div>c</span><div>d</div>"] { assert_grows_evenly(fonts, "width: 90px", one)? }
+    }
+}
+
+test "each element is looked at once for the blocks in inline elements" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for inside in ["a<div>b</div>", "<div>b</div>", "<div>b</div>a", "<div></div><span></span><div></div>"] {
+            for level in ["<span>", "<span><i></i>", "a<span>"] {
+                let steps: Vec<u64> = []
+                for count in [120u64, 240] {
+                    let t = Tree.new()
+                    t.apply(operations("<div style=\"font-family: 'PT Serif'\">${repeated(level, count)}$inside${repeated("</span>", count)}</div>"))?
+                    let b = build(t, [], fonts, false, Style { display: .Block, position: .Relative }, Findings { list: [] })
+                    assert b.holders.steps >= count
+                    steps.push(b.holders.steps)
+                }
+                assert steps[1] * 10 <= steps[0] * 23
+            }
+        }
+    }
+}
+
+test "what an inline element has is not lost if its text is in an element inside of it" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        // Without a block in it, nothing is refused.
+        for html in ["<span style=\"background: yellow\"><b>text</b></span>", "a <span style=\"background-color: yellow; padding: 2px 6px\"><b>text</b> b</span> c"] {
+            assert page("<div style=\"font-family: 'PT Serif'\">$html</div>", 90, 90, fonts)?.1.is_empty()
+        }
+        for (style, with_text, without) in [
+            ("background-color: red", true, false), ("background-color: red; border-radius: 4px", true, false), ("background-image: linear-gradient(red, blue)", true, false), ("box-shadow: 0 0 3px red", true, false)
+            ("border: 1px solid red", true, true), ("padding: 0 1px", true, true), ("font-size: 30px", true, false), ("line-height: 3", true, false), ("text-align: right", true, false), ("vertical-align: top", true, false)
+            // These have no box to show, or hold for the blocks too.
+            ("border-radius: 4px", false, false), ("opacity: 0.5", false, false), ("color: red", false, false)
+        ] {
+            for (before, after) in [("", ""), ("<span>", "</span>"), ("<span><span>", "</span></span>"), ("<span><div>c</div><span>", "</span></span>")] {
+                for (outer, end) in [("", ""), ("<span>", "</span>")] {
+                    for (inside, wanted) in [("a<div>b</div>", with_text), ("<div>b</div>a", with_text), ("<div>b</div><img src=\"lantern.png\" />", with_text), ("<div>b</div>", without), ("<div>b<span>a</span></div>", without)] {
+                        let html = "$outer<span style=\"$style\">$before$inside$after</span>$end"
+                        let codes = page("<div style=\"font-family: 'PT Serif'\">$html</div>", 90, 90, fonts)?.1
+                        assert "$html ${std.text.join(codes, " ")}" == "$html ${if wanted { "BV5001" } else { "" }}"
+                    }
+                }
+            }
+        }
+    }
+}
+
 test "images that are missing are reported" {
     assert page("<img src=\"river.png\" style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
@@ -583,8 +665,8 @@ test "nothing is painted in the box of a missing image" {
     }
 }
 
-priv const PAGES: [str; 80] = [
-    "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins", "block-min-max", "border-widths", "border-widths-2", "box-sizing", "boxes-in-moved-text", "boxes-in-text", "boxes-in-words", "content-sizes", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
+priv const PAGES: [str; 81] = [
+    "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins", "block-min-max", "blocks-in-elements", "border-widths", "border-widths-2", "box-sizing", "boxes-in-moved-text", "boxes-in-text", "boxes-in-words", "content-sizes", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
     "flex-column", "flex-column-full", "flex-gap", "flex-grow", "flex-justify", "flex-min-max", "flex-nested",
     "flex-reverse", "flex-row", "flex-shrink", "flex-wrap", "flex-wrap-reverse", "fractions", "gradients",
     "image-fit", "image-fixed", "image-opacity", "image-scaled", "image-translucent", "images-in-moved-text", "images-in-text", "inline-blocks", "inline-opacity", "kept-spaces", "letter-case", "near-one-scales", "one-way-borders", "one-way-scales", "one-way-scales-2", "opacity", "order-clips", "order-flex",
