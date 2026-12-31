@@ -47,8 +47,10 @@ function publicInstance(node: HostNode): object {
     if (tag === "canvas") usesTime(); // It keeps what the frames before have drawn. So the host makes the frames again, in order.
     return refuse("elementAccess", `${tag} ref: ${String(part)}`, "there is no DOM element behind this ref", "Calculate sizes and positions in the component.", source);
   };
+  // Code that looks for getContext() before it draws would leave the canvas empty without a word.
+  const asked = { has: (_: object, part: string | symbol) => part in listeners || (typeof part !== "symbol" && report(part)), deleteProperty: (_: object, part: string | symbol) => report(part) };
   const listeners = quietListeners((part, why) => refuse("elementAccess", `${tag} ref: ${part}`, why, LISTENER_FIX, source), null);
-  return new Proxy({}, { get: (_, part) => part === "addEventListener" || part === "removeEventListener" ? listeners[part] : (typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : report(part)), set: (_, part) => report(part) });
+  return new Proxy({}, { get: (_, part) => part === "addEventListener" || part === "removeEventListener" ? listeners[part] : (typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : report(part)), set: (_, part) => report(part), ...(tag === "canvas" ? asked : {}) });
 }
 const instances = new WeakMap<HostNode, object>();
 

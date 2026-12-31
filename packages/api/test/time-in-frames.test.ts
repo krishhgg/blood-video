@@ -184,7 +184,7 @@ test("a host can ask whether a project uses the time, without a change to anythi
     const scenes = {
       Plain: () => h("p", null, useCurrentFrame()), Clock: () => h("p", null, Date.now()), Caught: () => { try { Math.random(); } catch {} return null; },
       Timer: () => { useEffect(() => { setTimeout(() => {}, 5); }, []); return null; }, Looks: () => h("p", null, typeof requestAnimationFrame), Calls: () => { try { requestAnimationFrame(() => {}); } catch {} return null; },
-      Late: () => { if (useCurrentFrame() === 2) performance.now(); return null; }, Draws: () => { const ref = useRef(null); useEffect(() => { ref.current.getContext("2d"); }, []); return h("canvas", { ref }); }, HasRef: () => { const ref = useRef(null); useEffect(() => { ref.current?.then; }, []); return h("canvas", { ref }); }, OwnDate: () => h("p", null, new Date(5).getTime()),
+      Late: () => { if (useCurrentFrame() === 2) performance.now(); return null; }, Draws: () => { const ref = useRef(null); useEffect(() => { ref.current.getContext("2d"); }, []); return h("canvas", { ref }); }, Asks: () => { const ref = useRef(null); useEffect(() => { if ("getContext" in ref.current) ref.current.getContext("2d"); }, []); return h("canvas", { ref }); }, Deletes: () => { const ref = useRef(null); useEffect(() => { delete ref.current.width; }, []); return h("canvas", { ref }); }, HasRef: () => { const ref = useRef(null); useEffect(() => { ref.current?.then; "addEventListener" in ref.current; }, []); return h("canvas", { ref }); }, OwnDate: () => h("p", null, new Date(5).getTime()),
     };`);
   const seen = async (scene: string, frame: number, before: string) => {
     const realm = bareRealm();
@@ -195,8 +195,8 @@ test("a host can ask whether a project uses the time, without a change to anythi
   const ASKS = `globalThis.bloodVideo = { time: "asks", usesTime: () => void asked++ };`;
   const asked = async (scene: string, frame = 0) => (await seen(scene, frame, ASKS)).asked;
   assert.deepEqual([await asked("Plain"), await asked("OwnDate"), await asked("Late", 1), await asked("HasRef")], ["0", "0", "0", "0"]);
-  assert.deepEqual([await asked("Clock"), await asked("Caught"), await asked("Timer"), await asked("Looks"), await asked("Calls"), await asked("Late", 2), await asked("Draws")], ["1", "1", "1", "1", "1", "1", "1"]);
-  for (const scene of ["Plain", "Clock", "Caught", "Timer", "Looks", "Draws"]) {
+  assert.deepEqual([await asked("Clock"), await asked("Caught"), await asked("Timer"), await asked("Looks"), await asked("Calls"), await asked("Late", 2), await asked("Draws"), await asked("Asks"), await asked("Deletes")], ["1", "1", "1", "1", "1", "1", "1", "1", "1"]);
+  for (const scene of ["Plain", "Clock", "Caught", "Timer", "Looks", "Draws", "Asks", "Deletes"]) {
     const { asked: _, ...without } = await seen(scene, 0, "");
     const { asked: __, ...withIt } = await seen(scene, 0, ASKS);
     assert.deepEqual(withIt, without, scene);
