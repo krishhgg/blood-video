@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { type BundleOptions, type BundleResult, bundle } from "../src/bundle.ts";
-import { NotPlain, readSettings } from "../src/tailwind-3-settings.ts";
+import { NotPlain, readSettings, safeForThree } from "../src/tailwind-3-settings.ts";
 import { project } from "./run-bundle.ts";
 
 const require = createRequire(import.meta.url);
@@ -142,6 +142,12 @@ test("no file of the project runs, whatever the settings name", { skip }, async 
       assert.deepEqual(wrong, feature === null ? [] : [["BV1013", feature]], `${code} ${ok}`);
     }
   }
+});
+
+test("settings without content, or with a name that is not known, never reach version 3", () => {
+  for (const settings of [{}, { theme: {} }, { content: undefined }, { content: [] }, { content: ["./src/a.tsx"] }, { content: { files: [] } }]) assert.throws(() => safeForThree(settings), /have no content/, JSON.stringify(settings));
+  assert.throws(() => safeForThree({ content: [{ raw: "" }], config: "./a.js" }), /have "config", which is not known/);
+  assert.deepEqual(safeForThree({ content: [{ raw: "" }], theme: {} }), { content: [{ raw: "" }], theme: {} });
 });
 
 test("a link that leads out of the project is no way around the limits for folders", { skip }, async (t) => {

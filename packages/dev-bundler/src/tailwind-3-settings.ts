@@ -80,6 +80,15 @@ const KNOWN: Record<string, [is: (data: Data) => boolean, what: string]> = {
   future: [(data) => data === "all" || isFlags(data), "an object with true and false"],
   experimental: [(data) => data === "all" || isFlags(data), "an object with true and false"],
 };
+/** The last look before version 3 gets settings. For an empty object it would look for a file with settings by itself, and run it. */
+export function safeForThree(settings: Record<string, unknown>): Record<string, unknown> {
+  const { content } = settings;
+  if (!Array.isArray(content) || content.length === 0 || !content.every((one) => typeof one === "object" && one !== null)) throw new Error("the settings for Tailwind 3 have no content, so it would look for a file with settings and run it");
+  const other = Object.keys(settings).find((key) => !Object.hasOwn(KNOWN, key));
+  if (other !== undefined) throw new Error(`the settings for Tailwind 3 have ${JSON.stringify(other)}, which is not known`);
+  return settings;
+}
+
 /** What to do about settings of version 2. */
 const OLD: Record<string, string> = { purge: "Call it `content`, as Tailwind 3 does", mode: "Remove it. Tailwind 3 has only this mode", variants: "Remove it. Tailwind 3 has every variant for every class" };
 

@@ -58,6 +58,8 @@ The root is the nearest folder above the entry file that has a `package.json`, o
 
 Or allow only the folder that is needed, with `--also-read <folder>`, as often as needed. The path is absolute, or relative to the project root as BV1020 names it. `--also-read /` allows every file that the process can read. Nothing else changes: `public/`, `tsconfig.json` and all other settings are still those of the project root, and the npm packages of `remotion` and `react-dom` are refused there too.
 
+A few files are read also through a link that leads out of the project, because projects that share a repository need it: `package.json`, `tsconfig.json`, `.gitignore`, `pnpm-workspace.yaml` and `remotion.config.ts`. They are only read. Nothing in them runs, and their text does not get into the bundle.
+
 ## What the writing API must provide
 
 The API package, `packages/api` by default, describes itself in its `package.json`:

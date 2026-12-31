@@ -8,7 +8,7 @@ import { isInside, toPosix } from "./assets.ts";
 import type { Explanation } from "./diagnostics.ts";
 import { readable as decoded } from "./loader.ts";
 import { realPath } from "./real-path.ts";
-import { type Data, NotPlain, readSettings, type Settings } from "./tailwind-3-settings.ts";
+import { type Data, NotPlain, readSettings, safeForThree, type Settings } from "./tailwind-3-settings.ts";
 import { searchedFiles, type Source } from "./tailwind-files.ts";
 
 /** What is used of PostCSS: https://postcss.org/api/. */
@@ -151,7 +151,7 @@ export async function compileThree({ root, file, folder, readable, advice, textO
   // Recorded with 3.0.24, 3.2.7 and 3.4.19: for an empty object, version 3 looks for a file with settings and runs it, and not for one
   // that has `content`. The documentation names no way to turn that off. With texts in `content` it reads no other file.
   const make = (settings: Settings, content: object[], sheet: Root) =>
-    postcss([tailwind({ ...settings, content: [...content, { raw: "" }] })]).process(sheet, { from: file, to: file, map: { inline: false, annotation: false, prev: false, sourcesContent: true } });
+    postcss([tailwind(safeForThree({ ...settings, content: [...content, { raw: "" }] }))]).process(sheet, { from: file, to: file, map: { inline: false, annotation: false, prev: false, sourcesContent: true } });
   const { css, map } = await make(settings, [...own, ...found], sheet.clone());
   return {
     css,
