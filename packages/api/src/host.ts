@@ -12,15 +12,19 @@ interface Offered {
   SceneWriter?: typeof ScriptWriter;
   /** The JSON text of an object: the props that the user gave to the render. They stay the same as long as this bundle runs. */
   inputProps?: string;
-  /** "video": clocks and timers follow the video, and random numbers repeat. Without it they are errors. */
+  /**
+   * "video": clocks and timers follow the video, and random numbers repeat. Without it they are errors. "asks": also errors, and
+   * usesTime() is also called if the project only looks whether there are animation frames.
+   */
   time?: string;
-  /** The text of all style sheets of the project, or "" if it has none. Without it, getComputedStyle() is an error. */
-  styles?: string;
   /**
    * Asks the layout how large an element is, and waits. `changes` is a message with everything since the last one, or null. The numbers are
    * those of Size in sizes.ts. Throws an error with the reason if they are not certain. Only there if the host has a layout at hand.
    */
   sizes?: (changes: Uint8Array | null, node: number, fonts: string) => readonly number[];
+  usesTime?: () => void;
+  /** The text of all style sheets of the project, or "" if it has none. Without it, getComputedStyle() is an error. */
+  styles?: string;
   /**
    * The same for what is left of an element after everything around it has cut off its part: x, y, width and height of its border box after
    * all transforms, from the corner of the video. The page itself does not cut. A width of -1 means that nothing is left. 0 is an edge.
@@ -47,6 +51,15 @@ const offeredProps: unknown = offered?.inputProps;
 export const inputProps = offeredProps === undefined ? null : objectText(offeredProps, "bloodVideo.inputProps");
 /** The one switch for it. Nothing else has a default of its own. */
 export const timeFollowsVideo = offered?.time === "video";
+export const looksForTime = offered?.time === "asks";
+const report = typeof offered?.usesTime === "function" ? offered.usesTime.bind(offered) : null;
+let reported = false;
+/** Tells the host that a frame of this project can depend on the frames before it, because it asks for the time or a random number. */
+export function usesTime(): void {
+  if (reported) return;
+  reported = true;
+  report?.();
+}
 const offeredStyles: unknown = offered?.styles;
 export const sheetText = typeof offeredStyles === "string" ? offeredStyles : null;
 delete globals.bloodVideo;
