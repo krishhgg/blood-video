@@ -270,7 +270,7 @@ Calculate what you show from `useCurrentFrame()` instead. Work that takes time b
 
 ### Time that follows the video
 
-**A host can let the time follow the video.** It sets `globalThis.bloodVideo = { time: "video" }` before it runs the bundle. Without that, everything above holds. No host in this repository sets it yet. With it, `n / fps` seconds have passed in frame `n`:
+**A host can let the time follow the video.** It sets `globalThis.bloodVideo = { time: "video" }` before it runs the bundle. Without that, everything above holds. `pkg/js` does this with `Config.time`, and its default is not to. With it, `n / fps` seconds have passed in frame `n`:
 
 - `performance.now()` is 0 in frame 0. `Date.now()` and `new Date()` start at 1 January 2026, 00:00 UTC, on every day and every computer.
 - `setTimeout()` and `setInterval()` run when the video gets there, each at its own time. As in the [HTML standard](https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html), a timer at the end of a long chain of timers waits at least 4 ms.
@@ -283,7 +283,7 @@ Calculate what you show from `useCurrentFrame()` instead. Work that takes time b
 
 The start date, the number of animation frames, the seed and the limits below are our own choices.
 
-**State then grows from frame to frame, so frame `n` is always made from frames 0 to `n`.** If the host asks for a later frame, the ones in between are rendered too, but no message is sent for them. **The answer does not have every problem of the frames in between.** It has what their code asked for and did not get, such as a missing part of the browser. A style that is not valid or an element that is not supported is only told for the frame that was asked for, so a host that wants all problems asks for every frame. A frame is therefore the same, whichever frames were asked for before it. To go back, or on after an error, the host has to load the bundle again.
+**State then grows from frame to frame, so frame `n` is always made from frames 0 to `n`.** If the host asks for a later frame, the ones in between are rendered too, but no message is sent for them. **The answer does not have every problem of the frames in between.** It has what their code asked for and did not get, such as a missing part of the browser. A style that is not valid or an element that is not supported is only told for the frame that was asked for, so a host that wants all problems asks for every frame. HTML text in a `<style>` is an exception: some packages for styles give each rule only once in a run, so that error (BV3012) stays for all later frames. A frame is therefore the same, whichever frames were asked for before it. To go back, or on after an error, the host has to load the bundle again.
 
 These are errors: more than 2000 timers and animation frames in one frame (BV3009), and a frame after the first 18,000 (BV3035).
 
@@ -304,7 +304,12 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 - **Of a short form and one of its parts, such as `margin` and `margin-top`, the later write counts.** To take away one part of a short form that is set is an error, because what is left has no text here.
 - **It is an error if React adds, moves or takes away children of an element whose `textContent` the project has set.** A browser shows a mix or throws.
 - **`""` and `null` clear a style**, as in a browser. `undefined` does not: a browser ignores it, and so do we where it is certain, such as for `opacity`, `transform` and `width`. Elsewhere it is an error, and so are `NaN` and `!important`. Any other value that CSS does not know goes to the renderer, which reports it. A browser would ignore it.
-- Everything else of an element is BV3006 with its name, such as `innerHTML`, `classList` or `offsetWidth`.
+- Everything else of an element is BV3006 with its name, such as `innerHTML` or `classList`.
+- **Sizes are there only if the host has a layout at hand**, in `bloodVideo.sizes`. No host in this repository has one yet, and then they are BV3006 too. With it, these work: `getBoundingClientRect()`, `offsetLeft`, `offsetTop`, `offsetWidth`, `offsetHeight`, `clientLeft`, `clientTop`, `clientWidth` and `clientHeight`. On an element of SVG only the first does.
+  - The layout sees everything that React and the project have changed up to the question. An element that is not in the page gives 0, as in a browser.
+  - **A size that the layout is not certain of is an error (BV3036), and never a guess.** The frame fails also if the project catches the error.
+  - Reading many sizes in a row costs one layout. Changing something before each one costs a layout every time, and more than 100 in one frame are an error. The number is our own choice.
+  - It is an error to ask while React changes the elements: in the clean-up function of `useLayoutEffect()`, or in a function given as `ref`, when it is called with `null`.
 - **[A listener for `resize`](#resize) is called twice for each frame**, also in those that nobody asked for and before the last timers of the frame, to find one that does something else each time. After each call, all components that read the frame or the size of the video are rendered once more. If the second picture differs, for example because the listener counts in a variable of a module, that is BV3008. Not found: a component in `memo()` that reads such a variable, but neither the frame nor the size.
 
 **There is a `window`, for the project and for packages**, because a browser has one for both. So code that asks `typeof window` takes the way that it takes in a browser. It is also there as `self`, and at the top of a module.
@@ -329,6 +334,8 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 - `globalThis === window` is `false` here, and an element with an id is no variable of the page. In a browser both differ.
 
 **Components of `motion` and `framer-motion` can do less here than above.** An element takes what a project writes into it, but it is not proved yet for these packages. So their hooks and `animate()` stay errors (BV3008), and so do `animate`, `whileInView` and `exit` (BV3016). A component also stays from frame to frame, so a `style` with values from `useCurrentFrame()` is a change, and an error too. Because there is a `window`, `motion` also starts its clock for components that stand still. So nearly all of them are errors for now.
+
+Most projects never ask for the time, and their frames can be made in any order. So a host can first use `time: "asks"`. As long as the project does not ask, every frame is as without it. The API calls `bloodVideo.usesTime()` once the project asks for the time, a timer or a random number, also inside `try`. The call also comes if the project only looks whether `requestAnimationFrame` exists. It is `undefined` then, so an error about it does not name the missing part (BV3007). **The answer holds only for the frames that were made.** If frame 40 starts a timer, somebody who wants frame 90 has to ask frames 0 to 90. If any of them asks, start again from frame 0 with `time: "video"`, because a project can also keep state that has nothing to do with the time.
 
 ### Google Fonts
 

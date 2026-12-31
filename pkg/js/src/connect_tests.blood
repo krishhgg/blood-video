@@ -364,3 +364,38 @@ test "input props that come too late are an error, and the runtime goes on" {
         assert try { failed.set_input_props("{}")?; false } catch { Error.Failed => true, e => fail e }
     }
 }
+
+priv const SAYS_TIME: str = r#"
+    const { time, usesTime } = bloodVideo;
+    bloodVideo.connect({ waitingFor: () => [], compositions: () => [String(time)], evaluate({ frame }) { if (frame > 0) usesTime(); if (frame > 1) throw new Error("later"); return { made: true, ops: new Uint8Array(0), diagnostics: [], fonts: [], stack: null }; } })"#
+
+test "the bundle hears how the time runs, and can say that it uses it" {
+    provide { Engine } {
+        for (time, told) in [(Time.Stops, "[\"undefined\"]"), (Time.Asks, "[\"asks\"]"), (Time.FollowsVideo, "[\"video\"]")] {
+            let rt = Runtime.open(Config { time })?
+            defer Runtime.close(move rt)
+            rt.load_source("test.js", SAYS_TIME)?
+            assert rt.compositions("{}")? == told
+            let _ = rt.evaluate("A", "{}", 0, 0.0)?
+            assert !rt.uses_time()
+            let _ = rt.evaluate("A", "{}", 1, 0.0)?
+            assert rt.uses_time()
+            let _ = rt.evaluate("A", "{}", 0, 0.0)?
+            assert rt.uses_time() // For the life of the runtime.
+        }
+        let failed = open_with(SAYS_TIME)?
+        defer Runtime.close(move failed)
+        assert try { let _ = failed.evaluate("A", "{}", 2, 0.0)?; false } catch { Error.Exception { .. } => true, e => fail e }
+        assert failed.uses_time()
+    }
+}
+
+test "a load that fails still says that it used the time" {
+    provide { Engine } {
+        let rt = Runtime.open(Config { time: .Asks })?
+        defer Runtime.close(move rt)
+        assert !rt.uses_time()
+        assert try { rt.load_source("test.js", "bloodVideo.usesTime(); throw 1")?; false } catch { Error.Exception { .. } => true, e => fail e }
+        assert rt.uses_time()
+    }
+}
