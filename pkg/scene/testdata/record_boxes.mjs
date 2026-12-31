@@ -3,10 +3,11 @@
 //   npm --prefix tools/reference ci
 //   node pkg/scene/testdata/record_boxes.mjs block > pkg/scene/testdata/blocks.txt
 //   node pkg/scene/testdata/record_boxes.mjs flex > pkg/scene/testdata/flex.txt
-//   node pkg/scene/testdata/record_boxes.mjs words > pkg/scene/testdata/words.txt
+//   node pkg/scene/testdata/record_boxes.mjs words 1 300 > pkg/scene/testdata/words.txt
 //   node pkg/scene/testdata/record_boxes.mjs page > pkg/scene/testdata/page.txt
 //   node pkg/scene/testdata/record_boxes.mjs sums 1 > pkg/scene/testdata/sums.txt
 //   node pkg/scene/testdata/record_boxes.mjs images 1 5000 > new.txt
+//   node pkg/scene/testdata/record_boxes.mjs shares 1 300 > pkg/scene/testdata/flex-rounding.txt
 //   node pkg/scene/testdata/record_boxes.mjs again pkg/scene/testdata/reduced.txt > new.txt
 //
 // "words" is "flex" with every other word and spelling that docs/css.md lists and that can move a box.
@@ -14,7 +15,8 @@
 // the size of the frame. The others are in a block.
 // "sums" is "words" with many lengths written as `calc()`, `min()`, `max()` or `clamp()`, and before them
 // lengths that end on a whole 1/64 px, where the last bit decides.
-// "images" has only columns with images that follow a height. The last one records the layouts of a
+// "images" has only columns with images that follow a height. "shares" has only rows and columns whose items share what is
+// too much or too little, to show how that is rounded. The last one records the layouts of a
 // file again. The others take more arguments: the seed, the
 // number of layouts, and how deep they go.
 //
@@ -347,16 +349,38 @@ function outermost() {
   return out;
 }
 
+// Sizes are whole numbers of 1/64 px, so that only the shares have to be rounded.
+const units = (from, to) => `${Math.floor(from * 64 + next() * (to - from) * 64) / 64}px`;
+function shares() {
+  const [length, thick, side] = pick([["width", "height", "left"], ["height", "width", "top"]]);
+  const grows = some(0.4);
+  const isEven = some(0.4);
+  const factor = () => (isEven ? 1 : pick(some(0.15) ? [0, 0.1, 0.2] : [1, 1, 2, 0.7, 3]));
+  const kinds = pick([0, 0, 1, 2]);
+  // Equal items often have a share that ends on half a unit.
+  const same = some(0.25) && (grows ? units(3, 40) : units(50, 200));
+  let items = "";
+  for (let n = pick([2, 3, 3, 4, 5, 7]); n > 0; n--) {
+    const own = [`${length}: ${same || (grows ? units(3, 40) : units(50, 200))}`, `${thick}: 5px`, `min-${length}: ${kinds === 1 && some(0.4) ? units(20, 60) : 0}`, `flex-grow: ${factor()}`, `flex-shrink: ${factor()}`];
+    if (kinds === 1 && some(0.4)) own.push(`max-${length}: ${units(40, 120)}`);
+    if (kinds === 2 && some(0.6)) own.push(`padding-${side}: ${units(0, 9)}`, `margin-${side}: ${units(-5, 9)}`);
+    if (kinds === 2 && some(0.4)) own.push("border: 1px solid #000", "box-sizing: content-box");
+    items += `<div style="${own.join("; ")}"></div>`;
+  }
+  return `<div style="display: flex; flex-direction: ${pick(length === "width" ? ["row", "row", "row-reverse"] : ["column", "column", "column-reverse"])}; ${length}: ${grows ? units(150, 340) : units(60, 300)}${some(0.3) ? `; gap: ${units(0, 9)}` : ""}">${items}</div>`;
+}
+
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
 await page.goto(pathToFileURL(`${REPO}/fixtures/layout/image-fixed.html`).href);
 const lines = [];
 if (inPage) rules.splice(0, rules.length, ...cells);
+if (process.argv[2] === "shares") rules.length = 0;
 if (inPage) await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
 const pages = again ? readFileSync(process.argv[3], "utf8").split("\n").filter((line) => line.startsWith("<")) : [];
 for (let i = 0; i < (again ? pages.length : rules.length + count); i++) {
   depthHere = pick([1, deepest]);
-  const html = pages[i] ?? (inPage ? rules[i] ?? outermost() : `<div style="position: relative; width: 640px; height: 360px">${rules[i] ?? (process.argv[2] === "images" ? column() : element(0, false) + element(0, false))}</div>`);
+  const html = pages[i] ?? (inPage ? rules[i] ?? outermost() : `<div style="position: relative; width: 640px; height: 360px">${rules[i] ?? (process.argv[2] === "images" ? column() : process.argv[2] === "shares" ? shares() : element(0, false) + element(0, false))}</div>`);
   const boxes = await page.evaluate(async ([html, inPage]) => {
     // The elements around a composition, recorded from the output of an installed copy, version 4.0.550.
     document.body.innerHTML = inPage ? '<div><div style="width: 640px; height: 360px; display: flex"><div id="page" style="position: absolute; inset: 0px; width: 100%; height: 100%; display: flex; flex-direction: column"></div></div></div>' : "";

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
 export const REPO = resolve(import.meta.dirname, "../../..");
@@ -8,6 +8,69 @@ export const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex"
 export function save(path, content) {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, typeof content === "string" || Buffer.isBuffer(content) ? content : toJson(content));
+}
+
+const CLAIM = ".in-use";
+const releases = new Map(); // For each folder that this process has claimed, what to do when it ends.
+/** Runs `make`, which creates something. Returns false if that is already there. */
+function creates(make) {
+  try {
+    make();
+    return true;
+  } catch (error) {
+    if (error.code === "EEXIST") return false;
+    throw error;
+  }
+}
+
+/**
+ * Takes the folder that a script may fill, before anything starts. Of several scripts at the same time only one gets it. A given
+ * folder must be new or empty, because nothing that is there is ever deleted. Without one it is a new one: `usual`, or `usual-2`,
+ * `usual-3` and so on if that is taken. Call `finishFolder` or `saveHashList` when all files are there.
+ */
+export function outputFolder(given, usual) {
+  let dir = resolve(given ?? usual);
+  mkdirSync(dirname(dir), { recursive: true });
+  for (let n = 2; !creates(() => mkdirSync(dir)); n++) {
+    if (given === undefined) {
+      dir = resolve(`${usual}-${n}`);
+      continue;
+    }
+    if (!statSync(dir).isDirectory() || readdirSync(dir).length > 0) throw new Error(inUse(dir));
+    break;
+  }
+  // Also in a new folder: until the first file is there, another script could take it for an empty one.
+  if (!creates(() => writeFileSync(join(dir, CLAIM), "", { flag: "wx" }))) {
+    if (given === undefined) return outputFolder(given, usual);
+    throw new Error(inUse(dir));
+  }
+  const release = () => finishFolder(dir);
+  releases.set(dir, release);
+  process.once("exit", release);
+  // Another script may have filled it and gone since we looked.
+  if (readdirSync(dir).length > 1) {
+    finishFolder(dir);
+    throw new Error(inUse(dir));
+  }
+  return dir;
+}
+const inUse = (dir) => `${dir} already exists and is not an empty folder, or another script is using it. Choose a new one, or leave out --out`;
+
+/** Releases a folder that this process has claimed, once. After that, a mark there belongs to another script. */
+export function finishFolder(dir) {
+  const release = releases.get(dir);
+  if (!release) return;
+  releases.delete(dir);
+  process.off("exit", release);
+  rmSync(join(dir, CLAIM), { force: true });
+}
+
+/** Writes SHA256SUMS for a claimed folder and only then releases it. Returns how many files the list has. */
+export function saveHashList(dir) {
+  const files = listFiles(dir).filter((file) => file !== CLAIM);
+  save(join(dir, "SHA256SUMS"), hashList(dir, files));
+  finishFolder(dir);
+  return files.length;
 }
 
 /** Pretty JSON, with lists of numbers and small flat objects kept on one line so that diffs stay readable. */

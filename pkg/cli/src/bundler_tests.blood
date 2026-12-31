@@ -1,0 +1,79 @@
+namespace bvideo.cli
+
+priv fn said(ok: bool, move list: Vec<bvideo.contract.Diagnostic>) -> str {
+    std.json.encode(Said { ok, diagnostics: bvideo.contract.Report { version: 0, diagnostics: list } })
+}
+
+/// A system whose bundler gives the answer that belongs to the name of the entry. It gets no other command.
+priv layer Answers: std.sys.Process {
+    fn run_status(cmd: std.sys.Command) -> std.sys.Output fails { std.sys.IoError } {
+        if cmd.program != "node" || cmd.args.len() != 6 || cmd.args[0] != "/repo/packages/dev-bundler/src/cli.ts" || cmd.args[1..5].to_vec() != ["--out", "a folder", "--json", "--"] { fail std.sys.io(.Invalid, cmd.program) }
+        let warning = bvideo.contract.Diagnostic { severity: .Warning, ..bvideo.render.problem("BV1002", "a", "a warning", .None) }
+        let error = bvideo.render.problem("BV1001", "b", "an error", .None)
+        let (code, stdout, stderr): (u8, str, str) = match cmd.args[5] {
+            "good.tsx" => (0, said(true, []), "")
+            "warned.tsx" => (0, said(true, [warning]), "")
+            "wrong.tsx" => (1, said(false, [warning, error]), "")
+            "silent.tsx" => (1, said(false, []), "")
+            "only warned.tsx" => (1, said(false, [warning]), "")
+            "late.tsx" => (1, said(true, []), "no space left")
+            "crashed.tsx" => (1, "", "Error: Cannot find package 'esbuild'\n")
+            "misused.tsx" => (2, "", "Give exactly one entry file.\n\nUsage: node cli.ts\n")
+            "half.tsx" => (0, "{\"ok\":true,", "")
+            _ => fail std.sys.io(.NotFound, "node")
+        }
+        std.sys.Output { status: .Code { code }, stdout, stderr }
+    }
+    fn self_path() -> str fails { std.sys.IoError } { fail std.sys.io(.NotFound, "") }
+    fn pid() -> u32 { 1 }
+    fn kill(pid: u64, sig: i32) fails { std.os.Errno } { fail std.os.Errno { code: std.os.ESRCH } }
+    fn ignore_sigpipe() { () }
+    fn exit(code: u8) { () }
+}
+
+/// `ok` or `stopped`, then code and message of each report.
+priv fn answer(entry: str) -> Vec<str> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let (word, list) = match try bundle(entry, "a folder", false) { .Ok(b) => ("ok", b.found), .Err(s) => ("stopped", s.list) }
+    let out = [word.clone()]
+    for f in list { out.push("${f.diagnostic.code} ${f.diagnostic.message}") }
+    out
+}
+
+test "what the bundler says is passed on, and a bundler that fails is never silent" {
+    provide { std.sys.MemFs, std.sys.Env.Test, Answers } {
+        std.sys.Env.TestControl.set("BLOOD_VIDEO_BUNDLER", "/repo/packages/dev-bundler/src/cli.ts")
+        assert answer("good.tsx") == ["ok"]
+        assert answer("warned.tsx") == ["ok", "BV1002 a warning"]
+        assert answer("wrong.tsx") == ["stopped", "BV1002 a warning", "BV1001 an error"]
+        // It names no error, or its answer does not fit to how it ended.
+        assert answer("silent.tsx") == ["stopped", "BV1031 it stopped without a result"]
+        assert answer("only warned.tsx") == ["stopped", "BV1031 it stopped without a result"]
+        assert answer("late.tsx") == ["stopped", "BV1031 it stopped without a result: no space left"]
+        assert answer("crashed.tsx") == ["stopped", "BV1031 it stopped without a result: Error: Cannot find package 'esbuild'"]
+        assert answer("half.tsx") == ["stopped", "BV1031 it stopped without a result"]
+        let missing = answer("no node.tsx")
+        assert missing.len() == 2 && missing[1].starts_with("BV1031 the development bundler cannot be started")
+    }
+}
+
+test "only a package that is missing is a reason to install the packages" {
+    provide { std.sys.MemFs, std.sys.Env.Test, Answers } {
+        std.sys.Env.TestControl.set("BLOOD_VIDEO_BUNDLER", "/repo/packages/dev-bundler/src/cli.ts")
+        for (entry, is_advised) in [("crashed.tsx", true), ("misused.tsx", false), ("late.tsx", false), ("silent.tsx", false)] {
+            let fix = match try bundle(entry, "a folder", false) { .Ok(_) => "no error", .Err(s) => s.list[0].diagnostic.fix.clone() }
+            assert (entry.clone(), fix.contains("npm ci")) == (entry.clone(), is_advised) && (is_advised || fix.is_empty())
+        }
+    }
+}
+
+test "the bundler is found in a folder above, and its absence is reported" {
+    provide { std.sys.MemFs, std.sys.Env.Test, Answers } {
+        let none = answer("good.tsx")
+        assert none == ["stopped", "BV1031 the development bundler was not found"]
+        std.sys.Fs.make_dir_all("/repo/packages/dev-bundler/src")?
+        std.sys.Fs.make_dir_all("/repo/fixtures/a")?
+        std.sys.Fs.write("/repo/packages/dev-bundler/src/cli.ts", std.bytes.of_str(""))?
+        for folder in ["/repo", "/repo/fixtures/a"] { assert find_tool(folder) == .Some("/repo/packages/dev-bundler/src/cli.ts") }
+        assert find_tool("/other") == .None
+    }
+}

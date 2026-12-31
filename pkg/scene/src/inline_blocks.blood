@@ -1,0 +1,202 @@
+/// Inline elements with a block in them, from CSS 2.2 section 9.2.1.1: the text before and after the block goes into
+/// lines of its own. Such an element is laid out like a block, if that is the same.
+namespace bvideo.scene
+
+/// What is known about the inline elements: whether each has a block in it, in the flow. Then also whether it has
+/// something for a line in it, outside of its blocks, and what is at its start and its end.
+priv struct Holders {
+    known: Vec<Option<bool>> = []
+    lines: Vec<Option<bool>> = []
+    edges: Vec<(Option<Edge>, Option<Edge>)> = []
+    /// How many children were looked at for `lines` and `edges`.
+    steps: u64 = 0
+}
+
+/// Whether a child is out of the way of lines and blocks: `display: none`, or an absolute box.
+priv fn is_no_flow(s: Style) -> bool { s.display == .None || s.position == .Absolute }
+
+/// Whether an element holds other parts of a line.
+priv fn is_inline_element(n: Node, s: Style) -> bool { n.kind != .Text && s.display == .Inline && n.text != "img" && n.text != "br" }
+
+/// Whether this inline element, or one in it, has a block in the flow. Each element is looked at once.
+priv fn holds_block(mut h: Holders, t: Tree, place: u64) -> bool {
+    if h.known.is_empty() { h.known = Vec.filled(t.nodes.len(), .None) }
+    if h.known[place] is .Some(known) { return known }
+    let ignored = Findings { list: [] }
+    // The elements on the way down, each with the children that are left.
+    let open: Vec<(u64, Vec<u64>)> = [(place, t.children(place))]
+    while !open.is_empty() {
+        let last = open.len() - 1
+        if open[last].1.is_empty() {
+            h.known[open[last].0] = .Some(false)
+            open.truncate(last)
+            continue
+        }
+        let child = open[last].1.pop() ?? break
+        let n = t.node(child)
+        if n.kind == .Text { continue }
+        let s = style_of(n, TextStyle {}, true, mut ignored)
+        ignored.list.clear()
+        if is_no_flow(s) { continue }
+        if is_inline_element(n, s) {
+            // One that is known has no block, or this would be known too.
+            if h.known[child].is_none() { open.push((child, t.children(child))) }
+        } else if !s.display.is_in_line() {
+            for (at, _) in open { h.known[at] = .Some(true) }
+            return true
+        }
+    }
+    false
+}
+
+/// What such an element has at its start or end.
+@derive(Copy, Eq)
+priv enum Edge {
+    /// Text or something else in a line.
+    Line,
+    Block,
+    /// A block, and before or after it an empty piece of an inline element with another font, size or line height than
+    /// `around`. It makes a line that is there anyway higher.
+    Strut,
+}
+
+/// What there is at the start of an inline element with blocks in it, or with `is_last` at its end. `around` is the
+/// text of the block around it, which is the same for all such elements in it. Each element is looked at once.
+priv fn edge_of(mut h: Holders, t: Tree, place: u64, own: TextStyle, around: TextStyle, spaces: KeptSpaces, is_last: bool) -> Edge {
+    if h.edges.is_empty() { h.edges = Vec.filled(t.nodes.len(), (Option<Edge>.None, Option<Edge>.None)) }
+    let ignored = Findings { list: [] }
+    // The elements on the way down, and whether an empty piece of each makes a line higher.
+    let way: Vec<(u64, bool)> = []
+    let (at, text) = (place, own.clone())
+    let end = Edge.Block
+    while true {
+        let known = if is_last { h.edges[at].1 } else { h.edges[at].0 }
+        if known is .Some(edge) {
+            end = edge
+            break
+        }
+        way.push((at, !is_same_height(text, around)))
+        let children = t.children(at)
+        if is_last { children.reverse() }
+        let next: Option<u64> = .None
+        for child in children {
+            h.steps += 1
+            let n = t.node(child)
+            if n.kind == .Text {
+                if !has_effect(n.text, spaces, false) { continue }
+                end = .Line
+                break
+            }
+            let s = style_of(n, text, true, mut ignored)
+            ignored.list.clear()
+            if is_no_flow(s) { continue }
+            if is_inline_element(n, s) && holds_block(mut h, t, child) {
+                next = .Some(child)
+                text = s.text.clone()
+            } else if s.display.is_in_line() { end = .Line }
+            break
+        }
+        let .Some(child) = next else { break }
+        at = child
+    }
+    // What is at the end of the way holds for all, but an empty piece only for those around it.
+    way.reverse()
+    for (element, has_strut) in way {
+        if end == .Block && has_strut { end = .Strut }
+        if is_last { h.edges[element].1 = .Some(end) } else { h.edges[element].0 = .Some(end) }
+    }
+    end
+}
+
+/// Whether both make a line equally high, with the baseline at the same place.
+priv fn is_same_height(a: TextStyle, b: TextStyle) -> bool {
+    a.size == b.size && a.families == b.families && a.weight == b.weight && a.italic == b.italic && a.line_height == b.line_height
+}
+
+/// Whether there is text or something else for a line in this element, at any depth, but not in its blocks. It has a
+/// part around each such line. `own` is its text style. Each element is looked at once.
+priv fn holds_line(mut h: Holders, t: Tree, place: u64, own: TextStyle) -> bool {
+    if h.lines.is_empty() { h.lines = Vec.filled(t.nodes.len(), .None) }
+    if h.lines[place] is .Some(known) { return known }
+    let ignored = Findings { list: [] }
+    // The elements on the way down, each with the children that are left and its text style.
+    let open: Vec<(u64, Vec<u64>, TextStyle)> = [(place, t.children(place), own.clone())]
+    while !open.is_empty() {
+        let last = open.len() - 1
+        if open[last].1.is_empty() {
+            h.lines[open[last].0] = .Some(false)
+            open.truncate(last)
+            continue
+        }
+        let child = open[last].1.pop() ?? break
+        h.steps += 1
+        let n = t.node(child)
+        let is_line = if n.kind == .Text { has_effect(n.text, open[last].2.spaces, false) } else {
+            let s = style_of(n, open[last].2, true, mut ignored)
+            ignored.list.clear()
+            if is_no_flow(s) || !s.display.is_in_line() { continue }
+            if is_inline_element(n, s) && holds_block(mut h, t, child) {
+                if h.lines[child].is_none() { open.push((child, t.children(child), s.text.clone())) }
+                h.lines[child] == .Some(true)
+            } else { true }
+        }
+        if is_line {
+            for (at, _, _) in open { h.lines[at] = .Some(true) }
+            return true
+        }
+    }
+    false
+}
+
+/// The style of the block that stands for an inline element with blocks in it. What an inline element ignores is
+/// left out, such as its width. `around` is the text of the block around it.
+priv fn as_block(move s: Style, around: TextStyle, has_line: bool, source: Option<bvideo.contract.SourcePos>, mut found: Findings) -> Style {
+    let reason = if s.margin != ZERO_SIZES || s.padding != ZERO_LENGTHS || s.border != NO_BORDERS {
+        "it is not supported if the inline element has a margin, a padding or a border"
+    } else if has_line && is_decorated(s) {
+        "it is not supported if the inline element has text and a background or a shadow"
+    } else if has_line && !is_same_height(s.text, around) {
+        "it is not supported if the inline element has text in another font, size or line height than the text around it"
+    } else if has_line && (s.text.align != around.align || s.vertical_align != .Baseline) {
+        "it is not supported if the inline element has text and an alignment of its own"
+    } else if has_line && s.text.spaces == .Keep && s.text.wraps {
+        // Chromium measures a space at the start of the text after the block in another way.
+        "it is not supported if the inline element has text with `white-space: pre-wrap`"
+    } else {
+        ""
+    }
+    if !reason.is_empty() { found.error("BV5001", IN_ELEMENT, reason, source, BLOCK_FIX) }
+    let Style { text, position, inset, layer, opacity, .. } = move s
+    Style { text, display: .Block, position, inset, layer, opacity }
+}
+
+const IN_ELEMENT: str = "a block in an inline element"
+const BLOCK_FIX: str = "Set `display: block` on the inline element, or put the text into an element of its own."
+
+/// Reports text beside such an element that would share a line with its first or its last text, or with an empty
+/// piece of it that makes the line higher.
+priv fn check_holders(t: Tree, children: Vec<(u64, Style)>, holders: Vec<u64>, around: TextStyle, spaces: KeptSpaces, mut b: Builder) {
+    // Whether there is something on the line so far, and whether nothing from outside may follow.
+    let is_open = false
+    let is_closed = false
+    let nth = 0u64
+    for (place, style) in children {
+        if style.position == .Absolute { continue }
+        let n = t.node(place)
+        let is_holder = nth < holders.len() && holders[nth] == place
+        if is_holder { nth += 1 }
+        if n.kind == .Text && !has_effect(n.text, spaces, false) { continue }
+        if !is_holder && !style.display.is_in_line() {
+            is_open = false
+            is_closed = false
+            continue
+        }
+        let start = if is_holder { edge_of(mut b.holders, t, place, style.text, around, spaces, false) } else { Edge.Line }
+        if (is_open && is_holder && start != .Block) || (is_closed && start == .Line) {
+            b.found.error("BV5001", IN_ELEMENT, "it is not supported if its first or last text, or an empty start or end with another font, size or line height, shares a line with something outside of it", if n.source.is_some() { n.source.clone() } else { t.node(n.parent).source.clone() }, BLOCK_FIX)
+        }
+        let end = if is_holder { edge_of(mut b.holders, t, place, style.text, around, spaces, true) } else { Edge.Line }
+        is_open = end == .Line
+        is_closed = is_holder && end != .Block
+    }
+}

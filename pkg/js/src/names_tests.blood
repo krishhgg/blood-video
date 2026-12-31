@@ -27,7 +27,7 @@ const ASKING: str = r#"
             const diagnostics = props.keep ? [] : bloodVideo.takeUndefinedNames();
             // After the list was taken. It must not get into the next frame.
             quiet(() => tooLate);
-            return { ops: new Uint8Array(1), diagnostics: [...before, ...diagnostics], fonts: [], stack: null };
+            return { made: true, ops: new Uint8Array(1), diagnostics: [...before, ...diagnostics], fonts: [], stack: null };
         },
     })"#
 
@@ -122,7 +122,7 @@ const FULL: str = r#"
             if (cached === undefined) { cached = false; quiet(() => onlyOnce) }
             const names = props.keep ? [] : bloodVideo.takeUndefinedNames();
             const diagnostics = [names.filter((name) => name.startsWith("name")).length, names.includes("onlyOnce"), names.more ?? "not said"];
-            return { ops: new Uint8Array(1), diagnostics, fonts: [], stack: null };
+            return { made: true, ops: new Uint8Array(1), diagnostics, fonts: [], stack: null };
         },
     })"#
 
