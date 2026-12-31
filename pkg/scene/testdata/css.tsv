@@ -2045,3 +2045,115 @@ color	white	1	rgb(255, 255, 255)
 color	whitesmoke	1	rgb(245, 245, 245)
 color	yellow	1	rgb(255, 255, 0)
 color	yellowgreen	1	rgb(154, 205, 50)
+object-fit	none	1	
+object-fit	contain	1	
+object-fit	scale-down	1	
+object-fit	cover	1	
+object-fit	FILL	1	
+object-fit	nonsense	0	
+object-fit	fill	1	
+object-position	100px	1	
+object-position	bottom left left right	0	
+object-position	left center	1	
+object-position	100rem center 1.25px	0	
+object-position	top 0	0	
+object-position	top bottom bottom	0	
+object-position	top right 0	0	
+object-position	center 0.0%	1	
+object-position	top left	1	
+object-position	center 2px top	0	
+object-position	right left	0	
+object-position	top center 0.0px right	0	
+object-position	top left .5px left	0	
+object-position	left	1	
+object-position	top bottom center right	0	
+object-position	center	1	
+object-position	top center bottom right	0	
+object-position	right	1	
+object-position	top	1	
+object-position	auto	0	
+object-position	center center top	0	
+object-position	bottom left left	0	
+object-position	bottom	1	
+object-position	center center	1	
+object-position	top top	0	
+object-position	top 0% right	0	
+object-position	bottom left	1	
+object-position	right left right	0	
+object-position	bottom -0.75deg left	0	
+object-position	top auto	0	
+object-position	0px	1	
+object-position	top 2% center	0	
+object-position	0.0px none right	0	
+object-position	center top	1	
+object-position	right center	1	
+object-position	top 0 center left	0	
+object-position	normal top right top	0	
+object-position	left center left top	0	
+object-position	right right left	0	
+object-position	right bottom 1.25deg left	0	
+object-position	100px bottom	1	
+object-position	center bottom center	0	
+object-position	top center center left	0	
+object-position	center bottom top bottom	0	
+object-position	right right center top	0	
+object-position	center bottom top right	0	
+object-position	left bottom bottom	0	
+object-position	left 0px	1	
+object-position	center bottom left	0	
+object-position	top right right left	0	
+object-position	top bottom center 12em	0	
+object-position	center bottom	1	
+object-position	center 1.25em top bottom	0	
+object-position	left top	1	
+object-position	right right right	0	
+object-position	bottom +3% right left	0	
+object-position	none	0	
+object-position	0 top top	0	
+object-position	right 0.0rem	1	
+object-position	250rem	1	
+object-position	none left	0	
+object-position	center left	1	
+object-position	left right bottom center	0	
+object-position	0	1	
+object-position	bottom left 100em	0	
+object-position	center top top	0	
+object-position	center center left left	0	
+object-position	.5deg bottom -0.75px right	0	
+object-position	bottom left 7e1deg	0	
+object-position	top -0.75%	0	
+object-position	top bottom	0	
+object-position	right auto top	0	
+object-position	bottom right	1	
+object-position	center bottom bottom left	0	
+object-position	none bottom bottom	0	
+object-position	left center top bottom	0	
+object-position	250% center	1	
+object-position	bottom top 0	0	
+object-position	none bottom top	0	
+object-position	100	0	
+object-position	right bottom top center	0	
+object-position	250% right	0	
+object-position	left right bottom 100px	0	
+object-position	1%	1	
+object-position	bottom center	1	
+object-position	right right top	0	
+object-position	center right left +3rem	0	
+object-position	bottom right bottom	0	
+object-position	center -0.75rem	1	
+object-position	right auto	0	
+object-position	right bottom left	0	
+object-position	bottom center left bottom	0	
+object-position	top center	1	
+object-position	center left 1rem	0	
+object-position	0px bottom	1	
+object-position	1deg center center left	0	
+object-position	left top bottom top	0	
+object-position	0 0	1	
+object-position	+3% center .5rem 0.0	0	
+object-position	top top top center	0	
+object-position	top bottom 12deg	0	
+object-position	right bottom right center	0	
+object-position	right 10px bottom 20px	1	
+object-position	top 3px left 10%	1	
+object-position	left 1em center	0	

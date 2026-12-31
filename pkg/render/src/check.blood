@@ -98,9 +98,12 @@ fn cannot_draw(e: bvideo.draw.Error) -> bvideo.contract.Diagnostic {
         .Glyph { why, .. } => ("text", "a letter cannot be drawn: $why", "Use another font or a smaller size.")
         .TooMuchText { .. } => ("text", "one frame has too much large text", "Show less of it at once.")
         .OutsidePicture { .. } => ("display list", "it shows a part that lies outside of a picture", "")
-        .TooManyCopies { .. } => ("<img>", "one frame shows too many large pictures at a smaller size", "Use picture files with fewer pixels, or show fewer at once.")
+        .TooManyCopies { .. } => ("<img> or background-image", "one frame shows too many large pictures at a smaller size, or repeats gradients in too large tiles", "Use picture files with fewer pixels or smaller tiles, or show fewer at once.")
         .TooManyPictures { bytes } => ("<img>", "the pictures of one frame need ${(bytes - 1) / 1048576 + 1} MiB of memory, and at most 1024 are possible", "Use picture files with fewer pixels, or show fewer at once.")
         .TooManyLayers { .. } => ("opacity", "too many elements inside each other have an opacity, a filter or a scale, for a video of this width", "Use fewer of them inside each other, or a smaller width.")
+        .TooFar { .. } => ("path", "a shape has a point too far outside of the video", "Use smaller scales, or points that are closer to the video.")
+        .TooManyEdges { .. } => ("path", "one frame has too many curves and lines in its shapes", "Draw fewer or simpler shapes.")
+        .TooManyRows { .. } => ("path", "the outlines of the shapes in one frame are too long together", "Draw fewer, smaller or simpler shapes.")
         .TooManyShadows { .. } => ("box-shadow", "one frame has too many large blurred shadows", "Use fewer or smaller ones.")
     }
     problem("BV5011", feature, why, .Some(fix))
@@ -211,6 +214,10 @@ fn Seat.close(move s: Seat) {
     std.sync.Shared.release_atomic(move failed)
 }
 
+priv fn thread_of(k: u64) -> std.sys.Thread.Options { std.sys.Thread.Options { name: .Some("render $k"), stack_bytes: .Some(STACK) } }
+
+priv fn no_thread(job: Job, k: u64, error: std.sys.IoError) -> Stopped { stopped(problem("BV6022", "worker ${k + 1} of ${job.workers}", "its thread cannot be started: ${error.kind.message()}", .Some("Use fewer workers."))) }
+
 /// The answers of all workers, in their order. Each worker has a thread of its own, with a known stack. A job of the
 /// pool can also run on the thread that waits for it, and that one may have a small stack. If one cannot start, the others stop.
 fn Job.on_threads<T: std.Portable>(job: Job, folder: str, start: |move Seat, std.sys.Thread.Options| -> Result<std.sys.Thread<T>, std.sys.Thread.SpawnError<Seat>>) -> Vec<T> fails { Stopped } {
@@ -219,13 +226,13 @@ fn Job.on_threads<T: std.Portable>(job: Job, folder: str, start: |move Seat, std
     let failed = std.sync.Shared.new_atomic(std.u64.MAX)
     defer std.sync.Shared.release_atomic(move failed)
     for k in 0..job.workers {
-        match start(job.seat(k, folder, failed), std.sys.Thread.Options { name: .Some("render $k"), stack_bytes: .Some(STACK) }) {
+        match start(job.seat(k, folder, failed), thread_of(k)) {
             .Ok(t) => threads.push(move t),
             .Err(e) => {
                 let std.sys.Thread.SpawnError { arg, error } = move e
                 Seat.close(move arg)
                 job.stop.ask()
-                failure = .Some(stopped(problem("BV6022", "worker ${k + 1} of ${job.workers}", "its thread cannot be started: ${error.kind.message()}", .Some("Use fewer workers."))))
+                failure = .Some(no_thread(job, k, error))
                 break
             }
         }

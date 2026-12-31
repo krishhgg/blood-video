@@ -183,7 +183,7 @@ test "pushes and pops nest" {
     assert list_verdict([], [.PushLayer { opacity: 1.0 }, clip.clone(), .PopClip, .PopLayer])? == "ok"
     assert list_verdict([], [.PushLayer { opacity: 1.0 }, clip.clone(), .PopLayer, .PopClip])? == "pop does not match the last push"
     assert list_verdict([], [.PopTransform])? == "pop does not match the last push"
-    assert list_verdict([], [clip])? == "a push has no pop"
+    assert list_verdict([], [clip.clone()])? == "a push has no pop"
     let deep: Vec<Command> = []
     for _ in 0..MAX_DEPTH { deep.push(.PushLayer { opacity: 1.0 }) }
     for _ in 0..MAX_DEPTH { deep.push(.PopLayer) }
@@ -191,6 +191,17 @@ test "pushes and pops nest" {
     deep.insert(0, .PushLayer { opacity: 1.0 })?
     deep.push(.PopLayer)
     assert list_verdict([], deep)? == "pushes nest too deeply"
+    // A group is a layer without an opacity. It ends with the same command, and counts for the depth.
+    assert list_verdict([], [.PushGroup, clip.clone(), .PopClip, .PopLayer])? == "ok"
+    assert list_verdict([], [.PushGroup])? == "a push has no pop"
+    assert list_verdict([], [clip.clone(), .PushGroup, .PopClip, .PopLayer])? == "pop does not match the last push"
+    assert list_verdict([], [.PushGroup, .PopClip])? == "pop does not match the last push"
+    assert list_verdict([], [.PushGroup, .PopTransform])? == "pop does not match the last push"
+    deep[0] = .PushGroup
+    assert list_verdict([], deep)? == "pushes nest too deeply"
+    deep.truncate(deep.len() - 1)
+    deep.remove(1)?
+    assert list_verdict([], deep)? == "ok"
 }
 
 test "resources are listed once, in order of first use" {
@@ -225,13 +236,35 @@ test "a repeated image has a size, a direction and not too many copies" {
         assert tiles_verdict(tiles(unit(), bad, true, true))? == "size is negative, or radii are negative or overlap"
     }
     // Copies are counted from the tile to both sides, in each direction that repeats.
-    let many = "a repeated image has too many copies"
+    let many = "a tile has too many copies"
     for (to, down) in [(r(0.0, 0.0, 1048576.0, 1.0), false), (r(-1048576.0, 0.0, 1.0, 1.0), false), (r(0.0, 0.0, 1.0, 1048576.0), true), (r(0.0, -1048576.0, 1.0, 1.0), true)] { assert tiles_verdict(tiles(unit(), to, !down, down))? == "ok" }
     for (to, down) in [(r(0.0, 0.0, 1048577.0, 1.0), false), (r(-1048577.0, 0.0, 1.0, 1.0), false), (r(0.0, 0.0, 1.0, 1048577.0), true), (r(0.0, -1048577.0, 1.0, 1.0), true)] { assert tiles_verdict(tiles(unit(), to, !down, down))? == many }
     assert tiles_verdict(tiles(r(0.0, 0.0, 0.001, 1.0), r(0.0, 0.0, 1100.0, 1.0), true, false))? == many
     // The other direction has one copy. Up to 1/64 px outside is rounding.
     for (to, down) in [(r(0.0, -0.015625, 9.0, 1.0), false), (r(0.0, 0.015625, 9.0, 1.0), false)] { assert tiles_verdict(tiles(unit(), to, !down, down))? == "ok" }
-    for (to, down) in [(r(0.0, -0.02, 9.0, 1.0), false), (r(0.0, 0.02, 9.0, 1.0), false), (r(0.02, 0.0, 1.0, 9.0), true)] { assert tiles_verdict(tiles(unit(), to, !down, down))? == "a repeated image reaches out of its row or column" }
+    for (to, down) in [(r(0.0, -0.02, 9.0, 1.0), false), (r(0.0, 0.02, 9.0, 1.0), false), (r(0.02, 0.0, 1.0, 9.0), true)] { assert tiles_verdict(tiles(unit(), to, !down, down))? == "a box reaches out of its row or column of tiles" }
+}
+
+priv fn gradient_tiles_verdict(tile: Rect, box: Rect, across: bool, down: bool) -> str fails { Error } {
+    list_verdict([], [.FillTiles { rect: box, tile, repeat_x: across, repeat_y: down, paint: .Solid { color: black() } }])?
+}
+
+test "a tile has a size, a direction and not too many copies" {
+    let r: fn(f32, f32, f32, f32) -> Rect = { x, y, width, height => Rect { x, y, width, height } }
+    assert gradient_tiles_verdict(r(-7.5, 3.0, 5.0, 4.0), r(0.0, 0.0, 90.0, 40.0), true, true)? == "ok"
+    assert gradient_tiles_verdict(unit(), unit(), false, false)? == "a tile does not repeat"
+    for bad in [r(0.0, 0.0, 0.0, 1.0), r(0.0, 0.0, 1.0, 0.0)] { assert gradient_tiles_verdict(bad, unit(), true, true)? == "a tile has no size" }
+    for bad in [r(0.0, 0.0, -1.0, 1.0), r(0.0, 0.0, 1.0, -1.0)] {
+        assert gradient_tiles_verdict(bad, unit(), true, true)? == "size is negative, or radii are negative or overlap"
+        assert gradient_tiles_verdict(unit(), bad, true, true)? == "size is negative, or radii are negative or overlap"
+    }
+    // Copies are counted from the tile to both sides, in each direction that repeats.
+    let many = "a tile has too many copies"
+    for (to, down) in [(r(0.0, 0.0, 1048576.0, 1.0), false), (r(-1048576.0, 0.0, 1.0, 1.0), false), (r(0.0, 0.0, 1.0, 1048576.0), true), (r(0.0, -1048576.0, 1.0, 1.0), true)] { assert gradient_tiles_verdict(unit(), to, !down, down)? == "ok" }
+    for (to, down) in [(r(0.0, 0.0, 1048577.0, 1.0), false), (r(-1048577.0, 0.0, 1.0, 1.0), false), (r(0.0, 0.0, 1.0, 1048577.0), true), (r(0.0, -1048577.0, 1.0, 1.0), true)] { assert gradient_tiles_verdict(unit(), to, !down, down)? == many }
+    // The other direction has one copy. Up to 1/64 px outside is rounding.
+    for y in [-0.015625f32, 0.015625] { assert gradient_tiles_verdict(unit(), r(0.0, y, 9.0, 1.0), true, false)? == "ok" }
+    for (to, down) in [(r(0.0, -0.02, 9.0, 1.0), false), (r(0.0, 0.02, 9.0, 1.0), false), (r(0.02, 0.0, 1.0, 9.0), true)] { assert gradient_tiles_verdict(unit(), to, !down, down)? == "a box reaches out of its row or column of tiles" }
 }
 
 test "sizes are not negative" {
@@ -244,6 +277,7 @@ test "sizes are not negative" {
         assert list_verdict([], [.FillRoundedRect { shape: square, color: black() }])? == why
         assert list_verdict([], [gradient(square, [stop(0.0), stop(1.0)])])? == why
         assert list_verdict([], [shadow(square, 0.0)])? == why
+        assert list_verdict([], [.FillPaint { shape: square, paint: .Solid { color: black() } }])? == why
         assert list_verdict([], [ring(square, shape(0.0, 0.0, 0.0, 0.0, 0.0))])? == why
         assert list_verdict([], [ring(shape(0.0, 0.0, 1.0, 1.0, 0.0), square)])? == why
         assert list_verdict([image("a")], [.DrawImage { image: 0, from: bad, to: unit() }])? == why
@@ -707,6 +741,12 @@ test "unknown numbers, flags and text are refused" {
     assert reason(display_error(patched(scale, 58, 2))) == "flag is not 0 or 1"
     let pop = finish_message(raw_display([], [.PushLayer { opacity: 1.0 }, .PopLayer])?)?
     assert reason(display_error(patched(pop, 32, 7))) == "unknown command number"
+    // A group has no fields after its number.
+    let group = finish_message(raw_display([], [.PushGroup, .PopLayer])?)?
+    assert display_error(group) == .None
+    assert reason(display_error(patched(group, 32, 9))) == "unknown command number"
+    assert reason(display_error(patched(group, 34, 8))) == "a push has no pop"
+    assert reason(display_error(patched(group, 34, 4))) == "pop does not match the last push"
 }
 
 test "floats are finite and never negative zero" {
@@ -891,8 +931,8 @@ priv fn a_line() -> Vec<Segment> { [.Move { to: origin() }, .Line { to: Point { 
 
 priv fn path_verdict(path: Vec<Segment>) -> str fails { Error } {
     let black = Paint.Solid { color: black() }
-    let filled = list_verdict([], [.FillPath { path: path.clone(), rule: .NonZero, smooth: true, paint: black }])?
-    let drawn = list_verdict([], [.StrokePath { path: path.clone(), width: 1.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint: black }])?
+    let filled = list_verdict([], [.FillPath { path: path.clone(), rule: .NonZero, smooth: true, paint: black.clone() }])?
+    let drawn = list_verdict([], [.StrokePath { path: path.clone(), width: 1.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint: black.clone() }])?
     if filled == drawn { filled } else { "differs" }
 }
 
@@ -997,18 +1037,164 @@ test "a path or dashes that are too long are refused before they are read" {
 
 test "a path command with an unknown number in it is refused" {
     let black = Paint.Solid { color: black() }
-    let filled = finish_message(raw_display([], [.FillPath { path: a_line(), rule: .NonZero, smooth: true, paint: black }])?)?
+    let filled = finish_message(raw_display([], [.FillPath { path: a_line(), rule: .NonZero, smooth: true, paint: black.clone() }])?)?
     // The commands begin after 32 bytes. Then come the number, the count and two segments of 9 bytes.
     let first = 32u64 + 2 + 4
     let after = first + 18
     assert display_error(filled) == .None
     for kind in [0u8, 7, 255] { assert reason(display_error(patched(filled, first, kind))) == "unknown kind of segment" }
     for rule in [0u8, 3] { assert reason(display_error(patched(filled, after, rule))) == "unknown fill rule" }
-    for kind in [0u8, 2] { assert reason(display_error(patched(filled, after + 2, kind))) == "unknown kind of paint" }
-    let drawn = finish_message(raw_display([], [.StrokePath { path: a_line(), width: 1.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint: black }])?)?
+    for kind in [0u8, 4] { assert reason(display_error(patched(filled, after + 2, kind))) == "unknown kind of paint" }
+    let drawn = finish_message(raw_display([], [.StrokePath { path: a_line(), width: 1.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint: black.clone() }])?)?
     assert display_error(drawn) == .None
     for code in [0u8, 4] {
         assert reason(display_error(patched(drawn, after + 4, code))) == "unknown cap"
         assert reason(display_error(patched(drawn, after + 5, code))) == "unknown join"
+    }
+}
+
+priv fn paint_verdict(paint: Paint) -> str fails { Error } {
+    let filled = list_verdict([], [.FillPath { path: a_line(), rule: .NonZero, smooth: true, paint: paint.clone() }])?
+    let drawn = list_verdict([], [.StrokePath { path: a_line(), width: 1.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint: paint.clone() }])?
+    let boxed = list_verdict([], [.FillPaint { shape: RoundedRect { rect: unit(), radii: Radii { top_left: origin(), top_right: origin(), bottom_right: origin(), bottom_left: origin() } }, paint: paint.clone() }])?
+    let tiled = list_verdict([], [.FillTiles { rect: unit(), tile: unit(), repeat_x: true, repeat_y: true, paint: paint.clone() }])?
+    if filled == drawn && filled == boxed && filled == tiled { filled } else { "differs" }
+}
+
+priv fn grey_stop(offset: f32) -> PlainStop { PlainStop { offset, x: 0.5, y: 0.5, z: 0.5, a: 0.5 } }
+
+priv fn linear_verdict(stops: Vec<PlainStop>) -> str fails { Error } {
+    paint_verdict(.Linear { start: origin(), end: Point { x: 1.0, y: 0.0 }, spread: .Pad, mix: .Plain, stops: stops.clone() })?
+}
+
+test "the gradient of a path has 2 to 1024 stops between 0 and 1, in order" {
+    let count = "gradient does not have 2 to 1024 stops"
+    let s = grey_stop(0.5)
+    assert linear_verdict([])? == count
+    assert linear_verdict([s])? == count
+    assert linear_verdict([s, s])? == "ok"
+    let many = Vec.filled<PlainStop>(MAX_STOPS, s)
+    assert linear_verdict(many)? == "ok"
+    many.push(s)
+    assert linear_verdict(many)? == count
+    assert linear_verdict([grey_stop(0.0), grey_stop(0.7), grey_stop(0.6)])? == "gradient stops are out of order"
+    // A channel may be above alpha here.
+    assert linear_verdict([s, PlainStop { x: 1.0, a: 0.0, ..s }])? == "ok"
+    for x in [-0.1f32, 1.1] {
+        for bad in [PlainStop { offset: x, ..s }, PlainStop { x: x, ..s }, PlainStop { y: x, ..s }, PlainStop { z: x, ..s }, PlainStop { a: x, ..s }] {
+            let what = if bad.offset == x || bad.a == x { "stop" } else { "colour" }
+            assert linear_verdict([bad, bad])? == "$what of a gradient is outside 0 to 1"
+        }
+    }
+}
+
+/// The same for all kinds of mix that allow colours outside of sRGB.
+priv fn css_verdict(s: PlainStop) -> str fails { Error } {
+    let first = paint_verdict(.Linear { start: origin(), end: Point { x: 1.0, y: 0.0 }, spread: .Pad, mix: .Premultiplied, stops: [s, s] })?
+    for mix in [Mix.Oklab, Mix.PlainOklab] {
+        if paint_verdict(.Linear { start: origin(), end: Point { x: 1.0, y: 0.0 }, spread: .Pad, mix, stops: [s, s] })? != first { return "differs" }
+    }
+    first
+}
+
+test "only gradients that are mixed as in SVG need colours inside of sRGB" {
+    let s = grey_stop(0.5)
+    for x in [-0.5f32, 1.5, -3.0e38, 3.0e38] {
+        for good in [PlainStop { x, ..s }, PlainStop { y: x, ..s }, PlainStop { z: x, ..s }] {
+            assert css_verdict(good)? == "ok"
+        }
+        for bad in [PlainStop { offset: x, ..s }, PlainStop { a: x, ..s }] { assert css_verdict(bad)? == "stop of a gradient is outside 0 to 1" }
+    }
+    for x in [std.f32.INFINITY, std.f32.NAN] {
+        let paint = Paint.Linear { start: origin(), end: Point { x: 1.0, y: 0.0 }, spread: .Pad, mix: .Premultiplied, stops: [s, PlainStop { y: x, ..s }] }
+        let written = try DisplayList { width: 1, height: 1, resources: [], commands: [.FillPath { path: a_line(), rule: .NonZero, smooth: true, paint }] }.encode()
+        assert reason((move written).err()) == "number is not finite"
+    }
+}
+
+test "the gradient of a path has a length and a way back" {
+    let stops: Vec<PlainStop> = [grey_stop(0.0), grey_stop(1.0)]
+    assert paint_verdict(.Linear { start: origin(), end: origin(), spread: .Pad, mix: .Plain, stops: stops.clone() })? == "gradient has no length"
+    let aside = Point { x: 3.0, y: 0.0 }
+    let same = Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
+    let cases: Vec<(Point, f32, f32, Transform, str)> = [
+        (origin(), 0.0, 1.0, same, "ok"),
+        (aside, 1.0, 1.0, same, "ok"),
+        (aside, 1.0, 0.0, same, "ok"),
+        (aside, 0.0, 0.0, same, "both circles of a gradient are points"),
+        (origin(), 1.0, 1.0, same, "gradient has no length"),
+        (origin(), -1.0, 1.0, same, "radius of a gradient is negative"),
+        (origin(), 1.0, -1.0, same, "radius of a gradient is negative"),
+        (origin(), 0.0, 1.0, Transform { d: 0.0, ..same }, "matrix of a gradient has no way back"),
+        (origin(), 0.0, 1.0, Transform { a: 2.0, b: 4.0, c: 3.0, d: 6.0, ..same }, "matrix of a gradient has no way back"),
+        // In `f32` both products would be 0.
+        (origin(), 0.0, 1.0, Transform { a: 1e-30, d: 1e-30, ..same }, "ok"),
+    ]
+    for (focus, focus_radius, radius, matrix, want) in cases {
+        assert paint_verdict(.Radial { focus, focus_radius, centre: origin(), radius, matrix, spread: .Repeat, mix: .Plain, stops: stops.clone() })? == want
+    }
+}
+
+test "a gradient with an unknown spread or mix is refused" {
+    let paint = Paint.Linear { start: origin(), end: Point { x: 1.0, y: 0.0 }, spread: .Repeat, mix: .Premultiplied, stops: [grey_stop(0.0), grey_stop(1.0)] }
+    let bytes = finish_message(raw_display([], [.FillPath { path: a_line(), rule: .NonZero, smooth: true, paint }])?)?
+    // The list and the path as above, the rule, `smooth`, the kind and two points.
+    let spread = 32u64 + 2 + 4 + 18 + 2 + 1 + 16
+    assert display_error(bytes) == .None
+    for code in [0u8, 4] { assert reason(display_error(patched(bytes, spread, code))) == "unknown spread of a gradient" }
+    for code in [0u8, 5] { assert reason(display_error(patched(bytes, spread + 1, code))) == "unknown mix of a gradient" }
+}
+
+/// A layer whose stops have these places and alphas.
+priv fn layer_of(tiled: bool, stops: Vec<(f32, f32)>) -> Command {
+    let paint = Paint.Linear { start: origin(), end: Point { x: 1.0, y: 0.0 }, spread: .Pad, mix: .Premultiplied, stops: [PlainStop { offset: s.0, x: 0.0, y: 0.0, z: 0.0, a: s.1 } for s in stops] }
+    if tiled { .FillTiles { rect: unit(), tile: unit(), repeat_x: true, repeat_y: true, paint } } else { .FillPaint { shape: shape(0.0, 0.0, 1.0, 1.0, 0.0), paint } }
+}
+
+/// The ways a layer can be: opaque everywhere, opaque with holes after a hard edge, and translucent in three ways.
+priv fn kinds_of_stops() -> Vec<(bool, Vec<(f32, f32)>)> {
+    let holes: Vec<(f32, f32)> = [(0.0, 1.0), (0.5, 1.0), (0.5, 0.0), (1.0, 0.0)]
+    let faint: Vec<(f32, f32)> = [(0.0, 0.5), (0.5, 0.5), (0.5, 0.0), (1.0, 0.0)]
+    [(false, [(0.0, 1.0), (1.0, 1.0)]), (false, holes), (true, faint), (true, [(0.0, 1.0), (1.0, 0.0)]), (true, [(0.0, 0.0), (1.0, 1.0)])]
+}
+
+priv fn flat(alpha: f32) -> Command { .FillRect { rect: unit(), color: Color { r: 0.0, g: 0.0, b: 0.0, a: alpha } } }
+
+test "layers of which one repeats need a group in a round box, and a warning if one is translucent" {
+    let (square, round) = (shape(0.0, 0.0, 1.0, 1.0, 0.0), shape(0.0, 0.0, 1.0, 1.0, 0.25))
+    for (pale, one) in kinds_of_stops() {
+        assert needs_of_tiles(round, [layer_of(true, one)]) == .Nothing
+        for (faint, two) in kinds_of_stops() {
+            let want = if pale || faint { TileNeeds.GroupAndWarning } else { TileNeeds.Group }
+            for (a, b) in [(true, true), (true, false), (false, true)] {
+                assert needs_of_tiles(round, [layer_of(a, one), layer_of(b, two)]) == want
+                assert needs_of_tiles(round, [flat(1.0), layer_of(a, one), layer_of(b, two)]) == want
+                assert needs_of_tiles(square, [layer_of(a, one), layer_of(b, two)]) == .Nothing
+                assert needs_of_tiles(square, [flat(0.0), layer_of(a, one), layer_of(b, two)]) == .Nothing
+                for alpha in [0.5f32, 1.0] { assert needs_of_tiles(square, [flat(alpha), layer_of(a, one), layer_of(b, two)]) == (if pale || faint { TileNeeds.Warning } else { TileNeeds.Nothing }) }
+            }
+            // Without tiles each pixel has its own colour.
+            assert needs_of_tiles(round, [layer_of(false, one), layer_of(false, two)]) == .Nothing
+        }
+        // A colour under one layer. One that cannot be seen does not count.
+        assert needs_of_tiles(round, [flat(0.0), layer_of(true, one)]) == .Nothing
+        for alpha in [0.5f32, 1.0] { assert needs_of_tiles(round, [flat(alpha), layer_of(true, one)]) == (if pale { TileNeeds.GroupAndWarning } else { TileNeeds.Group }) }
+        assert needs_of_tiles(square, [flat(0.5), layer_of(true, one)]) == .Nothing
+        assert needs_of_tiles(round, [flat(0.5), layer_of(false, one)]) == .Nothing
+    }
+    assert needs_of_tiles(round, []) == .Nothing && needs_of_tiles(round, [flat(0.5), flat(0.5)]) == .Nothing
+    // The short form of a gradient, and a paint of one colour.
+    let holes = layer_of(true, [(0.0, 1.0), (0.5, 1.0), (0.5, 0.0), (1.0, 0.0)])
+    let ink: fn(f32) -> Color = { a => Color { r: 0.0, g: 0.0, b: 0.0, a } }
+    for (a, b, want) in [(1.0f32, 1.0f32, TileNeeds.Group), (1.0, 0.0, .GroupAndWarning), (0.5, 0.5, .GroupAndWarning)] {
+        let short = Command.FillLinearGradient { shape: square, start: origin(), end: Point { x: 1.0, y: 0.0 }, stops: [Stop { offset: 0.0, color: ink(a) }, Stop { offset: 1.0, color: ink(b) }] }
+        assert needs_of_tiles(round, [holes.clone(), short]) == want
+    }
+    let faint = layer_of(true, [(0.0, 0.5), (1.0, 0.5)])
+    assert needs_of_tiles(round, [.FillPaint { shape: square, paint: .Solid { color: ink(0.5) } }, faint.clone()]) == .GroupAndWarning
+    // One corner is enough. It is square if one of its two radii is 0.
+    let corner: fn(f32, f32) -> RoundedRect = { x, y => RoundedRect { rect: unit(), radii: Radii { top_left: origin(), top_right: origin(), bottom_right: origin(), bottom_left: Point { x, y } } } }
+    for (x, y, want) in [(0.25f32, 0.125f32, TileNeeds.GroupAndWarning), (0.25, 0.0, .Nothing), (0.0, 0.25, .Nothing)] {
+        assert needs_of_tiles(corner(x, y), [holes.clone(), faint.clone()]) == want
     }
 }

@@ -41,16 +41,18 @@ test "values are read as Chromium reads them" {
         }
         assert wrong == []
         // The only gaps, and each of them is reported.
-        let gaps = [0u64, 0, 0, 0]
+        let gaps = [0u64, 0, 0, 0, 0]
         for line in missed {
             if line.contains("hsl") { gaps[0] += 1 }
             if line.starts_with("letter-spacing\t") && line.contains("%") { gaps[1] += 1 }
             if line.starts_with("font-weight\t1.25\t") { gaps[2] += 1 }
             // `inherit` and the other five words that stand for another value, in small and in capital letters.
             if line.starts_with("font-family\t") { gaps[3] += 1 }
+            // Two sides, each with a distance.
+            if line.starts_with("object-position\t") && line.split(" ").len() == 4 { gaps[4] += 1 }
         }
-        assert gaps[0] + gaps[1] + gaps[2] + gaps[3] == missed.len()
-        assert gaps == [40, 4, 1, 12]
+        assert gaps[0] + gaps[1] + gaps[2] + gaps[3] + gaps[4] == missed.len()
+        assert gaps == [40, 4, 1, 12, 2]
     }
 }
 
@@ -273,6 +275,22 @@ test "elements, attributes and classes" {
     assert s.display == .Inline && s.text.size == 5.0 && s.text.language == .Some("ro")
 }
 
+test "how a picture lies in its box" {
+    let s = styled("")
+    assert s.fit == .Fill && s.fit_x == HALF && s.fit_y == HALF && !s.shows_overflow
+    for (text, fit) in [("fill", Fit.Fill), ("contain", .Contain), ("cover", .Cover), ("none", .None), ("SCALE-DOWN", .ScaleDown)] { assert styled("object-fit: $text").fit == fit }
+    for (text, x, y) in [
+        ("center", HALF, HALF), ("top", HALF, Length.Percent(0.0)), ("right", .Percent(100.0), HALF), ("bottom left", .Percent(0.0), .Percent(100.0))
+        ("3px", .Px(3.0), HALF), ("-10% 1.5em", .Percent(-10.0), .Px(24.0)), ("left 7px", .Percent(0.0), .Px(7.0))
+    ] {
+        let s = styled("object-position: $text")
+        assert s.fit_x == x && s.fit_y == y
+    }
+    assert refusals("object-position: right 10px bottom 20px") == ["BV2002"] && refusals("object-fit: contain cover") == ["BV2002"]
+    // The two differ for an image.
+    assert styled("overflow: visible").shows_overflow && !styled("overflow: visible; overflow: hidden").shows_overflow
+}
+
 test "diagnostics of a frame are limited" {
     let found = Findings { list: [] }
     for i in 0..1000 { found.error("BV2001", "a$i", "b", .None, "") }
@@ -289,7 +307,7 @@ test "any text is read or refused" (seed: u64) {
         "0", "1", "33.3", " ", "\t", "'", "\"", "\\", "é", "日", "--", "-", "red", "auto", "to", "left", "solid", "none", "!", "/*", "e5", "\u{0}",
     ]
     let names = [
-        "color", "background", "background-image", "border", "border-width", "border-radius", "box-shadow", "transform", "transform-origin", "flex", "margin",
+        "color", "background", "background-image", "border", "border-width", "border-radius", "box-shadow", "transform", "transform-origin", "object-position", "flex", "margin",
         "font-family", "font-size", "line-height", "z-index", "opacity", "gap", "filter", "--x", "nonsense",
     ]
     let read = 0u64
