@@ -37,6 +37,23 @@ A new seed takes about 30 µs in the Blood engine, and one of the last 10,000 le
 
 A `<TransitionSeries.Transition>` without a `presentation` is a `slide()` too.
 
+### Paths
+
+`@remotion/paths` is written from its documentation, and from what version 4.0.552 returned for paths made for the purpose. The geometry is our own. It takes over what a film may rely on:
+
+- The shape of a path without arcs is the same to a millionth of a pixel. With arcs it is up to half a pixel off, because Remotion measures and scales curves that lie a little beside them.
+- **Lengths are ours to about 12 digits.** Remotion's length of a path with curves or arcs is slightly different: 1.3 px in 2,700 at most in 300 recorded paths. A place on a path moves by about as much.
+- `cutPath()` at exactly the whole length keeps moves after the last line, and Remotion sometimes leaves them out. They draw nothing. So it was in 3 of 1,500 recorded calls.
+- On an arc of an ellipse, `getPointAtLength()` goes by the angle and not by the length, and `getTangentAtLength()` points **backwards**. Both are as in Remotion.
+- `reversePath()`, `scalePath()`, `cutPath()` and `interpolatePath()` return only `M`, `L`, `C` and `Z`. An arc becomes one curve for each quarter. Half an ellipse can have two of them where Remotion has three, so another path turns into it in a slightly different way.
+- `interpolatePath()` needs as many parts in both paths. A part that starts right behind a `Z`, without an `M`, counts as one.
+
+These are errors here, and Remotion takes them: an unknown letter, a path that does not start with `M` or `m`, and numbers that are too large or too small to calculate with, as in some ellipses with radii above 1e11.
+
+The rules came from 282 paths and 84 pairs, made by hand and at random. We wrote down how far off a result may be, and then recorded 300 new random paths and 100 pairs once. Only the 3 calls of `cutPath()` above missed. 56 of 600 calls of `interpolatePath()` were not compared: half an ellipse, or a part that is closed in only one path. The tests hold 84 of all these paths and 29 pairs. They compare `cutPath()` for lines and curves, but not for arcs.
+
+**Long paths take time.** In QuickJS on Linux arm64, one call of `evolvePath()` took about 0.03 s for 100 curves, 0.24 s for 1,000 and 2.3 s for 10,000. For 10,000 curves, `reversePath()` took 0.4 s and `interpolatePath()` 0.7 s. The lengths of a path are kept, so only a path that changes costs this in every frame.
+
 ### Limits
 
 Everything here is refused with a diagnostic.
@@ -67,7 +84,7 @@ We thought of the last limit after we had seen the misses of the other sets. So 
 
 ### Math
 
-Platforms round some `Math` functions differently. The Blood engine replaces those, so this package always calls them through `Math` when it needs them and never keeps a reference. It uses `cos`, `exp`, `pow` and `sin`, which engines round differently, and `abs`, `floor`, `max`, `min` and `sqrt`, which they do not. It does not use `**`, because nothing can replace an operator.
+Platforms round some `Math` functions differently. The Blood engine replaces those, so this package always calls them through `Math` when it needs them and never keeps a reference. It uses `atan2`, `cos`, `exp`, `hypot`, `pow` and `sin`, which engines round differently, and `abs`, `ceil`, `floor`, `max`, `min` and `sqrt`, which they do not. It does not use `**`, because nothing can replace an operator.
 
 ## How it is checked
 
@@ -142,8 +159,9 @@ The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes
 | `TransitionSeries.Overlay` | `durationInFrames`, `offset`, `hidden` |
 | `linearTiming`, `springTiming`, `useTransitionProgress` | Everything but the [springs that swing](#limits) |
 | `none`, `fade`, `slide` | Everything, but `slide` with [small differences](#slides) |
+| `@remotion/paths` | [Everything](#paths) but `interpolatePaths()` and `warpPath()` |
 
-Anything else in this table's right column is reported when it is used. Other names from `remotion` and `@remotion/transitions` are reported by the bundler, and so are the other presentations, such as `@remotion/transitions/wipe`.
+Anything else in this table's right column is reported when it is used. Other names from `remotion`, `@remotion/paths` and `@remotion/transitions` are reported by the bundler, and so are the other presentations, such as `@remotion/transitions/wipe`.
 
 - **Styles** go out as React writes them for a browser: `marginTop: 5` is `margin-top` and `5px`. Shorthands stay as they are. The CSS side decides what is supported.
 - **React is always version 19**, also for a project written for React 18. Two things that 19 took away change the picture without an error of React, so they get a warning here (BV3019), also in npm packages. With React 19 installed, Remotion shows the same picture as we do:
