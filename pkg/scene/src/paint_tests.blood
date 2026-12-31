@@ -255,6 +255,64 @@ test "what cannot be painted is reported" {
     }
 }
 
+test "how an element that is too faint to be seen is painted is not reported" {
+    let broken = "width: 90px; height: 60px; border: 4px solid #000; border-top-width: 9px; border-radius: 8px"
+    let thin = "width: 90px; height: 60px; border: 1px solid #000; transform: scale(0.5)"
+    // The opacity becomes a byte, and 0.00196 is where that is no longer 0.
+    for (opacity, is_seen) in [("0.0004", false), ("0.0019", false), ("0.00196", false), ("0.00197", true), ("0.002", true)] {
+        for (html, report) in [
+            ("<div style=\"opacity: $opacity; $broken\"></div>", "BV5010 border-radius"), ("<div style=\"opacity: $opacity; $thin\"></div>", "BV5013 border")
+            ("<div style=\"opacity: $opacity\"><div><div style=\"position: absolute; $broken\"></div></div></div>", "BV5010 border-radius")
+            ("<div style=\"overflow: hidden\"><div style=\"opacity: $opacity\"><div style=\"position: absolute; background-color: #000; width: 9px; height: 9px\"></div></div></div>", "BV5010 position: absolute")
+        ] { assert "$html: ${std.text.join(painted_reports([], html)?, ", ")}" == "$html: ${if is_seen { report } else { "" }}" }
+        // The same outside of it is still reported, before it and after it.
+        for (first, second) in [(opacity.clone(), "1"), ("1", opacity.clone())] {
+            assert painted_reports([], "<div style=\"opacity: $first; $broken\"></div><div style=\"opacity: $second; $broken\"></div>")? == ["BV5010 border-radius"]
+        }
+    }
+    // Only the opacity of one element counts, not that of two together.
+    assert painted_reports([], "<div style=\"opacity: 0.01\"><div style=\"opacity: 0.01; $broken\"></div></div>")? == ["BV5010 border-radius"]
+}
+
+test "an element that is too faint to be seen stays in the list if all of it can be painted" {
+    let page: fn(str) -> str = { style => "<div style=\"overflow: hidden; width: 200px; height: 200px\"><div style=\"width: 90px; height: 60px; background-color: #f00; $style\"></div><div style=\"width: 9px; height: 9px; background-color: #000\"></div></div>" }
+    assert painted_words([], page("opacity: 0.0019"))? == "[ fill layer fill end ]"
+    let broken = "border: 4px solid #000; border-top-width: 9px; border-radius: 8px"
+    assert painted_words([], page("opacity: 0.0019; $broken"))? == "[ fill ]"
+    assert painted_words([], page("opacity: 0.0019; overflow: hidden; $broken"))? == "[ fill ]"
+    // The font of a text that is left out goes with it, and one that something else uses stays.
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let text = "font-family: 'Poppins'"
+        for (html, count) in [
+            ("<div style=\"$text; opacity: 0.0019; $broken\">a</div>", 0u64), ("<div style=\"$text; opacity: 0.0019\">a</div>", 1)
+            ("<div style=\"$text\">b</div><div style=\"$text; opacity: 0.0019; $broken\">a</div>", 1), ("<div style=\"$text; opacity: 0.0019; $broken\">a</div><div style=\"$text\">b</div>", 1)
+        ] {
+            let t = Tree.new()
+            t.apply(operations(html))?
+            let Painted { list, found, .. } = paint(lay_out(t, [], fonts, 640, 360), [], fonts, 640, 360)
+            assert "$html ${found.list.len()} ${list.resources.len()} ${(try list.encode()) is .Ok(_)}" == "$html 0 $count true"
+        }
+    }
+}
+
+test "what Chromium shows of an element with a very small opacity" {
+    provide { std.sys.Host } {
+        let (faint, shown) = (0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/faint.tsv")?.lines() {
+            let row = line.split("\t")
+            if bvideo.draw.is_unseen(std.num.parse_f64(row[1])?.to_f32()) {
+                assert "${row[0]} ${row[1]}: ${row[2]}" == "${row[0]} ${row[1]}: 0"
+                faint += 1
+            } else if row[0] == "box" {
+                assert row[2] != "0"
+                shown += 1
+            }
+        }
+        assert (faint, shown) == (110, 6)
+    }
+}
+
 /// What a page draws and cuts off, as one word for each command.
 priv fn painted_words(faces: Vec<Face>, html: str) -> str fails { BadScene } {
     let t = Tree.new()

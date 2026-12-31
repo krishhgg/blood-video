@@ -67,6 +67,9 @@ priv struct Group {
     depth: u64
 }
 
+/// Whether nothing of a group with this opacity is drawn, whatever is in it: its byte is 0. That is below 0.00196.
+pub fn is_unseen(opacity: f32) -> bool { weight_of(opacity).is_none() }
+
 /// The weight of a layer in 1/256. None if it cannot be seen.
 priv fn weight_of(opacity: f32) -> Option<u32> {
     let byte = to_byte((opacity * 255.0).to_f64()).to_u32()
