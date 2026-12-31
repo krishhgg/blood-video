@@ -60,16 +60,25 @@ priv fn watch(stop: bvideo.render.Stop, over: std.sync.Atomic<bool>, ready: std.
     }
 }
 
-/// This version has no encoder in the command, so it stops before any work. The command in `fix` works.
+/// Whether this command can write a video of this kind here.
+priv fn can_write(kind: Kind) -> bool { kind == .Png || (kind == .Webm && std.os.target() is .Linux) }
+
+/// Without an encoder it stops before any work. The command in `fix` works.
 priv fn no_video(o: Options) -> bvideo.render.Stopped {
     let format = if o.kind == .Mp4 { "H.264" } else { "VP9" }
-    bvideo.render.stopped(bvideo.render.problem("BV6005", o.output, "this version cannot write a video with $format yet", .Some("Render a folder of PNG files: ${o.with_pictures}")))
+    let way = if can_write(.Webm) { "Write VP9 in a WebM file instead: ${o.with_webm}" } else { "Render a folder of PNG files: ${o.with_pictures}" }
+    bvideo.render.stopped(bvideo.render.problem("BV6005", o.output, "this version cannot write a video with $format on this system yet", .Some(way)))
+}
+
+/// Fails if the name of the output is in use by something that is not replaced.
+priv fn look_at(o: Options, overwrite: bool) -> () needs { std.sys.Fs } fails { bvideo.render.Stopped } {
+    if o.kind == .Png { let _ = bvideo.render.look_at_place(o.output, overwrite)? } else { bvideo.render.look_at_file(o.output, overwrite)? }
 }
 
 /// Bundles the project if it is not a bundle, and renders it. Returns the warnings.
-priv fn render(o: Options, folder: str, stop: bvideo.render.Stop) -> Vec<bvideo.render.Found> needs { bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
-    if o.kind != .Png { fail no_video(o) }
-    let _ = bvideo.render.look_at_place(o.output, o.overwrite ?? true)?
+priv fn render(o: Options, folder: str, stop: bvideo.render.Stop) -> Vec<bvideo.render.Found> needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
+    if !can_write(o.kind) { fail no_video(o) }
+    look_at(o, o.overwrite ?? true)?
     let props = read_props(o.props)?
     let ready = if o.entry is .Some(path) && is_bundle(path) { Option<str>.Some(path.clone()) } else { Option<str>.None }
     // The bundler gets Ctrl-C too, and then fails. That is no problem of the project.
@@ -77,7 +86,7 @@ priv fn render(o: Options, folder: str, stop: bvideo.render.Stop) -> Vec<bvideo.
     if stop.is_asked() { fail bvideo.render.interrupted() }
     let Bundled { found: all, overwrite: by_config } = bundled?
     let overwrite = o.overwrite ?? by_config ?? true
-    if !overwrite { let _ = bvideo.render.look_at_place(o.output, false)? }
+    if !overwrite { look_at(o, false)? }
     bvideo.render.collect(mut all, o.warnings.clone())
     let more = try render_bundle(o, ready ?? folder, props, overwrite, stop)
     if stop.is_asked() && more.is_err() { return more? }
@@ -87,17 +96,59 @@ priv fn render(o: Options, folder: str, stop: bvideo.render.Stop) -> Vec<bvideo.
     }
 }
 
-priv fn render_bundle(o: Options, folder: str, props: str, overwrite: bool, stop: bvideo.render.Stop) -> Vec<bvideo.render.Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
+priv fn render_bundle(o: Options, folder: str, props: str, overwrite: bool, stop: bvideo.render.Stop) -> Vec<bvideo.render.Found> needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
     let project = bvideo.render.open_project(folder)?
     defer bvideo.render.Project.close(move project)
     let video = project.composition(props, o.composition)?
     let (first, end) = o.frames ?? (0, .None)
     let last = end ?? video.duration - 1
     if last >= video.duration || first > last { fail bvideo.render.stopped(bvideo.render.problem("BV3010", "--frames", "the composition ends at frame ${video.duration - 1}", .Some("Give frames that it has."))) }
-    project.save_pngs(video, props, first, last, o.workers.threads(std.tasks.Tasks.width()), stop, o.output, overwrite)?
+    let workers = o.workers.threads(std.tasks.Tasks.width())
+    // Only Linux has the codecs. This form keeps their names out of the program for a Mac, where they could not be linked.
+    if std.os.target() is .Linux { if o.kind == .Webm { return save_webm(project, video, props, first, last, workers, stop, o.output, overwrite)? } }
+    project.save_pngs(video, props, first, last, workers, stop, o.output, overwrite)?
 }
 
-priv fn run(o: Options) -> Vec<bvideo.render.Found> needs { bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Signals, std.sys.Stdio, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
+/// What the encoder or its file says.
+priv fn cannot_encode(output: str, e: bvideo.contract.MediaError) -> bvideo.render.Stopped {
+    bvideo.render.stopped(match e {
+        .Unsupported { why } | .Invalid { why } => bvideo.render.problem("BV6024", output, "the video encoder does not take this: $why", .Some("Change the size or the frame rate of the composition, or render a folder of PNG files.")),
+        .Failed { why } => bvideo.render.problem("BV6020", output, "cannot be written: $why", .Some("Check that the folder exists, the free space and your rights.")),
+    })
+}
+
+/// Checks the frames from `first` to `last`, then writes them as a silent WebM file with VP9. Behind frames that one can
+/// see through it is black. After an error or a stop the name has what it had before.
+priv fn save_webm(p: bvideo.render.Project, video: bvideo.render.Composition, props: str, first: u32, last: u32, workers: u64, stop: bvideo.render.Stop, output: str, overwrite: bool) -> Vec<bvideo.render.Found> needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
+    let config = bvideo.video_file.VideoConfig { width: video.width, height: video.height, rate: video.rate }
+    config.check() catch { e => fail cannot_encode(output, e) }
+    let found = p.check(video, props, first, last, workers, stop)?
+    if bvideo.render.errors_in(found) > 0 { fail bvideo.render.Stopped { list: move found } }
+    bvideo.render.prepare_folder_of(output)?
+    let file = bvideo.video_file.VideoFile.create(output, config) catch { e => fail cannot_encode(output, e) }
+    defer file.close()
+    let frames = p.start_frames(video, props, first, last, workers, stop)?
+    defer frames.close()
+    while true {
+        let .Some(frame) = frames.next()? else { break }
+        bvideo.render.on_black(mut frame)
+        file.add(.Cpu { frame }) catch { e => fail cannot_encode(output, e) }
+    }
+    if stop.is_asked() { fail bvideo.render.interrupted() }
+    // Something can have got the name meanwhile.
+    if overwrite {
+        bvideo.render.look_at_file(output, true)?
+        let _ = file.finish() catch { e => fail cannot_encode(output, e) }
+    } else {
+        let _ = file.finish_new() catch { e => {
+            bvideo.render.look_at_file(output, false)?
+            fail cannot_encode(output, e)
+        } }
+    }
+    found
+}
+
+priv fn run(o: Options) -> Vec<bvideo.render.Found> needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Signals, std.sys.Stdio, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
     // A signal ends the process if one thread does not hold it back. Threads take that over from the one that starts
     // them, so this comes before the first task. Only the thread that opened a watcher can read it, so `watch` has its own.
     let held = std.sys.Signals.open([.Int, .Term]) catch { std.sys.IoError { kind, .. } => fail bvideo.render.stopped(bvideo.render.problem("BV9004", "signals", "Ctrl-C cannot be watched: ${kind.message()}", .None)) }
@@ -131,7 +182,7 @@ priv fn run(o: Options) -> Vec<bvideo.render.Found> needs { bvideo.js.Engine, st
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, std.tasks.PoolTasks, std.sys.Threads.Live, bvideo.js.Engine } {
+    provide { std.sys.Host, std.tasks.PoolTasks, std.sys.Threads.Live, bvideo.js.Engine, bvideo.codecs.OpusLib, bvideo.codecs.Vpx } {
         let args = std.os.args()
         if args.is_empty() { std.sys.Stdio.eprintln(USAGE); return 2 }
         if args.contains("--help") || args[0] == "help" || args[0] == "-h" {

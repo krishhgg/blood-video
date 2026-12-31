@@ -2,9 +2,11 @@ Package {
     name: "bvideo.cli"
     entry: "bvideo.cli.main"
     deps: [
+        Dep { name: "bvideo.codecs", allow_ffi: true }
         Dep { name: "bvideo.contract" }
         Dep { name: "bvideo.js", allow_ffi: true }
         Dep { name: "bvideo.render", allow_ffi: true, caps: [.Fs, .Stdio, .Scheduler] }
+        Dep { name: "bvideo.video_file", allow_ffi: true, caps: [.Fs] }
     ]
     caps: [.Env, .Fs, .Process, .Stdio, .Scheduler]
 }
