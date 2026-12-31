@@ -183,7 +183,7 @@ Anything else in this table's right column is reported when it is used. Other na
   - Listeners for `change` of a media query are only called in the second round, because it is not recorded for which queries Remotion sends it. So what they set must be there already. For `prefers-reduced-motion` it never comes.
   - After the second call we compare the elements, the state of components, and what is in refs and memos. A change to a variable outside the components, to a field of a class instance, or to a store outside React is found only by the picture of the last rendering. A value of `motion` cannot be set in a frame at all (BV3008).
   - More than about a million values in the state cannot be compared and are an error.
-- **`window.innerWidth` works, and there is still no `window`.** `typeof window` is `"undefined"`, so code that checks it first takes another path than in a browser, and the bundler warns about that. The names also work after `globalThis.` and `self.`, but not alone, as in `innerWidth`, and not by a name that is worked out: `globalThis[name]` is undefined.
+- **`window.innerWidth` works, and there is still no `window`**, unless [the time follows the video](#time-that-follows-the-video). `typeof window` is `"undefined"`, so code that checks it first takes another path than in a browser, and the bundler warns about that. The names also work after `globalThis.` and `self.`, but not alone, as in `innerWidth`, and not by a name that is worked out: `globalThis[name]` is undefined.
 - **Components of `motion` and `framer-motion`**, such as `<motion.div>`, animate by real time, and here only their first render counts. Every frame with one starts from a fresh tree, so these are right:
   - `style` with values from `useCurrentFrame()`, also the shorthands such as `x` and `rotate`
   - `animate` with such values, if the component itself has `initial={false}`
@@ -214,7 +214,7 @@ The same frame must look the same in every run and from every starting point. Re
 - While the project loads they give the same values in every run, with a warning.
 - Timers fire only while a frame waits for something. They run in the order in which they are due and take no real time. After 30 seconds of their time or 2000 timers, a frame that still waits is an error.
 - **`setTimeout(run, 0)` also fires if the frame waits for nothing.** So does one that such a timer sets, up to five in a chain: Remotion 4.0.550 showed what the fifth did in all recorded frames. Nobody has recorded a longer chain, so its sixth timer is stopped and reported. These timers count towards the 2000 too, and what is left then is reported.
-- **Any other timer that is left when the frame is complete is stopped, and reported with BV3014.** In Remotion it fires at some moment of the render, so no frame is certain. It is an error in the project's own code and a warning in an npm package. In lodash and gsap it was a time limit or a clean-up that does not show. This also holds for a time limit of your own that you do not stop with `clearTimeout()`. Timers set while the project loads run before the first frame.
+- **Any other timer that is left when the frame is complete is stopped, and reported with BV3014.** In Remotion it fires at some moment of the render, so no frame is certain. It is a warning, because many such timers change nothing in the picture. In lodash and gsap it was a time limit or a clean-up that does not show. This also holds for a time limit of your own that you do not stop with `clearTimeout()`. Timers set while the project loads run before the first frame.
 - **A font belongs to the frames whose components add it.** The same holds for timers, for a `delayRender()` of the project that a component ends, and for everything else in the environment that a component changes. After such a frame, and after an error, the next one starts from a fresh tree and from the state after loading. That costs time in every frame, so load fonts outside the components if you can.
 - What a frame writes to `process.env` holds for that frame only, also if it deletes `process.env` or makes a getter of it. Putting another object in place of `process` or `process.env`, and changes that cannot be undone, such as `Object.freeze(process.env)`, are errors in a frame. While the project loads they are allowed. An object that becomes `process` is copied, so what the project writes to its own one later does not reach `process`. This also holds if the host brings its own `process`. Its `env` and its other plain values are kept, but not its functions and objects, such as `argv`. Only Node's own `process` is not protected, for a host that runs the bundle in Node's global realm.
 - `console` has the usual methods in every host. They go to the methods of the host where it has them, and otherwise do nothing. They never return anything, and an error while something is logged is ignored. Whether logging an object calls its `toJSON()` depends on the host.
@@ -270,7 +270,7 @@ Calculate what you show from `useCurrentFrame()` instead. Work that takes time b
 
 ### Time that follows the video
 
-**A host can let the time follow the video.** It sets `globalThis.bloodVideo = { time: "video" }` before it runs the bundle. Without that, everything above holds. No host in this repository sets it yet. With it, `n / fps` seconds have passed in frame `n`:
+**A host can let the time follow the video.** It sets `globalThis.bloodVideo = { time: "video" }` before it runs the bundle. Without that, everything above holds. `pkg/js` does this with `Config.time`, and its default is not to. With it, `n / fps` seconds have passed in frame `n`:
 
 - `performance.now()` is 0 in frame 0. `Date.now()` and `new Date()` start at 1 January 2026, 00:00 UTC, on every day and every computer.
 - `setTimeout()` and `setInterval()` run when the video gets there, each at its own time. As in the [HTML standard](https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html), a timer at the end of a long chain of timers waits at least 4 ms.
@@ -307,7 +307,27 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 - Everything else of an element is BV3006 with its name, such as `innerHTML`, `classList` or `offsetWidth`.
 - **[A listener for `resize`](#resize) is called twice for each frame**, also in those that nobody asked for and before the last timers of the frame, to find one that does something else each time. After each call, all components that read the frame or the size of the video are rendered once more. If the second picture differs, for example because the listener counts in a variable of a module, that is BV3008. Not found: a component in `memo()` that reads such a variable, but neither the frame nor the size.
 
-**Components of `motion` and `framer-motion` can do less here than above.** An element takes what a project writes into it, but it is not proved yet for these packages. So their hooks and `animate()` stay errors (BV3008), and so do `animate`, `whileInView` and `exit` (BV3016). A component also stays from frame to frame, so a `style` with values from `useCurrentFrame()` is a change, and an error too. With the frame as its key, as in `<motion.div key={frame} style={{ x: frame }} />`, it is made anew in each frame and right.
+**There is a `window`, for the project and for packages**, because a browser has one for both. So code that asks `typeof window` takes the way that it takes in a browser. It is also there as `self`, and at the top of a module.
+
+| Code | Answer |
+| --- | --- |
+| `innerWidth`, `innerHeight`, `devicePixelRatio`, `matchMedia()`, `addEventListener()`, `removeEventListener()` | As in the table above, with or without `window.`. An error at the top of a module stays one |
+| A name that a browser does not have, such as `window.global` | `undefined` |
+| A function or class that a browser has and we do not, such as `fetch` or `document.createElement` | `typeof` says `"function"`. Every use is BV3007 with its name: a call, `new`, or reading a part of it. Many packages only look, to find out where they are |
+| `x instanceof` such a class | The window is a `Window` and an `EventTarget`. Otherwise `false` if we did not make `x`, and BV3007 if we did. For the element of a ref, only the classes of elements are an error, such as `HTMLDivElement` |
+| `new Path2D()` | An object with `addPath()`. Nothing can draw it, because there is no canvas |
+| Anything else that a browser has and we do not, such as `window.localStorage` | `"localStorage" in window` is `true`, and reading it is BV3007. Without `window.` it is still missing: `typeof localStorage` is `"undefined"` |
+| `window.x = 1` | Kept for all later frames, also as `x`. An error for names where a browser would do something, such as `window.onresize` and `window.location` |
+| `Object.keys(window)` and the like | BV3007 |
+| `reportError()` | An error of the frame (BV3001) with its text |
+
+- The names were recorded in Chrome for Testing 161.0.8219.4 on Linux arm64, and are in `src/window-names.ts`. `test/fixtures/window/` has the recording and what we expected before it.
+- **`DOMContentLoaded`, `load` and `pageshow` come once**, before the first component, for listeners from the top of a module: `DOMContentLoaded` on `window` and `document`, the others on `window`.
+- `globalThis === window` is `false` here, and an element with an id is no variable of the page. In a browser both differ.
+
+**Components of `motion` and `framer-motion` can do less here than above.** An element takes what a project writes into it, but it is not proved yet for these packages. So their hooks and `animate()` stay errors (BV3008), and so do `animate`, `whileInView` and `exit` (BV3016). A component also stays from frame to frame, so a `style` with values from `useCurrentFrame()` is a change, and an error too. Because there is a `window`, `motion` also starts its clock for components that stand still. So nearly all of them are errors for now.
+
+Most projects never ask for the time, and their frames can be made in any order. So a host can first use `time: "asks"`. As long as the project does not ask, every frame is as without it. The API calls `bloodVideo.usesTime()` once the project asks for the time, a timer or a random number, also inside `try`. The call also comes if the project only looks whether `requestAnimationFrame` exists. It is `undefined` then, so an error about it does not name the missing part (BV3007). **The answer holds only for the frames that were made.** If frame 40 starts a timer, somebody who wants frame 90 has to ask frames 0 to 90. If any of them asks, start again from frame 0 with `time: "video"`, because a project can also keep state that has nothing to do with the time.
 
 ### Google Fonts
 

@@ -85,7 +85,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1012 | JSX runtime other than React's |
 | BV1013 | Tailwind source that is not compiled: a stylesheet for Tailwind 3, `@plugin` or `@config`, or what Tailwind 4 itself refuses |
 | BV1014 | `url(/…)` in CSS. Only the path of a file from the project's folder works, such as `url(/src/a.png)`. It is refused too if `public/` has the same path, if the path has a `%`, or if `remotion.config.ts` sets a public folder that is not used or takes in something that is not read here, because then it is not known which file is meant. |
-| BV1015 | React major version that we do not support |
+| BV1015 | React major version that we do not support, or an installation that gives our own package another React than the one it needs |
 | BV1016 | Bundler override in `remotion.config.ts` or a file of the project that it imports. It is not applied. A warning if the config takes in something that is not read here, and the project has settings for PostCSS. Also `setPublicDir` if its folder is not used: because the call may not run or is not the only one, or because the folder has the whole project in it. A warning if it cannot be told which folder it is, for example because the path is computed or `Config` is passed on, and if the folder does not exist. |
 | BV1017 | Code that does not parse |
 | BV1018 | Wrong bundler option |
@@ -115,7 +115,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3011 | Style value that is not valid CSS |
 | BV3012 | HTML text as content |
 | BV3013 | Component that changes its state without end |
-| BV3014 | Timer still running when the frame was complete. An error in the project's own code. A warning if an npm package set it, or if it was set while the project loaded: the picture may differ. |
+| BV3014 | Timer still running when the frame was complete. A warning: the picture may differ. |
 | BV3015 | Built-in object of JavaScript, such as `Array.prototype`, that changed after the project was loaded |
 | BV3016 | Component of `motion` or `framer-motion` that moves by real time |
 | BV3017 | `random()` with a seed. The numbers are always the same, but they are not those of Remotion. A warning: the picture may differ. The message says what to look at. |

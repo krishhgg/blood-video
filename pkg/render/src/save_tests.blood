@@ -113,6 +113,25 @@ test "a picture that is read again has to be the same file" {
     }
 }
 
+test "if the time follows the video, every worker draws a frame after all those before it" {
+    let build = element(1, "div", [("position", "absolute"), ("width", "16px"), ("height", "16px")], [])
+    let body = "globalThis.made = (globalThis.made ?? 0) + 1; if (frame === 3) bloodVideo.usesTime(); writer.setStyle(1, 'background-color', 'rgb(' + made + ', 0, 0)')"
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let bundle = dir.join("bundle")?
+        write_bundle(bundle, std.bytes.of_str(scripted(build, body)), [])?
+        let p = open_project(bundle)?
+        defer Project.close(move p)
+        for (i, first, workers) in [(0u32, 0u32, 1u64), (1, 0, 4), (2, 0, 8), (3, 10, 1), (4, 10, 4), (5, 10, 8)] {
+            let out = dir.join("out$i")?
+            assert stored(p, small_film(20)?, first, 19, workers, out)?.is_empty()
+            for n in first..20u32 { assert red_of(out, n)?.to_u32() == n + 1 }
+            assert std.sys.Fs.list(out)?.len() == (20 - first).to_u64()
+        }
+    }
+}
+
 test "of several errors while drawing, the one in the first frame counts" {
     for workers in [1u64, 2, 4, 7] {
         provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {

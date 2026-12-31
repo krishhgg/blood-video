@@ -48,7 +48,7 @@ priv fn by_stack(a: Found, b: Found) -> std.Ordering {
 
 /// Warnings about the whole video. JavaScript gives them from the first frame that has the cause, and then in every
 /// frame of the same runtime. The text can name that first cause, which is another one in each worker.
-priv fn is_for_the_video(d: bvideo.contract.Diagnostic) -> bool { d.severity == .Warning && (d.code == "BV3008" || d.code == "BV3017") }
+priv fn is_for_the_video(d: bvideo.contract.Diagnostic) -> bool { d.severity == .Warning && match d.code { "BV3008" | "BV3017" | "BV3033" | "BV3034" => true, _ => false } }
 
 /// Two reports with the same key become one.
 priv fn key_of(d: bvideo.contract.Diagnostic) -> str {

@@ -134,7 +134,7 @@ priv fn render_bundle(o: Options, folder: str, props: str, overwrite: bool, stop
     if last >= video.duration || first > last { fail bvideo.render.stopped(bvideo.render.problem("BV3010", "--frames", "the composition ends at frame ${video.duration - 1}", .Some("Give frames that it has."))) }
     let workers = o.workers.threads(std.tasks.Tasks.width())
     // Only Linux has the codecs. This form keeps their names out of the program for a Mac, where they could not be linked.
-    if std.os.target() is .Linux { if o.kind == .Webm { return save_webm(project, video, props, first, last, workers, stop, o.output, overwrite)? } }
+    if std.os.target() is .Linux { if o.kind == .Webm { return save_webm(project, move video, props, first, last, workers, stop, o.output, overwrite)? } }
     project.save_pngs(video, props, first, last, workers, stop, o.output, overwrite)?
 }
 
@@ -148,10 +148,10 @@ priv fn cannot_encode(output: str, e: bvideo.contract.MediaError) -> bvideo.rend
 
 /// Checks the frames from `first` to `last`, then writes them as a silent WebM file with VP9. Behind frames that one can
 /// see through it is black. After an error or a stop the name has what it had before.
-priv fn save_webm(p: bvideo.render.Project, video: bvideo.render.Composition, props: str, first: u32, last: u32, workers: u64, stop: bvideo.render.Stop, output: str, overwrite: bool) -> Vec<bvideo.render.Found> needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
+priv fn save_webm(p: bvideo.render.Project, move video: bvideo.render.Composition, props: str, first: u32, last: u32, workers: u64, stop: bvideo.render.Stop, output: str, overwrite: bool) -> Vec<bvideo.render.Found> needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
     let config = bvideo.video_file.VideoConfig { width: video.width, height: video.height, rate: video.rate }
     config.check() catch { e => fail cannot_encode(output, e) }
-    let found = p.check(video, props, first, last, workers, stop)?
+    let found = p.check(mut video, props, first, last, workers, stop)?
     if bvideo.render.errors_in(found) > 0 { fail bvideo.render.Stopped { list: move found } }
     bvideo.render.prepare_folder_of(output)?
     let file = bvideo.video_file.VideoFile.create(output, config) catch { e => fail cannot_encode(output, e) }

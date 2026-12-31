@@ -8,6 +8,8 @@
 //    list is empty, without a warning. --update writes the list.
 //  - Ctrl-C while frames are written leaves the older frames as they were, and a whole render replaces them. A name that is in use by something else than frames is refused.
 //  - With a remotion.config.ts, older frames are replaced only with --overwrite.
+//  - A project that asks for the time or for a random number stops, with one error that names the call and says what to write instead.
+//  - A project that sets a timer and leaves it renders with one warning, at any number of workers. A timer of 0 ms has fired by then.
 //  - The name of an MP4 file stops before any work, and so does a wrong argument.
 //  - On Linux, a small film in which every frame clearly moves becomes a WebM file. It passes every line of check-video, also the
 //    order of the pictures. Two films with a wrong order, one with a swapped and one with a doubled frame, do not pass.
@@ -342,6 +344,50 @@ async function withConfig() {
   return problems;
 }
 
+/** The error of a project that asks for something that differs between runs. The text is the one from before a video could have a time of its own. */
+async function time() {
+  const at = join(folder, "time");
+  mkdirSync(at);
+  const problems = await Promise.all([
+    ["Now", "Date.now()", "the time", "Calculate the time from the frame: frame / fps is the time in seconds, with frame from useCurrentFrame() and fps from useVideoConfig(). Pass a real date in as a prop."],
+    ["Random", "Math.random()", "the value", 'Use random("a name") from remotion, which gives the same number in every render, or pass the value in as a prop.'],
+  ].map(async ([film, feature, what, fix]) => {
+    const { status, stdout } = await render(join(root, "tools/end-to-end/clock/index.ts"), film, `${join(at, film)}/`, "--json");
+    const wanted = [{ code: "BV3008", severity: "error", feature, message: `${what} differs between runs, so this frame cannot be repeated`, source: null, fix, first_frame: 0, frames: 12 }];
+    return status === 1 && isDeepStrictEqual(JSON.parse(stdout).diagnostics, wanted) ? [] : [`${film}: the exit code is ${status}, with ${stdout}`];
+  }));
+  return [...problems.flat(), ...readdirSync(at).map((name) => `it left ${name}`)];
+}
+
+/** Timers that have not fired when a frame is complete. They are stopped, and the picture is the one without them. A timer of 0 ms has fired. */
+async function leftTimers() {
+  const at = join(folder, "left-timers");
+  mkdirSync(at);
+  const entry = join(root, "tools/end-to-end/clock/index.ts");
+  const pictures = (name) => readdirSync(join(at, name)).sort().map((file) => readFileSync(join(at, name, file)).toString("base64"));
+  const still = Object.fromEntries(
+    await Promise.all([0, 20, 40].map(async (left) => {
+      const { status, stdout } = await render(entry, `Still${left}`, `${join(at, `still${left}`)}/`, "--json");
+      if (status !== 0) throw new Error(`Still${left}: the exit code is ${status}, with ${stdout}`);
+      return [left, pictures(`still${left}`)[0]];
+    })),
+  );
+  const warning = (feature) => ({
+    code: "BV3014", severity: "warning", feature, message: "it had not fired when everything else was done, so it was stopped. It goes by real time and not by the frame, so the picture may differ", source: null,
+    fix: "To show something later, compare the frame: frame >= 30 is true from second 1 on at 30 fps, with frame from useCurrentFrame(). To wait for data, call delayRender() first and continueRender() at the end. Stop a time limit with clearTimeout() once it is not needed.",
+    first_frame: 0, frames: 12,
+  });
+  const films = [["Clock", 0, [warning("setInterval()")]], ["Later", 0, [warning("setTimeout()")]], ["Unseen", 20, [warning("setTimeout()")]], ["AtOnce", 40, []]];
+  const problems = await Promise.all(films.flatMap(([film, left, wanted]) => [1, 4].map(async (workers) => {
+    const name = `${film}-${workers}`;
+    const { status, stdout } = await render(entry, film, `${join(at, name)}/`, "--json", `--workers=${workers}`);
+    if (status !== 0 || !isDeepStrictEqual(JSON.parse(stdout).diagnostics, wanted)) return [`${name}: the exit code is ${status}, with ${stdout}`];
+    const frames = pictures(name);
+    return frames.length === 12 && frames.every((frame) => frame === still[left]) ? [] : [`${name}: ${frames.length} frames, and they are not all the picture with the box at ${left}`];
+  })));
+  return problems.flat();
+}
+
 /** Arguments that stop the command before any work. */
 async function early() {
   const at = join(folder, "early");
@@ -363,7 +409,7 @@ async function early() {
 }
 
 try {
-  await Promise.all([part("a name that is in use", inUse), part("a config", withConfig), part("arguments", early), ...readdirSync(join(root, "fixtures/refusals")).map((project) => part(`refusal of ${project}`, () => refusal(project))), part("title card", titleCard)]);
+  await Promise.all([part("a name that is in use", inUse), part("a config", withConfig), part("arguments", early), part("a project that asks for the time", time), part("timers that are left", leftTimers), ...readdirSync(join(root, "fixtures/refusals")).map((project) => part(`refusal of ${project}`, () => refusal(project))), part("title card", titleCard)]);
   if (JSON.parse(readFileSync(UNSUPPORTED, "utf8")).length > 0) skipped("Ctrl-C and videos", "the title card cannot be rendered yet.");
   else {
     await part("Ctrl-C", interrupted);
