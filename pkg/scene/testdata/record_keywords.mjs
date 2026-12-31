@@ -42,6 +42,13 @@ for (const word of ["INHERIT", "Initial", "unset", "revert"]) {
 // A border without a colour takes that of the element that has it in the end.
 for (const name of ["border", "border-top", "border-color", "border-top-color"]) cases.push(["div", "color: rgb(200, 0, 0); border: 2px solid", "color: rgb(0, 0, 7); border: 3px solid rgb(1, 1, 1)", `${name}: inherit`]);
 for (const more of ["border-style: solid", "border-width: 9px"]) cases.push(["div", "border: 7.6px hidden rgb(1, 2, 3)", more, "border-width: inherit"], ["div", "", more, "border: initial"]);
+// What only text and boxes in lines have.
+const inLine = "text-transform: uppercase; white-space: pre-line; vertical-align: 3px";
+for (const name of ["text-transform", "white-space", "vertical-align"]) {
+  for (const word of ["inherit", "initial", "unset", "revert"]) {
+    for (const parent of [inLine, "text-transform: capitalize; white-space: pre-wrap; vertical-align: middle", ""]) cases.push(["span", parent, "text-transform: lowercase; white-space: pre; vertical-align: top", `${name}: ${word}`]);
+  }
+}
 
 if (process.argv[2] === "shorthands") {
   cases.length = 0;
@@ -80,7 +87,7 @@ const lines = await page.evaluate((cases) => {
   const parent = document.getElementById("parent");
   const sides = ["top", "right", "bottom", "left"];
   const all = [
-    "color", "font-size", "font-weight", "font-kerning", "line-height", "letter-spacing", "text-align", "white-space", "display", "position", "z-index", "box-sizing", "width", "height",
+    "color", "font-size", "font-weight", "font-kerning", "line-height", "letter-spacing", "text-align", "text-transform", "vertical-align", "white-space", "display", "position", "z-index", "box-sizing", "width", "height",
     "min-width", "min-height", "max-width", "max-height", ...sides.flatMap((s) => [s, `margin-${s}`, `padding-${s}`, `border-${s}-width`, `border-${s}-style`, `border-${s}-color`]),
     "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius", "flex-grow", "flex-shrink", "flex-basis", "flex-direction", "flex-wrap",
     "row-gap", "column-gap", "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "overflow", "opacity", "background-color", "background-image", "box-shadow", "transform", "transform-origin",

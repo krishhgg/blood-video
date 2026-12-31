@@ -8,6 +8,9 @@ style	color: rgb(0, 0, 7); border: 3px solid rgb(1, 1, 1)
 style	border: 7.6px hidden rgb(1, 2, 3)
 style	border-style: solid
 style	border-width: 9px
+style	text-transform: uppercase; white-space: pre-line; vertical-align: 3px
+style	text-transform: lowercase; white-space: pre; vertical-align: top
+style	text-transform: capitalize; white-space: pre-wrap; vertical-align: middle
 div	0	1	color: inherit	color: rgb(200, 0, 0)
 div	2	1	color: inherit	color: rgb(0, 0, 200)
 div	3	1	color: inherit	color: rgb(0, 0, 0)
@@ -612,3 +615,39 @@ div	7	8	border-width: inherit	border-top-width: 7px; border-right-width: 7px; bo
 div	3	8	border: initial	border-top-width: 0px; border-top-style: none; border-right-width: 0px; border-right-style: none; border-bottom-width: 0px; border-bottom-style: none; border-left-width: 0px; border-left-style: none
 div	7	9	border-width: inherit	
 div	3	9	border: initial	
+span	10	11	text-transform: inherit	text-transform: uppercase
+span	12	11	text-transform: inherit	text-transform: capitalize
+span	3	11	text-transform: inherit	text-transform: none
+span	10	11	text-transform: initial	text-transform: none
+span	12	11	text-transform: initial	text-transform: none
+span	3	11	text-transform: initial	text-transform: none
+span	10	11	text-transform: unset	text-transform: uppercase
+span	12	11	text-transform: unset	text-transform: capitalize
+span	3	11	text-transform: unset	text-transform: none
+span	10	11	text-transform: revert	text-transform: uppercase
+span	12	11	text-transform: revert	text-transform: capitalize
+span	3	11	text-transform: revert	text-transform: none
+span	10	11	white-space: inherit	white-space: pre-line
+span	12	11	white-space: inherit	white-space: pre-wrap
+span	3	11	white-space: inherit	white-space: normal
+span	10	11	white-space: initial	white-space: normal
+span	12	11	white-space: initial	white-space: normal
+span	3	11	white-space: initial	white-space: normal
+span	10	11	white-space: unset	white-space: pre-line
+span	12	11	white-space: unset	white-space: pre-wrap
+span	3	11	white-space: unset	white-space: normal
+span	10	11	white-space: revert	white-space: pre-line
+span	12	11	white-space: revert	white-space: pre-wrap
+span	3	11	white-space: revert	white-space: normal
+span	10	11	vertical-align: inherit	vertical-align: 3px
+span	12	11	vertical-align: inherit	vertical-align: middle
+span	3	11	vertical-align: inherit	vertical-align: baseline
+span	10	11	vertical-align: initial	vertical-align: baseline
+span	12	11	vertical-align: initial	vertical-align: baseline
+span	3	11	vertical-align: initial	vertical-align: baseline
+span	10	11	vertical-align: unset	vertical-align: baseline
+span	12	11	vertical-align: unset	vertical-align: baseline
+span	3	11	vertical-align: unset	vertical-align: baseline
+span	10	11	vertical-align: revert	vertical-align: baseline
+span	12	11	vertical-align: revert	vertical-align: baseline
+span	3	11	vertical-align: revert	vertical-align: baseline
