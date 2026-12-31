@@ -5,6 +5,7 @@ Package {
         Dep { name: "bvideo.contract" }
         Dep { name: "bvideo.file", caps: [.Fs] }
         Dep { name: "bvideo.mp4" }
+        Dep { name: "bvideo.webm" }
     ]
     caps: [.Env, .Fs, .Stdio]
 }

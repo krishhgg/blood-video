@@ -78,7 +78,7 @@ It follows the W3C documents [WOFF 2.0](https://www.w3.org/TR/WOFF2/) and [WOFF 
 
 ## Reported as unsupported
 
-In fonts: CFF outlines, variable fonts, font collections, WOFF and WOFF2 files that are still packed, colour and bitmap glyphs, fonts that only have Apple's layout tables, and fonts without a Unicode character map in format 4 or 12.
+In fonts: CFF outlines, variable fonts, font collections, WOFF and WOFF2 files that are still packed, colour and bitmap glyphs other than PNG pictures in `CBDT`, fonts that only have Apple's layout tables, and fonts without a Unicode character map in format 4 or 12.
 
 In text:
 
@@ -337,6 +337,52 @@ The mask is computed with integers and tables only. `from_premultiplied` turns t
 The rules for turned, skewed, mirrored and stretched text are measured with 46 drawings of single glyphs in Poppins. `pkg/draw/testdata/capture_turned.mjs` records them. See docs/drawing.md for the results.
 
 On an opaque page Chromium uses coloured subpixel antialiasing unless it is started with `--disable-lcd-text`. All numbers here use that flag.
+
+### Colour pictures of glyphs
+
+Fonts for emoji can have a PNG picture for a glyph, in the tables `CBDT` and `CBLC`. `f.picture(glyph, size)` finds it and `f.png` gives the file. `pkg/draw` draws it like this:
+
+1. **Size:** the font size of the page (`font.page_size`), not cut to 1/64 px. The transform goes to steps of 1/1024.
+2. **Which picture:** a font can have pictures in several sizes. The smallest that is not smaller than the text on the surface is taken, else the largest.
+3. **Position:** the origin of the glyph is rounded as for small letters, at every size: along a level baseline to a quarter pixel, across it to a whole one. Under a transform that is more than an even scale, what is then left below a whole pixel goes through the transform once more, without the part that scales the text. So a turned picture is up to a pixel away from where a letter would be.
+4. **Smaller copies:** the sides are halved as often as they then, rounded up, are still not smaller than the picture on the surface, whose sides are not rounded for this. If a transform stretches, the mean of both directions counts. Halving is as in [Scaling images](contracts/display-list.md#scaling-images), but a side of `n` pixels becomes `n / 2`, rounded down, and there is no last stretch.
+5. **Colours:** upright pictures, also mirrored ones and those turned by 180 degrees, have weights in steps of 1/16, as in step 7 there. All others have exact weights, rounded to the nearest number.
+6. **Edges:** hard. The box of an upright picture goes to whole pixels, halves up. In all others a pixel counts if its centre is in the picture.
+7. **Colour of the text:** only its alpha counts, for each glyph by itself. Bold text has the same picture.
+8. **Sharp shadow:** `text-shadow` without a blur gives a flat shape in the colour of the shadow, with the alpha of the picture. This is recorded for two pictures, and `pkg/draw` does not do it yet: a `DrawGlyphs` in another colour draws the picture again. A blurred shadow is not recorded.
+
+The width of such a glyph is that of its picture times size / ppem, and not the number in `hmtx`.
+
+**Where this comes from.** The tables are read as the OpenType specification says. The rules are those of letters and images where they fit, and our own recordings of Chromium 161.0.8219.4 on Linux x86-64 for the rest. `pkg/font/testdata/pictures_rule.py` has them, with the lines that a picture has to meet. A first version of the rules missed: 100 of 147 pictures met its line. It was corrected with those pictures. A second set of 213 new pictures, with the lines written down before the recording, gave:
+
+| Pictures | Meet the line | Lowest SSIM |
+| --- | --- | --- |
+| Upright, 12 to 200 px | 90 of 90 | 0.9975 |
+| Scaled evenly | 12 of 12 | 1.0000 |
+| Mirrored, and turned by 90, 180 and 270 degrees | 30 of 30 | 0.9995 |
+| With opacity, a colour, a sharp shadow, bold | 8 of 8 | 0.9991 |
+| Turned by other angles | 45 of 45 | 0.9951 |
+| Stretched or skewed | 21 of 21 | 0.9962 |
+| Slanted, as `font-style: italic` does it | 6 of 7 | 0.9847 |
+
+Turned and stretched pictures only had to reach an SSIM of 0.985, and all others 0.99, with no pixel more than 8 of 255 off outside of ties. A tie is a place that falls exactly on a step of 1/16, where the last digit decides. They are listed by arithmetic alone, before the recording. In upright pictures 13.7% of the pixels are ties. They were up to 21 of 255 off in noise, and up to 12 in a drawn face. Outside of ties no pixel of the first four rows was more than 1 off. At the hard edge of a turned or stretched picture single pixels can be on the other side, which is a difference of up to 252.
+
+These are the numbers of the rules in `pictures_rule.py`. `pkg/draw` then drew 204 of the 213, all but the slanted ones and two with a shadow, and each met its line too. Its lowest SSIM is 0.9975 for upright pictures, 0.9944 for turned and 0.9962 for stretched ones, and its largest difference at an edge is 244. Twelve of them are a test of `pkg/draw`.
+
+**Rows of text.** Those pages have one glyph each, at a whole pixel. So we recorded lines with one, two or five pictures and with pictures between letters, moved by parts of a pixel. In a first set, 48 of 48 rows that were moved, scaled or spaced met the line, and only 7 of 16 turned ones did. The second half of point 3 was missing. We found it by fitting the places in those 16 rows, and nobody read any source for it, so they say nothing about whether it is right. For that we recorded a second set of 92 new rows, once. The lines were written down before it (`pkg/font/testdata/rows_rule.py`), and so were the SHA-256 of the frames of `pkg/draw`:
+
+| Rows | Meet the line | Lowest SSIM | Largest difference | Result |
+| --- | --- | --- | --- | --- |
+| Turned by other angles than multiples of 90 degrees | 32 of 32 | 0.9952 | 251 | drawn, with a warning |
+| Only the height changed, `scaleY(-1)` too | 8 of 8 | 0.9996 | 8 | drawn, with a warning |
+| Scaled evenly | 8 of 8 | 0.9994 | 1 | drawn |
+| Mirrored to the side | 3 of 8 | 0.9672 | 238 | missed, **error** |
+| Turned by 90, 180 or 270 degrees | 10 of 12 | 0.9870 | 171 | missed, drawn with a warning |
+| Stretched or skewed | 22 of 24 | 0.9371 | 156 | missed, **error** |
+
+A group needed 95% of its rows. So the last three missed, although their single glyphs at a whole pixel met the line. Mirrored, stretched and skewed ones are refused with BV5010. Quarter turns are drawn with the warning, because a turning picture passes through them. 10 of 12 held, so the group missed: in the other two rows, both turned by 180 degrees, one picture has one column of pixels too many at one edge, up to 171 of 255 off, and the rest is at most 11 off. Turned and scaled at once was not recorded, and has the warning.
+
+Not drawn, and an error by name: pictures that are mirrored to the side, stretched or skewed, artificially slanted pictures (6 of 7 met the line, which is not enough), glyphs with a picture and an outline, pictures that only another size of the font has, and pictures in the tables `COLR`, `SVG`, `sbix` and `EBDT`. A picture whose sides differ from those in the font's tables is refused too. The transforms are refused by `pkg/scene`, which knows the element. `pkg/draw` draws them by the rules above if a display list has them.
 
 ## Compared with Chromium
 
