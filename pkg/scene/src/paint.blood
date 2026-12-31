@@ -306,9 +306,9 @@ fn Painter.note_beside_fixed(mut p: Painter, at: u64) {
     let is_level = is_near(m.a, 1.0) && is_near(m.d, 1.0) && is_near(m.b, 0.0) && is_near(m.c, 0.0)
     let is_quarter = is_near(m.a, 0.0) && is_near(m.d, 0.0) && is_near(m.b, 1.0) && is_near(m.c, 1.0)
     let is_moved = is_level && m.a > 0.0 && m.d > 0.0
-    // In its own size and with level edges only letters differ. Images were not recorded, so they count like letters.
+    // In its own size and with level edges, flat colours are the same.
     if is_moved && !is_part(m.e.to_f64()) && !is_part(m.f.to_f64()) { return }
-    if (is_level || is_quarter) && !p.has_letters(at) { return }
+    if (is_level || is_quarter) && p.is_flat(at) { return }
     let own = both(outward(p.covers(at)), p.page)
     let meets: fn(Extent, Extent) -> bool = { a, b => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom }
     if !meets(own, p.page) { return }
@@ -334,9 +334,13 @@ fn Painter.covers(p: Painter, at: u64) -> Extent {
     mapped([m.a.to_f64(), m.b.to_f64(), m.c.to_f64(), m.d.to_f64(), m.e.to_f64(), m.f.to_f64()], all)
 }
 
-/// Whether there is text or an image in a box.
-fn Painter.has_letters(p: Painter, at: u64) -> bool {
-    p.boxes[at].content is .Image { .. } || !p.lines[at].pieces.is_empty() || p.boxes[at].children.any({ child => p.has_letters(child) })
+/// Whether a box has nothing but backgrounds of one colour in it: no text, image, gradient, border, shadow or round corner, and
+/// nothing that is cut off or has a transform of its own. Images were not recorded, so they count like text.
+fn Painter.is_flat(p: Painter, at: u64) -> bool {
+    let s = p.boxes[at].style
+    let has_details = s.gradient.is_some() || s.border != NO_BORDERS || !s.shadows.is_empty() || s.corners != SQUARE || s.clips
+    if has_details || p.boxes[at].content is .Image { .. } || !p.lines[at].pieces.is_empty() || !p.lines[at].fragments.is_empty() { return false }
+    p.boxes[at].children.all({ child => p.boxes[child].style.transform.is_empty() && p.is_flat(child) })
 }
 
 fn Painter.raise(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, what: Raised) {

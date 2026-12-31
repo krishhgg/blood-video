@@ -2,18 +2,19 @@
 // fixed_tests.blood.
 //
 //   npm --prefix tools/reference ci
-//   node pkg/scene/testdata/record_fixed_scales.mjs [seed] [count] > pkg/scene/testdata/fixed-scales.jsonl
+//   node pkg/scene/testdata/record_fixed_scales.mjs [seed] [count] [kinds] > pkg/scene/testdata/fixed-scales.jsonl
 //
 // Each line has the kind of the page, its HTML, and how it differs from the same page with `absolute` in place of `fixed`: the
 // largest difference of a channel, the number of pixels that differ by more than 2, and if there are any,
-// the lowest SSIM of a block of 32 by 32 pixels. The kinds go around.
+// the lowest SSIM of a block of 32 by 32 pixels. The kinds go around. With `shapes` for `kinds` it takes only the second list:
+// boxes of many looks that are moved by parts of a pixel, mirrored, or turned by a quarter.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { launch } from "../../../tools/reference/lib/browser.mjs";
 import { compareBox } from "../../../tools/reference/lib/compare.mjs";
 
 const { PNG } = createRequire(new URL("../../../tools/reference/package.json", import.meta.url))("pngjs");
-const [seed = "20261231", count = "440"] = process.argv.slice(2);
+const [seed = "20261231", count = "440", only = ""] = process.argv.slice(2);
 let state = Number(seed);
 const below = (n) => {
   state = Number((BigInt(state) * 48271n) % 2147483647n);
@@ -65,7 +66,39 @@ const KINDS = {
   "under, in a frame": (t) => frame("", changed("absolute", t) + wide("; opacity: 0.5")),
   "over one outside of the frame": (t) => box("fixed", 300, 5, 80, 50, color()) + changed("absolute", t),
 };
-const names = Object.keys(KINDS);
+
+// In their own size with level edges.
+const level = () => pick(["scaleX(-1)", "scaleY(-1)", "rotate(90deg)", "rotate(180deg)", "rotate(270deg)", "translate(0.5px, 2.25px)", "translate(0.4px, 0.3px)", "translate(3px, 2px)"]);
+const LOOKS = {
+  plain: () => ["", ""],
+  gradient: () => [`; background-image: linear-gradient(${pick(["90deg", "30deg", "180deg"])}, #f00, #00f)`, ""],
+  border: () => [`; border: ${1 + below(4)}px solid #222`, ""],
+  "two borders": () => ["; border-left: 5px solid #222; border-top: 2px solid #0a0", ""],
+  round: () => [`; border-radius: ${3 + below(18)}px`, ""],
+  "round border": () => [`; border-radius: ${6 + below(9)}px; border: 2px solid #222`, ""],
+  shadow: () => [`; box-shadow: ${below(4)}px ${below(4)}px ${2 + below(12)}px #000`, ""],
+  "hard shadow": () => [`; box-shadow: ${1 + below(5)}px ${1 + below(5)}px 0 ${below(3)}px #000`, ""],
+  "cut off": () => ["; overflow: hidden", box("absolute", 30, 20, 90, 60, color())],
+  "cut off in a round box": () => [`; overflow: hidden; border-radius: ${3 + below(18)}px`, box("absolute", 30, 20, 90, 60, color())],
+  faded: () => ["; opacity: 0.6", box("absolute", 9, 9, 20, 20, color())],
+  "with a round part": () => ["", box("absolute", 9, 9, 20, 20, `${color()}; border-radius: 6px`)],
+  "with a part between pixels": () => ["", box("absolute", 9.5, 9.25, 20.5, 20, color())],
+  "with a scaled part": () => ["", box("absolute", 9, 9, 20, 20, `${color()}; transform: scale(1.3)`)],
+  "with a turned part": () => ["", box("absolute", 9, 9, 20, 20, `${color()}; transform: rotate(20deg)`)],
+  "with a moved part": () => ["", box("absolute", 9, 9, 20, 20, `${color()}; transform: translate(0.5px, 0.5px)`)],
+};
+const SHAPES = {};
+for (const [name, look] of Object.entries(LOOKS)) {
+  for (const place of ["own", "over"]) {
+    SHAPES[`${place}, level, ${name}`] = () => {
+      const [style, contents] = look();
+      const [w, h] = pick([[60, 40], [61, 40], [60.5, 40.5], [57, 43]]);
+      const one = box(place === "own" ? "fixed" : "absolute", 61 + below(20), 37 + below(12), w, h, `${color()}${style}; transform: ${level()}`, contents);
+      return place === "own" ? one : wide() + one;
+    };
+  }
+}
+const names = Object.keys(only === "shapes" ? SHAPES : KINDS);
 
 // The lowest SSIM of a block of 32 by 32 pixels, at every 8th pixel.
 const worstBlock = (a, b) => {
@@ -85,7 +118,7 @@ const draw = async (html) => {
 const lines = [];
 for (let i = 0; i < Number(count); i++) {
   const kind = names[Math.floor(i / 2) % names.length];
-  const html = KINDS[kind](i % 2 === 1);
+  const html = (KINDS[kind] ?? SHAPES[kind])(i % 2 === 1);
   const [one, two] = [await draw(html), await draw(html.replaceAll("position: fixed", "position: absolute"))];
   const [a, b] = [one.data, two.data];
   let [most, clear] = [0, 0];
@@ -94,7 +127,7 @@ for (let i = 0; i < Number(count); i++) {
     most = Math.max(most, off);
     if (off > 2) clear++;
   }
-  lines.push(JSON.stringify({ kind: i % 2 === 1 ? `${kind}, text` : kind, html, most, clear, block: most > 2 ? worstBlock(one, two) : 1 }));
+  lines.push(JSON.stringify({ kind: i % 2 === 1 && kind in KINDS ? `${kind}, text` : kind, html, most, clear, block: most > 2 ? worstBlock(one, two) : 1 }));
 }
 console.log(lines.join("\n"));
 await browser.close();
