@@ -11,12 +11,15 @@ const { exec } = RegExp.prototype;
 const { includes } = Array.prototype;
 const { apply } = Reflect;
 
+/** Whether a browser has a global with this name, and there is none here. Not for a misspelled variable. */
+export const isMissingPart = (name: string): boolean => !(name in globalThis) && apply(includes, BROWSER_NAMES, [name]);
+
 /** If the error comes from a global that only a browser has. Null for every other error, also for a misspelled variable. */
 export function missingBrowserPart(error: unknown): Diagnostic | null {
   if (!(error instanceof OwnReferenceError)) return null;
   // V8 writes: x is not defined. QuickJS: 'x' is not defined.
   const name = apply(exec, /^'?([\w$]+)'? is not defined$/, [error.message])?.[1];
-  if (name === undefined || name in globalThis || !apply(includes, BROWSER_NAMES, [name])) return null;
+  if (name === undefined || !isMissingPart(name)) return null;
   const by = throwerOf(error);
   const fix = typeof by === "string" ? "Look for an option or a version of the package that works without a browser." : "Remove the code that needs it, or pass the value in as a prop. A check such as typeof " + name + " only hides this, because the code then takes another path than in a browser. If this is a variable or a component of your own, declare or import it.";
   return problem("browserGlobal", name, "this part of the browser does not exist here" + whoUses(by), fix);

@@ -105,6 +105,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3015 | Built-in object of JavaScript, such as `Array.prototype`, that changed after the project was loaded |
 | BV3016 | Component of `motion` or `framer-motion` that moves by real time |
 | BV3017 | `random()` with a seed. The numbers are always the same, but they are not those of Remotion. A warning: the picture may differ. The message says what to look at. |
+| BV3018 | Code that asked for a part of the browser and caught the error, so it may take another path than in Remotion. A warning: the picture may differ. It names the part, but not the frame or who asked. |
 | BV3020 | Element not supported |
 | BV3021 | Attribute not supported |
 | BV3030 | The code of the project failed |
