@@ -177,7 +177,7 @@ test "what an <svg> cannot have yet is reported" {
         ("<textPath>a</textPath>", "", "BV3020 <textPath> in an <svg>"), ("<circle r=\"50%\"></circle>", "", "BV3021 r=\"50%\""), ("<rect width=\"-1%\" height=\"9\"></rect>", "", "BV3021 width=\"-1%\""), ("<rect width=\"50%\" height=\"9\" rx=\"2\"></rect>", "", "BV3021 width=\"50%\"")
         ("<svg></svg>", "", "BV3020 <svg> in an <svg>"), ("<svg viewBox=\"0 0 9 9\" style=\"overflow: visible\"></svg>", "", "BV3021 viewBox=\"0 0 9 9\""), ("<svg width=\"9\" style=\"overflow: visible\"></svg>", "", "BV3021 width=\"9\""), ("<rect width=\"-1\" height=\"9\"></rect>", "", "BV3021 width=\"-1\"")
         ("<g transform=\"rotate(9deg)\"></g>", "", "BV3021 transform=\"rotate(9deg)\""), ("<g transform=\"Scale(2)\"></g>", "", "BV3021 transform=\"Scale(2)\""), ("<g transform=\"scale(9e6)\"><g transform=\"scale(9)\"></g></g>", "", "BV3021 transform=\"scale(9)\""), ("<rect fill=\"url(#a)\"></rect>", "", "BV3021 fill: url(#a)")
-        ("<g style=\"transform: scale(2)\"></g>", "", "BV2001 transform: scale(2)"), ("", "viewBox=\"0 0 -1 9\"", "BV3021 viewBox=\"0 0 -1 9\""), ("", "preserveAspectRatio=\"none\"", "BV3021 preserveAspectRatio=\"none\"")
+        ("<image style=\"transform: scale(2)\"></image>", "", "BV2001 transform: scale(2)"), ("", "viewBox=\"0 0 -1 9\"", "BV3021 viewBox=\"0 0 -1 9\""), ("", "preserveAspectRatio=\"none\"", "BV3021 preserveAspectRatio=\"none\"")
         ("", "style=\"overflow: visible\"", "BV5010 <svg> with overflow: visible"), ("", "height=\"-5%\"", "BV3021 height=\"-5%\""), ("", "height=\"2em\"", "BV3021 height=\"2em\"")
     ] {
         let (_, reports) = drawn(inside, attributes)?
@@ -214,7 +214,7 @@ priv fn reports_with(rule: str) -> Vec<str> fails { BadScene } {
 }
 
 test "a rule that places or changes a shape is reported" {
-    let rules = ["r: 4px", "cx: 1px", "cy: 1px", "x: 1px", "y: 1px", "rx: 1px", "ry: 1px", "d: path('M0 0')", "r: initial", "d: unset", "width: auto", "height: 3px", "width: 50px", "x: initial", "transform: scale(2)", "rotate: 3deg", "filter: blur(4px)", "-webkit-filter: blur(4px)", "-webkit-transform: scale(2)", "clip-path: inset(5px)", "-webkit-clip-path: inset(5px)", "backdrop-filter: blur(4px)", "mask-image: linear-gradient(red, transparent)", "-webkit-mask-image: linear-gradient(red, transparent)", "mask: linear-gradient(red, transparent)", "-webkit-mask: linear-gradient(red, transparent)", "mix-blend-mode: screen", "visibility: hidden", "will-change: transform", "will-change: opacity"]
+    let rules = ["r: 4px", "cx: 1px", "cy: 1px", "x: 1px", "y: 1px", "rx: 1px", "ry: 1px", "d: path('M0 0')", "r: initial", "d: unset", "width: auto", "height: 3px", "width: 50px", "x: initial", "transform: scale(2) rotate3d(1, 1, 1, 9deg)", "transform: inherit", "transform-box: fill-box", "rotate: 3deg", "filter: blur(4px)", "-webkit-filter: blur(4px)", "clip-path: inset(5px)", "-webkit-clip-path: inset(5px)", "backdrop-filter: blur(4px)", "mask-image: linear-gradient(red, transparent)", "-webkit-mask-image: linear-gradient(red, transparent)", "mask: linear-gradient(red, transparent)", "-webkit-mask: linear-gradient(red, transparent)", "mix-blend-mode: screen", "visibility: hidden", "will-change: transform", "will-change: opacity"]
     for tag in ["circle", "foreignObject"] {
         for rule in rules {
             let found = reports_with("$tag { $rule }")?
@@ -223,8 +223,9 @@ test "a rule that places or changes a shape is reported" {
         for rule in ["fill: red", "stroke-width: 3px", "border-width: 0", "box-sizing: border-box", "transform: none", "filter: none", "clip-path: none", "mask-image: none", "backdrop-filter: none", "will-change: auto", "visibility: visible", "transition: opacity 0s", "animation: none"] {
             assert "$tag $rule ${std.text.join(reports_with("$tag { $rule }")?, "; ")}" == "$tag $rule "
         }
-        // Only boxes are compared with the frame before.
-        assert reports_with("$tag { transition: opacity 1s }")?[0].starts_with("BV2007 a transition is not supported on a <$tag>")
+        assert reports_with("$tag { transform: scale(2); -webkit-transform-origin: 3px 4px; transform-box: view-box }")?.is_empty() == (tag == "circle")
+        // Nobody compares the frames here. `motion_tests.blood` does.
+        assert reports_with("$tag { transition: opacity 1s }")?[0].starts_with("BV2007 a transition is not supported")
         assert reports_with("$tag { animation: spin 1s } @keyframes spin { to { opacity: 0 } }")?[0].starts_with("BV2006 an animation of a style sheet is not supported on a <$tag>")
     }
 }
@@ -362,4 +363,41 @@ test "the second cut of round corners counts for the depth of a list" {
         assert std.text.join(["$clips ${d.code} ${d.feature}" for d in found.list if d.code == "BV5010"], "; ") == if wanted { "1 BV5010 border-radius" } else { "" }
         if !wanted { let _ = list.encode()? }
     }
+}
+
+test "a style moves a shape, and wins over the attribute" {
+    let rect: fn(str) -> str = { words => "<rect width=\"8\" height=\"4\" $words></rect>" }
+    let view = "viewBox=\"-5 -5 40 20\""
+    // CSS Transforms 1: section 8.1 for the attribute, section 6 for the origin, and section 6.1 for what shares refer to, which is 40 by 20
+    // from (0, 0) here. Each line has two ways to write the same.
+    for (style, attribute) in [
+        ("style=\"transform: translate(3px, 2px) scale(2)\"", "transform=\"translate(3 2) scale(2)\""),
+        ("style=\"transform: rotate(90deg); transform-origin: 4px 2px\"", "transform=\"rotate(90 4 2)\""),
+        ("style=\"transform: rotate(90deg); transform-origin: 50% 25%\"", "transform=\"rotate(90 20 5)\""),
+        ("style=\"transform: rotate(90deg); transform-origin: right bottom\"", "transform=\"rotate(90 40 20)\""),
+        ("style=\"transform: rotate(90deg); transform-origin: 4px\"", "transform=\"rotate(90 4 10)\""),
+        ("style=\"transform: rotate(90deg); transform-origin: initial\"", "transform=\"rotate(90 20 10)\""),
+        ("style=\"transform: translate(10%, 10%)\"", "transform=\"translate(4 2)\""),
+        ("style=\"transform: translateX(1em); font-size: 7px\"", "transform=\"translate(7)\""),
+        ("style=\"transform: scale(2)\" transform=\"translate(9 9)\"", "transform=\"scale(2)\""),
+        ("style=\"transform: none\" transform=\"translate(9 9)\"", ""),
+        ("style=\"transform-origin: 4px 2px\" transform=\"rotate(90)\"", "transform=\"rotate(90 4 2)\""),
+        ("style=\"transform: rotate(calc(1turn - 90deg - (5 * 3.6deg))) scaleY(-1); transform-origin: calc(100px / 2) 50px\"", "transform=\"translate(50 50) rotate(252) scale(1 -1) translate(-50 -50)\""),
+        ("style=\"transform-box: view-box; transform: skewX(45deg)\"", "transform=\"skewX(45)\""),
+    ] {
+        assert (style.clone(), shapes(rect(style), view)?) == (style.clone(), shapes(rect(attribute), view)?)
+        // With one around it that turns as well.
+        assert shapes("<g style=\"transform: rotate(180deg)\">${rect(style)}</g>", view)? == shapes("<g transform=\"rotate(180)\">${rect(attribute)}</g>", view)?
+    }
+}
+
+test "a transform of a style on a shape that we cannot follow is reported" {
+    // The last one also has no font.
+    for (inside, attributes, wanted) in [
+        ("<g style=\"transform: translate(5%)\"></g>", "", "BV2002 transform: translate(5%)"), ("<g style=\"transform: rotate(9deg); transform-origin: center\"></g>", "", "BV2002 transform-origin: center"),
+        ("<g style=\"transform: rotate(9deg); transform-origin: 3px\"></g>", "", "BV2002 transform-origin: 3px"), ("<g style=\"transform: inherit\"></g>", "", "BV2002 transform: inherit"),
+        ("<g style=\"transform: translateZ(3px)\"></g>", "", "BV2002 transform: translateZ(3px)"), ("<g style=\"transform-box: fill-box\"></g>", "", "BV2001 transform-box: fill-box"),
+        ("<g style=\"transform: scale(9000000) scale(9)\"></g>", "", "BV2002 transform of a <g>"), ("<g style=\"rotate: 9deg\"></g>", "", "BV2001 rotate: 9deg"),
+        ("<text><tspan style=\"transform: scale(2)\">a</tspan></text>", "", "BV2001 transform: scale(2); BV4004 font-family"),
+    ] { assert "$inside ${std.text.join(drawn(inside, attributes)?.1, "; ")}" == "$inside $wanted" }
 }
