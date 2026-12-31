@@ -139,3 +139,39 @@ test "very large grids end, and are laid out or reported" {
         }
     }
 }
+
+test "grids with the classes of Tailwind are laid out as in Chromium" {
+    provide { std.sys.Host } {
+        // As declarations. The last unit is not always known: four are 1/64 px off, and one 2/64 px. The two refused ones would be right.
+        let (exact, close, wrong, refused) = compare_grids("grid-classes.txt", 2.0, faces()?)?
+        assert std.text.join(wrong, "\n") == ""
+        assert (exact, close, refused.len()) == (113, 5, 2)
+    }
+}
+
+test "a grid from a style sheet is the one from the same declarations" {
+    provide { std.sys.Host } {
+        // As Tailwind CSS 4 writes these classes.
+        let css = ":root, :host { --spacing: 0.25rem } @layer utilities { .grid { display: grid } .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) } .grid-cols-\\[auto_1fr\\] { grid-template-columns: auto 1fr } .auto-rows-fr { grid-auto-rows: minmax(0, 1fr) } .col-span-2 { grid-column: span 2 / span 2 } .gap-4 { gap: calc(var(--spacing) * 4) } .place-items-center { place-items: center } .h-32 { height: calc(var(--spacing) * 32) } }"
+        let classes = "<div class=\"grid grid-cols-3 gap-4 auto-rows-fr\"><div class=\"col-span-2\">Ada</div><div class=\"grid place-items-center h-32\"><div>Ada</div></div><div class=\"col-span-2 grid grid-cols-[auto_1fr] gap-4\"><div>Total</div><div>12</div></div></div>"
+        let inline = classes.clone()
+        for (from, to) in [
+            ("class=\"grid grid-cols-3 gap-4 auto-rows-fr\"", "style=\"display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; grid-auto-rows: minmax(0, 1fr)\""),
+            ("class=\"grid place-items-center h-32\"", "style=\"display: grid; place-items: center; height: 128px\""),
+            ("class=\"col-span-2 grid grid-cols-[auto_1fr] gap-4\"", "style=\"grid-column: span 2 / span 2; display: grid; grid-template-columns: auto 1fr; gap: 16px\""),
+            ("class=\"col-span-2\"", "style=\"grid-column: span 2 / span 2\""),
+        ] { inline = inline.replace(from, to) }
+        assert !inline.contains("class")
+        let got: Vec<Vec<Option<(i64, i64, i64, i64)>>> = []
+        for (html, sheet) in [(classes.clone(), css), (inline, "")] {
+            let t = Tree.new()
+            t.apply(operations("<div style=\"width: 640px; font-family: 'PT Serif'\">$html</div>"))?
+            let laid = lay_out(t, [], faces()?, 640, 360, Sheets.read([("a.css", sheet.clone())], false, 640, 360))
+            assert std.text.join(["${d.code} ${d.feature}" for d in laid.found.list], "; ") == ""
+            got.push(boxes_of(t, laid))
+        }
+        assert got[0] == got[1]
+        // (640 px - 2 · 16 px) / 3, and two of them with the gap.
+        assert got[0][2] is .Some((0, 0, 26965, 8192)) && got[0][3] is .Some((27989, 0, 12971, 8192))
+    }
+}
