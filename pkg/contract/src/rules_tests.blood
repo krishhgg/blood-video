@@ -60,7 +60,7 @@ test "node 0 is only ever a parent" {
             .SetAttribute { id, name: "alt", value: "" },
             .RemoveAttribute { id, name: "alt" },
             .SetSource { id, source: .None },
-            .SetDrawing { id, drawing: Drawing { width: 0, height: 0, colors: [], shapes: [] } },
+            .SetDrawing { id, drawing: Drawing { width: 0, height: 0, colors: [], shapes: [], texts: [] } },
         ]
         for op in ops { assert op_verdict(op)? == want }
     }
@@ -80,7 +80,7 @@ test "tags and names are not empty" {
 }
 
 priv fn shape_verdict(shape: CanvasShape) -> str fails { Error } {
-    op_verdict(.SetDrawing { id: 1, drawing: Drawing { width: 8, height: 6, colors: [0, 1], shapes: [shape] } })?
+    op_verdict(.SetDrawing { id: 1, drawing: Drawing { width: 8, height: 6, colors: [0, 1], shapes: [shape], texts: ["serif", "a"] } })?
 }
 
 test "the shapes on a canvas have a size and a colour of the list" {
@@ -95,13 +95,13 @@ test "the shapes on a canvas have a size and a colour of the list" {
         assert shape_verdict(.Quadrilateral { color, corners: [size, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, size] })? == (if color < 2 { "ok" } else { want })
     }
     // The first shape is at 46, after one colour: its kind is at 50, and its last number at 78.
-    let circle = raw_scene([.SetDrawing { id: 1, drawing: Drawing { width: 8, height: 6, colors: [0], shapes: [.Circle { color: 0, x: 1.0, y: 1.0, radius: 1.0 }] } }], [])?
+    let circle = raw_scene([.SetDrawing { id: 1, drawing: Drawing { width: 8, height: 6, colors: [0], shapes: [.Circle { color: 0, x: 1.0, y: 1.0, radius: 1.0 }], texts: [] } }], [])?
     assert scene_reason(circle) == "ok"
-    for (kind, reason) in [(2u8, "a shape has no second entry"), (3, "unknown kind of shape"), (4, "a shape has no second entry"), (5, "unknown kind of shape"), (6, "unknown kind of shape")] {
+    for (kind, reason) in [(2u8, "a shape has no second entry"), (3, "unknown kind of shape"), (4, "a shape has no second entry"), (5, "unknown kind of shape"), (6, "a shape has no second entry"), (7, "unknown kind of shape"), (8, "unknown kind of shape")] {
         assert scene_reason(patched(circle, 50, kind)) == reason
     }
     // The second entry begins at 86, its kind is at 90 and its numbers at 94, 102, 110 and 118.
-    let ellipse = raw_scene([.SetDrawing { id: 1, drawing: Drawing { width: 8, height: 6, colors: [0], shapes: [.Ellipse { color: 0, x: 1.0, y: 1.0, radius_x: 1.0, radius_y: 2.0, turn: 3.0 }] } }], [])?
+    let ellipse = raw_scene([.SetDrawing { id: 1, drawing: Drawing { width: 8, height: 6, colors: [0], shapes: [.Ellipse { color: 0, x: 1.0, y: 1.0, radius_x: 1.0, radius_y: 2.0, turn: 3.0 }], texts: [] } }], [])?
     assert scene_reason(ellipse) == "ok"
     for (at, reason) in [(86u64, "a shape has no second entry"), (90, "a shape has no second entry"), (109, "an ellipse has more than six numbers"), (125, "an ellipse has more than six numbers")] {
         assert scene_reason(patched(ellipse, at, 0x40)) == reason
@@ -112,6 +112,27 @@ test "the shapes on a canvas have a size and a colour of the list" {
         assert scene_reason(patched(circle, end, 0x7F)) == "number is not finite, or is negative zero"
         assert scene_reason(patched(patched(circle, end, 0x7F), end - 1, 0xF8)) == "number is not finite, or is negative zero"
     }
+}
+
+test "a text on a canvas has a size, a weight and places in the list" {
+    let plain = CanvasShape.Text { color: 1, x: -5.0, y: 0.0, scale: 0.5, size: 9.5, text: 1, family: 0, weight: 1000, is_italic: false, align: .Center, baseline: .Top }
+    assert shape_verdict(plain)? == "ok"
+    for (color, scale, size, text, family, weight) in [
+        (2u32, 1.0f64, 1.0f64, 0u32, 0u32, 1u32), (0, 0.0, 1.0, 0, 0, 1), (0, -1.0, 1.0, 0, 0, 1), (0, 1.0, 0.0, 0, 0, 1), (0, 1.0, -1.0, 0, 0, 1),
+        (0, 1.0, 1.0, 2, 0, 1), (0, 1.0, 1.0, 0, 2, 1), (0, 1.0, 1.0, 0, 0, 0), (0, 1.0, 1.0, 0, 0, 1001),
+    ] {
+        assert shape_verdict(.Text { color, x: 0.0, y: 0.0, scale, size, text, family, weight, is_italic: true, align: .Left, baseline: .Alphabetic })? == "operation breaks a rule"
+    }
+    assert op_verdict(.SetDrawing { id: 1, drawing: Drawing { width: 8, height: 6, colors: [], shapes: [], texts: ["a", ""] } })? == "operation breaks a rule"
+    let bytes = raw_scene([.SetDrawing { id: 1, drawing: Drawing { width: 8, height: 6, colors: [0, 1], shapes: [plain], texts: ["serif", "a"] } }], [])?
+    // There are two colours, so the second entry begins at 90. Its numbers end at 105, 113, 121 and 129.
+    for at in [105u64, 113, 121, 129] {
+        assert scene_reason(patched(bytes, at, 0xBF)) == "a place, a weight or a look is not a whole number"
+        assert scene_reason(patched(bytes, at, 0x7E)) == "a place, a weight or a look is not a whole number"
+    }
+    // 8.0 is 40 20, and 40 32 is 18.0.
+    assert scene_reason(patched(bytes, 128, 0x32)) == "a text has an unknown look"
+    assert scene_reason(patched(bytes, 128, 0x31)) == "ok"
 }
 
 test "the three ids of an insert differ" {

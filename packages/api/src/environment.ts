@@ -1,6 +1,7 @@
 // What a plain JavaScript engine lacks. setup.ts puts it in place before React loads.
 import { isMissingPart, loadProblem, missingBrowserPart } from "./browser.ts";
 import { callingPackage, hasPackage, takePackageLines } from "./caller.ts";
+import { setFaceSource } from "./canvas-font.ts";
 import { utcDates } from "./dates.ts";
 import { getCanonicalLocales, structuredClone } from "./language.ts";
 import { takeUndefinedNames, timeFollowsVideo } from "./host.ts";
@@ -693,6 +694,8 @@ function changeFaces(change: () => void): void {
 }
 /** Fonts that text may use, in the order in which the project added them. */
 export const addedFonts = (): FontRequest[] => [...faces].map(readFace).flatMap(({ request, isLoaded }) => (isLoaded ? [request!] : []));
+
+setFaceSource(() => [...faces].map((face) => ({ face, family: face.family, isLoaded: readFace(face).isLoaded })));
 
 export const fontSet = {
   // A browser loads an added font when text first uses it. We cannot know that here, so it is loaded at once.
