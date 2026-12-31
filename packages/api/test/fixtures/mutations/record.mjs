@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "esbuild";
 import { version as react } from "react-dom";
+import { HIDDEN } from "./hidden.mjs";
 import { SCENES } from "./scenes.mjs";
 
 const [chrome] = process.argv.slice(2);
@@ -20,14 +21,16 @@ try {
   const html = execFileSync(chrome, ["--headless", "--no-sandbox", "--disable-gpu", `--user-data-dir=${join(folder, "profile")}`, "--virtual-time-budget=20000", "--dump-dom", `file://${page}`], { encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "ignore"] });
   const [, encoded] = /<pre id="out">(.*?)<\/pre>/s.exec(html) ?? [];
   if (encoded === undefined) throw new Error("The page has not finished");
-  const { browser, steps, scenes } = JSON.parse(Buffer.from(encoded, "base64").toString());
+  const { browser, steps, hidden, scenes } = JSON.parse(Buffer.from(encoded, "base64").toString());
   const what = `react-dom ${react} in ${browser} on ${process.platform} ${process.arch}`;
   const lines = (of) => Object.entries(of).map(([name, value]) => `  ${JSON.stringify(name)}: ${JSON.stringify(value)}`).join(",\n");
-  writeFileSync(join(here, "../../observed-mutations.json"), `{\n "what": ${JSON.stringify(what)},\n "steps": {\n${lines(steps)}\n },\n "scenes": {\n${lines(scenes)}\n }\n}\n`);
-  const other = Object.entries(SCENES).filter(([name, { expected }]) => JSON.stringify(scenes[name]) !== JSON.stringify(expected));
+  writeFileSync(join(here, "../../observed-mutations.json"), `{\n "what": ${JSON.stringify(what)},\n "steps": {\n${lines(steps)}\n },\n "hidden": {\n${lines(hidden)}\n },\n "scenes": {\n${lines(scenes)}\n }\n}\n`);
   console.log(what);
-  console.log(`${Object.keys(SCENES).length - other.length} of ${Object.keys(SCENES).length} scenes as expected`);
-  for (const [name, { expected }] of other) console.log(`${name}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(scenes[name])}`);
+  for (const [what, all, found] of [["scenes", SCENES, scenes], ["hidden elements", HIDDEN, hidden]]) {
+    const other = Object.entries(all).filter(([name, { expected }]) => JSON.stringify(found[name]) !== JSON.stringify(expected));
+    console.log(`${Object.keys(all).length - other.length} of ${Object.keys(all).length} ${what} as expected`);
+    for (const [name, { expected }] of other) console.log(`${name}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(found[name])}`);
+  }
 } finally {
   rmSync(folder, { recursive: true, force: true });
 }
