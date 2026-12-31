@@ -497,7 +497,7 @@ async function browserProblems(root: string, inputs: readonly string[], { sizes 
   const own = new Set(checks.flatMap(({ sets }) => sets));
   return checks.flatMap(({ asks }) => asks).filter(({ name }) => !own.has(name)).map(({ name, form, at }) => {
     const [feature, answer] = ASKED[form](name);
-    const fix = `Remove the check and keep the code that the video needs${name === "window" ? ". FontFace and document.fonts.add() work without a window." : ", or pass the value in as a prop."}`;
+    const fix = "Remove the check and keep the code that the video needs, or pass the value in as a prop.";
     return { ...problem("browserCheck", feature, `there is no ${name} here, so ${answer}`, fix, at), severity: "warning" as const };
   });
 }

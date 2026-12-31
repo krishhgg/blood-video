@@ -38,7 +38,7 @@ rt.load(cache)?
 
 The bundle finds this text in `bloodVideo.inputProps`. Without the call, the property does not exist. After a load has begun, the call fails with `BadInput`, because nobody would read the text. If the call fails, do not load: the bundle would get the props from before, or none. The host does not look at the text. The writing API checks it if it [reads the input props](../../packages/api/README.md), and then it also refuses a later request with other props. A bundle that does not read them ignores the text without a word, even if it is not JSON. A module may keep what it has read, so other props need another runtime. The compiled bundle does not contain them, so all runtimes can still share one cache.
 
-**`Config.time` says what the writing API does when the project asks for the time or a random number.** `.Stops`, the default, makes both errors. `.FollowsVideo` lets [the time follow the video](../../packages/api/README.md#time-that-follows-the-video): then evaluate every frame from 0 on, in order, and open another runtime to go back or after an error. `.Asks` is like `.Stops`, and `rt.uses_time()` says afterwards whether the project has asked, also in a call that failed. The bundle finds the choice in `bloodVideo.time` (nothing, `"asks"` or `"video"`) and answers with `bloodVideo.usesTime()`. The host's own clocks and timers do not change, so a bundle without the writing API behaves the same with all three.
+**`Config.time` says what the writing API does when the project asks for the time or a random number.** `.Stops`, the default, makes both errors. `.FollowsVideo` lets [the time follow the video](../../packages/api/README.md#time-that-follows-the-video): then evaluate every frame from 0 on, in order, and open another runtime to go back or after an error. `.Asks` is like `.Stops`, and `rt.uses_time()` says afterwards whether the project has asked, also in a call that failed. Looking for `window` or another part that is there if the time follows the video counts as asking. The bundle finds the choice in `bloodVideo.time` (nothing, `"asks"` or `"video"`) and answers with `bloodVideo.usesTime()`. The host's own clocks and timers do not change, so a bundle without the writing API behaves the same with all three.
 
 **With the writing API, a project cannot reach `bloodVideo`.** The API takes `connect` and `SceneWriter` and then removes the global, before the first module of the project runs. Otherwise a component could connect another project, and the pictures would change without a report. A bundle that does not use the writing API keeps the global.
 
@@ -190,6 +190,8 @@ A change while the compositions are listed is reported by the next frame of the 
 - **What is not:** once a list has `more`, a name can be missing from the whole video, and another order of the frames can list it. Whether a list has `more` can depend on the order too.
 - **It is also in the list if a name is misspelled.** Only the caller knows which names a browser has.
 - **Not in the list:** `typeof x`, `"x" in globalThis` and `globalThis.x`, which throw nothing, and variables that are used before their `let`.
+
+**`bloodVideo.staysMissing()` is for the getter of a global that is not there,** if somebody has to hear that code looks for it. It returns `true` if the code has written `x`. Once the getter returns, the code gets the ordinary "x is not defined", which is also in the list. It returns `false` for `typeof x` and `globalThis.x`. `"x" in globalThis` calls no getter, and is `true` then.
 
 ## Waiting
 

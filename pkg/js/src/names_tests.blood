@@ -148,3 +148,32 @@ test "that there were more stays until the list is taken" {
         assert other.evaluate("Title", "{}", 1, 0.0)?.diagnostics == "[0,false,false]"
     }
 }
+
+/// `part` has a getter that keeps it missing. `own` has one that does not ask.
+const MISSING_PART: str = r#"
+    const { staysMissing } = bloodVideo;
+    let looks = 0;
+    Object.defineProperty(globalThis, "part", { get: () => { if (!staysMissing()) looks++; }, configurable: true });
+    Object.defineProperty(globalThis, "own", { get: () => undefined, configurable: true });
+    const tried = (ask) => { try { return String(ask()) } catch (error) { return `${error.name}: ${error.message}` } };
+    bloodVideo.connect({
+        compositions: () => [], waitingFor: () => [],
+        evaluate() {
+            looks = 0;
+            const plain = [tried(() => part), tried(() => part.of), tried(() => part()), tried(() => { new Function("return part")() })];
+            const afterPlain = looks;
+            const asked = [tried(() => typeof part), tried(() => globalThis.part), tried(() => typeof globalThis.part), tried(() => own), tried(() => staysMissing())];
+            const listed = bloodVideo.takeUndefinedNames();
+            Object.defineProperty(globalThis, "part", { value: 5, configurable: true });
+            return { made: true, ops: new Uint8Array(1), diagnostics: [plain, afterPlain, asked, looks, listed, part], fonts: [], stack: null };
+        },
+    })"#
+
+test "a getter can keep a name missing, and still hears typeof" {
+    provide { Engine } {
+        let rt = open_with(MISSING_PART)?
+        defer Runtime.close(move rt)
+        let gone = "\"ReferenceError: part is not defined\""
+        assert rt.evaluate("Title", "{}", 1, 0.0)?.diagnostics == "[[$gone,$gone,$gone,$gone],0,[\"undefined\",\"undefined\",\"undefined\",\"undefined\",\"false\"],3,[\"part\"],5]"
+    }
+}

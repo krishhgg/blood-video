@@ -11,10 +11,25 @@ const OwnReferenceError = ReferenceError;
 // From before the project loads, because it can replace them.
 const { exec } = RegExp.prototype;
 const { includes } = Array.prototype;
-const { apply } = Reflect;
+const { apply, getOwnPropertyDescriptor } = Reflect;
+
+const answers = new Map<string, () => void>();
+const answerTo = answers.get.bind(answers);
+/** For a global that is not there: `answer` runs when code looks for it. Writing puts an ordinary property in its place. */
+export function answerLooks(name: string, answer: () => void): void {
+  if (name in globalThis) return;
+  answers.set(name, answer);
+  const set = (value: unknown): void => void Object.defineProperty(globalThis, name, { value, writable: true, enumerable: true, configurable: true });
+  Object.defineProperty(globalThis, name, { get: answer, set, enumerable: true, configurable: true });
+}
+function isHere(name: string): boolean {
+  if (!(name in globalThis)) return false;
+  const get = getOwnPropertyDescriptor(globalThis, name)?.get;
+  return get === undefined || get !== answerTo(name);
+}
 
 /** Whether a browser has a global with this name, and there is none here. Not for a misspelled variable. */
-export const isMissingPart = (name: string): boolean => !(name in globalThis) && apply(includes, BROWSER_NAMES, [name]);
+export const isMissingPart = (name: string): boolean => !isHere(name) && apply(includes, BROWSER_NAMES, [name]);
 
 /** If the error comes from a global that only a browser has. Null for every other error, also for a misspelled variable. */
 export function missingBrowserPart(error: unknown): Diagnostic | null {

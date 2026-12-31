@@ -1,9 +1,10 @@
 // What a plain JavaScript engine lacks. setup.ts puts it in place before React loads.
-import { isMissingPart, loadProblem, missingBrowserPart } from "./browser.ts";
+import { answerLooks, isMissingPart, loadProblem, missingBrowserPart } from "./browser.ts";
+import { LOOKED_FOR } from "./browser-names.ts";
 import { callingPackage, hasPackage, takePackageLines } from "./caller.ts";
 import { utcDates } from "./dates.ts";
 import { getCanonicalLocales, structuredClone } from "./language.ts";
-import { looksForTime, takeUndefinedNames, timeFollowsVideo, usesTime } from "./host.ts";
+import { looksForTime, staysMissing, takeUndefinedNames, timeFollowsVideo, usesTime } from "./host.ts";
 import { LISTENER_FIX, observerFor, quietListeners } from "./listeners.ts";
 import { callLoadListener, type Place } from "./load-events.ts";
 import { missingFunction } from "./missing-function.ts";
@@ -291,6 +292,9 @@ export function doReactWork(): boolean {
   return work.size > 0;
 }
 
+const tellLook = (name: string): void =>
+  keep([problem("caughtBrowserGlobal", name, "the code looked for this part of a browser, and with --strict-time it is not there. So the picture may be the one without a browser", "Without --strict-time the answer is that of a browser. Or remove the check, and keep the code that the video needs.", null, "warning")]);
+
 /** Called after React has loaded. From here on, timers and clocks belong to the project. */
 export function handOverToProject(): void {
   if (videoTime !== null) {
@@ -325,11 +329,11 @@ export function handOverToProject(): void {
     return;
   }
   if (looksForTime) {
-    for (const name of ["requestAnimationFrame", "cancelAnimationFrame"]) {
-      // Code that looks for it would go another way if the time followed the video. Undefined, and no longer missing: whoever hears that
-      // the project asks makes its frames again anyway.
-      Object.defineProperty(globals, name, { get: usesTime, set: (value) => Object.defineProperty(globals, name, { value, writable: true, enumerable: true, configurable: true }), enumerable: true, configurable: true });
-    }
+    // Code that looks for one would go another way if the time followed the video. Undefined, and no longer missing: whoever hears that the
+    // project asks makes its frames again anyway.
+    for (const name of ["requestAnimationFrame", "cancelAnimationFrame", ...LOOKED_FOR]) answerLooks(name, usesTime);
+  } else if (staysMissing !== null) {
+    for (const name of LOOKED_FOR) answerLooks(name, () => (staysMissing!() ? undefined : tellLook(name)));
   }
   Object.assign(globals, { setTimeout: startTimer(false), clearTimeout: stopTimer, setInterval: startTimer(true), clearInterval: stopTimer });
   globals["performance"] = { now: () => clock("performance.now()") };

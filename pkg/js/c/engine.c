@@ -170,6 +170,12 @@ static JSValue bv_not_defined(JSContext *ctx, JSAtom name);
 #define BV_NOT_DEFINED_JSContext JS_ThrowReferenceErrorNotDefined(JSContext
 #define BV_NOT_DEFINED_ctx bv_not_defined(ctx
 
+/* A getter of a global can then tell x from typeof x, and x can stay an error. */
+static JSValue bv_get_global(JSContext *ctx, JSAtom name, bool plain);
+#define JS_GetGlobalVar(first, ...) BV_GET_GLOBAL_##first, __VA_ARGS__)
+#define BV_GET_GLOBAL_JSContext JS_GetGlobalVar(JSContext
+#define BV_GET_GLOBAL_ctx bv_get_global(ctx
+
 /* Renames the engine's function where it is defined. Its method table then uses ours, at the end of this file. */
 static JSValue js_function_toString(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv);
 #define js_function_toString(...) bv_own_text_to_string(__VA_ARGS__)
@@ -179,6 +185,7 @@ static JSValue js_function_toString(JSContext *ctx, JSValueConst this_val, int a
 #undef js_bytecode_eval
 #undef JS_SetPrototypeInternal
 #undef JS_ThrowReferenceErrorNotDefined
+#undef JS_GetGlobalVar
 #undef JS_AddIntrinsicWeakRef
 #undef js_malloc_rt
 #undef js_calloc_rt
@@ -187,6 +194,29 @@ static JSValue js_function_toString(JSContext *ctx, JSValueConst this_val, int a
 static JSValue bv_not_defined(JSContext *ctx, JSAtom name) {
     bv_note_undefined(ctx, name);
     return JS_ThrowReferenceErrorNotDefined(ctx, name);
+}
+
+/* One for each thread, because a read ends on the thread on which it began. Faster than the Host, and this runs for every read of a global. */
+static _Thread_local bool bv_plain_read, bv_missing;
+
+static JSValue bv_get_global(JSContext *ctx, JSAtom name, bool plain) {
+    bool around = bv_plain_read; /* A getter can read other globals. */
+    bv_plain_read = plain;
+    JSValue value = JS_GetGlobalVar(ctx, name, plain);
+    bv_plain_read = around;
+    if (unlikely(bv_missing)) {
+        bv_missing = false;
+        if (!JS_IsException(value)) {
+            JS_FreeValue(ctx, value);
+            return bv_not_defined(ctx, name);
+        }
+    }
+    return value;
+}
+
+bool bv_stays_missing(void) {
+    bv_missing = bv_plain_read;
+    return bv_missing;
 }
 
 /* Does the step that needs memory first, so that nothing after it can fail. */

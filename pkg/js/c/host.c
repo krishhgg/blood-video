@@ -816,6 +816,15 @@ static JSValue js_uses_time(JSContext *ctx, JSValueConst this_val, int argc, JSV
     return JS_UNDEFINED;
 }
 
+/* bloodVideo.staysMissing(), for the getter of a global. True if the code has written x: once the getter returns, it gets "x is not
+ * defined". False for typeof x and globalThis.x. */
+static JSValue js_stays_missing(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    (void)argc;
+    (void)argv;
+    return JS_NewBool(ctx, bv_stays_missing());
+}
+
 /* bloodVideo.takeUndefinedNames(), an array of strings. Its `more` says whether names are missing. */
 static JSValue js_take_names(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val;
@@ -854,6 +863,7 @@ static int install_globals(Host *h) {
     failed |= set_property(ctx, api, "loaded", JS_NewCFunction(ctx, js_loaded, "loaded", 0)) < 0;
     failed |= set_property(ctx, api, "takeUndefinedNames", JS_NewCFunction(ctx, js_take_names, "takeUndefinedNames", 0)) < 0;
     failed |= set_property(ctx, api, "usesTime", JS_NewCFunction(ctx, js_uses_time, "usesTime", 0)) < 0;
+    failed |= set_property(ctx, api, "staysMissing", JS_NewCFunction(ctx, js_stays_missing, "staysMissing", 0)) < 0;
     if (h->time == BVJS_TIME_ASKS || h->time == BVJS_TIME_FOLLOWS_VIDEO) {
         failed |= set_property(ctx, api, "time", JS_NewString(ctx, h->time == BVJS_TIME_ASKS ? "asks" : "video")) < 0;
     }
