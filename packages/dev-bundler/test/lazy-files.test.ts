@@ -88,7 +88,7 @@ test("an import from an address that only a later build has is found too", async
   const lib = pkg("lib", { "index.js": `import "${address}";\nexport { value } from "./value.js";\n`, "value.js": "export const value = 1;\n" });
   const start = { "src/index.js": 'import { value } from "lib";\nglobalThis.out = () => import("./later.js");\n', "src/later.js": 'export { value } from "../node_modules/lib/value.js";\n' };
   assert.deepEqual(await found({ ...lib, ...start }), [false, ["BV1004", address, "node_modules/lib/index.js", 1, 8]]);
-  // The first two drop side/index.js. It comes back when the loose files get a bundle of their own.
+  // The first build drops side/index.js, and the second one keeps it. The files in loose mode then get a bundle of their own.
   const loose = "module.exports = (function () { return this !== undefined; })();\n";
   const apart = {
     ...pkg("side", { "index.js": `import "${address}";\nimport * as all from "loose";\nexport const later = [all, () => import("loose")];\n` }),
@@ -113,13 +113,13 @@ test("a warning about what the script has also comes for a file that only a late
     "src/index.js": 'import { value } from "lib";\nglobalThis.out = () => import("./later.js");\n',
     "src/later.js": 'export { value } from "../node_modules/lib/value.js";\n',
   });
-  // Here only the build for the files in loose mode has side/index.js.
+  // The first build drops side/index.js, and the second one keeps it. A third is for the files in loose mode.
   const apart = (code: string) => ({
     ...pkg("side", { "index.js": `${code}import * as all from "loose";\nexport const later = [all, () => import("loose")];\n` }),
     ...pkg("loose", { "index.js": "module.exports = (function () { return this !== undefined; })();\n" }, { type: "commonjs" }),
     "src/index.js": 'import "side";\nimport loose from "loose";\nglobalThis.out = loose;\n',
   });
-  // Here only the build without the source maps in files has it.
+  // The same without loose mode. Here the third build is the one without the source maps in files.
   const mapped = (code: string) => {
     const files = apart(code);
     return { ...files, "node_modules/loose/index.js": '"use strict";\nmodule.exports = 1;\n//# sourceMappingURL=index.js.map\n' };

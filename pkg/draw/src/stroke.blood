@@ -1,0 +1,416 @@
+namespace bvideo.draw
+
+// A line along a path becomes the outline of the line, which is filled like any other path. The outline is made
+// in the space of the path. docs/drawing.md has the captures that these rules were checked against.
+
+/// A side of a line may be this far from where it should be, in pixels on the surface.
+priv const SIDE_TOLERANCE: f64 = 0.25
+
+/// Two pieces of a path go on smoothly, without a join, if the cosine of the angle between them is above this.
+priv const SMOOTH: f64 = 0.9999
+
+/// Most times that a curve is halved. After that it is straight. Only a curve that nearly turns back in one point gets there.
+priv const MAX_HALVINGS: u64 = 16
+
+priv const CORNER_SPOT: Spot = Spot { x: 0.0, y: 0.0 }
+
+/// How a line is drawn along a path.
+@derive(Copy)
+priv struct Stroke { width: f64, cap: bvideo.contract.Cap, join: bvideo.contract.Join, miter_limit: f64 }
+
+/// A piece of a path by itself. Lines have the corners 0 and 3 only, and conics 0, 1 and 3.
+/// With `turns_back` the curve stops at its end and goes on into the other direction.
+priv struct Arm { kind: ArmKind, p: [Spot; 4], weight: f64, turns_back: bool }
+
+@derive(Copy, Eq)
+priv enum ArmKind { Line, Conic, Cubic }
+
+/// A curve stands still where it is slower than this part of its size.
+priv const STANDS_STILL: f64 = 1e-5
+
+/// Makes an outline.
+priv struct Outliner {
+    stroke: Stroke
+    /// Half the width.
+    half: f64
+    /// `SIDE_TOLERANCE` in the space of the path.
+    tolerance: f64
+    out: Vec<bvideo.contract.Segment>
+    /// How many segments fit below `MAX_PIECES`.
+    room: u64
+    command: u64
+}
+
+/// Whether a line is at most 1 px wide on the surface. Chromium draws such a line in another way. Each step has an `f32`,
+/// so that a width of 1.5 scaled by 2/3 is thin.
+priv fn is_thin(width: f32, m: Matrix) -> bool { rough_length(width, m.a, m.b) <= 1.0 && rough_length(width, m.c, m.d) <= 1.0 }
+
+/// The longer of `width * x` and `width * y`, and half of the shorter one.
+priv fn rough_length(width: f32, x: f64, y: f64) -> f32 {
+    let (a, b) = ((width * x.to_f32()).abs(), (width * y.to_f32()).abs())
+    if a > b { a + b / 2.0 } else { b + a / 2.0 }
+}
+
+priv fn largest_scale(m: Matrix) -> f64 { std.f64.max(std.f64.sqrt(m.a * m.a + m.b * m.b), std.f64.sqrt(m.c * m.c + m.d * m.d)) }
+
+/// The outline of the line along `path`, to fill with the nonzero rule. `used` pieces are there already.
+priv fn outline_of_stroke(path: Vec<bvideo.contract.Segment>, stroke: Stroke, m: Matrix, used: u64, command: u64) -> Vec<bvideo.contract.Segment> fails { Error } {
+    check_reach(path, m, command)?
+    let o = Outliner { stroke, half: stroke.width / 2.0, tolerance: SIDE_TOLERANCE / largest_scale(m), out: [], room: MAX_PIECES - used, command }
+    let arms: Vec<Arm> = []
+    let (start, at) = (CORNER_SPOT, CORNER_SPOT)
+    for i in 0..path.len() {
+        match path[i] {
+            .Move { to } => {
+                if i > 0 && !(path[i - 1] is .Close) { o.add_subpath(arms, start, false)? }
+                arms.clear()
+                start = spot_of(to)
+                at = start
+            },
+            .Line { to } => {
+                let end = spot_of(to)
+                add_arm(mut arms, .Line, [at, at, end, end], 1.0, false)
+                at = end
+            },
+            .Quad { control, to } => {
+                let end = spot_of(to)
+                add_conic_arms(mut arms, at, spot_of(control), end, 1.0)
+                at = end
+            },
+            .Conic { control, to, weight } => {
+                let end = spot_of(to)
+                add_conic_arms(mut arms, at, spot_of(control), end, weight.to_f64())
+                at = end
+            },
+            .Cubic { first, second, to } => {
+                let p = [at, spot_of(first), spot_of(second), spot_of(to)]
+                let (cuts, stops): (Vec<f64>, Vec<f64>) = ([], [])
+                add_inflections(mut cuts, p)
+                add_stops(mut stops, p)
+                for t in stops { cuts.push(t) }
+                sort_few(mut cuts)
+                cuts.push(1.0)
+                let (done, from) = (0.0f64, at)
+                for t in cuts {
+                    let end = if t == 1.0 { p[3] } else { on_cubic(p, t, t, t) }
+                    add_arm(mut arms, .Cubic, [from, on_cubic(p, done, done, t), on_cubic(p, done, t, t), end], 1.0, stops.contains(t))
+                    done = t
+                    from = end
+                }
+                at = p[3]
+            },
+            .Close => {
+                add_arm(mut arms, .Line, [at, at, start, start], 1.0, false)
+                o.add_subpath(arms, start, true)?
+                arms.clear()
+                at = start
+            },
+        }
+    }
+    if !(path[path.len() - 1] is .Close) { o.add_subpath(arms, start, false)? }
+    o.out
+}
+
+/// Where a cubic curve changes the side to which it bends.
+priv fn add_inflections(mut cuts: Vec<f64>, p: [Spot; 4]) {
+    let (a, b, c) = steps_of(p)
+    add_turns(mut cuts, [cross(a, b), cross(a, c), cross(b, c)])
+}
+
+/// The three steps between the points of a cubic curve.
+priv fn steps_of(p: [Spot; 4]) -> (Spot, Spot, Spot) { (less(p[1], p[0]), less(p[2], p[1]), less(p[3], p[2])) }
+
+/// Where a cubic curve stands still and turns back.
+priv fn add_stops(mut stops: Vec<f64>, p: [Spot; 4]) {
+    let (a, b, c) = steps_of(p)
+    let size = std.f64.max(size_of(a), std.f64.max(size_of(b), size_of(c)))
+    let (k, l, n) = (cross(a, b), cross(a, c), cross(b, c))
+    let flat = 1e-9 * size * size
+    if k.abs() <= flat && l.abs() <= flat && n.abs() <= flat {
+        // All on one line. It turns back where the way along this line changes its sign.
+        let along = if size_of(a) == size { a } else if size_of(b) == size { b } else { c }
+        add_turns(mut stops, [dot(a, along), 2.0 * dot(b, along), dot(c, along)])
+        return
+    }
+    // Both inflections of a cusp are in one place.
+    let t = (2.0 * k - l) / (2.0 * (k - l + n))
+    if t > 0.0 && t < 1.0 && size_of(velocity(a, b, c, t)) < STANDS_STILL * size { stops.push(t) }
+}
+
+/// A third of how fast a cubic curve is at `t`.
+priv fn velocity(a: Spot, b: Spot, c: Spot, t: f64) -> Spot {
+    let u = 1.0 - t
+    plus(plus(Spot { x: a.x * u * u, y: a.y * u * u }, b, 2.0 * u * t), c, t * t)
+}
+
+/// Adds a conic, or a quadratic curve with a weight of 1. If all its points are on one line it can turn back, and is
+/// two lines then.
+priv fn add_conic_arms(mut arms: Vec<Arm>, a: Spot, c: Spot, b: Spot, weight: f64) {
+    let (first, last) = (less(c, a), less(b, c))
+    let is_flat = cross(first, last).abs() <= 1e-9 * size_of(first) * size_of(last)
+    if is_flat && dot(first, last) < 0.0 {
+        let turns: Vec<f64> = []
+        add_turns(mut turns, [weight * dot(first, first), dot(less(b, a), first), weight * dot(last, first)])
+        for t in turns {
+            let end = Arm { kind: .Conic, p: [a, c, c, b], weight, turns_back: false }.at(t)
+            add_arm(mut arms, .Line, [a, a, end, end], 1.0, true)
+            add_arm(mut arms, .Line, [end, end, b, b], 1.0, false)
+            return
+        }
+    }
+    add_arm(mut arms, .Conic, [a, c, c, b], weight, false)
+}
+
+/// Adds a piece, but none without a length.
+priv fn add_arm(mut arms: Vec<Arm>, kind: ArmKind, p: [Spot; 4], weight: f64, turns_back: bool) {
+    if p[0] != p[1] || p[0] != p[2] || p[0] != p[3] { arms.push(Arm { kind, p, weight, turns_back }) }
+}
+
+priv fn less(a: Spot, b: Spot) -> Spot { Spot { x: a.x - b.x, y: a.y - b.y } }
+
+/// `a + k b`.
+priv fn plus(a: Spot, b: Spot, k: f64) -> Spot { Spot { x: a.x + b.x * k, y: a.y + b.y * k } }
+
+priv fn cross(a: Spot, b: Spot) -> f64 { a.x * b.y - a.y * b.x }
+
+priv fn dot(a: Spot, b: Spot) -> f64 { a.x * b.x + a.y * b.y }
+
+priv fn size_of(a: Spot) -> f64 { std.f64.sqrt(dot(a, a)) }
+
+/// With a length of 1. The caller knows that it has one.
+priv fn unit(a: Spot) -> Spot {
+    // First near to 1, so that no square is too small or too large.
+    let k = std.f64.max(a.x.abs(), a.y.abs())
+    let b = Spot { x: a.x / k, y: a.y / k }
+    let l = size_of(b)
+    Spot { x: b.x / l, y: b.y / l }
+}
+
+priv fn Arm.at(arm: Arm, t: f64) -> Spot {
+    let (p, u) = (arm.p, 1.0 - t)
+    match arm.kind {
+        .Line => between(p[0], p[3], t),
+        .Cubic => on_cubic(p, t, t, t),
+        .Conic => {
+            let (a, c, b) = (u * u, 2.0 * u * t * arm.weight, t * t)
+            let sum = a + c + b
+            Spot { x: (a * p[0].x + c * p[1].x + b * p[3].x) / sum, y: (a * p[0].y + c * p[1].y + b * p[3].y) / sum }
+        },
+    }
+}
+
+/// The direction at `t`, with a length of 1. Where a curve stands still, that to the next point that differs.
+priv fn Arm.way(arm: Arm, t: f64) -> Spot {
+    let p = arm.p
+    let whole = less(p[3], p[0])
+    let (a, b, c) = match arm.kind {
+        .Line => return unit(whole),
+        .Cubic => steps_of(p),
+        .Conic => (less(p[1], p[0]), Spot { x: whole.x / (2.0 * arm.weight), y: whole.y / (2.0 * arm.weight) }, less(p[3], p[1])),
+    }
+    let v = velocity(a, b, c, t)
+    let size = std.f64.max(size_of(a), std.f64.max(size_of(b), size_of(c)))
+    if size_of(v) > 1e-9 * size { return unit(v) }
+    let (near, far) = if t < 0.5 { (less(p[2], p[0]), whole) } else { (less(p[3], p[if arm.kind == .Cubic { 1u64 } else { 0 }]), whole) }
+    if size_of(near) > 1e-9 * size { unit(near) } else if size_of(far) > 0.0 { unit(far) } else { Spot { x: 1.0, y: 0.0 } }
+}
+
+/// A point of the side of a line: to the left or the right of the way by `half`, which can be negative.
+priv fn beside(p: Spot, way: Spot, half: f64) -> Spot { Spot { x: p.x - way.y * half, y: p.y + way.x * half } }
+
+priv fn Outliner.add(mut o: Outliner, s: bvideo.contract.Segment) -> () fails { Error } {
+    if o.out.len() >= o.room { fail Error.TooManyEdges { command: o.command } }
+    o.out.push(s)
+}
+
+priv fn point_of(p: Spot) -> bvideo.contract.Point { bvideo.contract.Point { x: p.x.to_f32(), y: p.y.to_f32() } }
+
+priv fn Outliner.line(mut o: Outliner, to: Spot) -> () fails { Error } { o.add(.Line { to: point_of(to) })? }
+
+/// An arc of at most 180 degrees around `p`, from `p + a` to `p + b`. `way` is where it goes at first.
+priv fn Outliner.arc(mut o: Outliner, p: Spot, way: Spot, a: Spot, b: Spot) -> () fails { Error } {
+    let (from, cosine) = (a, dot(a, b) / (o.half * o.half))
+    if cosine < -1e-6 {
+        let quarter = Spot { x: way.x * o.half, y: way.y * o.half }
+        o.short_arc(p, a, quarter)?
+        from = quarter
+    }
+    o.short_arc(p, from, b)?
+}
+
+/// An arc of at most 90 degrees.
+priv fn Outliner.short_arc(mut o: Outliner, p: Spot, a: Spot, b: Spot) -> () fails { Error } {
+    let cosine = std.f64.min(dot(a, b) / (o.half * o.half), 1.0)
+    let k = 1.0 / (1.0 + cosine)
+    let weight = std.f64.sqrt((1.0 + cosine) / 2.0).to_f32()
+    if weight >= 1.0 { return o.line(plus(p, b, 1.0))? }
+    o.add(.Conic { control: point_of(plus(plus(p, a, k), b, k)), to: point_of(plus(p, b, 1.0)), weight })?
+}
+
+priv fn Outliner.add_subpath(mut o: Outliner, arms: Vec<Arm>, start: Spot, closed: bool) -> () fails { Error } {
+    if arms.is_empty() { return o.add_dot(start)? }
+    // Chromium draws a round dot where a curve turns back, with any kind of join.
+    for arm in arms { if arm.turns_back { o.add_circle(arm.p[3])? } }
+    o.add_side_of(arms, closed, o.half)?
+    if closed {
+        o.add(.Close)?
+        let second = o.out.len()
+        o.add_side_of(arms, closed, -o.half)?
+        turn_back(mut o.out, second)
+        o.add(.Close)?
+        return
+    }
+    let last = arms.len() - 1
+    let (end, way) = (arms[last].p[3], arms[last].way(1.0))
+    let middle = o.out.len()
+    o.add_side_of(arms, closed, -o.half)?
+    turn_back(mut o.out, middle)
+    // The way back begins with a move, which becomes the last point of the cap.
+    let back: Vec<bvideo.contract.Segment> = o.out[middle + 1..o.out.len()].to_vec()
+    o.out.truncate(middle)
+    o.add_cap(end, way, 1.0)?
+    for s in back { o.add(s)? }
+    o.add_cap(start, arms[0].way(0.0), -1.0)?
+    o.add(.Close)?
+}
+
+/// Goes around the end of a line at `p`, from the side `half * sign` to the other one.
+priv fn Outliner.add_cap(mut o: Outliner, p: Spot, way: Spot, sign: f64) -> () fails { Error } {
+    let (a, b) = (beside(CORNER_SPOT, way, o.half * sign), beside(CORNER_SPOT, way, -o.half * sign))
+    let out = Spot { x: way.x * sign, y: way.y * sign }
+    match o.stroke.cap {
+        .Butt => o.line(plus(p, b, 1.0))?,
+        .Square => {
+            for corner in [a, b] { o.line(plus(plus(p, corner, 1.0), out, o.half))? }
+            o.line(plus(p, b, 1.0))?
+        },
+        .Round => {
+            let tip = Spot { x: out.x * o.half, y: out.y * o.half }
+            o.short_arc(p, a, tip)?
+            o.short_arc(p, tip, b)?
+        },
+    }
+}
+
+/// A line without a length is its two caps.
+priv fn Outliner.add_dot(mut o: Outliner, p: Spot) -> () fails { Error } {
+    let h = o.half
+    match o.stroke.cap {
+        .Butt => {},
+        .Square => {
+            o.add(.Move { to: point_of(Spot { x: p.x - h, y: p.y - h }) })?
+            for (x, y) in [(-h, h), (h, h), (h, -h)] { o.line(Spot { x: p.x + x, y: p.y + y })? }
+            o.add(.Close)?
+        },
+        .Round => o.add_circle(p)?,
+    }
+}
+
+/// A round dot. It has to go around the same way as the outline of a line, else both would cancel out.
+priv fn Outliner.add_circle(mut o: Outliner, p: Spot) -> () fails { Error } {
+    let h = o.half
+    o.add(.Move { to: point_of(Spot { x: p.x + h, y: p.y }) })?
+    let corners = [Spot { x: h, y: 0.0 }, Spot { x: 0.0, y: -h }, Spot { x: -h, y: 0.0 }, Spot { x: 0.0, y: h }]
+    for i in 0..4u64 { o.short_arc(p, corners[i], corners[(i + 1) % 4])? }
+    o.add(.Close)?
+}
+
+/// Adds one side of a line from its start, `half` to the left of the way.
+priv fn Outliner.add_side_of(mut o: Outliner, arms: Vec<Arm>, closed: bool, half: f64) -> () fails { Error } {
+    o.add(.Move { to: point_of(beside(arms[0].p[0], arms[0].way(0.0), half)) })?
+    for i in 0..arms.len() {
+        o.add_side(arms[i], half, 0.0, 1.0, 0)?
+        let next = if i + 1 < arms.len() { i + 1 } else if closed { 0 } else { break }
+        let (p, u, v) = (arms[i].p[3], arms[i].way(1.0), arms[next].way(0.0))
+        if dot(u, v) > SMOOTH { continue }
+        let (a, b) = (beside(CORNER_SPOT, u, half), beside(CORNER_SPOT, v, half))
+        // The outer side of the corner has the join. The inner one goes through the corner.
+        if (cross(u, v) > 0.0) == (half < 0.0) {
+            match o.stroke.join {
+                .Round => o.arc(p, u, a, b)?,
+                .Bevel => o.line(plus(p, b, 1.0))?,
+                .Miter => {
+                    // The sine of half the angle between the sides, squared.
+                    let sine = (1.0 + dot(u, v)) / 2.0
+                    if 1.0 <= o.stroke.miter_limit * o.stroke.miter_limit * sine {
+                        o.line(plus(plus(p, a, 0.5 / sine), b, 0.5 / sine))?
+                    }
+                    o.line(plus(p, b, 1.0))?
+                },
+            }
+        } else {
+            o.line(p)?
+            o.line(plus(p, b, 1.0))?
+        }
+    }
+}
+
+/// Adds the side of a part of a curve. It is a quadratic curve with the directions of the side at its ends, and is
+/// halved until its middle is near enough.
+priv fn Outliner.add_side(mut o: Outliner, arm: Arm, half: f64, from: f64, to: f64, depth: u64) -> () fails { Error } {
+    let (u, v) = (arm.way(from), arm.way(to))
+    let (a, b) = (beside(arm.at(from), u, half), beside(arm.at(to), v, half))
+    if arm.kind == .Line || depth == MAX_HALVINGS { return o.line(b)? }
+    let t = (from + to) / 2.0
+    let way = arm.way(t)
+    let middle = beside(arm.at(t), way, half)
+    let turn = cross(u, v)
+    if turn.abs() > 1e-5 {
+        // Where both directions meet, in front of `a` and behind `b`, or the other way round if the side turns back.
+        let (k, j) = (cross(less(b, a), v) / turn, cross(less(b, a), u) / turn)
+        if dot(u, v) > -1e-9 && ((k >= 0.0 && j <= 0.0) || (k <= 0.0 && j >= 0.0)) {
+            let c = plus(a, u, k)
+            if gap(a, c, b, middle, way) <= o.tolerance { return o.add(.Quad { control: point_of(c), to: point_of(b) })? }
+        }
+    } else if dot(u, v) > 0.0 && cross(less(middle, a), u).abs() < o.tolerance / 8.0 { return o.line(b)? }
+    o.add_side(arm, half, from, t, depth + 1)?
+    o.add_side(arm, half, t, to, depth + 1)?
+}
+
+/// How far a quadratic curve is from `p`, across `way`.
+priv fn gap(a: Spot, c: Spot, b: Spot, p: Spot, way: Spot) -> f64 {
+    let (x, y, z) = (dot(less(a, c), way) + dot(less(b, c), way), dot(less(c, a), way), dot(less(a, p), way))
+    let best = 1e300f64
+    let root = y * y - x * z
+    // Without a bend along the way there is one place.
+    let places: Vec<f64> = if x.abs() < 1e-9 * y.abs() { [-z / (2.0 * y)] } else if root >= 0.0 { [(std.f64.sqrt(root) - y) / x, (-std.f64.sqrt(root) - y) / x] } else { [] }
+    for t in places {
+        if !(t > -1e-6 && t < 1.0 + 1e-6) { continue }
+        best = std.f64.min(best, size_of(less(between(between(a, c, t), between(c, b, t), t), p)))
+    }
+    best
+}
+
+/// Turns around what was added from `first` on, which is one move and then lines and curves.
+priv fn turn_back(mut out: Vec<bvideo.contract.Segment>, first: u64) {
+    let back: Vec<bvideo.contract.Segment> = [.Move { to: end_of(out[out.len() - 1]) }]
+    let i = out.len() - 1
+    while i > first {
+        let to = end_of(out[i - 1])
+        back.push(match out[i] {
+            .Quad { control, .. } => .Quad { control, to },
+            .Conic { control, weight, .. } => .Conic { control, to, weight },
+            _ => .Line { to },
+        })
+        i -= 1
+    }
+    out.truncate(first)
+    out.append_move(move back)
+}
+
+priv fn end_of(s: bvideo.contract.Segment) -> bvideo.contract.Point {
+    match s {
+        .Move { to } | .Line { to } | .Quad { to, .. } | .Cubic { to, .. } | .Conic { to, .. } => to,
+        // The sides of a line have none.
+        .Close => CORNER,
+    }
+}
+
+/// The box in which a line counts for clips, in the space of the path. It is wider than the line can be.
+priv fn bounds_of_stroke(path: Vec<bvideo.contract.Segment>, stroke: Stroke) -> Bounds {
+    let b = bounds_of_path(path, IDENTITY)
+    let is_line = path.len() == 2 && path[1] is .Line { .. }
+    let cap = if stroke.cap == .Square { std.f64.sqrt(2.0) } else { 1.0 }
+    let more = stroke.width / 2.0 * std.f64.max(cap, if stroke.join == .Miter && !is_line { stroke.miter_limit } else { 1.0 })
+    Bounds { from: Spot { x: b.from.x - more, y: b.from.y - more }, to: Spot { x: b.to.x + more, y: b.to.y + more } }
+}

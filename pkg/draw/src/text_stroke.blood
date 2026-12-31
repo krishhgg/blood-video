@@ -1,0 +1,124 @@
+namespace bvideo.draw
+
+// Lines around letters. docs/drawing.md, "Lines around letters", has the captures.
+
+/// A corner longer than this many half widths is cut off.
+priv const LETTER_MITER: f64 = 4.0
+
+/// The coverage of a line around one glyph, in `Lined`. `left` and `top` count from the pixel that the glyph begins in.
+@derive(Copy)
+priv struct Traced { left: i64, top: i64, width: u64, height: u64, from: u64 }
+
+/// Draws lines around glyphs. Each glyph goes to the place where `stamp` puts it, and its outline becomes a line there.
+priv fn stamp_lines(f: font.Font, mut ink: Ink, mut all: Edges, size: f32, width: f32, color: bvideo.contract.Color, glyphs: Vec<bvideo.contract.Glyph>, m: Matrix, w: u32, h: u32, command: u64) -> Text fails { Error } {
+    let out = Text { stamps: [], color: rgba(color, 1.0) }
+    if flattens(m) || size == 0.0 { return out }
+    let turn = font.Turn.of(size.to_f64(), m.a, m.b, m.c, m.d)
+    if !turn.is_small() { fail Error.Unsupported { command, why: "a line around letters of more than 256 px is not drawn yet" } }
+    let tone = font.Tone.from_premultiplied(color.r, color.g, color.b, color.a)
+    let stroke = Stroke { width: width.to_f64(), cap: .Butt, join: .Miter, miter_limit: LETTER_MITER }
+    let grid = try { grid_of(f, turn, size, m)? } catch { _ => fail Error.Glyph { command, why: "the text is too large" } }
+    let known: Map<(u32, i64, i64), Traced> = Map.new()
+    let masks: Vec<u8> = []
+    // Where all of a mask is in `ink`, by its place in `masks`.
+    let kept: Map<u64, u64> = Map.new()
+    for g in glyphs {
+        let .Some((x, y)) = glyph_origin(grid, g, m) else { continue }
+        let (column, line) = (floor_div(x, ONE), floor_div(y, ONE))
+        let key = (g.id, x - column * ONE, y - line * ONE)
+        let t = match known.lookup(key) {
+            .Some(t) => t,
+            .None => {
+                let path = try { path_of_glyph(f, g.id, size)? } catch { _ => fail Error.Glyph { command, why: "the font is damaged" } }
+                let t = trace_line(path, stroke, Matrix { e: key.1.to_f64() / ONE.to_f64(), f: key.2.to_f64() / ONE.to_f64(), ..m }, tone, mut masks, ink.limit, mut all, command)?
+                known.insert(key, t)
+                t
+            },
+        }
+        let (left, top) = (column + t.left, line + t.top)
+        let (from_x, from_y) = (std.num.max(left, 0), std.num.max(top, 0))
+        let (to_x, to_y) = (std.num.min(left + t.width.to_i64(), w.to_i64()), std.num.min(top + t.height.to_i64(), h.to_i64()))
+        if from_x >= to_x || from_y >= to_y { continue }
+        let (across, down) = ((to_x - from_x).to_u64(), (to_y - from_y).to_u64())
+        let whole = across == t.width && down == t.height
+        let from = if whole { kept.lookup(t.from) ?? ink.bytes.len() } else { ink.bytes.len() }
+        if from == ink.bytes.len() {
+            if from + across * down > ink.limit { fail Error.TooMuchText { command } }
+            for v in 0..down {
+                let start = t.from + ((from_y - top).to_u64() + v) * t.width + (from_x - left).to_u64()
+                ink.bytes.push_bytes(masks[start..start + across])
+            }
+            if whole { kept.insert(t.from, from) }
+        }
+        out.stamps.push(Stamp { left: from_x.to_u64(), top: from_y.to_u64(), width: across, height: down, from })
+    }
+    out
+}
+
+/// Adds the coverage of the line around one glyph to `masks`, all of it. A letter that the picture cuts has the same
+/// pixels as a whole one, so this knows nothing of the picture.
+priv fn trace_line(path: Vec<bvideo.contract.Segment>, stroke: Stroke, m: Matrix, tone: font.Tone, mut masks: Vec<u8>, limit: u64, mut all: Edges, command: u64) -> Traced fails { Error } {
+    let from = masks.len()
+    let nothing = Traced { left: 0, top: 0, width: 0, height: 0, from }
+    if path.is_empty() { return nothing }
+    let edges = Edges { list: [], pieces: all.pieces, work: all.work }
+    let sides = outline_of_stroke(path, stroke, m, edges.pieces, command)?
+    if sides.is_empty() { return nothing }
+    let b = bounds_of_path(sides, m)
+    let (left, top) = (b.from.x.floor() - 1.0, b.from.y.floor() - 1.0)
+    let (across, down) = (b.to.x.ceil() + 1.0 - left, b.to.y.ceil() + 1.0 - top)
+    if !(across * down <= (limit - from).to_f64()) { fail Error.TooMuchText { command } }
+    let (w, h) = (across.to_u64(), down.to_u64())
+    let filled = trace_path(sides, .NonZero, Matrix { e: m.e - left, f: m.f - top, ..m }, w.to_u32(), h.to_u32(), Area { left: 0, top: 0, right: w, bottom: h }, mut edges, command)?
+    all.pieces = edges.pieces
+    all.work = edges.work
+    let coverage = Vec.with_capacity<u8>(w * h)
+    let walk = new_walk()
+    let cells = Vec.filled(w + 2, 0i64)
+    let row = Vec.filled<u8>(w, 0)
+    start_walk(mut walk, filled)
+    for v in 0..h {
+        let span = if v >= filled.area.top && v < filled.area.bottom { cover_path(filled, edges.list, v, mut walk, mut cells, mut row) } else { NOTHING }
+        for u in 0..w { coverage.push(if u >= span.from && u < span.to { row[u] } else { 0 }) }
+    }
+    tone.apply(mut coverage)
+    masks.push_bytes(coverage)
+    Traced { left: left.to_i64(), top: top.to_i64(), width: w, height: h, from }
+}
+
+/// The outline of a glyph that begins at 0, 0, as closed subpaths.
+priv fn path_of_glyph(f: font.Font, glyph: u32, size: f32) -> Vec<bvideo.contract.Segment> fails { font.Malformed } {
+    let outline = f.outline(glyph)?
+    let scale = size.to_f64() / (f.units_per_em() * font.UNIT).to_f64()
+    let at: fn(f64, f64, f64) -> bvideo.contract.Point = { x, y, scale => bvideo.contract.Point { x: (x * scale).to_f32(), y: (-y * scale).to_f32() } }
+    let out: Vec<bvideo.contract.Segment> = []
+    let first = 0u64
+    for end in outline.ends {
+        let n = end - first
+        if n >= 2 {
+            // Between two controls is a point on the curve that the font leaves out.
+            let spots: Vec<(f64, f64, bool)> = []
+            let before = outline.points[end - 1]
+            for p in outline.points[first..end] {
+                if !p.on_curve && !before.on_curve { spots.push(((p.x + before.x).to_f64() / 2.0, (p.y + before.y).to_f64() / 2.0, true)) }
+                spots.push((p.x.to_f64(), p.y.to_f64(), p.on_curve))
+                before = p
+            }
+            let start = 0u64
+            while !spots[start].2 { start += 1 }
+            out.push(.Move { to: at(spots[start].0, spots[start].1, scale) })
+            let control: Option<bvideo.contract.Point> = .None
+            for k in 1..spots.len() + 1 {
+                let (x, y, on) = spots[(start + k) % spots.len()]
+                let to = at(x, y, scale)
+                if !on { control = .Some(to) } else {
+                    out.push(if control is .Some(c) { bvideo.contract.Segment.Quad { control: c, to } } else { bvideo.contract.Segment.Line { to } })
+                    control = .None
+                }
+            }
+            out.push(.Close)
+        }
+        first = end
+    }
+    out
+}

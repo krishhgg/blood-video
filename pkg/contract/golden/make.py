@@ -97,6 +97,7 @@ def display():
         + records([f32(8), f32(4.5)]) + f32(2) + u8(0) + solid,
         u16(1) + f32(1.25, 0, 0, 1.25, 352, 400) + u8(1),
         u16(96) + u32(1) + f32(64) + color(255, 255, 255) + records(glyphs),
+        u16(98) + u32(1) + f32(64) + f32(1.5) + color(15, 23, 42) + records(glyphs),
         u16(2),
         u16(2),
         u16(6),
@@ -146,7 +147,7 @@ def bundle():
         "version": 0,
         "script": file("bundle.js", b"script"),
         "source_map": file("bundle.js.map", b"map"),
-        "stylesheets": [file("styles/0.css", b"css")],
+        "stylesheets": [{"file": file("styles/0.css", b"css"), "source_map": file("styles/0.css.map", b"css map")}],
         "assets": [
             {"url": "public/logo.png", "file": file("assets/logo.png", b"logo")},
             {"url": "public/t\u00eftle.woff2", "file": file("assets/title.woff2", b"font")},
