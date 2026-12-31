@@ -328,6 +328,19 @@ test "a box cuts off its own text, but not its background, border and shadow" {
     }
 }
 
+test "an opacity that is 1 in 32 bits does not bring a box to the front" {
+    // A blue box after a red one, and over it. The red one is painted later if it is a stacking context. The colours are those of Chromium 161.
+    provide { std.tasks.PoolTasks } {
+        for (opacity, wanted) in [("1", "0 0 255"), ("0.99999999", "0 0 255"), ("99.999999%", "0 0 255"), ("0.9999999", "255 0 0"), ("0.9999", "255 0 0")] {
+            let red = "<div style=\"width: 40px; height: 30px; background-color: #f00; opacity: $opacity\"></div>"
+            let blue = "<div style=\"width: 40px; height: 30px; margin-top: -30px; background-color: #00f\"></div>"
+            let html = "<div id=\"root\" style=\"width: 80px; height: 60px\">$red$blue</div></body>"
+            let got = match draw_page([], [], [], html, 80, 60, "")? { .Ok(p) => "${p[(10 * 80 + 10) * 4]} ${p[(10 * 80 + 10) * 4 + 1]} ${p[(10 * 80 + 10) * 4 + 2]}", .Err(why) => why }
+            assert "$opacity: $got" == "$opacity: $wanted"
+        }
+    }
+}
+
 test "a gradient of one colour has two stops" {
     for (value, wanted) in [("red", [0.0f32, 0.0]), ("red 40%", [0.4f32, 0.4]), ("red 20% 60%", [0.2f32, 0.6])] {
         let t = Tree.new()
