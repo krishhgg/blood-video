@@ -248,6 +248,10 @@ test "images in lines of text are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("inline.txt")? == (640, 13, 0) }
 }
 
+test "borders, padding and margins in lines of text are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("boxes-in-text.txt")? == (296, 0, 0) }
+}
+
 /// What is reported for text in PT Serif at 20 px, in a box of 300 px with this style.
 priv fn reports(faces: Vec<Face>, style: str, inner: str) -> str fails { BadScene } {
     let (_, laid) = lay_out_page(faces, "<div style=\"font-family: 'PT Serif'; font-size: 20px; width: 300px\"><div style=\"$style\">$inner</div></div>", 640, 360)?
@@ -268,10 +272,29 @@ test "text that we cannot set as Chromium does is refused" {
             ("font-family: Arial", " <br style=\"display: none\" /> ", ""),
             ("", "fine <span style=\"font-family: Arial\">Text</span>", "BV4004 font-family: Arial"),
             ("", "a 漢", "BV4006 text \"a 漢\""), ("", "a ´", "BV5001 text with U+00B4"), ("", "office", "BV4006 text \"office\""), ("letter-spacing: 1px", "office", ""),
-            ("", "a <span style=\"padding: 1px\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
-            ("", "a <span style=\"margin: 0 1px\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
-            ("", "a <span style=\"border: 1px solid red\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
-            ("", "a <span style=\"position: relative\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
+            ("", "a <span style=\"padding: 1px; margin: 0 1px; border: 1px solid red; position: relative; left: 2px\">b</span>", ""),
+            // A side needs a glyph next to it in the element, or an image. An element with nothing in it has glyphs around it.
+            ("", "a <span style=\"padding: 1px\"> b</span>", ""),
+            ("", "a <span style=\"padding: 1px\">b </span>c", ""),
+            ("", "a<span style=\"padding: 1px\"> b</span>", "BV5001 margin, padding or border of an inline element"),
+            ("", "a<span style=\"padding: 1px 0\"> b</span>", ""),
+            ("", "<span style=\"padding: 1px\"> b</span>", ""),
+            ("", "a<span style=\"padding: 1px\"><br />b</span>", "BV5001 margin, padding or border of an inline element"),
+            ("", "a<span style=\"padding: 1px\">b<br /></span>c", ""),
+            ("", "a<span style=\"padding: 1px\">b<span> </span></span>c", "BV5001 margin, padding or border of an inline element"),
+            ("", "a <span style=\"padding: 1px\"><span></span>b</span>", "BV5001 margin, padding or border of an inline element"),
+            ("", "a <span style=\"padding: 1px\"></span>b", "BV5001 margin, padding or border of an inline element"),
+            ("", "a<span style=\"padding: 1px\"></span> b", "BV5001 margin, padding or border of an inline element"),
+            ("", "a<span style=\"padding: 1px\"></span>b", ""),
+            ("", "a <span style=\"padding: 1px 0\"></span>b", ""),
+            ("", "<span style=\"padding: 1px\"></span>", "BV5001 margin, padding or border of an empty inline element"),
+            ("", "a<br /><span style=\"padding: 1px\"></span>", "BV5001 margin, padding or border of an empty inline element"),
+            ("", "a<span style=\"margin: 0 -1px\">b</span>c", ""),
+            ("", "a<span style=\"margin: 0 -1px\">b </span>c", "BV5001 a negative margin of an inline element"),
+            ("", "a<span style=\"margin: 0 0 0 -1px\">b </span>c", ""),
+            ("", "a<span style=\"margin: 0 -1px\"><img src=\"lantern.png\" /></span>c", "BV5001 a negative margin of an inline element"),
+            ("", "a<span style=\"margin-left: -1px\"></span>c", "BV5001 a negative margin of an inline element"),
+            ("", "a <span style=\"position: relative\">b$box</span>", "BV5001 position: absolute"), ("", "a <span style=\"position: relative\"><span>$box</span>b</span>", "BV5001 position: absolute"),
             ("", "a <span style=\"white-space: nowrap\">b</span>", "BV5001 white-space"),
             ("", "a <span><div>b</div></span>", "BV5001 <div> among text"), ("", "a <img src=\"lantern.png\" />", ""), ("", "a <img src=\"b\" />", "BV5003 <img src=\"b\">"),
             ("", "a <span><img src=\"lantern.png\" style=\"display: block\" /></span>", "BV5001 <img> among text"),
@@ -294,6 +317,16 @@ test "text that we cannot set as Chromium does is refused" {
             ("", "a $box b", ""), ("", "$box$long", ""), ("", "$long$box", ""),
             ("", "a $box $long", ""), ("", "<span>$box</span>$long", ""), ("width: 5px", "AV$box<span></span>", ""),
             // The line has no room for the space behind such a box.
+            // The right side of an element after an absolute box, with and without room for it.
+            ("width: 5px", "<span style=\"padding: 1px\">AV$box</span>", "BV5001 margin, padding or border of an inline element"),
+            ("font-size: 16px; width: 110px", "AVAVAVAV <span style=\"padding-right: 20px\">AV$box</span>", "BV5001 margin, padding or border of an inline element"),
+            ("font-family: 'Poppins'; font-size: 16px; width: 114px", "AVAVAVAV <span style=\"padding-right: 20px\">AV $box</span>", "BV5001 margin, padding or border of an inline element"),
+            ("width: 200px", "<span style=\"padding: 1px\">AV$box</span>", ""), ("width: 5px", "<span style=\"padding: 1px\">${box}AV</span>", "BV5001 margin, padding or border of an inline element"),
+            ("width: 5px; white-space: nowrap", "<span style=\"padding: 1px\">AV$box</span>", ""),
+            ("display: flex; width: 0", "<div><span style=\"padding: 1px\">$box</span></div>", "BV5001 margin, padding or border of an empty inline element"),
+            ("", "AV<span style=\"padding: 1px\">$box</span>", "BV5001 margin, padding or border of an empty inline element"), ("", "AV <span style=\"color: red\">$box</span>", ""),
+            ("display: flex; width: 0", "<div><span style=\"padding: 1px\">AV$box</span></div>", "BV5001 margin, padding or border of an inline element"),
+            ("width: 200px", "<span style=\"padding: 1px\">AV<br />$box</span>", "BV5001 margin, padding or border of an empty inline element"),
             ("width: 5px", "AV$box b", "BV5001 position: absolute"), ("width: 5px", "AV $box b", ""), ("width: 5px", "AV$box ", ""),
             // Kerning moves the last letter of the line. `inside.txt` has where it lies.
             ("font-size: 60px; width: 60px; text-align: center", "“Hi” <span style=\"letter-spacing: 1px\"> ${box}a—b</span>", ""),
