@@ -613,28 +613,39 @@ test "gradients have ordered stops" {
 }
 
 test "opacity and colours are in range everywhere" {
-    let why = "colour is not premultiplied, or is outside 0 to 1"
     assert list_verdict([], [.PushLayer { opacity: 0.0 }, .PopLayer])? == "ok"
     for opacity in [-0.1f32, 1.1] {
         assert list_verdict([], [.PushLayer { opacity }, .PopLayer])? == "opacity is outside 0 to 1"
     }
     let half = Color { r: 0.5, g: 0.5, b: 0.5, a: 0.5 }
     assert color_verdicts(half)? == "ok"
-    let bad = [
-        Color { r: 0.6, ..half }, Color { g: 0.6, ..half }, Color { b: 0.6, ..half }, Color { a: 1.1, ..half },
-        Color { r: -0.1, ..half }, Color { g: -0.1, ..half }, Color { b: -0.1, ..half },
-    ]
-    for c in bad { assert color_verdicts(c)? == why }
+    for (c, why) in [
+        (Color { r: -0.1, ..half }, "a channel is below 0 or no number"), (Color { g: -0.1, ..half }, "a channel is below 0 or no number"), (Color { b: -0.1, ..half }, "a channel is below 0 or no number")
+        (Color { a: 1.1, ..half }, "alpha is outside 0 to 1"), (Color { a: -0.1, ..half }, "alpha is outside 0 to 1")
+    ] {
+        assert color_verdicts(c)? == why
+        assert stop_verdict(c)? == why
+    }
 }
 
-/// The verdict on a colour in every command that has one, if they agree.
+test "only a colour in a gradient has no channel above alpha" {
+    let half = Color { r: 0.5, g: 0.5, b: 0.5, a: 0.5 }
+    assert stop_verdict(half)? == "ok"
+    for c in [Color { r: 0.6, ..half }, Color { g: 0.6, ..half }, Color { b: 1.6, ..half }] {
+        assert color_verdicts(c)? == "ok"
+        assert stop_verdict(c)? == "a colour of a gradient has a channel above its alpha"
+    }
+}
+
+priv fn stop_verdict(color: Color) -> str fails { Error } { list_verdict([], [gradient(shape(0.0, 0.0, 1.0, 1.0, 0.0), [stop(0.0), Stop { offset: 1.0, color }])])? }
+
+/// The verdict on a colour in every command that has one of its own, if they agree.
 priv fn color_verdicts(color: Color) -> str fails { Error } {
     let square = shape(0.0, 0.0, 1.0, 1.0, 0.0)
     let first = list_verdict([], [.FillRect { rect: unit(), color }])?
     let point = Point { x: 0.0, y: 0.0 }
     let commands: Vec<Command> = [
         .FillRoundedRect { shape: square, color },
-        gradient(square, [stop(0.0), Stop { offset: 1.0, color }]),
         .BoxShadow { shape: square, offset: point, blur: 0.0, spread: 0.0, color, opaque_box: false },
         .FillRing { outer: square, inner: square, color },
         .FillPath { path: a_line(), rule: .NonZero, smooth: true, paint: Paint.Solid { color } },

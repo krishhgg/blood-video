@@ -721,11 +721,15 @@ priv fn read_align(mut v: Values) -> Align fails { BadValue } {
 }
 
 priv fn read_angle(mut v: Values) -> f64 fails { BadValue } {
-    match v.next()? {
-        .Dimension { number, unit } => degrees(number, unit)?,
-        .Number { value: n, .. } if n == 0.0 => 0.0,
-        _ => fail BadValue {},
+    if !v.is_empty() && v.tokens[v.at] is .Number { value, .. } {
+        // Only 0 needs no unit.
+        if value != 0.0 { fail BadValue {} }
+        v.at += 1
+        return 0.0
     }
+    let (angle, has_unit) = read_quantity(mut v, 0)?
+    if !has_unit { fail BadValue {} }
+    angle
 }
 
 priv fn read_gradient(mut v: Values, em: f64, current: Wide) -> Gradient fails { BadValue } {
@@ -863,7 +867,7 @@ priv fn read_rotate(mut v: Values) -> Transform fails { BadValue } {
         has_axis = true
     }
     // Here 0 needs a unit, other than in `rotate()`.
-    if v.is_empty() || !(v.tokens[v.at] is .Dimension { .. }) { fail BadValue {} }
+    if v.is_empty() || !(v.tokens[v.at] is .Dimension { .. } | .Open("calc")) { fail BadValue {} }
     let angle = read_angle(mut v)?
     if !has_axis { let _ = v.take_word("z") }
     .Rotate(angle)

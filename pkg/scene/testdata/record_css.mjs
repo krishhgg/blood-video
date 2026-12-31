@@ -132,6 +132,16 @@ for (const [name, make] of [["object-fit", word("fill", "contain", "cover", "non
   }
 }
 for (const value of ["right 10px bottom 20px", "top 3px left 10%", "left 1em center"]) cases.set(`object-position\t${value}`, ["object-position", value]);
+// Sums of angles, as Tailwind writes them for a turn below 0. Also after all others.
+const sum = (depth = 0) => {
+  const part = () => (depth < 2 && random() < 0.35 ? (random() < 0.5 ? sum(depth + 1) : sum(depth + 1).replace(/^calc/, "")) : pick([angle(), angle(), number()]));
+  return `calc(${some(1, 3, part, pick([" * ", " * ", " + ", " - ", " / ", "*", "+"]))})`;
+};
+for (let i = 0; i < 150; i++) {
+  const name = pick(["rotate", "rotateZ", "skew", "skewX", "skewY"]);
+  for (const [own, value] of [["rotate", sum()], ["transform", `${name}(${name === "skew" ? some(1, 2, sum, ", ") : sum()})`]]) cases.set(`${own}\t${value}`, [own, value]);
+}
+for (const [own, value] of [["rotate", "calc(3deg * -1)"], ["rotate", "calc(3 * -1)"], ["rotate", "calc(0)"], ["rotate", "calc(1turn / 0)"], ["rotate", "calc(90deg - .25turn)"], ["transform", "rotate(calc(3deg * -1)) skewX(calc(-1 * 2deg))"]]) cases.set(`${own}\t${value}`, [own, value]);
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage();
 await page.setContent("<!doctype html><body></body>");

@@ -299,6 +299,7 @@ fn Painter.element(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
     while p.open.len() > p.base { p.close_clip() }
     p.commands.push(.PopLayer)
     p.layers -= 1
+    p.warn_of_bright(p.boxes[at].source.clone())
     p.base = before
 }
 
@@ -379,6 +380,7 @@ fn Painter.leave(mut p: Painter, at: u64, before: u64) {
     if s.opacity < 1.0 {
         p.commands.push(.PopLayer)
         p.layers -= 1
+        p.warn_of_bright(p.boxes[at].source.clone())
     }
     if !s.transform.is_empty() {
         p.commands.push(.PopTransform)
@@ -596,6 +598,10 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     let filled = if is_cut { square(shape) } else { p.under_border(at, shape) }
     // Under an opaque gradient the colour shows at round corners only if it is not cut there as well.
     let is_under = is_cut && is_round && has_gradient && (if s.gradient is .Some(g) { is_opaque_gradient(g) } else { false })
+    // Chromium makes a layer for the corners then, and adds the ground to it without a limit at 255.
+    if is_cut && is_round && has_gradient && has_background && !is_under && is_too_bright(s.background) && p.is_box_on_page(at) {
+        p.found.warning("BV5013", "background-image", "a gradient lies over a translucent colour that is brighter than sRGB can show, in a box with round corners, so the picture may differ. On a light background a browser can show single channels as 0 at the edge of the corners, for example yellow instead of white. Here the colour is right", p.boxes[at].source.clone(), "Use a colour inside of sRGB, or put the gradient on an element inside.")
+    }
     if has_background && !is_under { p.commands.push(if filled.radii != SQUARE_RADII { .FillRoundedRect { shape: filled, color: s.background } } else { .FillRect { rect: filled.rect, color: s.background } }) }
     if has_gradient && s.gradient is .Some(g) { p.gradient(at, filled, g) }
     if has_border { p.border(at, shape, is_cut && is_round) }

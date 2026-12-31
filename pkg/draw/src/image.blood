@@ -447,10 +447,10 @@ priv fn blend_picture(mut rows: [u8], start: u64, source: Vec<u8>, coverage: Vec
         if part == 0 { continue }
         if upright {
             let left = 256 - alpha * (part + 1) / 255
-            for c in x * 4..x * 4 + 4 { rows[start + c] = ((source[c].to_u32() * (part + 1) + rows[start + c].to_u32() * left) >> 8).to_u8() }
+            for c in x * 4..x * 4 + 4 { rows[start + c] = capped((source[c].to_u32() * (part + 1) + rows[start + c].to_u32() * left) >> 8) }
         } else {
             let left = 255 - ((alpha * part + 255) >> 8)
-            for c in x * 4..x * 4 + 4 { rows[start + c] = (((source[c].to_u32() * part + 255) >> 8) + mul255(rows[start + c].to_u32(), left)).to_u8() }
+            for c in x * 4..x * 4 + 4 { rows[start + c] = capped(((source[c].to_u32() * part + 255) >> 8) + mul255(rows[start + c].to_u32(), left)) }
         }
     }
 }
@@ -462,6 +462,6 @@ priv fn blend_edge(mut rows: [u8], start: u64, source: Vec<u8>, coverage: Vec<u8
         let part = coverage[x].to_u32() + 1
         if part == 1 { continue }
         let left = 256 - (source[x * 4 + 3].to_u32() * part >> 8)
-        for c in x * 4..x * 4 + 4 { rows[start + c] = ((source[c].to_u32() * part >> 8) + (rows[start + c].to_u32() * left >> 8)).to_u8() }
+        for c in x * 4..x * 4 + 4 { rows[start + c] = capped((source[c].to_u32() * part >> 8) + (rows[start + c].to_u32() * left >> 8)) }
     }
 }

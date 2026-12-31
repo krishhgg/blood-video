@@ -35,7 +35,7 @@ Reading a value does not mean that it can be laid out or drawn. Layout and drawi
 |---|---|
 | Lengths | `px`, `em`, `rem`, `%` and `0`, up to 10,000,000 px. `rem` is 16 px, or the `font-size` that a style sheet gives `html`. |
 | Lengths of the view | `vw`, `vh`, `vmin`, `vmax`, `vi`, `vb`, and the same with `s`, `l` or `d` before them. The view is the size of the composition. A scale does not change it. |
-| Sums | `calc()`, `min()`, `max()` and `clamp()` wherever a length or `%` is allowed, and `calc()` with plain numbers for `line-height` |
+| Sums | `calc()`, `min()`, `max()` and `clamp()` wherever a length or `%` is allowed, `calc()` with plain numbers for `line-height`, and `calc()` with angles in `rotate` and `transform`, as in `calc(3deg * -1)` |
 | Angles | `deg`, `turn`, `rad`, `grad` and `0` |
 | Colours | names, `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()`, `hsl()`, `hsla()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, `color()`, `color-mix()`, relative colours such as `oklch(from red l c h)`, `transparent`, `currentcolor`. See [Colours](#colours) |
 
@@ -63,14 +63,13 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 
 ## Colours
 
-New forms work wherever a colour is allowed, except in a gradient. The formulas are those of [CSS Color 4](https://www.w3.org/TR/css-color-4/), in the text of 17 December 2026, and of [CSS Color 5](https://www.w3.org/TR/css-color-5/). Colours outside of sRGB are cut channel by channel, as Chromium does. A colour keeps its numbers until it is painted, so `currentcolor` inside of `color-mix()` is exact, also the fractions of `rgb(100.4 20.2 0)` and the hue of a grey in `hsl()`.
+New forms work wherever a colour is allowed, except in a gradient. The formulas are those of [CSS Color 4](https://www.w3.org/TR/css-color-4/), in the text of 17 December 2026, and of [CSS Color 5](https://www.w3.org/TR/css-color-5/). Colours outside of sRGB are cut channel by channel, as Chromium does: after alpha and the opacity of an element around them, see [Colours outside of sRGB](#colours-outside-of-srgb). A colour keeps its numbers until it is painted, so `currentcolor` inside of `color-mix()` is exact, also the fractions of `rgb(100.4 20.2 0)` and the hue of a grey in `hsl()`.
 
 These are reported:
 
 | What | Why |
 |---|---|
 | A gradient with a colour in a new form: `lab()`, `lch()`, `oklab()`, `oklch()`, `color()`, `color-mix()`, a relative colour, or one with `none` | A browser mixes the whole gradient in Oklab then, and we only mix in sRGB. This includes `currentcolor` if the text has such a colour. [Color Space for Interpolation](https://www.w3.org/TR/css-color-4/#interpolation-space) does not count `currentcolor` as a new form, but Chromium 161 gives the pixels of the colour that it stands for. `gradient-colors.tsv` has them for eight colours. |
-| A colour outside of sRGB with an alpha, if a channel is more than 1 of 255 too bright. Example: `violet-500` of Tailwind at 95% | Chromium paints it brighter than the alpha allows. The display list cannot say this yet. Without the alpha, the colour works. |
 | A grey from another space, mixed in or taken apart as `hsl` or `hwb` | The hue that Chromium finds there comes from rounding. The same holds for a saturation next to white or black. |
 | A colour made in `lch`, `oklch`, `hsl`, `hwb` or `a98-rgb` from another space, if a small error can be seen in the result. Examples: a colour that is nearly grey mixed with a strong one, two hues that are almost opposite, `calc()` with `h` near 0 or 360, `color-mix(in a98-rgb, red, white)` | The numbers of Chromium are not exact, and in these spaces a small error can make a large difference. See below. |
 | A grey of `a98-rgb` in `oklch` | From 0.7 on it has a hue in Chromium, which turns the mix. |
@@ -91,6 +90,20 @@ Where the standard leaves something open, or Chromium 161 does something else, w
 | A share above 100% in `hsl()` counts as it is, and only the channels are cut. With commas it is limited to 100% first, but not if one of the two shares has `min()`, `max()` or `clamp()` | 1,013 colours in `hsl.tsv` | one rule for all forms |
 | Without commas it is limited too if a script sets the colour as the whole value of one property, as React does with an inline style, and it is written plainly: `hsl` in small letters, two percentages, no `+`, exponent, sum or comment, and an alpha without `%` and without white space after it. Not in a style sheet, a shorthand, a gradient or behind `var()` | the same colours, each in both ways, and 39 properties in `hsl-properties.tsv` | the same colour for `hsl(90 150% 40%)` in a style sheet and in an inline style |
 | An alpha that is missing on both sides stays missing if the percentages are less than 100% together | one mix of mixes | an alpha of 0 |
+
+### Colours outside of sRGB
+
+Many colours of Tailwind 4 lie outside of sRGB: `violet-500` has more blue than a screen in sRGB can show. Without an alpha the channel is cut. With an alpha it is multiplied first, and cut after that, so `bg-violet-500/20` is a little brighter than its alpha allows. The largest difference in that palette is 6.7 of 255, for `violet-500` at 95%.
+
+1. Each channel is multiplied by alpha, and also by the `opacity` of an element that shows nothing but this background or border.
+2. The result is cut to 0 to 1, what is left of the ground is added, and the sum is cut at 1 again.
+3. Letters and shadows in an element with `opacity`, and elements with more in them, get a layer. There the first cut comes before the opacity.
+
+`record_bright_colors.mjs` recorded 2,000 cells on Linux x86-64: backgrounds, letters, borders and shadows, half of them in an element with `opacity: 0.5`, on white, black, grey and coloured grounds. A tenth is opaque and a twelfth fully clear. The rule and the limit of 2 of 255 were written down before. All cells are within it but for 13, and those 13 are a fault of Chromium: with such a layer on a light ground it adds without a limit, and a channel starts again at 0, so that white becomes yellow. We draw the colour that it should be, with the warning BV5013.
+
+Read from recordings: all three steps. Nothing was recalled.
+
+A gradient over such a colour in a box with round corners makes a layer too, and at the edge of the corners it was seen to start again at 0. That is from Linux arm64 only, and has the same warning.
 
 **Errors that can be seen.** For the spaces above we take the error that Chromium's own numbers can have, make the colour with both ends of it, and report it if one of the results differs from ours by more than 1 of 255. The size of the error is the largest one seen, not a proven bound. `record_hues.mjs` recorded what Chromium itself finds in `oklch`, `lch`, `srgb` and `a98-rgb` for 13,000 colours. All of it fits if X, Y and Z are off by up to 0.0001 of the largest of them, or 0.00025 for a colour from `a98-rgb`, with small amounts more for the curves. Checked afterwards with 9,800 other colours: all were within these limits. `hues.tsv` has 1,226 colours.
 
@@ -285,6 +298,7 @@ Drawn with the warning BV5013:
 
 | What | How far it can be off |
 |---|---|
+| Letters, a shadow, more than one drawing, or one in a transform, a clip or another opacity, in an element with `opacity`, if one of them has a translucent colour outside of sRGB, such as `text-violet-500/50` | On a light ground Chromium can show single channels as 0. Here the colour is right. In 13 of 500 letters and shadows it did: [Colours outside of sRGB](#colours-outside-of-srgb) |
 | An inline element that is a block tag, such as a `<div>` with `display: inline`, or has a `dir`, if there is something beside it in the text or a line feed. Chromium sets its text apart: it does not kern across its start and end. The HTML standard gives these elements `unicode-bidi: isolate` (15.3.3). | In 800 random layouts 428 had the warning. 66 of them differed, 35 by less than 2 px. In the others the difference adds up, or a line breaks at another place or has another height. All 372 without the warning were exact. |
 | An inline element over several lines with a shadow, or with a gradient and a border, with an edge between two pixels. Chromium shows a part of the shadow or gradient at the edges of its pieces. | 255, in one row or column of pixels |
 | An inline element over several lines with a shadow that is moved both sideways and down, or that has a spread and is moved, if one of these lengths is not a whole number of pixels after all transforms. The corner between the box and the shadow is off. | 103, in a few pixels |
