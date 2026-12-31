@@ -68,6 +68,9 @@ priv fn read_fade(t: Tree, at: u64, is_own: bool, own: Style, m: Matches, allows
             name => if !holds(PRESENTATION, name) && !is_silent_in_svg(name) { refuse_attribute(a, n, mut found) },
         }
     }
+    // CSS Transforms 1, "The SVG transform attribute": the attribute counts only if no style says something else. Those that move the
+    // gradient are reported, so what is left moves nothing. Recorded.
+    if declared(n, m.elements[at], m, "transform").is_some() { transform = SAME_PLACE }
     // SVG 2, 14.2.2 and 14.2.3: what is not there. The focus is in the centre then.
     let places: Vec<Place> = []
     for i in 0..names.len() {

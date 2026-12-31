@@ -9,6 +9,31 @@ priv fn is_move(name: str) -> bool { holds(["transform", "transform-origin"], bv
 /// Section 6.1, "Reference box": it is what an element in an `<svg>` has anyway.
 priv fn is_usual_box(name: str, value: str) -> bool { name == "transform-box" && value.trim().lower() == "view-box" }
 
+/// Whether this is a `transform` on a gradient that moves nothing, such as `translateZ(0)`. Others are not supported there.
+priv fn is_still(n: Node, name: str, value: str) -> bool {
+    if (n.text != "linearGradient" && n.text != "radialGradient") || bvideo.css.modern_name(name) != "transform" { return false }
+    changes_nothing(value) catch { BadValue {} => false }
+}
+
+/// `none`, or only moves by `0` or `0px`.
+priv fn changes_nothing(value: str) -> bool fails { BadValue } {
+    let v = Values.read(value)?
+    if v.take_word("none") { return v.is_empty() }
+    if v.is_empty() { return false }
+    while !v.is_empty() {
+        let .Open(name) = v.next()? else { return false }
+        let most = match name { "translate" => 2u64, "translate3d" => 3, "translatex" | "translatey" | "translatez" => 1, _ => { return false } }
+        let count = 0u64
+        while count == 0 || v.take(.Comma) {
+            if read_px(mut v, 0.0)? != 0.0 { return false }
+            count += 1
+        }
+        v.expect(.Close)?
+        if count > most || (most == 3 && count < 3) { return false }
+    }
+    true
+}
+
 /// What a style declares for a property, as it is written and as it counts. `all` declares it too.
 priv struct Declared { property: str, value: str }
 
