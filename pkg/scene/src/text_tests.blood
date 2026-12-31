@@ -257,8 +257,6 @@ test "text that we cannot set as Chromium does is refused" {
         assert reports(named, "font-family: Serif", "Text")? == "BV4004 font-family: Serif"
         let (_, bare) = lay_out_page(fonts, "<div>Text</div>", 640, 360)?
         assert codes_of(bare) == ["BV4004"]
-        let variable = font.parse(std.sys.Fs.read("pkg/font/testdata/pairs.ttf")?)?
-        assert reports([Face { family: "PT Serif", weight: 400, italic: false, sha256: [0u8; 32], font: move variable }], "", "A")? == "BV4005 font-weight: 400"
         let twice = faces()?
         for f in move fonts { twice.push(move f) }
         assert reports(twice, "", "Text")? == ""

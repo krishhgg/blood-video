@@ -14,7 +14,13 @@ An encoded list never changes. Its identity is the SHA-256 of all its bytes.
 | `resources` | `Resource[]` | |
 | `commands` | `Command[]` | |
 
-A `Resource` is a kind (`u8`, 1 image or 2 font), a font face index (`u32`, 0 for images) and the SHA-256 of the asset file (32 bytes). Commands refer to resources by position. List each one once, in the order that commands first use them, and list no others. The reader refuses a table that breaks this.
+A `Resource` is a kind (`u8`), a font face index (`u32`, 0 for images) and the SHA-256 of the asset file (32 bytes). The kinds are:
+
+- 1: an image.
+- 2: a font at its own weight.
+- 3: a variable font at other values of its axes. After the hash follows a list of them: a tag (4 bytes) and a value (`i32`, in 1/65536, on the scale of the font file). So far the list must have exactly one entry, `wght`. The value lies on the axis of the font, and is not the font's own, which is kind 2. A renderer refuses a value outside of the axis.
+
+One file at two weights is two resources. Commands refer to resources by position. List each one once, in the order that commands first use them, and list no others. The reader refuses a table that breaks this.
 
 ## Shapes and colour
 
@@ -350,6 +356,6 @@ It matters where the box covers a pixel only partly. With the shadow under it, t
 ## Not decided
 
 - The pixel difference allowed between backends. The first two backends need to settle this.
-- Variable font axes. The text work needs to add them before it uses a variable font.
+- Other axes of variable fonts than the weight.
 
-The golden file is `display.bin`, a title card that uses every command. Its hash is pinned in the tests.
+The golden file is `display.bin`, a title card that uses every command. Its hash is pinned in the tests. `weights.bin` has one font at three weights.

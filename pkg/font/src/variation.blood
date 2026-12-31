@@ -100,15 +100,30 @@ pub fn Font.weight_range(f: Font) -> Option<(u32, u32)> {
 /// The weight for text that asks for `wanted`, in a font face for the weights `from` to `to`: the
 /// `font-weight` of its `@font-face`. A font without an axis has only `Weight.fixed()`.
 pub fn Font.weight_at(f: Font, wanted: u32, from: u32, to: u32) -> Weight fails { Malformed } {
-    let .Some(a) = f.axis else { return Weight.fixed() }
+    let .Some(value) = f.weight_value(wanted, from, to) else { return Weight.fixed() }
+    let .Some(weight) = f.weight_of(value)? else { return Weight.fixed() }
+    weight
+}
+
+/// The same weight as the value of the font's axis, in 1/65536. None is the font's own weight.
+pub fn Font.weight_value(f: Font, wanted: u32, from: u32, to: u32) -> Option<i32> {
+    let a = f.axis?
     let low = std.num.min(from, to)
     let high = std.num.max(from, to)
     let asked = std.num.max(low, std.num.min(wanted, high)).to_i64() * 65536
     let v = std.num.max(a.least, std.num.min(asked, a.most))
-    if v == a.normal { return Weight.fixed() }
+    if v == a.normal { .None } else { .Some(v.to_i32()) }
+}
+
+/// The weight for a value of `weight_value`. None if the font has no such value on its axis.
+pub fn Font.weight_of(f: Font, value: i32) -> Option<Weight> fails { Malformed } {
+    let .Some(a) = f.axis else { return .None }
+    let v = value.to_i64()
+    if v < a.least || v > a.most { return .None }
+    if v == a.normal { return .Some(Weight.fixed()) }
     // Chromium rounds here to 1/65536, after the bend again, and then to 1/16384.
     let place = mul_div(v - a.normal, 65536, if v < a.normal { a.normal - a.least } else { a.most - a.normal })
-    Weight { place: floor_div(bent(f.data, a, place)? + 2, 4).to_i16() }
+    .Some(Weight { place: floor_div(bent(f.data, a, place)? + 2, 4).to_i16() })
 }
 
 /// Applies `avar` to a place in 1/65536.

@@ -1,0 +1,150 @@
+namespace bvideo.scene
+
+// A font file that covers a range of weights. `pairs.ttf` runs from 144 over 400 to 912, and its letters A to P have kerning
+// that changes along the way.
+
+priv fn ranged(weight: u32, up_to: Option<u32>, family: str = "Pairs") -> Face needs { std.sys.Fs } fails { std.sys.IoError, font.Malformed, font.Unsupported } {
+    let file = std.sys.Fs.read("pkg/font/testdata/pairs.ttf")?
+    Face { family: family.clone(), weight, up_to, italic: false, sha256: std.crypto.sha256(file), font: font.parse(move file)? }
+}
+
+/// The resources and the glyphs of each command that draws text, and what is reported.
+priv fn painted_text(faces: Vec<Face>, html: str) -> (Vec<Option<i32>>, Vec<(u32, u64)>, Vec<str>) fails { BadScene } {
+    let (_, laid) = lay_out_page(faces, html, 640, 360)?
+    let reports = ["${d.code} ${d.feature}" for d in laid.found.list]
+    let Painted { list, .. } = paint(move laid, [], faces, 640, 360)
+    let runs: Vec<(u32, u64)> = []
+    for command in list.commands {
+        if command is .DrawGlyphs { font, glyphs, .. } { runs.push((font, glyphs.len())) }
+    }
+    ([r.weight for r in list.resources], runs, reports)
+}
+
+priv fn width_at(face: Face, text: str, weight: u32) -> i64 fails { font.Malformed, font.Unsupported, font.OutOfRange } {
+    round_up(face.font.shape(text, font.page_size(160.0), font.ShapeOptions { weight: face.font.weight_at(weight, 1, 1000)? })?.width)
+}
+
+test "text takes the weight of its element from one file" {
+    provide { std.sys.Host } {
+        let faces: Vec<Face> = [ranged(100, .Some(900))?]
+        let widths: Vec<i64> = []
+        for weight in [100u32, 144, 145, 400, 650, 700, 900, 1000] {
+            let (_, laid) = lay_out_page(faces, "<div style=\"font-family: Pairs; font-size: 160px; font-weight: $weight\">AEAFAC</div>", 2000, 360)?
+            assert codes_of(laid) == []
+            for b in laid.lines { for p in b.pieces {
+                // Behind both ends of the range and of the axis nothing changes any more.
+                let held = std.num.clamp(weight, 144, 900)
+                assert p.width == width_at(faces[0], "AEAFAC", held)?
+                assert p.weight == (if held == 400 { .None } else { .Some((held << 16).to_i32()) })
+                widths.push(p.width)
+            } }
+        }
+        assert widths.len() == 8
+        assert widths[0] == widths[1] && widths[6] == widths[7] && widths[3] != widths[5]
+    }
+}
+
+test "a picture names a file once for each weight" {
+    provide { std.sys.Host } {
+        let bold = "<span style=\"font-weight: 700\">AB</span>"
+        let html = "<div style=\"font-family: Pairs; font-size: 20px\">AB$bold<span style=\"font-weight: 300\">ABC</span>$bold<b>A</b></div>"
+        let (weights, runs, reports) = painted_text([ranged(100, .Some(900))?], html)?
+        assert reports == [] && weights == [.None, .Some(700 << 16), .Some(300 << 16)]
+        assert runs == [(0u32, 2u64), (1, 2), (2, 3), (1, 2), (1, 1)]
+        // Two files that are the same are one, also if one is only for a part of the weights.
+        let (weights, runs, _) = painted_text([ranged(100, .Some(500))?, ranged(100, .Some(900), "Other")?], "<div style=\"font-family: Pairs\">A</div><div style=\"font-family: Other\">A</div>")?
+        assert weights == [.None] && runs == [(0u32, 1u64), (0, 1)]
+        // A file for one weight has this one, whatever the text wants.
+        let (weights, _, _) = painted_text([ranged(300, .None)?], "<div style=\"font-family: Pairs; font-weight: 500\">A</div>")?
+        assert weights == [.Some(300 << 16)]
+    }
+}
+
+test "a file for a range is as near as its nearest weight" {
+    provide { std.sys.Host } {
+        // CSS Fonts 4, 5.2: up to 400 first the lighter ones, above 500 first the bolder ones, and between them up to 500.
+        for (first, second, wanted, chosen) in [
+            ((100u32, 300u32), (600u32, 900u32), 200u32, 0u64), ((100, 300), (600, 900), 700, 1), ((100, 300), (600, 900), 350, 0), ((100, 300), (600, 900), 399, 0)
+            ((100, 300), (600, 900), 450, 0), ((100, 300), (600, 900), 550, 1), ((100, 300), (480, 900), 450, 1), ((400, 500), (700, 900), 600, 1)
+            // The nearest end counts, not the first one.
+            ((600, 900), (100, 300), 950, 0), ((100, 200), (250, 300), 350, 1)
+        ] {
+            let faces: Vec<Face> = [ranged(first.0, .Some(first.1))?, ranged(second.0, .Some(second.1))?]
+            let (files, gap) = files_of(faces, "Pairs", TextStyle { weight: wanted })
+            assert files == [chosen] && gap.is_none()
+        }
+    }
+}
+
+test "the file for a weight is that of Chromium" {
+    provide { std.sys.Host } {
+        let file = font.parse(std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Regular.ttf")?)?
+        let (rows, unclear, plain) = (0u64, 0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/weights.tsv")?.lines() {
+            let part = [p.clone() for p in line.split("\t")]
+            let wanted = std.num.parse_u32(part[0])?
+            let faces: Vec<Face> = []
+            for range in part[3..] {
+                let ends = [std.num.parse_u32(e)? for e in range.split(" ")]
+                let last = ends[ends.len() - 1]
+                faces.push(Face { family: "T", weight: std.num.min(ends[0], last), up_to: .Some(std.num.max(ends[0], last)), italic: false, sha256: [0u8; 32], font: file.clone() })
+            }
+            let (files, gap) = files_of(faces, "T", TextStyle { weight: wanted })
+            rows += 1
+            if gap is .Some(g) && g.message.contains("equally near") {
+                unclear += 1
+                continue
+            }
+            // Files for the same range follow in the list.
+            assert files[0] == std.num.parse_u64(part[1])?
+            // We report all text that Chromium makes bolder. It leaves the third file as it is, because that one is bold.
+            if part[2] == "1" { assert gap.is_some() } else if gap.is_some() {
+                plain += 1
+                assert files[0] == 2
+            }
+        }
+        assert (rows, unclear, plain) == (600, 78, 3)
+    }
+}
+
+test "bold text needs a file that goes up to a bold weight" {
+    provide { std.sys.Host } {
+        for (from, to, wanted, report) in [
+            (100u32, 900u32, 700u32, ""), (100, 600, 900, ""), (100, 500, 599, ""), (100, 500, 600, "BV4005 font-weight: 600"), (100, 599, 700, "BV4005 font-weight: 700")
+        ] {
+            assert painted_text([ranged(from, .Some(to))?], "<div style=\"font-family: Pairs; font-weight: $wanted\">A</div>")?.2 == (if report == "" { [] } else { [report.clone()] })
+        }
+    }
+}
+
+/// The faces that `record_text.mjs weights` adds, in its order.
+priv fn weight_faces() -> Vec<Face> needs { std.sys.Fs } fails { std.sys.IoError, font.Malformed, font.Unsupported } {
+    let file = font.parse(std.sys.Fs.read("pkg/scene/testdata/weights.ttf")?)?
+    let out: Vec<Face> = []
+    for (family, from, to) in [("Weights", 100u32, 900u32), ("Some Weights", 350, 620), ("Two Files", 100, 450), ("Two Files", 451, 1000)] {
+        out.push(Face { family: family.clone(), weight: from, up_to: .Some(to), italic: false, sha256: [0u8; 32], font: file.clone() })
+    }
+    out
+}
+
+test "random texts in all weights of one file are as in Chromium" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        fonts.append_move(weight_faces()?)
+        let lines = [l.clone() for l in std.sys.Fs.read_text("pkg/scene/testdata/weights.txt")?.lines()]
+        assert lines.len() == 900
+        let off: Vec<u64> = []
+        for i in 0..300u64 {
+            let (t, laid) = lay_out_page(fonts, lines[3 * i], 640, 360)?
+            assert codes_of(laid) == []
+            let by = text_miss(t, laid, lines[3 * i + 1], lines[3 * i + 2])? ?? 1000000.0
+            if by > 0.0 {
+                // These have a descent of exactly 5.5 px. Chromium rounds it down here, and most others up, also in static fonts. We
+                // have not found the rule.
+                assert by == 64.0
+                off.push(i)
+            }
+        }
+        assert off == [260, 267, 282]
+    }
+}

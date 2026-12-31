@@ -4,7 +4,18 @@ namespace bvideo.render
 /// A font file that a worker has read. The drawer has it too.
 struct LoadedFont { url: str, sha256: [u8; 32], font: font.Font }
 
-/// One weight from 1 to 1000. Files with a range of weights are not supported.
+/// The `font-weight` of a font: one weight, or two for a range. Browsers take the ends of a range in any order.
+priv fn weights_of(text: str) -> Option<(u32, Option<u32>)> {
+    let all: Vec<u32> = []
+    for word in text.split(" ") { if !word.is_empty() { all.push(weight_of(word)?) } }
+    match all.len() {
+        1 => .Some((all[0], .None)),
+        2 => .Some((std.num.min(all[0], all[1]), .Some(std.num.max(all[0], all[1])))),
+        _ => .None,
+    }
+}
+
+/// One weight from 1 to 1000.
 priv fn weight_of(text: str) -> Option<u32> {
     let n = match text {
         "normal" => 400,
@@ -16,13 +27,13 @@ priv fn weight_of(text: str) -> Option<u32> {
 
 /// How layout finds a font, if it is asked for in a way that we can follow: its weight, whether it is italic, and the
 /// characters that it is for.
-priv fn check_request(f: bvideo.js.FontRequest) -> (u32, bool, Vec<(u32, u32)>) fails { Stopped } {
+priv fn check_request(f: bvideo.js.FontRequest) -> ((u32, Option<u32>), bool, Vec<(u32, u32)>) fails { Stopped } {
     let name = "font ${f.family}"
     if f.style != "normal" && f.style != "italic" { fail stopped(problem("BV4007", name, "the style ${f.style} is not supported", .Some("Use normal or italic."))) }
-    let .Some(weight) = weight_of(f.weight) else { fail stopped(problem("BV4007", name, "the weight ${f.weight} is not supported", .Some("Use one number for each file."))) }
+    let .Some(weights) = weights_of(f.weight) else { fail stopped(problem("BV4007", name, "the weight ${f.weight} is not supported", .Some("Use a whole number from 1 to 1000, or two for a range."))) }
     if f.stretch != "normal" { fail stopped(problem("BV4007", name, "the width ${f.stretch} is not supported", .Some("Remove `stretch`."))) }
     let .Some(ranges) = bvideo.scene.ranges_of(f.unicode_range) else { fail stopped(problem("BV4007", name, "`unicodeRange` is \"${f.unicode_range}\", which is not a list of characters", .Some("Write it as in CSS, for example `U+0000-00FF, U+20AC`."))) }
-    (weight, f.style == "italic", move ranges)
+    (weights, f.style == "italic", move ranges)
 }
 
 /// Reads a font file, unless this worker has it. Returns its place in `fonts`.
@@ -56,9 +67,9 @@ fn Worker.load_fonts(mut w: Worker, p: Content, move wanted: Vec<bvideo.js.FontR
     let wrong: Vec<Found> = []
     for f in wanted {
         try {
-            let (weight, italic, ranges) = check_request(f)?
+            let ((weight, up_to), italic, ranges) = check_request(f)?
             let at = w.font_at(p, f)?
-            faces.push(bvideo.scene.Face { family: f.family.clone(), weight, italic, sha256: w.fonts[at].sha256, font: w.fonts[at].font.clone(), ranges: move ranges })
+            faces.push(bvideo.scene.Face { family: f.family.clone(), weight, up_to, italic, sha256: w.fonts[at].sha256, font: w.fonts[at].font.clone(), ranges: move ranges })
         } catch { Stopped { list } => for one in list { wrong.push(one.clone()) } }
     }
     if !wrong.is_empty() { fail Stopped { list: move wrong } }

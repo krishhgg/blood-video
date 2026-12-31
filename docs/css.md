@@ -103,12 +103,17 @@ In random layouts all others are at most 1/64 px off. We have not found the reas
 Text goes into lines as in Chromium: breaks, kerning, line height, letter spacing and alignment, over any number of inline elements inside each other. The font must be loaded. The browser's own fonts are never used, because they differ between computers.
 
 - **BV4004:** the first name in `font-family` is not a loaded font, or the text has no `font-family`. A browser takes such a font from the computer if it is there, so the same video could look different elsewhere. This also holds for names such as `serif` and `system-ui`. Names after it matter only for characters that it does not have. It is also reported if no loaded file is for the space, which gives lines their height.
-- **BV4005:** the bold or the italic file is missing. Artificial bold and slanted text are not supported.
+- **BV4005:** the bold or the italic file is missing. Artificial bold and slanted text are not supported. It is also reported if a family has files for different ranges of weights that are equally near to the wanted one, such as `100 500` and `400 900` at 450. Chromium takes one of them by no rule that we could find.
 - **BV4006:** no font that is certain has a character, or the text needs a font feature that is not supported.
+
+A file can be for a range of weights, such as `weight: "100 900"` in `new FontFace(...)`. A variable font then gets the `font-weight` of each text, held inside the range and inside what the font has. Without a range it has the one weight that it was loaded for, or 400. All of this is as in our recordings of Chromium 161. Two limits:
+
+- The weight is the only axis. A font with another one, such as the width, is refused.
+- In 3 of 300 recorded layouts, lines are 1 px higher than in Chromium. The part of the font below the baseline is exactly half a pixel there. Chromium mostly rounds that up, as we do, and sometimes down. Static fonts have this too.
 
 A family can have several files with a `unicode-range`, as Google Fonts makes them. The file is chosen for each character, in this order. [CSS Fonts 4](https://www.w3.org/TR/css-fonts-4/#font-style-matching), 4.5 and 5.2, says so, and Chromium 161 does the same in our recordings:
 
-1. The files of the family with the right style, `normal` or `italic`, and of these the ones with the nearest weight. A character that the bold or the italic files do not have never comes from the others.
+1. The files of the family with the right style, `normal` or `italic`, and of these the ones with the nearest weight. For a range, its nearest weight counts. A character that the bold or the italic files do not have never comes from the others.
 2. Of these, the file declared last whose range has the character. If it has no glyph for it, the one declared before it. This also holds for two files with the same range, or with none, so loading a font twice does no harm.
 3. The same in the next family of `font-family`, if that is loaded. If it is not, or there is none, the character is refused.
 

@@ -23,6 +23,9 @@ pub struct Resource {
     pub face: u32
     /// SHA-256 of the asset file, as listed in the bundle.
     pub sha256: [u8; 32]
+    /// How bold a variable font is drawn: the value of its axis `wght`, in 1/65536. None is the font's own weight, and
+    /// the only value for images and for fonts without that axis.
+    pub weight: Option<i32> = .None
 }
 
 @derive(Copy, Eq, Show)
@@ -142,9 +145,15 @@ pub fn DisplayList.encode(list: DisplayList) -> Vec<u8> fails { Error } {
     put_count(mut out, list.resources.len())?
     for res in list.resources {
         if res.kind is .Image && res.face != 0 { fail invalid(out.len(), "image has a font face") }
-        out.push_byte(kind_code(res.kind))
+        if res.kind is .Image && res.weight.is_some() { fail invalid(out.len(), "image has a font weight") }
+        out.push_byte(kind_code(res))
         out.push_u32_le(res.face)
         out.push_bytes(res.sha256)
+        if res.weight is .Some(weight) {
+            put_count(mut out, 1)?
+            out.push_bytes(WEIGHT_AXIS)
+            out.push_u32_le(weight.to_u32())
+        }
     }
     check_unique(list.resources, out.len())?
     put_count(mut out, list.commands.len())?
@@ -484,12 +493,15 @@ priv fn make_fit(mut a: f32, mut b: f32, side: f32) {
 /// The next smaller `f32`. Values that are not above zero are invalid here and stay as they are.
 priv fn next_down(x: f32) -> f32 { if x > 0.0 { std.f32.from_bits(x.to_bits() - 1) } else { x } }
 
-priv fn kind_code(kind: ResourceKind) -> u8 { match kind { .Image => 1, .Font => 2 } }
+priv fn kind_code(r: Resource) -> u8 { if r.kind is .Image { 1 } else if r.weight.is_none() { 2 } else { 3 } }
+
+/// The only axis of a font that a list can set so far.
+priv const WEIGHT_AXIS: [u8; 4] = b"wght"
 
 /// Sorts a copy, so a hostile table cannot make this slow.
 priv fn check_unique(resources: Vec<Resource>, at: u64) -> () fails { Error } {
     let sorted = resources.clone()
-    sorted.sort_by { a, b => std.bytes.cmp(a.sha256, b.sha256).then(a.face.cmp(b.face)).then(kind_code(a.kind).cmp(kind_code(b.kind))) }
+    sorted.sort_by { a, b => std.bytes.cmp(a.sha256, b.sha256).then(a.face.cmp(b.face)).then(kind_code(a).cmp(kind_code(b))).then((a.weight ?? 0).cmp(b.weight ?? 0)) }
     for i in 1..sorted.len() {
         if sorted[i] == sorted[i - 1] { fail invalid(at, "a resource is listed twice") }
     }
@@ -738,9 +750,10 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
 
 priv fn get_resource(mut r: std.bytes.Reader) -> Resource fails { Error } {
     let at = r.pos()
-    let kind = match get_u8(mut r)? {
+    let code = get_u8(mut r)?
+    let kind = match code {
         1 => ResourceKind.Image,
-        2 => ResourceKind.Font,
+        2 | 3 => ResourceKind.Font,
         _ => fail invalid(at, "unknown resource kind"),
     }
     let face = get_u32(mut r)?
@@ -749,7 +762,13 @@ priv fn get_resource(mut r: std.bytes.Reader) -> Resource fails { Error } {
     let .Some(hash) = r.take(32) else { fail Error.Truncated { at: hash_at } }
     let sha256: [u8; 32] = [0; 32]
     for i in 0..32u64 { sha256[i] = hash[i] }
-    Resource { kind, face, sha256 }
+    if code != 3 { return Resource { kind, face, sha256 } }
+    let axes_at = r.pos()
+    if get_count(mut r, 8)? != 1 { fail invalid(axes_at, "a font of this kind sets one axis") }
+    let tag_at = r.pos()
+    let .Some(tag) = r.take(4) else { fail Error.Truncated { at: tag_at } }
+    if tag != WEIGHT_AXIS { fail invalid(tag_at, "unknown font axis") }
+    Resource { kind, face, sha256, weight: .Some(get_u32(mut r)?.to_i32()) }
 }
 
 priv fn put_point(mut out: std.bytes.Bytes, p: Point) -> () fails { Error } {

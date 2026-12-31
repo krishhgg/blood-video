@@ -10,6 +10,8 @@ pub struct Piece {
     pub color: bvideo.contract.Color
     /// Place in the list of faces.
     pub face: u64
+    /// How bold a variable font is, as in `bvideo.contract.Resource`.
+    pub weight: Option<i32>
     /// `font.page_size` in 1/65536 px, like the glyphs. The drawing cuts it to 1/64 px for letters, and not for pictures.
     pub size: i64
     /// Where the text of the node starts on this line, also if other files set the first part of it.
@@ -509,7 +511,7 @@ priv fn write_pieces(p: Paragraph, faces: Vec<Face>, s: Shaped, k: Look, node: u
             last += 1
         }
         let glyphs = [font.Glyph { at: s.from + g.at - from, ..g } for g in s.glyphs[first..last]]
-        out.pieces.push(Piece { node, text: p.text[from..to].clone(), color: k.style.text.color, face, size: k.size, x: row.width, baseline: 0, width: if to == s.to { s.width } else { round_up(pen) }, glyphs: move glyphs, ascent: k.ascent, descent: k.descent })
+        out.pieces.push(Piece { node, text: p.text[from..to].clone(), color: k.style.text.color, face, weight: axis_value(faces[face], k.style.text), size: k.size, x: row.width, baseline: 0, width: if to == s.to { s.width } else { round_up(pen) }, glyphs: move glyphs, ascent: k.ascent, descent: k.descent })
         if face != k.face && k.style.text.line_height == .Normal { reach_file(faces[face], k, mut row) }
         from = to
         first = last
@@ -519,8 +521,7 @@ priv fn write_pieces(p: Paragraph, faces: Vec<Face>, s: Shaped, k: Look, node: u
 /// With `line-height: normal`, every file that a line uses makes room for itself.
 priv fn reach_file(face: Face, k: Look, mut row: Row) {
     // The size is good, as the first file of the element has it.
-    let measures: Option<font.LineMetrics> = try face.font.line_metrics(font.page_size(k.style.text.size), font.Weight.fixed())
-    let .Some(m) = measures else { return }
+    let .Some(m) = measures_in(face, k.style.text) else { return }
     let (up, down) = split_height(m.normal_height() / UNIT, m.ascent / UNIT, m.descent / UNIT)
     row.up = std.num.max(row.up, up)
     row.down = std.num.max(row.down, down)

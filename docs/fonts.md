@@ -108,7 +108,7 @@ A font can have rules for one language. PT Serif has other forms of Ş and Ţ fo
 
 ### Weights in one file
 
-A variable font covers a range of weights in one file. Widths, outlines, kerning and line heights follow the weight. A glyph that the font replaces at some weights is reported there. The code that lays out pages does not choose weights yet, and reports these fonts.
+A variable font covers a range of weights in one file. Widths, outlines, kerning and line heights follow the weight. A glyph that the font replaces at some weights is reported there. A page chooses the weight with `font-weight`: see [css.md](css.md#text).
 
 ```blood
 let weight = f.weight_at(600, 100, 900)?       // font-weight, then the range in @font-face

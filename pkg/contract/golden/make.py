@@ -118,6 +118,16 @@ def display():
     return message(b"BVDL", head + records(resources) + records(commands))
 
 
+def weights():
+    """One font file in weight 700, in its own weight, and at -0.5 on its axis."""
+    font = u32(0) + hashlib.sha256(b"font").digest()
+    axis = lambda value: u32(1) + b"wght" + (value & 0xFFFFFFFF).to_bytes(4, "little")
+    resources = [u8(3) + font + axis(700 << 16), u8(2) + font, u8(3) + font + axis(-32768)]
+    text = [u16(96) + u32(i) + f32(64) + color(255, 255, 255) + records([u32(43) + f32(0, 64)]) for i in range(3)]
+    head = u32(64) + u32(64) + u8(1) + u8(1) + u16(0)
+    return message(b"BVDL", head + records(resources) + records(text))
+
+
 DIAGNOSTICS = [
     {
         "code": "BV2001",
@@ -170,6 +180,7 @@ def bundle():
 def main():
     (HERE / "scene.bin").write_bytes(scene())
     (HERE / "display.bin").write_bytes(display())
+    (HERE / "weights.bin").write_bytes(weights())
     write_json("bundle.json", bundle())
     write_json("diagnostics.json", {"version": 0, "diagnostics": DIAGNOSTICS})
     (HERE / "diagnostics.txt").write_bytes((

@@ -5,8 +5,10 @@ namespace bvideo.scene
 /// A font file that text may use.
 pub struct Face {
     pub family: str
-    /// 1 to 1000
+    /// 1 to 1000. If the file is for a range of weights, this is the lightest.
     pub weight: u32
+    /// The boldest weight of the range.
+    pub up_to: Option<u32> = .None
     pub italic: bool
     /// Of the bytes of the file. The display list names fonts by it.
     pub sha256: [u8; 32]
@@ -300,8 +302,7 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
     // Chromium cuts it to 1/65536 px.
     look.spacing = (s.letter_spacing * 65536.0).to_i64()
     // The height of a line does not know the cut to 1/64 px.
-    let measures: Option<font.LineMetrics> = try face.font.line_metrics(font.page_size(s.size), font.Weight.fixed())
-    let .Some(m) = measures else {
+    let .Some(m) = measures_in(face, s) else {
         found.error("BV5001", "font-size: ${s.size}px", "this font size is not supported", look.source, "Use a size from 0 to ${font.MAX_SIZE / font.ONE}px.")
         return false
     }
@@ -544,7 +545,8 @@ priv fn set_text(p: Paragraph, faces: Vec<Face>, k: Look, from: u64, to: u64) ->
         let end = file_end(p, at, to)
         let scripts: [font.Script] = if p.scripts.is_empty() { [] } else { p.scripts[at..end] }
         let part = try {
-            faces[p.files[at].to_u64()].font.shape_part(p.text[at..end], scripts, k.size, options_of(k), mut work)?
+            let face = faces[p.files[at].to_u64()]
+            face.font.shape_part(p.text[at..end], scripts, k.size, options_of(k, face)?, mut work)?
         } catch {
             font.Unsupported { feature, at: place, codepoint, tag } => { fail font.Unsupported { feature, at: at - from + place, codepoint, tag: tag.clone() } },
             _ => ?
@@ -557,8 +559,8 @@ priv fn set_text(p: Paragraph, faces: Vec<Face>, k: Look, from: u64, to: u64) ->
     run
 }
 
-priv fn options_of(k: Look) -> font.ShapeOptions {
-    font.ShapeOptions { kerning: k.style.text.kerning ?? true, ligatures: k.style.text.letter_spacing == 0.0, language: k.style.text.language.clone().map({ move tag => font.Language.of(tag) }) }
+priv fn options_of(k: Look, face: Face) -> font.ShapeOptions fails { font.Malformed } {
+    font.ShapeOptions { weight: weight_in(face, k.style.text)?, kerning: k.style.text.kerning ?? true, ligatures: k.style.text.letter_spacing == 0.0, language: k.style.text.language.clone().map({ move tag => font.Language.of(tag) }) }
 }
 
 /// Shapes text of one font, and gives the glyphs to the nodes from `first` on.

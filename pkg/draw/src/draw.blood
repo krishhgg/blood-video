@@ -43,6 +43,8 @@ pub enum Error {
 /// are drawn once and pictures made smaller once.
 pub struct Drawer {
     priv fonts: Vec<LoadedFont>
+    /// The fonts in the weights that lists have used. Masks are kept by the place in here.
+    priv cuts: Vec<SetFont>
     priv masks: font.MaskCache
     priv album: Album
     /// Those of the last list.
@@ -51,11 +53,15 @@ pub struct Drawer {
 
 priv struct LoadedFont { sha256: [u8; 32], face: u32, font: font.Font }
 
+/// A font in one weight. `value` is as in the list.
+@derive(Copy)
+priv struct SetFont { font: u64, value: Option<i32>, weight: font.Weight }
+
 /// Limits for the memory that is kept from frame to frame, in bytes. They never change a pixel.
 /// `glyphs` counts glyph masks. `pictures` counts the pixels of pictures and of their smaller copies. When these are too
 /// many, those that were not used for the longest time go first, and `missing_pictures` asks for them again. What the
 /// next list uses is kept, even if it is more.
-pub fn Drawer.new(glyphs: u64, pictures: u64) -> Drawer { Drawer { fonts: [], masks: font.MaskCache.new(glyphs), album: new_album(pictures), shadows: [] } }
+pub fn Drawer.new(glyphs: u64, pictures: u64) -> Drawer { Drawer { fonts: [], cuts: [], masks: font.MaskCache.new(glyphs), album: new_album(pictures), shadows: [] } }
 
 /// Adds the font that a list names by the SHA-256 of its file.
 pub fn Drawer.add_font(mut d: Drawer, sha256: [u8; 32], face: u32, move font: font.Font) { d.fonts.push(LoadedFont { sha256, face, font }) }
@@ -333,12 +339,13 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                 if view is .Some(view) { steps.push(Step.Image { shape, plain: false, view, weight: 256 }) }
             },
             .DrawGlyphs { font: resource, size, color, glyphs } => {
-                let number = d.find_font(list.resources, resource.to_u64())?
-                let text = try { stamp(d.fonts[number].font, number.to_u32(), mut d.masks, mut ink, mut d.album, size, color, glyphs, matrix, w, h)? } catch {
+                let number = d.find_cut(list.resources, resource.to_u64(), i)?
+                let (file, weight) = (d.cuts[number].font, d.cuts[number].weight)
+                let text = try { stamp(d.fonts[file].font, number.to_u32(), weight, mut d.masks, mut ink, mut d.album, size, color, glyphs, matrix, w, h)? } catch {
                     InkFull { .. } => fail Error.TooMuchText { command: i },
                     AlbumFull { .. } => fail Error.TooManyCopies { command: i },
                     BadPicture { why } => fail Error.Glyph { command: i, why },
-                    font.Malformed { .. } => fail Error.Glyph { command: i, why: "the font is damaged" },
+                    font.Malformed { table, .. } => fail Error.Glyph { command: i, why: "the table `$table` of the font is damaged" },
                     font.Unsupported { tag, .. } => fail Error.Glyph { command: i, why: "the font has pictures of glyphs that are not read yet ($tag)" },
                     _ => fail Error.Glyph { command: i, why: "the text is too large" },
                 }
@@ -466,12 +473,19 @@ priv fn paint_or_why(paint: bvideo.contract.Paint, m: Matrix, i: u64) -> Paint f
     }
 }
 
-priv fn Drawer.find_font(d: Drawer, resources: Vec<bvideo.contract.Resource>, i: u64) -> u64 fails { Error } {
+/// The place of a font in `cuts`. Two weights of one file have different places.
+priv fn Drawer.find_cut(mut d: Drawer, resources: Vec<bvideo.contract.Resource>, i: u64, command: u64) -> u64 fails { Error } {
     let wanted = resources[i]
-    for k in 0..d.fonts.len() {
-        if d.fonts[k].sha256 == wanted.sha256 && d.fonts[k].face == wanted.face { return k }
+    let .Some(file) = d.fonts.find_index({ f => f.sha256 == wanted.sha256 && f.face == wanted.face }) else { fail Error.Missing { resource: i } }
+    if d.cuts.find_index({ c => c.font == file && c.value == wanted.weight }) is .Some(k) { return k }
+    let weight = font.Weight.fixed()
+    if wanted.weight is .Some(value) {
+        let found = d.fonts[file].font.weight_of(value) catch { font.Malformed { .. } => fail Error.Glyph { command, why: "the font is damaged" } }
+        let .Some(own) = found else { fail Error.Glyph { command, why: "the font does not have the weight that the display list asks for" } }
+        weight = own
     }
-    fail Error.Missing { resource: i }
+    d.cuts.push(SetFont { font: file, value: wanted.weight, weight })
+    d.cuts.len() - 1
 }
 
 priv const CORNER: bvideo.contract.Point = bvideo.contract.Point { x: 0.0, y: 0.0 }
