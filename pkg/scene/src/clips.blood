@@ -107,7 +107,7 @@ priv fn check_clip(info: bvideo.clip.Info, rule: bvideo.contract.VideoRule) -> (
 priv struct ClipPicture { kind: bvideo.contract.ResourceKind, number: u32, fit: bvideo.contract.VideoFit }
 
 /// One text for every clip, so that a film has it once however many workers there are.
-priv const HTML5_WARNING: str = "drawn, but the picture may differ. In some frames the original shows an older picture, one or two pictures late, and here it is always the one that belongs to the frame. If the box starts between whole pixels, the right and the lower edge can be one pixel further out in the original"
+priv const HTML5_WARNING: str = "drawn, but the picture may differ. In some frames the original shows an older picture, one or two pictures late, and here it is always the one that belongs to the frame. In the first frame of the film the original can lack the clip: so it was in 13 of 18 areas of our recording. If the box starts between whole pixels, the right and the lower edge can be one pixel further out in the original"
 
 /// What a clip is for the layout: an image of its natural size. `clip` becomes the picture, if there is one.
 priv fn clip_content(n: Node, v: bvideo.contract.VideoTime, images: Vec<ImageFacts>, mut clip: Option<ClipPicture>, mut found: Findings) -> Content {

@@ -117,7 +117,7 @@ fn is_clip(kind: bvideo.contract.ResourceKind) -> bool { kind is .MediaPicture |
 priv fn clip_problem(clips: bvideo.clip_store.Clips, url: str, info: bvideo.clip.Info, r: bvideo.contract.Resource) -> Option<bvideo.contract.Diagnostic> needs { bvideo.codecs.VpxRead, std.sys.Fs } {
     if !bvideo.clip_store.can_decode(info.codec) {
         let codec = if info.codec == .H264 { "H.264" } else { "VP9" }
-        return .Some(problem("BV3020", clip_feature_of(url), "videos with $codec inside a video cannot be decoded here yet", .Some(how_to_decode(r.kind))))
+        return .Some(problem("BV3020", clip_feature_of(url), "videos with $codec inside a video cannot be decoded here yet", .Some(how_to_decode())))
     }
     try {
         clips.prove(r.sha256, r.face.to_u64())?
@@ -125,10 +125,8 @@ priv fn clip_problem(clips: bvideo.clip_store.Clips, url: str, info: bvideo.clip
     } catch { e => .Some(clip_failure(url, info, r.face.to_u64(), e)) }
 }
 
-priv fn how_to_decode(kind: bvideo.contract.ResourceKind) -> str {
-    if !bvideo.clip_store.can_decode(.Vp9) { return "Render on Linux, with a WebM file with VP9 in OffthreadVideo or Video." }
-    // The colours of VP9 in Html5Video were not recorded.
-    if kind == .Html5Picture { "${bvideo.clip.CONVERT} Also use OffthreadVideo or Video instead of Html5Video." } else { bvideo.clip.CONVERT.clone() }
+priv fn how_to_decode() -> str {
+    if bvideo.clip_store.can_decode(.Vp9) { bvideo.clip.CONVERT.clone() } else { "Render on Linux, with a WebM file with VP9." }
 }
 
 /// The time is that of the damaged picture in the file. So all frames that need it have the same message.
