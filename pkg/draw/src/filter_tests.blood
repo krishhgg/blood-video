@@ -101,3 +101,22 @@ test "what stands in a blur or a shadow is drawn as in a group" {
         assert with_tile(all)? == with_tile(want)?
     }
 }
+
+priv fn upright_clip(x: f32, y: f32, width: f32, height: f32) -> bvideo.contract.Command { .PushClip { shape: rounded(box(x, y, width, height), 0.0, 0.0, 0.0, 0.0) } }
+
+/// Two clips inside each other, with a drawing between them, in an element that is scaled down. Before the scale they lie outside of the picture.
+priv fn clips_far_out(first: bvideo.contract.Command, last: bvideo.contract.Command) -> Vec<bvideo.contract.Command> {
+    [
+        tiled(box(0.0, 0.0, 2.0, 2.0), box(0.0, 0.0, 4.0, 4.0)), transform(bvideo.contract.Transform { a: 0.3, b: 0.0, c: 0.0, d: 0.3, e: -30.0, f: -40.0 }), first.clone()
+        upright_clip(151.44, 186.02, 87.93, 89.39), .FillRect { rect: box(151.44, 186.02, 87.93, 89.39), color: hex(0xc8285a, 0.7) }
+        upright_clip(168.4, 184.55, 87.93, 89.39), .FillRect { rect: box(149.61, 184.51, 127.6, 131.27), color: hex(0x148c5a, 1.0) }
+        .PopClip, .PopClip, last.clone(), .PopTransform
+    ]
+}
+
+test "clips in a filter stay apart under a scale, if something is drawn between them" {
+    provide { std.tasks.PoolTasks } {
+        let clear: bvideo.contract.Command = .PushFilter { functions: [.DropShadow { offset: at(0.0, 0.0), deviation: 0.0, color: hex(0, 0.0) }] }
+        assert with_tile(clips_far_out(clear, .PopFilter))? == with_tile(clips_far_out(.PushGroup, .PopLayer))?
+    }
+}

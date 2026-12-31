@@ -197,6 +197,8 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
     let fences: Vec<Fence> = []
     // The box around what the clips leave of the surface, in the current space, and those to go back to.
     let cull = bounds_of_area(room_of(fences, 0, w, h))
+    // The contents of a filter begin with a transform.
+    if begin.filters > 0 { cull = whole_inside(cull, begin.matrix) }
     let culls: Vec<Bounds> = []
     let groups: Vec<Group> = []
     // This one only finds out what can be seen.
