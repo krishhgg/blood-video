@@ -358,6 +358,11 @@ priv fn look_at_motion(n: Node, place: u64, m: Matches, parent: Style, allows_cl
         s.motion[0].is_animated = true
         found.error("BV2006", declaration_text("animation", "animation-name", n, m.elements[place], m), "an animation of a style sheet is not supported, because it runs by the clock of the browser", n.source, "Compute the values from useCurrentFrame().")
     }
+    note_transition(n, place, m, mut s, mut found)
+}
+
+/// Notes which declaration a transition comes from, and reports the ones that can start without a change that we see.
+priv fn note_transition(n: Node, place: u64, m: Matches, mut s: Style, mut found: Findings) {
     if !can_move(s) { return }
     s.motion[0].by = declaration_text("transition", "transition-duration", n, m.elements[place], m)
     // Recorded: `all` leaves out custom properties, and one without a type has nothing between two values.
@@ -398,7 +403,13 @@ priv fn declaration_text(shorthand: str, name: str, n: Node, w: bvideo.css.Winne
 pub struct Styled { priv elements: Map<u64, Kept>, priv order: Vec<u64>, priv outside: Vec<Style> }
 
 /// `since` is the number of the last insertion that has moved the element.
-priv struct Kept { since: u64, style: Style, source: Option<bvideo.contract.SourcePos> }
+priv struct Kept {
+    since: u64
+    style: Style
+    source: Option<bvideo.contract.SourcePos>
+    /// Its attributes that are properties too and are not in `style`, if it is a shape in an `<svg>`.
+    places: Vec<Named> = []
+}
 
 /// Whether an element of the frame has a transition that a change could start.
 pub fn Laid.has_transitions(l: Laid) -> bool { !l.moving().is_empty() }
@@ -414,6 +425,7 @@ fn Laid.moving(l: Laid) -> Vec<(str, Option<bvideo.contract.SourcePos>)> {
             let look = b.paragraph.looks[i]
             if can_move(look.style) { out.push((look.style.motion[0].by.clone(), look.source.clone())) }
         }
+        for one in b.drawing.styled { if can_move(one.style) { out.push((one.style.motion[0].by.clone(), one.source.clone())) } }
     }
     out
 }
@@ -428,7 +440,7 @@ fn Laid.report_transitions(mut l: Laid) {
 pub fn Laid.uses_time(l: Laid) -> bool {
     let is_moving: fn(Style) -> bool = { s => can_move(s) || (!s.motion.is_empty() && (s.motion[0].is_animated || !s.motion[0].running.is_empty())) }
     if l.outside.any({ s => is_moving(s) }) { return true }
-    l.boxes.any({ b => is_moving(b.style) || b.paragraph.looks.any({ look => is_moving(look.style) }) })
+    l.boxes.any({ b => is_moving(b.style) || b.paragraph.looks.any({ look => is_moving(look.style) }) || b.drawing.styled.any({ one => is_moving(one.style) }) })
 }
 
 /// Keeps the styles of a frame for the next one. `t` is the tree that was laid out.
@@ -449,6 +461,10 @@ fn styled_of(boxes: Vec<LayoutBox>, outside: Vec<Style>, owners: Vec<(u64, bool)
             let (key, owner) = key_of(look.place, since.len(), owners)
             kept.elements.insert(key, Kept { since: since[owner], style: look.style.clone(), source: look.source.clone() })
             kept.order.push(key)
+        }
+        for one in b.drawing.styled {
+            kept.elements.insert(one.place, Kept { since: since[one.place], style: one.style.clone(), source: one.source.clone(), places: one.places.clone() })
+            kept.order.push(one.place)
         }
     }
     kept
@@ -495,16 +511,18 @@ priv fn moves_of(t: Tree) -> Vec<u64> {
 /// neither does one that was put in another place: recorded.
 pub fn Styled.transitions_from(after: Styled, before: Styled) -> Vec<bvideo.contract.Diagnostic> {
     let found = Findings { list: [] }
-    for i in 0..std.num.min(before.outside.len(), after.outside.len()) { report_start(before.outside[i], after.outside[i], .None, mut found) }
+    for i in 0..std.num.min(before.outside.len(), after.outside.len()) { report_start(before.outside[i], after.outside[i], [], .None, mut found) }
     for place in after.order {
         let (.Some(old), .Some(new)) = (before.elements.lookup(place), after.elements.lookup(place)) else { continue }
-        if old.since == new.since { report_start(old.style, new.style, new.source, mut found) }
+        if old.since == new.since { report_start(old.style, new.style, places_between(old.places, new.places), new.source, mut found) }
     }
     found.list
 }
 
-priv fn report_start(before: Style, after: Style, source: Option<bvideo.contract.SourcePos>, mut found: Findings) {
+/// `places` are the attributes of a shape that changed and are properties too.
+priv fn report_start(before: Style, after: Style, places: Vec<str>, source: Option<bvideo.contract.SourcePos>, mut found: Findings) {
     let names = started(before, after)
+    if can_move(after) { for name in places { if after.motion[0].moves(name) && !names.contains(name) { names.push(name.clone()) } } }
     if names.is_empty() { return }
     let list = if names.len() > 4 { "${std.text.join(names[..4].to_vec(), ", ")} and ${names.len() - 4} more" } else { std.text.join(names, ", ") }
     found.error("BV2007", after.motion[0].by, "$list changed since the frame before, and a browser goes to the new value by its own clock and not by the frame", source, "Compute the values from useCurrentFrame(), or remove the transition.")

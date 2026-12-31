@@ -224,8 +224,8 @@ test "a rule that places or changes a shape is reported" {
             assert "$tag $rule ${std.text.join(reports_with("$tag { $rule }")?, "; ")}" == "$tag $rule "
         }
         assert reports_with("$tag { transform: scale(2); -webkit-transform-origin: 3px 4px; transform-box: view-box }")?.is_empty() == (tag == "circle")
-        // Only boxes are compared with the frame before.
-        assert reports_with("$tag { transition: opacity 1s }")?[0].starts_with("BV2007 a transition is not supported on a <$tag>")
+        // Nobody compares the frames here. `motion_tests.blood` does.
+        assert reports_with("$tag { transition: opacity 1s }")?[0].starts_with("BV2007 a transition is not supported")
         assert reports_with("$tag { animation: spin 1s } @keyframes spin { to { opacity: 0 } }")?[0].starts_with("BV2006 an animation of a style sheet is not supported on a <$tag>")
     }
 }

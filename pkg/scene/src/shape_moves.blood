@@ -57,3 +57,25 @@ priv fn move_of(n: Node, w: bvideo.css.Winners, m: Matches, s: Style, own: [f64;
     let (x, y) = (part_of(s.origin_x, across), part_of(s.origin_y, down))
     times(times([1.0f64, 0.0, 0.0, 1.0, x, y], matrix), [1.0, 0.0, 0.0, 1.0, -x, -y])
 }
+
+/// A shape or a group as the next frame needs it. `places` are its attributes that are properties too and are not in `style`.
+priv struct ShapeNow { place: u64, style: Style, source: Option<bvideo.contract.SourcePos>, places: Vec<Named> }
+
+/// The attributes that a transition can move: SVG 2, "Geometry Properties", and `transform`, if no style replaces it. `points`, `x1` and
+/// the like are no properties, so a browser goes to their new value at once.
+priv fn places_that_move(n: Node, has_own_transform: bool) -> Vec<Named> {
+    [Named { name: a.name.clone(), value: a.value.clone() } for a in n.attributes if holds(GEOMETRY, a.name) || a.name == "width" || a.name == "height" || (a.name == "transform" && !has_own_transform)]
+}
+
+/// The names of those that say something else than before. Not looked at: whether there is something between the two, as for two paths
+/// with other commands.
+priv fn places_between(before: Vec<Named>, after: Vec<Named>) -> Vec<str> {
+    let value_in: fn(Vec<Named>, str) -> str = { list, name =>
+        for a in list { if a.name == name { return if attribute_length(a.value) is .Some(v) { "$v" } else { a.value.clone() } } }
+        ""
+    }
+    let out: Vec<str> = []
+    for a in before { if !out.contains(a.name) && value_in(before, a.name) != value_in(after, a.name) { out.push(a.name.clone()) } }
+    for a in after { if !out.contains(a.name) && value_in(before, a.name) != value_in(after, a.name) { out.push(a.name.clone()) } }
+    out
+}

@@ -236,3 +236,36 @@ test "no transition starts from or to a size that follows from the contents" {
     }
     assert changes("width: fit-content", "width: min-content") == "" && changes("width: 40px", "width: 50%") == "width"
 }
+
+/// An `<svg>` with one shape in a group, which has these attributes and this inline style. The group is 3 and the shape is 1.
+priv fn shape_in_svg(tag: str, attributes: Vec<(str, str)>, style: str) -> Vec<bvideo.contract.Op> {
+    let ops = all_of([div(0, 9, "display: flex"), [.Create { id: 2, tag: "svg", source: .None }, .SetAttribute { id: 2, name: "viewBox", value: "0 0 40 40" }, .Create { id: 3, tag: "g", source: .None }, .Create { id: 1, tag: tag.clone(), source: .None }]])
+    for (name, value) in attributes { ops.push(.SetAttribute { id: 1, name: name.clone(), value: value.clone() }) }
+    for d in declarations(style) { ops.push(.SetStyle { id: 1, name: d.name.clone(), value: d.value.clone() }) }
+    for (parent, id) in [(3u32, 1u32), (2, 3), (9, 2)] { ops.push(.Insert { parent, id, before: 0 }) }
+    ops
+}
+
+test "a transition on a shape is reported where a value changes" {
+    let change: fn(str, str) -> bvideo.contract.Op = { name, value => .SetAttribute { id: 1, name: name.clone(), value: value.clone() } }
+    let ring = shape_in_svg("circle", [("cx", "9"), ("r", "5")], "transition: all 1s ease 0s; stroke-dasharray: 10 90; transform: rotate(3deg)")
+    let said: fn(str) -> str = { names => "BV2007 transition: all 1s ease 0s: $names" }
+    assert starts("", ring, [])? == ""
+    assert starts("", ring, [set(1, "stroke-dasharray", "20 90")])? == said("stroke-dasharray")
+    assert starts("", ring, [set(1, "transform", "rotate(4deg)"), set(1, "opacity", "0.5")])? == said("opacity, transform")
+    assert starts("", ring, [set(1, "transform", "rotate(calc(1deg + 2deg))")])? == ""
+    // SVG 2, "Geometry Properties": these attributes are properties. `5px` is 5.
+    assert starts("", ring, [change("r", "6"), change("cx", "9px")])? == said("r")
+    assert starts("", ring, [change("fill", "red")])? == said("fill")
+    // The attribute does nothing under a `transform` of a style.
+    assert starts("", ring, [change("transform", "scale(2)")])? == ""
+    assert starts("", shape_in_svg("rect", [("transform", "scale(2)")], "transition: transform 1s"), [change("transform", "scale(3)")])? == "BV2007 transition: transform 1s: transform"
+    // Only what it names, and these are no properties.
+    assert starts("", shape_in_svg("circle", [("r", "5")], "transition: opacity 1s"), [change("r", "6")])? == ""
+    assert starts("", shape_in_svg("line", [("x1", "5")], "transition: all 1s"), [change("x1", "6")])? == ""
+    // What it takes over from the group, and the group itself.
+    assert starts("", ring, [.SetStyle { id: 3, name: "stroke", value: "red" }])? == said("stroke")
+    assert starts("g { transition: opacity 1s }", ring, [.SetStyle { id: 3, name: "opacity", value: "0.5" }])? == "BV2007 g { transition: opacity 1s } (1.css:1): opacity"
+    // It was not displayed before.
+    assert starts("", ring, [.SetStyle { id: 3, name: "display", value: "none" }, change("r", "6")])? == ""
+}
