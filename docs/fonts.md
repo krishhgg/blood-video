@@ -39,7 +39,7 @@ for g in run.glyphs {
 }
 ```
 
-`drawn` is the size after all transforms: scale `drawn_size` by them. "What a renderer does" below gives the rules. `f.mask(glyph, size, dx, dy, tone)` draws the same without a cache, and `font.Tone.of(r, g, b)` takes sRGB bytes.
+`drawn` is the size after all transforms. Under a transform use `Turn.of` with the `page_size`: Chromium cuts the size only once, after the scale. "What a renderer does" below gives the rules. `f.mask(glyph, size, dx, dy, tone)` draws the same without a cache, and `font.Tone.of(r, g, b)` takes sRGB bytes.
 
 For other uses, `f.glyph_id('A')?` gives a glyph id, or 0 if the font has no such character. `f.outline(id)?` gives quadratic contours in 1/1024 font unit, y up, and `f.units_per_em()` the font units in one em.
 
@@ -49,7 +49,7 @@ Sizes, positions and advances are `i64` in 1/65536 px. `font.px` and `font.to_px
 
 - `font.Malformed`: the file is damaged. It names the table and the byte offset.
 - `font.Unsupported`: browsers handle this and we do not yet. `feature` names it and `message()` describes it. For text it also gives the character and its byte offset.
-- `font.OutOfRange`: the size is negative or above 8192 px, the offset is not inside a pixel, the mask would have more than 67 million pixels, or a damaged font moves glyphs by an absurd distance.
+- `font.OutOfRange`: the size is negative or above 8192 px, a number of the matrix is not finite or too large to compute with, the offset is not inside a pixel, the mask would have more than 67 million pixels, or a damaged font moves glyphs by an absurd distance.
 
 ## WOFF and WOFF2
 
@@ -118,7 +118,7 @@ let mask = f.mask_turned(run.glyphs[0].id, weight, font.Turn.upright(size), dx, 
 
 Equal `Weight` values give equal glyphs in the same font, so a cache can use them as part of its key.
 
-This is how Chromium 161.0.8219.4 finds a width. All of it was worked out from its output:
+This is how Chromium 161.0.8219.4 finds a width. Each step was checked against its output. That the weight goes from 1/65536 to 1/16384 is in the [OpenType specification](https://learn.microsoft.com/en-us/typography/opentype/spec/otvaroverview). For the other roundings several forms were compared with recordings. For some of them our notes do not show whether the idea or the recording came first:
 
 1. The weight is held inside the range of the `@font-face`, whichever end comes first, and then inside the axis of the font.
 2. Its distance from the font's own weight, as a part of that side of the axis, is rounded to 1/65536. `avar` bends it, the result is rounded to 1/65536 again and then to 1/16384.
@@ -195,7 +195,13 @@ Measured with Chromium 143.0.7499.4 on Linux, and the same in 161.0.8219.4, `--f
 
 `rounding.blood`, before filling, at every size:
 
-1. Points are rounded to 1/64 px, then their height to 1/4 px, halves up.
+1. Points are rounded to 1/64 px, turned, and then their height is rounded to 1/4 px, halves up. `Turn.of` and `place` in `raster.blood` do this in four steps:
+   1. The numbers of the matrix go to 1/1024, halves up.
+   2. The size is the font's `page_size` times how much higher the matrix makes the text, cut to 1/64 px. For a turned or skewed matrix that factor is `|ad - bc| / sqrt(a² + b²)`, with the rounded numbers.
+   3. The size of a font unit goes to 1/65536 of 1/64 px, halves up. Each point is multiplied by that and goes to 1/64 px, in both directions, before any turn. Where a font leaves out the point between two control points, the middle of the two rounded points is cut to 1/64 px, towards the baseline and the left edge of the glyph, so towards zero.
+   4. What is left of the matrix without that factor turns the points. They are not rounded to 1/64 px again. Then come the heights to 1/4 px. Halves go up in the font, except that a height exactly between two quarters goes down on the screen.
+
+   Above 256 px points are rounded at 64 px in the same way, and then enlarged with the numbers of the matrix as they are. Their curves are off as far as those of any path, see [Large letters](#large-letters).
 2. A curve that turns up or down is cut where it turns. Each part becomes 2 straight pieces if it bends less than 3.75 px, 4 below 15.75, 8 below 63.75, and so on: each limit is 1/4 px below a power of four. The bend is `|P0 - 2 P1 + P2|`, taken as the longer of x and y plus half of the shorter. The upper end goes to 1/4 px, and the whole part moves with it. Then each inner point is rounded, from the upper end down. If it lies at least 2 px below the point before it, both not rounded, its height goes to the nearest whole row, and it moves sideways with the line that comes from the rounded point before it. Else its height goes to 1/4 px and it does not move sideways. All halves go towards larger y, which is down in the picture. A point that would lie below the rounded lower end moves up to it, and one that is not below the rounded point before it is left out.
 3. A glyph that is a single upright rectangle and spans 3 to 32 pixel columns, such as a hyphen, keeps its height to 1/64 px. For large ones this is probably wrong, see [Single glyphs](#single-glyphs).
 
@@ -222,11 +228,60 @@ Poppins and PT Serif do not set the flags. In each of the four files one glyph c
 
 ### Where this comes from
 
-The two steps were worked out from Chromium's output for shapes that are not letters. No renderer's code was read. `testdata/look_font.py` builds such shapes and `testdata/capture_look.mjs` records them. `look_tests.blood` checks against that record:
+The two steps were checked against Chromium's output for shapes that are not letters. Not every idea came from there. That points go to 1/64 px is in the [OpenType specification](https://learn.microsoft.com/en-us/typography/opentype/spec/ttch01). That contrast stops above 256 px, and that rectangles of 3 to 32 columns keep their height, was expected from general knowledge of such libraries before recordings confirmed it. For some other parts our notes do not show whether the idea or the recording came first. No renderer's code was read. `testdata/look_font.py` builds such shapes and `testdata/capture_look.mjs` records them. `look_tests.blood` checks against that record:
 
 - The curve is right for all 512 combinations of the top 3 bits, and for 57 more colours.
 - The 8 curves equal the measured ones.
 - Rounding lowers the mean difference per edge pixel, of 255, from 7.1 to 2.1 for random triangles, from 11.0 to 2.0 for random curved shapes and from 3.8 to 0.2 for rectangles. These shapes were not used to find the rules.
+
+Sizes, scales and turns were measured with staircases, whose steps end at 940 heights. `testdata/edges_font.py` builds them. Three recordings on Linux x86-64 have 445,276 heights at up to 256 px in the lowest 97.5% of the em, and the rule is right for all of them. Not every part of it was found from the recordings:
+
+| Part of the rule | Where it comes from |
+| --- | --- |
+| Matrix to 1/1024 | Found from the first recording: the size that fits each setup best, then nine steps compared |
+| Size cut to 1/64 px | Found from the first recording: the sizes that fit are whole numbers of 1/64 px |
+| Font unit to 1/65536 of 1/64 px | Known before and documented, then confirmed. FreeType's [reference](https://freetype.org/freetype2/docs/reference/ft2-sizing_and_scaling.html) describes `x_scale` and `y_scale` as "a 16.16 fractional scaling value to convert" metrics "from font units to 26.6 fractional pixels". The [OpenType specification](https://learn.microsoft.com/en-us/typography/opentype/spec/ttch01) says: "TrueType describes pixel coordinates to the nearest sixty-fourth of a pixel." That halves go up was measured. |
+| Points rounded at that size, turned after it | Expected before and documented, then confirmed. FreeType's [reference](https://freetype.org/freetype2/docs/reference/ft2-glyph_retrieval.html) says that a glyph is "scaled to device pixels" and that "the loaded glyph may be transformed". The second and third recording decide it against the other order. |
+| Above 256 px, points rounded at 64 px and enlarged | That large text can be drawn at one size and enlarged is general knowledge, source unknown. The 64 px were found by comparing the sizes 32, 64, 128, 256, 1000 and 2048 px and no such size with recorded heights. Letters compared with paths confirm the border at 256 px, see [Large letters](#large-letters). |
+| The point between two control points cut towards zero | General knowledge of such libraries, source unknown, then confirmed. Not rounded, down, up, away from zero and to 1/32 px were compared with recordings, and all are worse. |
+
+The second and third recording were made to check the rule. Each form was compared on the 84,600 heights of one series of scales:
+
+| Matrix rounded to | Size cut to 1/64 px | Font unit rounded | Heights wrong |
+| --- | --- | --- | --- |
+| not rounded | no | no | 2,277 |
+| not rounded | yes | no | 1,994 |
+| 1/512 | yes | no | 4,049 |
+| 1/1023 | yes | no | 1,059 |
+| 1/1025 | yes | no | 1,867 |
+| 1/2048 | yes | no | 2,014 |
+| 1/1024, always down | yes | no | 3,837 |
+| 1/1024 | no | no | 1,183 |
+| 1/1024 | yes | no | 114 |
+| 1/1024 | yes | yes | **0** |
+
+Of 79,288 heights at sizes that are not a multiple of 1/64 px, 2,144 are wrong if the size is also cut before the scale, and none if it is only cut after it. Above 256 px the rule is right for all 14,480 heights in the lowest 96% of the em, and 988 were wrong before. Five letters under 52 matrices, turned, skewed and stretched, had 1,031 pixels that were off by more than 20 of 255. Now there are none, and the largest difference is 15.
+
+`edge_tests.blood` checks 47 of the setups with staircases and 14 of the matrices. The setups were picked so that every form above fails in some of them. `testdata/capture_edges.mjs` records them.
+
+#### Large letters
+
+Chromium draws letters above 256 px as paths, with the points of the outline rounded at 64 px and enlarged. We recorded 8 characters in Poppins Bold and PT Serif Regular at ten sizes from 200 to 400 px on Linux x86-64, and drew the same outlines as `<path>` in the same browser. Up to 256 px letter and path differ. At 256.5 px and more, 75 of 96 letters have no pixel that is off by more than 2 steps from the path. 21 have some, up to 42 pixels in a letter and up to 52 steps. We did not look for the cause.
+
+Our letters against Chromium's in the same recording:
+
+| | Letters | Lowest SSIM | Pixels over 2 steps in a letter, median and most | Largest difference |
+| --- | --- | --- | --- | --- |
+| Up to 256 px | 64 | 0.9998 | 258 and 526 | 18 |
+| Above 256 px | 96 | 0.9989 | 430 and 1,006 | 112 |
+
+So single pixels on the curves of large letters are further off. It is the difference that all our [paths](drawing.md#paths) have: in six letters at 300 px, the code for paths misses by as much in the same places. As an example, a "3" of 300 px has 411 pixels over 2 steps, the largest with 67, against a Chromium on Linux arm64. There is no warning for it.
+
+What we know to be different or did not measure:
+
+- In the top 1% of the em, steps can be up to half a pixel lower in Chromium: 24 of 1,792 above 95.5% of the em in the stored setups. They are cut there by the line. In the same font with a line that is half an em higher, none of 1,540 differs. We do not cut letters at the line.
+- Under an exact quarter turn a height exactly between two quarters can go the other way. This was so for 3 of 30 letters, all at a scale of 1.0492.
+- Fonts above 800 px in a small scale, running CSS animations, and perspective were not measured.
 
 The limits for curves come from 600 random curves that bend by about 3.75, 15 or 60 px, and were then checked with 800 others. A curve tells which number of pieces Chromium used if one choice is clearly closer than the other:
 
@@ -261,7 +316,7 @@ These sums are older than the rule for long pieces, which end on whole rows. Tha
 | Curves of `curves.ttf` | 253 | not counted | not counted | 40,034 to 22,623 |
 | 40 of them turned | 40 | not counted | 77 to 96 | 26,950 to 23,278 |
 
-The 96 is one curve whose upper end lies exactly halfway between two quarters after the turn `matrix(0.8, 0.6, -0.6, 0.8, 0, 0)`. Chromium moves it up there and we move it down. We do not follow that: of 248 such ties in a local Chromium on arm64, it goes the other way only under this one of four turns, and there only for some heights. So it comes from how the browser rounds the numbers of the turn.
+This table is older than the rule for the matrix in step 1. With it the 40 turned curves come to 7,100 instead of 23,278, and the upright ones stay the same.
 
 One letter got a worse single pixel in a check with other fonts, on a local Chromium on arm64: "g" of DejaVu Serif at 160 px. Its largest difference goes from 113 to 174 steps, where a point lies 1/128 px from a tie. The sum of its differences falls from 5,876 to 4,078.
 
@@ -271,7 +326,7 @@ One letter got a worse single pixel in a check with other fonts, on a local Chro
 
 Every backend must do the same, on the CPU, and only upload the masks:
 
-1. **Size:** font size times the scale of all transforms. For the text of a page, the font size is its `drawn_size`. 24 px text scaled by 2 is drawn like 48 px text. Under any other transform, multiply its matrix by the font size and pass that as a `font.Turn`.
+1. **Size:** `font.Turn.of(size, a, b, c, d)` with the font size and the matrix of all transforms, neither of them rounded before. For the text of a page, the font size is its `page_size`, not its `drawn_size`. 24 px text scaled by 2 is drawn like 48 px text.
 2. **Position:** apply the transforms to the glyph's origin. If `turn.is_small()`, which means that one em is at most 256 px long in both directions, round it, halves up. Along a level baseline round x to a quarter pixel and y to a whole one. If the transforms only scale and move, y is `floor(f32(f32(scale * y) + f32(move - top)) + 1/2) + top`. `top` is the whole pixel above the text: `floor(move + scale * (y - ascent))`, or for a negative scale, where the text stands on its head, `floor(move + scale * (y + descent))`. Both are from `line_metrics`. If it is above the picture, `top` is 0. From a move of 2^24 px on, leave this out and round `move + scale * y`: such numbers have no digits left for it. This only matters for baselines that lie almost exactly between two rows, as they do now and then in a slow zoom. [Lines between two rows](drawing.md#known-differences) says how often it is wrong. Under a skew this rule does not hold: there 42 of the 456 lines in `baselines.tsv` are on another row in a local Chromium on arm64, and we do not know the rule for them. Along a baseline that runs straight up or down round y to a quarter pixel and x to a whole one. For all other text round both to a quarter pixel. A baseline counts as level or upright if it is off by less than 1/2048 for each unit, before the font size. Text that turns slowly past that slope can jump by up to half a pixel if its origin lies between two pixels. Chromium does the same. Do not round larger text. Chromium itself switches at a few angles when one em is exactly 256 px, because of its own rounding errors. Here 256 px is always small. Pass the parts inside the pixel as `dx` and `dy`.
 3. **Tone:** `font.Tone.from_premultiplied(r, g, b, a)` with the display list's text colour, without any group opacity.
 4. **Mask:** `MaskCache.mask_turned(font, f, glyph, weight, turn, dx, dy, tone)`, or `mask` with a size for upright text at the font's own weight. The key is font, glyph, weight, turn, dx, dy and tone. A tone has 8 values, so text in many colours shares masks. Above 256 px the cache ignores it.
@@ -322,7 +377,7 @@ The pages in `fixtures/layout`, captured on Linux x86-64: 11 pages, 17 colour pa
 
 37 or 38 glyphs are left out because they stick out of the box with their background. With rounding one glyph fewer does. In `transform-text` the text scaled by 2 and the text moved by 0.4 px also match, with an SSIM of at least 0.992. docs/drawing.md has the results for the rotated text. Not compared are the two pages that draw text with opacity or a rounded clip.
 
-`reference_tests.blood` checks a stored sample of 3,576 single glyphs on every platform, with all four combinations of steps. They miss 694, 585, 317 and 7 times. The 7 are the same as above, and `testdata/known_misses.txt` lists them, as colour pair, font, size, character and offset in quarter pixels. The same file checks glyph ids, advances, widths and line metrics against 96 stored lines of text. `testdata/capture.mjs` records both. It gives the same bytes on Linux x86-64 and arm64, and so do `capture_look.mjs` and `capture_overlaps.mjs`. Widths are also checked against 504 lines from `testdata/capture_widths.mjs`, with sizes from 7.5 to 640.1 px and up to 506 characters. All are equal to 1/64 px, and the script gives the same bytes on Linux x86-64 and arm64.
+`reference_tests.blood` checks a stored sample of 3,576 single glyphs on every platform, with all four combinations of steps. They miss 694, 572, 317 and 7 times. The 7 are the same as above, and `testdata/known_misses.txt` lists them, as colour pair, font, size, character and offset in quarter pixels. The same file checks glyph ids, advances, widths and line metrics against 96 stored lines of text. `testdata/capture.mjs` records both. It gives the same bytes on Linux x86-64 and arm64, and so do `capture_look.mjs` and `capture_overlaps.mjs`. Widths are also checked against 504 lines from `testdata/capture_widths.mjs`, with sizes from 7.5 to 640.1 px and up to 506 characters. All are equal to 1/64 px, and the script gives the same bytes on Linux x86-64 and arm64.
 
 ## Speed and memory
 

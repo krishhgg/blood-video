@@ -26,6 +26,8 @@ blood lint
 blood test
 ```
 
+On Linux, `bash pkg/codecs/build.sh` builds the libraries for VP9 video and Opus sound from their official source. Nothing uses them yet. It also needs curl, make and perl, and on x86-64 `nasm`. It installs nothing on your system.
+
 ## Independence
 
 This project is not affiliated with or endorsed by Remotion. We work from public documentation and from the output of an installed copy, never from its source. [CONTRIBUTING.md](CONTRIBUTING.md) has the rule that every contributor follows.
