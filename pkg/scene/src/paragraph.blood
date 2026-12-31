@@ -167,6 +167,9 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
     if made[0].style.position != .Static || made[0].style.margin != ZERO_SIZES || made[0].style.padding != ZERO_LENGTHS || made[0].style.border != NO_BORDERS {
         b.found.error("BV5001", "margin, padding, border or position of inline ${shown_name(n)}", "it is supported only for blocks and flex items", n.source, "Make it a flex item, or remove the style.")
     }
+    if !made[0].style.clip.is_empty() {
+        b.found.error("BV5001", "clip-path", "it is not supported on an element in a line of text", n.source, "Make the element a flex item, or put it on an element around it.")
+    }
     if made[0].style.text.wraps != p.looks[0].style.text.wraps {
         b.found.error("BV5001", "white-space", "a part of a text that wraps in another way is not supported", n.source, "Set `white-space` on the element around the whole text.")
     }

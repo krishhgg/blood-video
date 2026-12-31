@@ -163,6 +163,27 @@ const known = ["none", "a", "card-header", "a b", "a a", "none a", "a none", "a,
 for (const value of types) cases.set(`container-type\t${value}`, ["container-type", value]);
 for (const value of known) cases.set(`container-name\t${value}`, ["container-name", value]);
 for (const value of [...known, ...known.flatMap((name) => types.slice(0, 8).map((type) => `${name} / ${type}`)), "/ size", "a /", "a/size", "a / size / size", "size / a"]) cases.set(`container\t${value}`, ["container", value]);
+// Shapes that cut an element.
+const reach = () => pick([length(), length(), "closest-side", "farthest-side", "closest-corner"]);
+const middle = () => pick(["", "", ` at ${some(1, 3, place, " ")}`]);
+const shapes = [
+  () => `inset(${some(1, 5, length, " ")}${pick(["", ` round ${some(1, 4, length, " ")}`, ` round ${some(1, 4, length, " ")} / ${some(1, 4, length, " ")}`])})`,
+  () => `circle(${pick(["", reach()])}${middle()})`, () => `ellipse(${pick(["", some(1, 3, reach, " ")])}${middle()})`,
+];
+for (const make of shapes) {
+  for (let i = 0; i < 120; i++) {
+    const value = make();
+    cases.set(`clip-path\t${value}`, ["clip-path", value]);
+  }
+}
+for (const value of ["none", "inset(0)", "INSET(5PX)", "inset(50%)", "inset()", "inset(auto)", "inset(1px, 2px)", "inset(1px round)", "inset(round 1px)", "inset(1px round 2px round 3px)", "inset(0) border-box", "inset(0) content-box", "border-box", "content-box", "circle(at)", "circle(5px at left 5px top 6px)", "circle(5px) circle(5px)", "circle(5px", "polygon(0 0, 5px 5px, 0 5px)", 'path("M0 0")', "url(#a)", "rect(0 5px 5px 0)", "xywh(0 0 5px 5px)", "auto", "none none", "5px"]) cases.set(`clip-path\t${value}`, ["clip-path", value]);
+// The older property for a rectangle.
+const edge = () => pick(["auto", "0", "1", "10%", "1em", length(), length()]);
+for (let i = 0; i < 150; i++) {
+  const value = `rect(${Array.from({ length: pick([3, 4, 4, 4, 4, 4, 5]) }, edge).join(pick([", ", ", ", " "]))})`;
+  cases.set(`clip\t${value}`, ["clip", value]);
+}
+for (const value of ["auto", "none", "rect(0, 0, 0, 0)", "RECT(0 0 0 0)", "rect(1px, 1px, 1px, 1px)", "rect(1px 2px, 3px 4px)", "rect(1px, 2px 3px, 4px)", "rect(1px, 2px, 3px, 4px,)", "rect()", "rect(0, 0, 0, 0) auto", "auto auto", "inset(0)", "rect(calc(1px + 2px), 0, 0, 0)", "rect(calc(1px + 1%), 0, 0, 0)"]) cases.set(`clip\t${value}`, ["clip", value]);
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage();
 await page.setContent("<!doctype html><body></body>");

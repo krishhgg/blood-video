@@ -209,6 +209,10 @@ pub struct Style {
     pub corners: Four<Corner> = SQUARE
     /// The first one is on top.
     pub shadows: Vec<Shadow> = []
+    /// `clip-path`, with one shape or none.
+    pub clip: Vec<ClipShape> = []
+    /// `clip`, with one rectangle or none: top, right, bottom and left. It counts only for an absolute box.
+    pub rect: Vec<Four<Option<f64>>> = []
     pub opacity: f64 = 1.0
     /// Empty for `none`.
     pub transform: Vec<Transform> = []
