@@ -245,10 +245,8 @@ test "what cannot be painted is reported" {
             ("background-position: 1px 0", false), ("background-repeat: round", false), ("background-repeat: space", false), ("margin-left: 0.25px; background-position: center", false), ("margin-left: 0.25px", true)
             ("background-size: 20px; background-image: none", true), ("background-size: 20px; margin-left: -200px", true)
         ] { assert "$style ${painted_reports(fonts, "<div style=\"$box; background-image: linear-gradient(#000, #fff); $style\"></div>")? == (if is_same { [] } else { ["BV5010 background-image"] })}" == "$style true" }
-        // Without a background to cut there is nothing to report.
-        for (style, wanted) in [("", ""), ("background-color: #000", "BV5010 background-clip"), ("background-image: linear-gradient(#000, #fff)", "BV5010 background-clip"), ("background-color: #000; margin-left: -200px", "")] {
-            assert "$style ${std.text.join(painted_reports(fonts, "<div style=\"$box; background-clip: text; $style\"></div>")?, ", ")}" == "$style $wanted"
-        }
+        // The letters show it, without letters nobody sees it, and only in a line of text it is refused.
+        assert painted_reports(fonts, "<div style=\"$box; background-clip: text; background-color: #000\"></div>")? == []
         assert painted_reports(fonts, "<div style=\"font-family: 'Poppins'\">a <span style=\"background: text #000\">b</span></div>")? == ["BV5010 background-clip"]
         for (style, wanted) in [("opacity: 0.5", "opacity"), ("background-image: linear-gradient(#000, #fff)", "background-image"), ("box-shadow: 0 2px 4px #000", "box-shadow"), ("z-index: 1", "z-index"), ("background-color: #fff; border-radius: 8px", "border-radius")] {
             assert painted_reports(fonts, "<div style=\"font-family: 'Poppins'\">a <span style=\"$style\">b</span></div>")? == ["BV5010 $wanted"]
@@ -306,6 +304,61 @@ test "a mask is cut at the border box, and lies between the opacity and the filt
     let box = "width: 40px; height: 30px; background-color: #000; mask-image: linear-gradient(#000, transparent)"
     for (style, wanted) in [("", "mask other on [ fill ] end"), ("opacity: 0.5; filter: grayscale(1); transform: scale(2)", "move layer mask other on [ filter fill end ] end end back"), ("height: 0", "mask on [ ] end")] {
         assert "$style: ${painted_words([], "<div style=\"$box; $style\"></div>")?}" == "$style: $wanted"
+    }
+}
+
+test "behind letters an edge goes to the pixel where at least half is left" {
+    for (from, size, scale, by, wanted) in [
+        (0.0f64, 10.0f64, 1.0f64, 0.0f64, (-1.0f64, 11.0f64, false)), (0.0, 10.25, 1.0, 0.0, (-1.0, 10.0, true)), (0.0, 10.75, 1.0, 0.0, (-1.0, 12.0, false))
+        (0.75, 9.25, 1.0, 0.0, (1.0, 11.0, true)), (0.25, 9.75, 1.0, 0.0, (-1.0, 11.0, false)), (0.5, 10.0, 1.0, 0.0, (1.0, 12.0, true)), (0.0, 10.25, -1.0, 0.0, (-1.0, 10.0, true))
+        (0.0, 5.125, 2.0, 0.0, (-0.5, 5.0, true)), (0.0, 10.0, 1.0, 0.25, (-1.25, 9.75, true))
+    ] { assert "$from $size $scale $by ${trimmed(from, size, scale, by)}" == "$from $size $scale $by $wanted" }
+}
+
+test "a background in the letters gets a mask with all of them, and the text comes after it" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let clip = "background-image: linear-gradient(#000, #fff); background-clip: text"
+        for (style, inner, wanted) in [
+            ("", "a", "mask text on other end text"), ("", "a<b>b</b>", "mask text text on other end text text"), ("", "<div>a</div><div>b</div>", "mask text text on other end text text")
+            ("", "<div style=\"background-color: #f00\">a</div>", "fill text"), ("", "<div style=\"background-color: rgba(255, 0, 0, 0.5)\">a</div>", "mask text on other end fill text"), ("", "", ""), ("height: 9px", "", "mask on other end")
+            ("background-image: none", "a", "text"), ("background-image: none; background-color: #f00", "a", "mask text on fill end text")
+            ("border: 2px solid #000; box-shadow: 0 0 3px #000", "a", "shadow mask text on other end border text"), ("opacity: 0.5", "a", "layer mask text on other end text end")
+            ("border-radius: 9px; background-color: #f00", "a", "mask text on ( other ] end text"), ("overflow: hidden", "a", "mask [ text ] on other end [ text ]")
+        ] { assert "$style $inner: ${painted_words(fonts, "<div style=\"font-family: 'Poppins'; width: 90px; $clip; $style\">$inner</div>")?}" == "$style $inner: $wanted" }
+        for (style, wanted) in [("position: relative", true), ("opacity: 0.5", true), ("transform: scale(2)", true), ("position: absolute; left: 0; top: 0", false), ("position: static", false)] {
+            let html = "<div style=\"font-family: 'Poppins'; $clip\">a<div style=\"$style\">b</div></div>"
+            assert "$style ${painted_reports(fonts, html)?}" == "$style ${if wanted { ["BV5010 background-clip"].to_vec() } else { [] }}"
+            assert painted_reports(fonts, html.replace(">b<", "><"))? == []
+        }
+        for style in ["filter: grayscale(1)", "mask-image: linear-gradient(#000, #fff)", "z-index: 1; position: relative"] {
+            assert "$style ${painted_reports(fonts, "<div style=\"font-family: 'Poppins'; $clip\">a<div style=\"$style\">b</div></div>")?}" == "$style [BV5010 background-clip]"
+        }
+        // Chromium was seen to show letters whole that a box inside cuts. One that cuts no letter is drawn, and so is a cut on the element itself.
+        for (own, style, wanted) in [
+            ("", "overflow: hidden; width: 40px", true), ("", "overflow: hidden; width: 140px", false), ("", "width: 40px", false), ("", "overflow: hidden; height: 20px", true)
+            ("", "overflow: hidden; width: 140px; border-radius: 40px", true), ("width: 40px; overflow: hidden", "", false), ("transform: scale(2)", "overflow: hidden; width: 40px", true)
+        ] {
+            for inner in ["Three", "<div>Three</div>"] {
+                let html = "<div style=\"font-family: 'Poppins'; font-size: 30px; width: 200px; $clip; $own\"><div style=\"$style\">$inner</div></div>"
+                assert "$own $style $inner ${painted_reports(fonts, html)?}" == "$own $style $inner ${if wanted { ["BV5010 background-clip"].to_vec() } else { [] }}"
+            }
+        }
+        // The edge of a turned background is hard in a browser. It is reported only where a letter reaches over it.
+        for (style, wanted) in [
+            ("transform: rotate(5deg)", true), ("transform: skewX(9deg)", true), ("transform: rotate(90deg)", true), ("transform: rotate(5deg); padding: 20px", false), ("transform: rotate(5deg); padding: 20px; height: 90px; border-radius: 65px", true)
+            ("transform: scale(2)", false), ("", false), ("transform: rotate(5deg); background-image: none", false)
+        ] {
+            let html = "<div style=\"font-family: 'Poppins'; font-size: 40px; line-height: 20px; width: 90px; $clip; $style\">jg</div>"
+            assert "$style ${painted_reports(fonts, html)?}" == "$style ${if wanted { ["BV5013 background-clip"].to_vec() } else { [] }}"
+        }
+        // An inline element with an own background is refused as before, and one without is as black as the rest.
+        assert painted_reports(fonts, "<div style=\"font-family: 'Poppins'\">a <span style=\"$clip\">b</span></div>")?.contains("BV5010 background-clip")
+        assert painted_words(fonts, "<div style=\"font-family: 'Poppins'; $clip\">a <span style=\"color: transparent\">b</span></div>")? == "mask text text on other end text text"
+        // A part of a pixel below one half is cut off: 90 px by 0.91 are 81.9, and by 0.915 they are 82.35.
+        for (scale, wanted) in [("0.5", "move mask text on other end text back"), ("0.91, 1", "move mask text on other end text back"), ("0.915, 1", "move mask text on [ other ] end text back")] {
+            assert "$scale ${painted_words(fonts, "<div style=\"font-family: 'Poppins'; width: 90px; $clip; transform: scale($scale); transform-origin: 0 0\">a</div>")?}" == "$scale $wanted"
+        }
     }
 }
 
