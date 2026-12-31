@@ -93,7 +93,8 @@ priv fn start(mut a: Album, resources: Vec<bvideo.contract.Resource>) -> u64 {
 }
 
 /// Drops pixels until the limit is met, but never those of a picture that this frame names. What was not used for the
-/// longest time goes first. Then come copies before pictures, because a copy needs no file, and then the smaller number.
+/// longest time goes first. Then come copies before pictures, because a copy needs no file:
+/// first those of pictures, then pictures of glyphs. Then comes the smaller number.
 priv fn trim(mut a: Album) {
     let bytes = bytes_of(a)
     let old: Vec<(u64, u64, u64)> = []
