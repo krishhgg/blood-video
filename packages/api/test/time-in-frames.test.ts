@@ -180,14 +180,14 @@ test("a frame that never comes to rest, and a video that is too long, are errors
 });
 
 test("a host can ask whether a project uses the time, without a change to anything else", async () => {
-  const LOOKS = ["typeof window", "typeof HTMLCanvasElement", "typeof matchMedia", "typeof globalThis.window", "globalThis.self"];
+  const LOOKS = ["typeof window", "typeof HTMLCanvasElement", "typeof matchMedia", "typeof globalThis.window", "globalThis.self", "typeof document.createElement", "'createElement' in document"];
   const script = await scriptOf(`
     const scenes = {
       Plain: () => h("p", null, useCurrentFrame()), Clock: () => h("p", null, Date.now()), Caught: () => { try { Math.random(); } catch {} return null; },
       Timer: () => { useEffect(() => { setTimeout(() => {}, 5); }, []); return null; }, Looks: () => h("p", null, typeof requestAnimationFrame), Calls: () => { try { requestAnimationFrame(() => {}); } catch {} return null; },
       Late: () => { if (useCurrentFrame() === 2) performance.now(); return null; }, OwnDate: () => h("p", null, new Date(5).getTime()),
       ${LOOKS.map((code, i) => `Look${i}: () => h("p", null, String(${code}))`).join(", ")},
-      Blob: () => h("p", null, [typeof Blob, typeof Response, typeof getComputedStyle, typeof localStorage, typeof document].join()), Brings: () => { globalThis.window = { own: 1 }; return h("p", null, window.own); },
+      Blob: () => h("p", null, [typeof Blob, typeof Response, typeof getComputedStyle, typeof localStorage, typeof document, "head" in document].join()), Brings: () => { globalThis.window = { own: 1 }; return h("p", null, window.own); },
     };`);
   const seen = async (scene: string, frame: number, before: string) => {
     const realm = bareRealm();

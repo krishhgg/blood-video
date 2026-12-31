@@ -393,10 +393,10 @@ async function looksForWindow() {
   writeFileSync(join(at, "package.json"), '{ "private": true }');
   writeFileSync(join(at, "node_modules/asks-window/package.json"), '{ "name": "asks-window", "main": "index.js" }');
   writeFileSync(join(at, "node_modules/asks-window/index.js"), 'exports.looks = () => typeof window !== "undefined";\n');
-  // Bundled once. The bundler has nothing to say about these questions.
+  // Bundled once. The bundler leaves these questions to the render, and only speaks about Blob.
   const made = await run(process.execPath, [join(root, "packages/dev-bundler/src/cli.ts"), join(at, "index.ts"), "--out", join(at, "b"), "--json"]);
-  const { diagnostics: atBundling } = JSON.parse(made.stdout);
-  if (made.status !== 0 || atBundling.length > 0) return [`the bundler ended with ${made.status} and ${JSON.stringify(atBundling)}`];
+  const atBundling = JSON.parse(made.stdout).diagnostics.diagnostics.map((d) => `${d.code} ${d.feature}`);
+  if (made.status !== 0 || !isDeepStrictEqual(atBundling, ["BV1021 typeof Blob"])) return [`the bundler ended with ${made.status} and ${JSON.stringify(atBundling)}`];
   let count = 0;
   const film = async (id, ...more) => {
     const out = join(at, `out${count++}`);
@@ -412,14 +412,14 @@ async function looksForWindow() {
   if (yes.pictures.length !== 2 || no.pictures.length !== 2 || yes.pictures[0] === no.pictures[0]) return ["the two pictures to compare with are not there, or are the same"];
 
   const warned = (name) => ({ ...no, said: [`warning BV3018 ${name}`] });
-  const STRICT = { window: warned("window"), document: yes, canvas: warned("HTMLCanvasElement"), global: warned("window"), package: warned("window") };
-  for (const guard of ["window", "document", "canvas", "in", "global", "package"]) {
+  const STRICT = { window: warned("window"), document: yes, canvas: warned("HTMLCanvasElement"), global: warned("window"), package: warned("window"), method: warned("document.createElement") };
+  for (const guard of ["window", "document", "canvas", "in", "global", "package", "create", "method"]) {
     await Promise.all(["module", "body", "effect"].map(async (place) => {
       const props = `--props={"guard":"${guard}","place":"${place}"}`;
       const [usual, strict] = await Promise.all([film("Guard", props), film("Guard", props, "--strict-time")]);
       same(`${guard} in the ${place}`, usual, yes);
       // Whoever uses the window itself gets an error, as for every name that is not there. While the module loads the bundle stops.
-      const stops = { status: 1, said: [place === "module" ? "error BV3030 JavaScript" : "error BV3007 window"], pictures: [] };
+      const stops = { status: 1, said: [place === "module" ? "error BV3030 JavaScript" : guard === "create" ? "error BV3007 document.createElement" : "error BV3007 window"], pictures: [] };
       same(`${guard} in the ${place} with --strict-time`, strict, STRICT[guard] ?? stops);
     }));
   }

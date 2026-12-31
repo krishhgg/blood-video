@@ -10,6 +10,8 @@ const GUARDS: Record<string, () => boolean> = {
   in: () => "matchMedia" in window,
   global: () => Boolean((globalThis as { window?: unknown }).window),
   package: () => looks(),
+  create: () => typeof document !== "undefined" && typeof document.createElement === "function",
+  method: () => "createElement" in document,
 };
 const asked = getInputProps() as { guard?: string; place?: string };
 const ask = (place: string) => asked.place === place && GUARDS[asked.guard!]!();
