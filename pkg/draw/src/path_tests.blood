@@ -191,11 +191,11 @@ test "a path that reaches too far is refused" {
 /// 64 pixels, and `inside` moves it away from that side.
 priv fn touching_curve(side: u64, from: f64, to: f64, bend: f64, inside: f64) -> Vec<bvideo.contract.Segment> {
     // The control point is as far outside as the ends are inside, so the curve turns at 0.
-    [.Move { to: beside(side, from, bend + inside) }, .Quad { control: beside(side, (from + to) / 2.0, inside - bend), to: beside(side, to, bend + inside) }, .Close]
+    [.Move { to: shape_beside(side, from, bend + inside) }, .Quad { control: shape_beside(side, (from + to) / 2.0, inside - bend), to: shape_beside(side, to, bend + inside) }, .Close]
 }
 
 /// The point that is `along` a side of the picture and `away` from it.
-priv fn beside(side: u64, along: f64, away: f64) -> bvideo.contract.Point {
+priv fn shape_beside(side: u64, along: f64, away: f64) -> bvideo.contract.Point {
     match side {
         0 => at(away.to_f32(), along.to_f32()),
         1 => at((64.0 - away).to_f32(), along.to_f32()),
