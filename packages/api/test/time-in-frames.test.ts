@@ -283,6 +283,30 @@ test("a package that gives each style rule only once in a run leaves its error i
   assert.deepEqual(errors((await viewer(await open(script))("Never", 3)).diagnostics), []);
 });
 
+test("a package that puts each rule into the page once in a run has its error in all later frames", async () => {
+  // What the browser build of a CSS-in-JS package calls, watched in Chrome. The bundler takes that build, see package-rules.test.ts. Its other build
+  // gives a <style> to React in the first frame only.
+  const script = await scriptOf(`
+    const given = new Set(); let tag = null;
+    const insert = (rule) => {
+      if (tag === null) { tag = document.createElement("style"); tag.setAttribute("data-made", "css"); tag.appendChild(document.createTextNode("")); document.head.insertBefore(tag, null); }
+      tag.sheet.insertRule(rule, tag.sheet.cssRules.length);
+    };
+    const hasPage = typeof document !== "undefined";
+    const styled = (rule) => () => {
+      const frame = useCurrentFrame(); const isNew = !given.has(rule); given.add(rule);
+      if (isNew && hasPage) insert(rule);
+      return h("div", null, isNew && !hasPage && h("style", { dangerouslySetInnerHTML: { __html: rule } }), h("p", { className: "a" }, frame));
+    };
+    const scenes = { Once: styled(".a { color: red }") };
+  `);
+  const show = await viewer(await open(script));
+  const said = errors((await show("Once", 0)).diagnostics);
+  assert.notDeepEqual(said, []);
+  for (const frame of [1, 2]) assert.deepEqual(errors((await show("Once", frame)).diagnostics), said, `frame ${frame}`);
+  assert.deepEqual(errors((await viewer(await open(script))("Once", 3)).diagnostics), said);
+});
+
 test("a component that the frame does not render again keeps its time, and one that asks for the frame is right", async () => {
   const script = await scriptOf(`const Now = () => h("i", null, new Date().toISOString().slice(17, 19)); const scenes = { Alone: () => h(Now), Asks: () => { useCurrentFrame(); return h(Now); } };`);
   const alone = await viewer(await open(script))("Alone", 60);
