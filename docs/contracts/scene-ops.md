@@ -1,6 +1,6 @@
 # SceneOps, version 0
 
-One message holds one frame's changes to the element tree, and the audio heard in that frame. Read [the shared rules](README.md) first. Format name: `BVSO`.
+One message holds one frame's changes to the element tree, and the sounds heard in that frame. Read [the shared rules](README.md) first. Format name: `BVSO`.
 
 | Field | Type |
 |---|---|
@@ -12,6 +12,8 @@ One message holds one frame's changes to the element tree, and the audio heard i
 The tree lasts from one message to the next. The first message builds it, and later ones change it.
 
 **The tree after a message depends only on what is rendered at that frame, never on how it got there.** A worker that starts at frame 100 must reach the same tree as one that came from frame 0. Only node ids may differ, so nothing may depend on their values.
+
+If a project asks for the size of an element in the middle of a frame, the layout gets a message too. It has the changes up to then and the number of the frame, and the last message of the frame has only the rest. **Never draw the tree in between.** If [the time follows the video](../../packages/api/README.md#time-that-follows-the-video), a frame builds on all frames before it, so a worker makes them all.
 
 ## Operations
 
@@ -45,24 +47,24 @@ Reserved numbers: 1–31 tree, 32–63 properties, 64–95 media. The rest are u
 - Attributes have no order. An attribute that is not rendered at this frame is removed, not set to an empty string.
 - After every message, all nodes are in the tree. A node that is no longer rendered has been removed.
 - At most 256 levels of nodes are inside each other, not counting the root. The scene tree reports an error if there are more. The thread that lays out a frame needs 8 MiB of stack.
-- `audio` lists every clip heard in this frame, not the changes since the last one. No two records in a frame have the same `clip`. The message reader does not check this. The part that joins the records into a timeline must.
+- `audio` lists every sound heard in this frame, not the changes since the last one. The order is that of the elements in the tree.
 - The message reader checks each operation alone. The scene tree must check that ids exist, that text operations go to text nodes, that `parent` is not a text node, that a `before` other than 0 is a child of `parent`, and that an insert makes no cycle. It reports an error if not.
 
 ## Audio record
 
-Provisional: the audio design is not settled. A clip that is heard in a frame has one record in that frame's message, including when it is muted.
+A sound that is heard in a frame has one record in that frame's message. [Sound](audio-timeline.md) says what the mixer makes of it. The records hold finished numbers, so the mixer needs to know nothing about components, sequences or functions. The writing API leaves these out: a sound that is `muted`, and the second of two equal sounds.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `clip` | `str` | Not empty. The same for the same clip in every frame, whichever frame is evaluated first. |
-| `asset` | `str` | Not empty. Asset URL, as listed in the bundle. |
-| `local_frame` | `u32` | Frames since the clip began |
-| `volume` | `f64` | Linear gain, 0 or more. 1 is unchanged. |
-| `playback_rate` | `f64` | More than 0 |
-| `muted` | `bool` | |
-| `looped` | `bool` | |
-| `trim_start` | `u32` | Frames cut from the start of the asset |
-| `trim_end` | `u32?` | Asset frame to stop before. More than `trim_start`. |
+| `source` | `Source?` | Where the project wrote the element, for messages |
+| `asset` | `str` | Not empty. Asset URL, as listed in the bundle |
+| `local_frame` | `u32` | Frames since the sound began. More than `frame` if it began before the film |
+| `volume` | `f64` | Linear gain for this frame, 0 or more. 1 is unchanged |
+| `mono_volume` | `f64` | A second factor, 0 or more, only for a file with one channel |
+| `playback_rate` | `f64` | More than 0. It changes the pitch |
+| `looped` | `bool` | The part between the trims begins again at its end |
+| `trim_start` | `f64` | Frames cut from the start of the file at normal speed, from 0 to 4,294,967,295. They need not be whole |
+| `trim_end` | `f64?` | Frame of the file to stop before, at normal speed. More than `trim_start`, and at most 4,294,967,295 |
 
 ## Example
 

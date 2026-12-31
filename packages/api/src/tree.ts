@@ -38,6 +38,10 @@ interface Written {
   text: readonly HostText[] | null;
 }
 
+let writes = 0;
+/** Grows each time a project writes to an element through a ref, or an animation gives it another value. */
+export const writeCount = (): number => writes;
+
 const MOVED = ["transform", "opacity", "-webkit-transform", "all"];
 let styleElements = false;
 /** Whether React has made a <style> since the project was loaded. */
@@ -61,7 +65,7 @@ export class HostElement {
   isAtTop = false;
   /** What an animation shows in place of the styles. Null if there is none. */
   animated: ReadonlyMap<string, string> | null = null;
-  /** Whether it may have had another transform or opacity before, from which a transition would come. */
+  /** Whether it may have had another transform or opacity before, from which a transition would come. Not what it was made with. */
   mayComeFromValue = false;
   /** What a ref gets, once one has asked. */
   instance: object | null = null;
@@ -122,7 +126,10 @@ export class HostElement {
     let next = content;
     for (const [name, value] of this.animated ?? []) next = withStyle(next, name, value);
     this.content = this.hidden ? hiddenContent(next) : next;
-    this.mayComeFromValue ||= before.className !== content.className || MOVED.some((name) => before.style.names.includes(name));
+    // The first value of its own counts too: a transition then comes from what the element has without one, such as an opacity of 1. So does
+    // an attribute of SVG. https://drafts.csswg.org/css-transitions-1/#starting
+    const has = ({ style, attributes }: Content) => MOVED.some((name) => style.names.includes(name) || attributes.has(name));
+    this.mayComeFromValue ||= before.className !== content.className || has(before) || has(content);
   }
 
   /** What a write through a ref changes and reads. Without the `display` that React hides the element with. */
@@ -131,16 +138,20 @@ export class HostElement {
   }
   /** Writes what the project gives through a ref. It is in `content` at once. */
   write(shown: Content) {
+    writes++;
     this.#beWritten().shown = shown;
     this.#show();
   }
   /** What an animation gives stays apart from the styles, which are there again after it. */
   animate(values: ReadonlyMap<string, string> | null) {
+    const before = this.animated;
+    if (before?.size !== values?.size || [...(values ?? [])].some(([name, value]) => before!.get(name) !== value)) writes++;
     this.animated = values;
     this.#show();
   }
   /** Puts a text in place of the children. */
   writeText(text: string) {
+    writes++;
     const written = this.#beWritten();
     const known = written.text?.[0];
     if (text === "") written.text = this.children.length === 0 ? null : (NO_NODES as readonly HostText[]);

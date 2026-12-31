@@ -57,7 +57,7 @@ const SCENES = await scriptOf(`
     Module: () => h("p", null, useCurrentFrame() + " " + ticks),
     Roots: () => h("p", null, useCurrentFrame() + " " + roots),
     /** Two problems on the way. The project catches both. */
-    Caught: () => { const frame = useCurrentFrame(); try { if (frame === 2) (1).toLocaleString(); if (frame === 5) "a".localeCompare("b"); } catch {} return h("p", null, frame); },
+    Caught: () => { const frame = useCurrentFrame(); try { if (frame === 2) (1).toLocaleString("de"); if (frame === 5) "a".localeCompare("b", "de"); } catch {} return h("p", null, frame); },
     /** A wait takes no time of the video. */
     Holds: () => {
       const [text, setText] = useState("waiting");
@@ -122,7 +122,7 @@ test("a frame is the same, whichever frames were asked for before it", async (t)
   }
   // What was caught in a frame that nobody asked for.
   const { diagnostics } = await viewer(await open())("Caught", 9);
-  assert.deepEqual(diagnostics.filter(({ code }) => code === "BV3007").map(({ feature }) => feature), ["Number.toLocaleString()", "String.localeCompare()"]);
+  assert.deepEqual(diagnostics.filter(({ code }) => code === "BV3007").map(({ feature }) => feature.replace(' for "de"', "")), ["Number.toLocaleString()", "String.localeCompare()"]);
 });
 
 test("the list of compositions changes nothing in the frames", async () => {
@@ -177,6 +177,32 @@ test("a frame that never comes to rest, and a video that is too long, are errors
   const long = await viewer(await open())("Plain", 18_000);
   assert.deepEqual([long.status, long.diagnostics.at(-1)!.code], ["failed", "BV3035"]);
   assert.match(long.diagnostics.at(-1)!.message, /only for the first 18000/);
+});
+
+test("a host can ask whether a project uses the time, without a change to anything else", async () => {
+  const script = await scriptOf(`
+    const scenes = {
+      Plain: () => h("p", null, useCurrentFrame()), Clock: () => h("p", null, Date.now()), Caught: () => { try { Math.random(); } catch {} return null; },
+      Timer: () => { useEffect(() => { setTimeout(() => {}, 5); }, []); return null; }, Looks: () => h("p", null, typeof requestAnimationFrame), Calls: () => { try { requestAnimationFrame(() => {}); } catch {} return null; },
+      Late: () => { if (useCurrentFrame() === 2) performance.now(); return null; }, OwnDate: () => h("p", null, new Date(5).getTime()),
+    };`);
+  const seen = async (scene: string, frame: number, before: string) => {
+    const realm = bareRealm();
+    const host = await load(realm, `globalThis.asked = 0;\n${before}\n${script}`);
+    const { status, text } = await viewer(host)(scene, frame);
+    return { status, text, asked: realm.run("asked") };
+  };
+  const ASKS = `globalThis.bloodVideo = { time: "asks", usesTime: () => void asked++ };`;
+  const asked = async (scene: string, frame = 0) => (await seen(scene, frame, ASKS)).asked;
+  assert.deepEqual([await asked("Plain"), await asked("OwnDate"), await asked("Late", 1)], ["0", "0", "0"]);
+  assert.deepEqual([await asked("Clock"), await asked("Caught"), await asked("Timer"), await asked("Looks"), await asked("Calls"), await asked("Late", 2)], ["1", "1", "1", "1", "1", "1"]);
+  for (const scene of ["Plain", "Clock", "Caught", "Timer", "Looks"]) {
+    const { asked: _, ...without } = await seen(scene, 0, "");
+    const { asked: __, ...withIt } = await seen(scene, 0, ASKS);
+    assert.deepEqual(withIt, without, scene);
+  }
+  assert.equal((await seen("Looks", 0, ASKS)).text, "undefined");
+  assert.equal((await seen("Looks", 0, `globalThis.bloodVideo = { time: "video", usesTime: () => void asked++ };`)).text, "function");
 });
 
 test("without the host's word, the time is an error as before", async () => {
@@ -247,9 +273,13 @@ test("a package that gives each style rule only once in a run leaves its error i
     const scenes = { Once: styled(".a { color: red }"), Never: () => h("p", { className: "a" }, useCurrentFrame()) };
   `);
   const show = await viewer(await open(script));
-  for (const frame of [0, 1, 2]) assert.deepEqual(errors((await show("Once", frame)).diagnostics), ["BV3012"], `frame ${frame}`);
+  // Either the text of a <style> is an error, or the renderer gets it. In both cases the later frames say what the first one said.
+  const given = await show("Once", 0);
+  const said = errors(given.diagnostics);
+  assert.deepEqual([said, given.text], given.text!.includes("color") ? [[], ".a { color: red }0"] : [["BV3012"], "0"]);
+  for (const frame of [1, 2]) assert.deepEqual(errors((await show("Once", frame)).diagnostics), said, `frame ${frame}`);
   // Also if nobody has asked for the frame that had the rule.
-  assert.deepEqual(errors((await viewer(await open(script))("Once", 3)).diagnostics), ["BV3012"]);
+  assert.deepEqual(errors((await viewer(await open(script))("Once", 3)).diagnostics), said);
   assert.deepEqual(errors((await viewer(await open(script))("Never", 3)).diagnostics), []);
 });
 
