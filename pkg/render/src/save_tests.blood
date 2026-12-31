@@ -90,16 +90,16 @@ test "the pictures that a worker keeps change no pixel, with any number of worke
 test "style sheets reach the check and every frame, with any number of workers" {
     // Of two rules the more exact one wins, and `@media` asks for the size of the video.
     let css = ".box { background-color: blue; width: 16px; height: 16px } #a.odd { background-color: red } @media (min-width: 17px) { .box { background-color: lime } }"
-    let body = "writer.setAttribute(1, 'class', frame % 2 ? 'box odd' : 'box')"
+    let body = "writer.setClass(1, frame % 2 ? 'box odd' : 'box')"
     provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
-        for (i, more, wanted) in [(0u64, "", Vec.new<str>()), (1, " .odd { float: left }", ["BV2001 .odd { float: left } (styles/0.css:1) 1/5"].to_vec())] {
+        for (i, more, wanted) in [(0u64, "", ""), (1, " .odd { float: left }", "BV2001 .odd { float: left } (styles/0.css:1) 1/5")] {
             let bundle = dir.join("bundle$i")?
             write_bundle(bundle, std.bytes.of_str(scripted(element(1, "div", [("position", "absolute")], [("id", "a")]), body)), [], [std.bytes.of_str("$css$more")])?
             let p = open_project(bundle)?
             defer Project.close(move p)
-            for workers in [1u64, 4, 8] { assert short(looked(p, small_film(10)?, 0, 9, workers)?) == wanted }
+            for workers in [1u64, 4, 8] { assert std.text.join(short(looked(p, small_film(10)?, 0, 9, workers)?), "; ") == wanted }
             if i > 0 { continue }
             for workers in [1u64, 4, 8] {
                 let out = dir.join("out$workers")?
