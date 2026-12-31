@@ -37,18 +37,33 @@ test "what a WebM file says about shape, colours, length and sound" {
         assert plain.pixel == (1, 1) && plain.sound is .None
         // The last picture starts at 767 ms. A picture lasts 33 ms, to the nearest one.
         assert plain.length == Length { ticks: 800, timescale: 1000 }
-        assert plain.colours == .Says(Colours { primaries: .None, transfer: .None, matrix: .None, full_range: .Some(false) })
+        let nothing = Colours { primaries: .None, transfer: .None, matrix: .None, full_range: .Some(false) }
+        let bt709 = Colours { primaries: .Some(1), transfer: .Some(1), matrix: .Some(1), full_range: .Some(false) }
+        assert plain.colours == .Vp9 { stream: bvideo.vp9.Colours { space: 0, full_range: false }, track: nothing }
         // 64 x 4/3 is 85 1/3, and the file can only say whole numbers.
         assert read_webm(webm("shape")?)?.pixel == (85, 64)
         assert read_webm(webm("late")?)?.pictures[0].start == 500
-        assert read_webm(webm("tagged")?)?.colours == .Says(Colours { primaries: .Some(1), transfer: .Some(1), matrix: .Some(1), full_range: .Some(false) })
-        let .Says(full) = read_webm(webm("full")?)?.colours else { assert false; return }
-        assert full.matrix == .Some(6) && full.full_range == .Some(true)
-        assert read_webm(webm("ours")?)?.colours == .Says(Colours { primaries: .Some(1), transfer: .Some(1), matrix: .Some(1), full_range: .Some(false) })
+        for name in ["tagged", "ours"] { assert read_webm(webm(name)?)?.colours == .Vp9 { stream: bvideo.vp9.Colours { space: 2, full_range: false }, track: bt709 } }
+        let .Vp9 { stream: full, track } = read_webm(webm("full")?)?.colours else { assert false; return }
+        assert full.full_range && track.matrix == .Some(6) && track.full_range == .Some(true)
         let .Some(sound) = read_webm(webm("sound")?)?.sound else { assert false; return }
         assert sound.timescale == 1000 && sound.ticks >= 1000 && sound.ticks < 1030
         for name in ["plain", "ntsc", "late", "live", "ours"] { assert read_webm(webm(name)?)?.rate() == .Even }
         assert read_webm(webm("varying")?)?.rate() == .Uneven
+    }
+}
+
+test "a WebM file with another codec names it" {
+    provide { std.sys.Host } {
+        let plain = webm("plain")?
+        let name = b"V_VP9"
+        let at = 0u64
+        while plain.view_of()[at..at + name.len()] != name { at += 1 }
+        for (other, want) in [(b"V_AV1", "AV1"), (b"V_VP8", "VP8"), (b"V_XY7", "the codec V_XY7"), (b"V_\x1b[2", "an unknown codec")] {
+            let changed = plain.clone()
+            for i in 0..name.len() { changed[at + i] = other[i] }
+            assert webm_refusal(changed) == "a WebM or Matroska file with $want"
+        }
     }
 }
 
@@ -58,9 +73,9 @@ test "a WebM clip that we cannot show is refused by name" {
         for name in ["ten-bits", "full-colour"] {
             assert webm_refusal(webm(name)?) == "a VP9 clip of which we cannot be sure: it is not VP9 profile 0, so it has more than 8 bits or other chroma"
         }
-        assert webm_refusal(webm("vp8")?) == "VP8"
+        assert webm_refusal(webm("vp8")?) == "a WebM or Matroska file with VP8"
         assert webm_refusal(webm("turned")?) == "a WebM file that turns its picture"
-        assert webm_refusal(webm("h264")?) == "H.264 in a Matroska file"
+        assert webm_refusal(webm("h264")?) == "a WebM or Matroska file with H.264"
         assert webm_refusal(webm("only-sound")?) == "a file without a picture track"
         assert webm_refusal(file("plain.mp4")?) == "damaged: the head of an element"
         assert webm_refusal([]).starts_with("damaged")
@@ -114,10 +129,6 @@ priv fn info(more: Vec<u8>) -> str { webm_refusal(made([], more, [two()])) }
 priv fn cluster(parts: Vec<Vec<u8>>) -> str { webm_refusal(made([], [], [join(parts)])) }
 
 priv fn says(parts: Vec<Vec<u8>>) -> ColourAnswer fails { Error } { read_webm(made(put([0x55, 0xb0], join(parts)), [], [two()]))?.colours }
-
-priv fn stream(space: u8, matrix: Option<u16>) -> ColourAnswer fails { Error } {
-    with_stream(Colours { primaries: .None, transfer: .None, matrix, full_range: .None }, bvideo.vp9.Colours { space, full_range: false })?
-}
 
 test "groups say how long a picture lasts and whether it needs another one" {
     let info = read_webm(made([], [], [two()]))?
@@ -190,14 +201,10 @@ test "sizes in a file are only claims" {
     assert webm_refusal(many) == "a WebM file with more than 64 sound tracks"
 }
 
-test "the stream and the container can contradict each other about colours" {
-    assert says([put([0x55, 0xb9], [2])])? == .Contradiction
-    let .Says(c) = says([put([0x55, 0xb1], [9]), put([0x55, 0xbb], [9])])? else { assert false; return }
-    // The stream leaves the matrix open here, so the container decides.
-    assert c == Colours { primaries: .Some(9), transfer: .None, matrix: .Some(9), full_range: .Some(false) }
-    assert stream(1, .Some(5))? == .Says(Colours { primaries: .None, transfer: .None, matrix: .Some(5), full_range: .Some(false) })
-    assert stream(2, .Some(6))? == .Contradiction
-    assert stream(2, .None)? == .Says(Colours { primaries: .None, transfer: .None, matrix: .Some(1), full_range: .Some(false) })
+test "the colours of the stream and of the track are kept apart" {
+    let .Vp9 { stream, track } = says([put([0x55, 0xb9], [2]), put([0x55, 0xb1], [9]), put([0x55, 0xbb], [9])])? else { assert false; return }
+    assert stream == bvideo.vp9.Colours { space: 0, full_range: false }
+    assert track == Colours { primaries: .Some(9), transfer: .None, matrix: .Some(9), full_range: .Some(true) }
 }
 
 test "a WebM file that is cut off anywhere is refused" {

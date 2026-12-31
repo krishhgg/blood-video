@@ -13,7 +13,7 @@ pub enum Error {
 
 /// What the stream itself says about its colours. `space` is the number from section 7.2.2: 0 is
 /// "unknown", 1 BT.601, 2 BT.709, 3 SMPTE 170, 4 SMPTE 240, 5 BT.2020.
-@derive(Copy, std.Eq)
+@derive(Copy, std.Eq, Show)
 pub struct Colours { pub space: u8, pub full_range: bool }
 
 /// One frame, at `from..to` of the packet.

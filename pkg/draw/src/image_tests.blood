@@ -12,7 +12,7 @@ test "pictures are scaled, turned and cut as in Chromium" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let want = image.decode(std.sys.Fs.read("pkg/draw/testdata/images.png")?, image.Caps.default())?
         let names: Vec<str> = ["even", "odd", "alpha", "wide", "tall"]
-        let drawer = Drawer.new(0, 0)
+        let drawer = Drawer.new(0, 1_000_000)
         for i in 0..5u64 { drawer.add_picture(hash(i.to_u8()), noise(names[i])?) }
         let resources = [bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(i) } for i in 0..5u8]
         let (cases, over, beside) = (0u64, 0u64, 0u64)
@@ -366,7 +366,7 @@ test "smaller copies are made once, and the limit changes no pixel" {
                 assert reds(d.draw(half, [])?) == [45, 65, 85, 0, 0, 0]
                 assert reds(d.draw(part, [])?) == [45, 65, 0, 0, 0, 0]
             }
-            trim(mut d.album)
+            let _ = start(mut d.album, [])
             assert d.album.copies.len() == kept
             // The one that was used last stays.
             if kept > 0 { assert d.album.copies.any { c => c.key.cut.width == 4 } }
@@ -445,6 +445,101 @@ test "check gives the answer of draw, and needs only the sizes of pictures" {
     }
 }
 
+/// Four pictures, and lists that show one or two of them, in their own size and smaller.
+priv fn many_lists() -> Vec<bvideo.contract.DisplayList> {
+    let out: Vec<bvideo.contract.DisplayList> = []
+    for i in 0u8..12u8 {
+        let (one, other) = (i % 4, i / 3)
+        let list = small(12, 2, [
+            .DrawImage { image: 0, from: box(0.0, 0.0, 6.0, 2.0), to: if i % 2 == 0 { box(0.0, 0.0, 3.0, 1.0) } else { box(0.0, 0.0, 6.0, 2.0) } }
+            .DrawImage { image: 1, from: box(0.0, 0.0, 6.0, 2.0), to: box(6.0, 0.0, 3.0, 1.0) }
+        ])
+        list.resources = [bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(one) }, bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(other) }]
+        out.push(list)
+    }
+    out
+}
+
+priv fn picture_of(sha256: [u8; 32]) -> bvideo.picture.Picture { grey_picture(6, 2, [sha256[0] * 40 + i * 5 for i in 0u8..12u8]) }
+
+test "pictures that are dropped and read again change no pixel, in any order of the frames" (seed: u64) {
+    provide { std.tasks.PoolTasks } {
+        let lists = many_lists()
+        let wanted: Vec<Vec<u8>> = []
+        for list in lists {
+            let d = Drawer.new(0, 0)
+            for i in d.missing_pictures(list) { d.add_picture(list.resources[i].sha256, picture_of(list.resources[i].sha256)) }
+            let frame = d.draw(list, [])?
+            wanted.push(frame.bytes.clone())
+        }
+        let r = std.rand.seeded(seed)
+        for limit in [0u64, 50, 100, 1000] {
+            let (d, reads) = (Drawer.new(0, limit), 0u64)
+            for _ in 0..60 {
+                let k = r.below(12)
+                let list = lists[k]
+                for i in d.missing_pictures(list) {
+                    d.add_picture(list.resources[i].sha256, picture_of(list.resources[i].sha256))
+                    reads += 1
+                    // At most two pictures of 48 bytes, and their copies of 12, are for this frame.
+                    assert d.picture_bytes() <= limit + 120
+                }
+                assert d.draw(list, [])?.bytes == wanted[k]
+                assert d.picture_bytes() <= limit + 120
+            }
+            assert if limit == 1000 { reads == 4 } else { reads > 4 }
+        }
+    }
+}
+
+test "what was not used for the longest time is dropped first, and nothing that the frame names" {
+    provide { std.tasks.PoolTasks } {
+        // Room for two pictures, or for more if a frame names more.
+        let d = Drawer.new(0, 100)
+        let named: fn([u8]) -> bvideo.contract.DisplayList = { all =>
+            let list = small(6, 2, [.DrawImage { image: 0, from: box(0.0, 0.0, 6.0, 2.0), to: box(0.0, 0.0, 6.0, 2.0) }])
+            list.resources = [bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(i) } for i in all]
+            list
+        }
+        let show: Vec<(Vec<u8>, Vec<u64>, Vec<u8>)> = [
+            // 1 was used before 0.
+            ([0u8], [0u64], [0u8]), ([1], [0], [0, 1]), ([0], [], [0, 1]), ([2], [0], [0, 2])
+            ([3], [0], [2, 3]), ([1], [0], [1, 3])
+            // A name that comes twice counts once. Of those that the last frame used together, the smaller number goes first.
+            ([0, 1, 2, 2], [0, 2], [0, 1, 2]), ([3], [0], [2, 3]), ([0, 1, 2, 3], [0, 1], [0, 1, 2, 3])
+        ]
+        for (names, missing, kept) in show {
+            let list = named(names)
+            let asked = d.missing_pictures(list)
+            assert asked == missing
+            for i in asked { d.add_picture(list.resources[i].sha256, six()) }
+            let _ = d.draw(list, [])?
+            assert [i for i in 0u8..4u8 if find_picture(d.album, hash(i)) is .Some(n) && !is_dropped(d.album.pictures[n])] == kept
+        }
+        // A picture that is not there is an error, and never a hole.
+        assert d.missing_pictures(named([0])) == []
+        for i in [1u8, 2] {
+            for _ in d.missing_pictures(named([i])) { d.add_picture(hash(i), six()) }
+            let _ = d.missing_pictures(named([i]))
+        }
+        assert (try d.draw(named([0]), [])).err() == .Some(Error.Missing { resource: 0 })
+    }
+}
+
+test "the pictures of one list may need 1 GiB" {
+    let d = Drawer.new(0, 0)
+    let list = draw_image(box(0.0, 0.0, 1.0, 1.0), box(0.0, 0.0, 1.0, 1.0))
+    list.resources = []
+    for i in 0u8..130u8 {
+        d.add_picture_size(hash(i), 1920, 1080)
+        list.resources.push(bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(i) })
+        // The same one again needs nothing more.
+        if i < 100 { list.resources.push(bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(i) }) }
+        if i == 128 { d.check(list)? }
+    }
+    assert (try d.check(list)).err() == .Some(Error.TooManyPictures { bytes: 1078272000 })
+}
+
 test "wild parts and transforms of pictures neither crash nor leave a colour stronger than its alpha" (seed: u64) {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let r = std.rand.seeded(seed)
@@ -464,6 +559,128 @@ test "wild parts and transforms of pictures neither crash nor leave a colour str
             for i in 0..23 * 17u64 {
                 let alpha = f.bytes[i * 4 + 3]
                 assert f.bytes[i * 4] <= alpha && f.bytes[i * 4 + 1] <= alpha && f.bytes[i * 4 + 2] <= alpha
+            }
+        }
+    }
+}
+
+/// Lends what `list` names, with the colours of `six` or, for picture 2 of a video, others.
+priv fn lend(mut d: Drawer, list: bvideo.contract.DisplayList) {
+    for r in list.resources {
+        let p = if r.face == 2 { grey_picture(6, 2, [200, 190, 180, 170, 160, 150, 140, 130, 120, 110, 100, 90]) } else { six() }
+        d.lend_picture(r, 6, 2, move p.pixels)
+    }
+}
+
+test "a picture of a video is drawn like an image, and the drawer keeps nothing of it" {
+    provide { std.tasks.PoolTasks } {
+        let all = box(0.0, 0.0, 6.0, 2.0)
+        for to in [all, box(0.0, 0.0, 3.0, 1.0), box(0.3, 0.2, 5.0, 1.5), box(-2.0, 0.0, 12.0, 4.0)] {
+            let image = draw_image(all, to)
+            let d = Drawer.new(0, 1_000_000)
+            d.add_picture(hash(7), six())
+            let want = d.draw(image, [])?
+            let kept = d.picture_bytes()
+            for kind in [bvideo.contract.ResourceKind.MediaPicture, .OffthreadPicture, .Html5Picture] {
+                let film = image.clone()
+                film.resources = [bvideo.contract.Resource { kind, face: 0, sha256: hash(7) }]
+                lend(mut d, film)
+                // `Video` has no smaller copies, and `Html5Video` weights of its own.
+                let alike = to == all || kind == .OffthreadPicture || kind == .MediaPicture && to.width > 3.0
+                let first = d.draw(film, [])?
+                assert !alike || first == want
+                assert d.picture_bytes() == kept && d.album.copies.all({ c => c.key.picture < LENT })
+                // It was lent for one frame.
+                assert (try d.draw(film, [])).err() == .Some(Error.Missing { resource: 0 })
+                // Another picture of the same file has the same place, and nothing of the last one is left.
+                let next = film.clone()
+                next.resources[0].face = 2
+                lend(mut d, next)
+                let other = d.draw(next, [])?
+                assert other != first
+                lend(mut d, film)
+                assert d.draw(film, [])? == first
+            }
+            assert d.draw(image, [])? == want
+        }
+    }
+}
+
+test "after an error the next frame is right, and nothing lent is left" {
+    provide { std.tasks.PoolTasks } {
+        let (all, half) = (box(0.0, 0.0, 6.0, 2.0), box(0.0, 0.0, 3.0, 1.0))
+        let film = draw_image(all, half)
+        film.resources = [bvideo.contract.Resource { kind: .MediaPicture, face: 0, sha256: hash(7) }, bvideo.contract.Resource { kind: .MediaPicture, face: 2, sha256: hash(7) }]
+        film.commands.push(.DrawImage { image: 1, from: all, to: box(0.0, 1.0, 3.0, 1.0) })
+        let bad = film.clone()
+        // The first picture gets its copy, and then a part outside of the second stops the frame.
+        bad.commands[1] = .DrawImage { image: 1, from: box(0.0, 0.0, 7.0, 2.0), to: half }
+        let (d, fresh) = (Drawer.new(0, 1000), Drawer.new(0, 1000))
+        lend(mut fresh, film)
+        let want = fresh.draw(film, [])?
+        for _ in 0..3 {
+            lend(mut d, bad)
+            assert (try d.draw(bad, [])).err() == .Some(Error.OutsidePicture { command: 1 })
+            assert d.picture_bytes() == 0 && d.album.lent.is_empty() && d.album.copies.is_empty()
+            lend(mut d, film)
+            assert d.draw(film, [])? == want
+        }
+    }
+}
+
+test "check knows the size of a lent picture, and its memory counts" {
+    provide { std.tasks.PoolTasks } {
+        let film = draw_image(box(0.0, 0.0, 6.0, 2.0), box(0.0, 0.0, 3.0, 1.0))
+        film.resources = [bvideo.contract.Resource { kind: .OffthreadPicture, face: 1, sha256: hash(7) }]
+        let d = Drawer.new(0, 1000)
+        assert (try d.check(film)).err() == .Some(Error.Missing { resource: 0 })
+        d.lend_picture(film.resources[0], 6, 2, [])
+        assert (try d.check(film)).err() is .None
+        d.lend_picture(film.resources[0], 6, 2, [])
+        assert (try d.draw(film, [])).err() == .Some(Error.Missing { resource: 0 })
+        d.lend_picture(film.resources[0], 6, 2, [])
+        d.album.most = 11
+        assert (try d.check(film)).err() == .Some(Error.TooManyCopies { command: 0 })
+        // Eight pictures of 8192x4352 have 1.06 GiB.
+        let many = film.clone()
+        many.resources = [bvideo.contract.Resource { kind: .OffthreadPicture, face, sha256: hash(7) } for face in 0u32..8]
+        many.commands = []
+        for r in many.resources { d.lend_picture(r, 8192, 4352, []) }
+        assert (try d.check(many)).err() == .Some(Error.TooManyPictures { bytes: 1_140_850_688 })
+    }
+}
+
+/// Boxes of a recorded film (x86-64, Remotion 4.0.550) with a clip of noise: the place, the size and the part of the file that is
+/// shown. Four show all of it, at 0.19, 0.25, 0.36 and half its size. The last one is cut by its box.
+priv const VIDEO_BOXES: [(f64, f64, u64, u64, f64, f64); 5] = [(15.0, 28.0, 61, 34, 0.0, 180.0), (51.0, 22.0, 81, 46, 0.0, 180.0), (18.0, 104.0, 116, 65, 0.0, 180.0), (11.0, 11.0, 160, 90, 0.0, 180.0), (17.0, 18.0, 294, 98, 34.0, 98.0)]
+
+test "each video element has its own filter, and only OffthreadVideo that of images" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let want = image.decode(std.sys.Fs.read("pkg/draw/testdata/videos.png")?, image.Caps.default())?
+        // The two kinds of elements showed other colours of the file.
+        let img = image.decode(std.sys.Fs.read("pkg/scene/testdata/clips/noise.png")?, image.Caps.default())?
+        let canvas = image.decode(std.sys.Fs.read("pkg/draw/testdata/videos-canvas.png")?, image.Caps.default())?
+        for (column, kind) in [(0u64, bvideo.contract.ResourceKind.OffthreadPicture), (1, .MediaPicture), (2, .Html5Picture)] {
+            let top = 0u64
+            for (x, y, width, height, from, across) in VIDEO_BOXES {
+                // The whole picture is 165 px high, and with Html5Video 166.
+                let part = if from == 0.0 { 180.0 / across } else { 180.0 / (if kind == .Html5Picture { 166.0 } else { 165.0 }) }
+                let left = x + 400.0 * column.to_f64()
+                let list = small(1200, 300, [.DrawImage { image: 0, from: box(0.0, (from * part).to_f32(), 320.0, (across * part).to_f32()), to: box(left.to_f32(), y.to_f32(), width.to_f32(), height.to_f32()) }])
+                list.resources = [bvideo.contract.Resource { kind, face: 0, sha256: hash(7) }]
+                let d = Drawer.new(0, 0)
+                d.lend_picture(list.resources[0], 320, 180, (if column == 0 { img } else { canvas }).pixels.clone())
+                let got = d.draw(list, [])?
+                let largest = 0u64
+                for row in 0..height {
+                    for i in 0..width * 4 {
+                        let a = got.bytes[((y.to_u64() + row) * 1200 + left.to_u64()) * 4 + i].to_u64()
+                        let b = want.pixels[((top + row) * want.w.to_u64() + column * 294) * 4 + i].to_u64()
+                        largest = std.num.max(largest, if a > b { a - b } else { b - a })
+                    }
+                }
+                assert "$column ${width}x$height ${largest <= (if kind == .Html5Picture { 1u64 } else { 0 })}" == "$column ${width}x$height true"
+                top += height
             }
         }
     }

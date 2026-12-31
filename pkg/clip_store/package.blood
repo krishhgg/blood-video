@@ -1,0 +1,11 @@
+Package {
+    name: "bvideo.clip_store"
+    deps: [
+        Dep { name: "bvideo.clip" }
+        Dep { name: "bvideo.codecs", allow_ffi: true }
+        Dep { name: "bvideo.contract" }
+        Dep { name: "bvideo.vp9" }
+    ]
+    caps: [.Fs]
+    test_caps: [.Env, .Scheduler]
+}

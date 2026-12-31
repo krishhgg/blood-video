@@ -2,7 +2,7 @@
 /// a block gets a box of its own.
 namespace bvideo.scene
 
-/// What layout has to know about an image file.
+/// What layout has to know about an image or a video file.
 @derive(Eq, Show)
 pub struct ImageFacts {
     /// The `src` that names it.
@@ -13,6 +13,8 @@ pub struct ImageFacts {
     pub opaque: bool = false
     /// Of the bytes of the file. The display list names images by it.
     pub sha256: [u8; 32] = [0; 32]
+    /// None for an image. For a video, `width` and `height` are those after its turn.
+    pub clip: Option<bvideo.clip.Info> = .None
 }
 
 @derive(Copy, Eq, Show)
@@ -43,6 +45,8 @@ priv struct LayoutBox {
     source: Option<bvideo.contract.SourcePos>
     style: Style
     content: Content
+    /// If the image is a picture of a video, which one.
+    clip: Option<ClipPicture> = .None
     /// Margins of its children stay inside.
     isolated: bool
     /// Children that are boxes, in order, those out of the flow included.
@@ -156,14 +160,15 @@ priv fn add(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, parent: u64, pla
     if style.is_list_item && (style.text.has_marker || style.text.has_marker_image) {
         b.found.error("BV5001", "<${n.text}> with a list marker", "bullets and numbers of lists are not supported", n.source, "Give the list `list-style: none`, and write the bullet or the number as text.")
     }
-    let content = if n.text == "img" { image_content(n, images, mut b.found) } else if style.display == .Flex { Content.Flex } else { Content.Blocks }
+    let clip: Option<ClipPicture> = .None
+    let content = if n.video is .Some(video) { clip_content(n, video, images, mut clip, mut b.found) } else if n.text == "img" { image_content(n, images, mut b.found) } else if style.display == .Flex { Content.Flex } else { Content.Blocks }
     if style.align_content.is_some() && content == .Blocks {
         b.found.error("BV5001", "align-content", "it is supported only in a flex box", n.source, "Add `display: flex`, or remove it.")
     }
     let isolated = style.clips || style.position == .Absolute || b.boxes[parent].content == .Flex
     let at = b.boxes.len()
     b.boxes[parent].children.push(at)
-    b.boxes.push(LayoutBox { place, is_anonymous: false, was_inline, is_flex_item: b.boxes[parent].content == .Flex && style.position != .Absolute, is_decorated: is_decorated(style), faded_by: b.boxes[parent].faded_by.clone(), source: n.source.clone(), style, content, isolated, children: [], inline: [], paragraph: Paragraph {} })
+    b.boxes.push(LayoutBox { place, is_anonymous: false, was_inline, is_flex_item: b.boxes[parent].content == .Flex && style.position != .Absolute, is_decorated: is_decorated(style), faded_by: b.boxes[parent].faded_by.clone(), source: n.source.clone(), style, content, clip, isolated, children: [], inline: [], paragraph: Paragraph {} })
     if content is .Image { .. } { return }
     fill(t, images, faces, at, mut b)
 }
@@ -173,14 +178,19 @@ priv fn image_content(n: Node, images: Vec<ImageFacts>, mut found: Findings) -> 
         if a.name != "src" { continue }
         for place in 0..images.len() {
             let image = images[place]
-            if image.url == a.value { return .Image { width: limited(image.width.to_i64() * PX), height: limited(image.height.to_i64() * PX), image: place } }
+            if image.url == a.value && image.clip.is_none() { return natural(image, place) }
         }
         found.error("BV5003", "<img src=\"${a.value}\">", "the image is not among the loaded files", n.source, "Check the path, and that the file is in the public folder.")
-        return .Image { width: 0, height: 0, image: 0 }
+        return NO_IMAGE
     }
     found.error("BV5003", "<img>", "the image has no src", n.source, "Add a src.")
-    .Image { width: 0, height: 0, image: 0 }
+    NO_IMAGE
 }
+
+/// For an element whose file is missing. It keeps its box, and nothing is painted. The number is that of no file.
+priv const NO_IMAGE: Content = Content.Image { width: 0, height: 0, image: std.u64.MAX }
+
+priv fn natural(image: ImageFacts, place: u64) -> Content { .Image { width: limited(image.width.to_i64() * PX), height: limited(image.height.to_i64() * PX), image: place } }
 
 /// Finds the boxes whose width Chromium knows before it looks at their contents for the first time,
 /// or that get the same one again. Children come after their parents.

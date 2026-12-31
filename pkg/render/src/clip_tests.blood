@@ -1,0 +1,177 @@
+/// What the render command says about videos inside a video.
+namespace bvideo.render
+
+/// An element that shows a video. `rule` is that of `docs/contracts/video.md`.
+priv fn clip_element(id: u64, rule: u64, src: str) -> str {
+    let tag = match rule { 1 => "canvas", 2 => "img", _ => "video" }
+    let made = element(id, tag, [("position", "absolute"), ("width", "16px"), ("height", "9px")], [("src", src.clone())])
+    "$made writer.setVideo($id, 0.1, $rule, 0, 0, 0, ${if rule == 1 { 1u64 } else { 0 }}, ${if rule == 3 { 30u64 } else { 0 }}); "
+}
+
+priv fn sample(name: str) -> Vec<u8> needs { std.sys.Fs } fails { std.sys.IoError } { std.sys.Fs.read("pkg/clip/testdata/files/$name")? }
+
+/// What a film of 6 frames has to say that shows these clips. `sounds` is JavaScript that adds sounds.
+priv fn said_of_clips(folder: str, clips: [(u64, str)], sounds: str, workers: u64) -> Vec<str> needs { bvideo.codecs.VpxRead, bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { bvideo.contract.Error, std.sys.IoError, std.NotFound, Stopped } {
+    let build = ""
+    for i in 0..clips.len() { build.push(clip_element(i + 1, clips[i].0, clips[i].1)) }
+    let picture = image.png_encode(image.Image { w: 8, h: 8, pixels: Vec.filled(256, 90) }) catch { _ => fail std.NotFound {} }
+    let files: Vec<(str, Vec<u8>)> = [("cut.mp4", sample("plain.mp4")?[0..900].to_vec()), ("heard.mp4", sample("sound.mp4")?), ("picture.png", picture), ("silent.mp4", sample("plain.mp4")?), ("turned.mp4", sample("turned-90.mp4")?)]
+    write_bundle(folder, std.bytes.of_str(scripted(build, "${playing()} $sounds")), files)?
+    let p = open_project(folder)?
+    defer Project.close(move p)
+    let sizes = ["${i.url} ${i.width}x${i.height}" for i in p.content.images if i.url == "silent.mp4" || i.url == "turned.mp4"]
+    assert sizes.len() == 2 && sizes[0] != sizes[1]
+    short(looked(p, film(6)?, 0, 5, workers)?)
+}
+
+test "H.264 stops the render where it would be drawn, and a file that is no clip says why" {
+    provide { std.sys.Host, bvideo.codecs.VpxRead, bvideo.js.Engine, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        for workers in [1u64, 3] {
+            for rule in [1u64, 2] { assert said_of_clips(dir.path(), [(rule, "silent.mp4")], "", workers)? == ["BV3020 <video src=\"silent.mp4\"> 0/6"] }
+            // The warning about Html5Video comes once, for the whole film and at its first place, although two elements have it.
+            assert said_of_clips(dir.path(), [(3, "silent.mp4"), (3, "turned.mp4")], "", workers)? == ["BV3020 <video src=\"silent.mp4\"> 0/6", "BV5013 <Html5Video> 0/0", "BV3020 <video src=\"turned.mp4\"> 0/6"]
+            assert said_of_clips(dir.path(), [(2, "cut.mp4"), (2, "none.mp4"), (2, "picture.png")], "", workers)? == [
+                "BV5012 <video src=\"cut.mp4\"> 0/6", "BV5003 <video src=\"none.mp4\"> 0/6", "BV5012 <video src=\"picture.png\"> 0/6"
+            ]
+        }
+    }
+}
+
+test "a clip that cannot be decoded names its codec, and how to convert it" {
+    provide { std.sys.Host, bvideo.codecs.VpxRead, bvideo.js.Engine, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        // The name of the codec in the file is changed. Nothing behind it is read.
+        let av1 = webm("plain")?
+        let name = b"V_VP9"
+        let at = 0u64
+        while av1.view_of()[at..at + name.len()] != name { at += 1 }
+        for i in 0..name.len() { av1[at + i] = b"V_AV1"[i] }
+        write_bundle(dir.path(), std.bytes.of_str(scripted("${clip_element(1, 2, "silent.mp4")}${clip_element(2, 2, "av1.webm")}${clip_element(3, 3, "turned.mp4")}", playing())), [("av1.webm", av1), ("silent.mp4", sample("plain.mp4")?), ("turned.mp4", sample("turned-90.mp4")?)])?
+        let p = open_project(dir.path())?
+        defer Project.close(move p)
+        let found = [f.diagnostic.clone() for f in looked(p, film(6)?, 0, 5, 1)?]
+        // The warning about Html5Video is about something else.
+        for d in found { assert d.code == "BV5013" || d.fix.contains("ffmpeg -i clip.mp4 -c:v libvpx-vp9") && d.fix.contains("the name of the new file") }
+        assert found.any({ d => d.message.contains("videos with H.264") })
+        assert found.any({ d => d.message.contains("a WebM or Matroska file with AV1") })
+        assert found.any({ d => d.message.contains("videos with H.264") && d.fix.contains("instead of Html5Video") })
+    }
+}
+
+test "only a clip that has sound is reported for it" {
+    provide { std.sys.Host, bvideo.codecs.VpxRead, bvideo.js.Engine, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        assert said_of_clips(dir.path(), [], "play('silent.mp4', 4)", 2)? == []
+        assert said_of_clips(dir.path(), [], "play('heard.mp4', 4)", 2)? == ["BV7001 Audio 0/6"]
+    }
+}
+
+priv fn webm(name: str) -> Vec<u8> needs { std.sys.Fs } fails { std.sys.IoError } { std.sys.Fs.read("pkg/clip/testdata/webm/$name.webm")? }
+
+/// A film of 64x36 that shows picture `frame` of a clip in its own size, or two clips at half size beside an image.
+priv fn clip_film(is_whole: bool) -> str {
+    let place: fn(u64, str, str, u64, str) -> str = { id, tag, src, left, size => element(id, tag, [("position", "absolute"), ("left", "${left}px"), ("top", "0px"), ("width", size.clone())], [("src", src.clone())]) }
+    if is_whole { return scripted(place(1, "img", "plain.webm", 0, "64px"), "writer.setVideo(1, frame / 30, 2, 0, 0, 0, 0, 0)") }
+    let build = std.text.join([place(1, "img", "plain.webm", 0, "32px"), place(2, "canvas", "plain.webm", 32, "32px"), place(3, "img", "ours.webm", 16, "24px"), place(4, "img", "picture.png", 0, "8px")], "")
+    scripted(build, "writer.setVideo(1, frame / 30, 2, 0, 0, 0, 0, 0); writer.setVideo(2, (23 - frame) / 30, 1, 0, 0, 0, 1, 0); writer.setVideo(3, frame % 7 / 30, 2, 0, 0, 0, 0, 0)")
+}
+
+priv fn clip_files() -> Vec<(str, Vec<u8>)> needs { std.sys.Fs } fails { std.sys.IoError, std.NotFound } {
+    let picture = image.png_encode(image.Image { w: 8, h: 8, pixels: Vec.filled(256, 90) }) catch { _ => fail std.NotFound {} }
+    [("ours.webm", webm("ours")?), ("picture.png", picture), ("plain.webm", webm("plain")?)]
+}
+
+/// The pictures of a clip as `OffthreadVideo` shows them if the file names no matrix and has less than 720 rows.
+priv fn shown_by(bytes: Vec<u8>) -> Vec<Vec<u8>> needs { bvideo.codecs.VpxRead } fails { bvideo.contract.MediaError, bvideo.clip.Error } {
+    let info = bvideo.clip.read_webm(bytes)?
+    let out: Vec<Vec<u8>> = []
+    let d = bvideo.codecs.Vp9Reader.open(info.width, info.height, 1)?
+    defer d.close()
+    for s in info.samples {
+        let planes = Vec.filled<u8>(d.picture_size(), 0)
+        d.read(bytes.view_of()[s.offset..s.offset + s.size.to_u64()], mut planes)?
+        out.push(to_rgba(bvideo.clip_store.Planes { width: info.width, height: info.height, bytes: planes }, bvideo.yuv.Look { element: .OffthreadVideo, matrix: .Bt601, full_range: false })?)
+    }
+    out
+}
+
+@target(os: "linux")
+test "a frame shows its picture of a clip, in the colours of its element" {
+    provide { std.sys.Host, bvideo.codecs.VpxRead, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let (bundle, out) = (dir.join("bundle")?, dir.join("out")?)
+        write_bundle(bundle, std.bytes.of_str(clip_film(true)), clip_files()?)?
+        let p = open_project(bundle)?
+        defer Project.close(move p)
+        let video = film(24)?
+        assert short(looked(p, video, 0, 23, 3)?) == []
+        let stop = Stop.new()
+        defer stop.close()
+        let _ = p.save_pngs(video, "{}", 0, 23, 3, stop, out, false)?
+        let want = shown_by(webm("plain")?)?
+        assert want.len() == 24 && want[0] != want[1]
+        for n in 0u32..24u32 {
+            let saved = image.decode(std.sys.Fs.read(png_name(out, n))?, image.Caps.default())?
+            assert saved.pixels == want[n.to_u64()]
+        }
+    }
+}
+
+@target(os: "linux")
+test "clips have the same pixels with any number of workers, also from a store that is far too small" {
+    provide { std.sys.Host, bvideo.codecs.VpxRead, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let bundle = dir.join("bundle")?
+        write_bundle(bundle, std.bytes.of_str(clip_film(false)), clip_files()?)?
+        let p = open_project(bundle)?
+        defer Project.close(move p)
+        let stop = Stop.new()
+        defer stop.close()
+        let video = film(24)?
+        assert short(looked(p, video, 0, 23, 2)?) == []
+        let wanted: Vec<Vec<u8>> = []
+        for (i, workers, kept_bytes, open) in [(0u64, 1u64, 1_000_000u64, 4u64), (1, 4, 1_000_000, 4), (2, 8, 1_000_000, 4), (3, 1, 0, 1), (4, 4, 0, 1), (5, 8, 5000, 2)] {
+            let out = dir.join("out$i")?
+            let clips = bvideo.clip_store.Clips.new(bvideo.clip_store.Limits { kept_bytes, open })
+            defer clips.close()
+            p.content.name_clips(clips)
+            Job { project: p.content, clips, video, props: "{}", first: 0, last: 23, workers, stop }.save(out)?
+            for n in 0u32..24u32 {
+                let bytes = std.sys.Fs.read(png_name(out, n))?
+                if i == 0 { wanted.push(bytes) } else { assert bytes == wanted[n.to_u64()] }
+            }
+        }
+        assert wanted[0] != wanted[1]
+    }
+}
+
+@target(os: "linux")
+test "a damaged picture is reported with its time, only where it is needed" {
+    provide { std.sys.Host, bvideo.codecs.VpxRead, bvideo.js.Engine, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let files = clip_files()?
+        let info = bvideo.clip.read_webm(files[2].1)?
+        // Coded picture 13 keeps the start that the reader looks at. Then its compressed header has a length of 0, which VP9 forbids.
+        // The next key picture is 20.
+        let bad = info.samples[13]
+        for i in bad.offset + 5..bad.offset + bad.size.to_u64() { files[2].1[i] = 0 }
+        write_bundle(dir.path(), std.bytes.of_str(clip_film(true)), files)?
+        let p = open_project(dir.path())?
+        defer Project.close(move p)
+        for workers in [1u64, 4] {
+            let found = looked(p, film(24)?, 0, 23, workers)?
+            // The first frame that needs a damaged picture, and in how many it is.
+            assert std.text.join(short(found), ", ") == "BV5012 <video src=\"plain.webm\"> 13/7"
+            assert found[0].diagnostic.source.is_some()
+            assert found[0].diagnostic.message.starts_with("the picture at 0.433 s cannot be decoded: ")
+            assert looked(p, film(24)?, 0, 12, workers)?.is_empty() && looked(p, film(24)?, 20, 23, workers)?.is_empty()
+        }
+    }
+}

@@ -1,6 +1,6 @@
 # SceneOps, version 0
 
-One message holds one frame's changes to the element tree, and the audio heard in that frame. Read [the shared rules](README.md) first. Format name: `BVSO`.
+One message holds one frame's changes to the element tree, and the sounds heard in that frame. Read [the shared rules](README.md) first. Format name: `BVSO`.
 
 | Field | Type |
 |---|---|
@@ -30,6 +30,7 @@ An operation is a `u16` number, the `u32` id of the node it changes, then its fi
 | 36 | SetAttribute | `name: str`, `value: str` | Any other attribute, such as `src` |
 | 37 | RemoveAttribute | `name: str` | |
 | 38 | SetSource | `source: Source?` | Replace the source position, when another JSX element now renders this node |
+| 64 | SetVideo | `time: f64`, `rule: u8`, `loop: u8`, `round_from: f64`, `round_length: f64`, `fit: u8`, `fps: f64` | The element shows a picture of the video in its `src`, until it is removed. Each SetVideo replaces the one before. |
 
 `Source` is `file: str`, `line: u32`, `column: u32`. The file is relative to the project root. It is not empty, does not start with `/` and has no `\`. Lines and columns start at 1. Columns count UTF-16 code units, as JavaScript tools do.
 
@@ -45,24 +46,28 @@ Reserved numbers: 1–31 tree, 32–63 properties, 64–95 media. The rest are u
 - Attributes have no order. An attribute that is not rendered at this frame is removed, not set to an empty string.
 - After every message, all nodes are in the tree. A node that is no longer rendered has been removed.
 - At most 256 levels of nodes are inside each other, not counting the root. The scene tree reports an error if there are more. The thread that lays out a frame needs 8 MiB of stack.
-- `audio` lists every clip heard in this frame, not the changes since the last one. No two records in a frame have the same `clip`. The message reader does not check this. The part that joins the records into a timeline must.
-- The message reader checks each operation alone. The scene tree must check that ids exist, that text operations go to text nodes, that `parent` is not a text node, that a `before` other than 0 is a child of `parent`, and that an insert makes no cycle. It reports an error if not.
+- [Pictures of a video](video.md) says what the fields of SetVideo mean. A reader refuses the message unless all of this holds:
+  - `0 <= round_from <= time <= 500000`, and all numbers are finite.
+  - `loop` 0 has a `round_from` and a `round_length` of 0. `loop` 1 has a `round_length` of more than 0, and `time < round_from + round_length`. `loop` 2 has a `round_length` of 0.
+  - `rule` 1 has a `fit` from 1 to 5 and an `fps` of 0. `rule` 2 has a `fit`, an `fps` and a `loop` of 0. `rule` 3 has a `fit` of 0 and an `fps` of more than 0.
+- `audio` lists every sound heard in this frame, not the changes since the last one. The order is that of the elements in the tree.
+- The message reader checks each operation alone. The scene tree must check that ids exist, that text operations go to text nodes, that `parent` is not a text node, that SetVideo with `rule` 1, 2 or 3 goes to a `canvas`, an `img` or a `video`, that a `before` other than 0 is a child of `parent`, and that an insert makes no cycle. It reports an error if not.
 
 ## Audio record
 
-Provisional: the audio design is not settled. A clip that is heard in a frame has one record in that frame's message, including when it is muted.
+A sound that is heard in a frame has one record in that frame's message. [Sound](audio-timeline.md) says what the mixer makes of it. The records hold finished numbers, so the mixer needs to know nothing about components, sequences or functions. The writing API leaves these out: a sound that is `muted`, and the second of two equal sounds.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `clip` | `str` | Not empty. The same for the same clip in every frame, whichever frame is evaluated first. |
-| `asset` | `str` | Not empty. Asset URL, as listed in the bundle. |
-| `local_frame` | `u32` | Frames since the clip began |
-| `volume` | `f64` | Linear gain, 0 or more. 1 is unchanged. |
-| `playback_rate` | `f64` | More than 0 |
-| `muted` | `bool` | |
-| `looped` | `bool` | |
-| `trim_start` | `u32` | Frames cut from the start of the asset |
-| `trim_end` | `u32?` | Asset frame to stop before. More than `trim_start`. |
+| `source` | `Source?` | Where the project wrote the element, for messages |
+| `asset` | `str` | Not empty. Asset URL, as listed in the bundle |
+| `local_frame` | `u32` | Frames since the sound began. More than `frame` if it began before the film |
+| `volume` | `f64` | Linear gain for this frame, 0 or more. 1 is unchanged |
+| `mono_volume` | `f64` | A second factor, 0 or more, only for a file with one channel |
+| `playback_rate` | `f64` | More than 0. It changes the pitch |
+| `looped` | `bool` | The part between the trims begins again at its end |
+| `trim_start` | `f64` | Frames cut from the start of the file at normal speed, from 0 to 4,294,967,295. They need not be whole |
+| `trim_end` | `f64?` | Frame of the file to stop before, at normal speed. More than `trim_start`, and at most 4,294,967,295 |
 
 ## Example
 

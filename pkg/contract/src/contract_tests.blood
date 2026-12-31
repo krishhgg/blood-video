@@ -25,10 +25,16 @@ priv fn golden_scene() -> SceneOps {
             .Insert { parent: 1, id: 2, before: 4 },
             .SetSource { id: 2, source: at(11, 7) },
             .Remove { id: 4 },
+            .Create { id: 5, tag: "canvas", source: at(12, 7) },
+            .SetVideo { id: 5, video: VideoTime { time: 1.25, rule: .Media, looped: .Frames, round_from: 0.5, round_length: 1.5, fit: .Cover, fps: 0.0 } },
+            .Insert { parent: 1, id: 5, before: 0 },
+            .Create { id: 6, tag: "video", source: at(13, 7) },
+            .SetVideo { id: 6, video: VideoTime { time: 0.1, rule: .Html5, looped: .None, round_from: 0.0, round_length: 0.0, fit: .Style, fps: 29.97 } },
+            .Insert { parent: 1, id: 6, before: 0 },
         ]
         audio: [
-            AudioClip { clip: "music", asset: "public/music.wav", local_frame: 30, volume: 0.8, playback_rate: 1.0, muted: false, looped: true, trim_start: 15, trim_end: .Some(315) },
-            AudioClip { clip: "click", asset: "public/click.wav", local_frame: 0, volume: 1.0, playback_rate: 1.5, muted: true, looped: false, trim_start: 0, trim_end: .None },
+            AudioClip { source: at(12, 7), asset: "public/music.wav", local_frame: 40, volume: 0.8, mono_volume: 0.7071, playback_rate: 1.0, looped: true, trim_start: 15.5, trim_end: .Some(315.0) },
+            AudioClip { source: .None, asset: "public/click.wav", local_frame: 0, volume: 1.0, mono_volume: 1.0, playback_rate: 1.5, looped: false, trim_start: 0.0, trim_end: .None },
         ]
     }
 }
@@ -59,6 +65,7 @@ priv fn golden_display() -> DisplayList {
         height: 720
         resources: [
             Resource { kind: .Image, face: 0, sha256: std.crypto.sha256(b"logo") },
+            Resource { kind: .OffthreadPicture, face: 41, sha256: std.crypto.sha256(b"clip") },
             Resource { kind: .Font, face: 0, sha256: std.crypto.sha256(b"font") },
         ]
         commands: [
@@ -75,6 +82,7 @@ priv fn golden_display() -> DisplayList {
             .PushClip { shape: card },
             .DrawImage { image: 0, from: Rect { x: 0.0, y: 0.0, width: 256.0, height: 256.0 }, to: Rect { x: 352.0, y: 212.0, width: 64.0, height: 64.0 } },
             .TileImage { image: 0, tile: Rect { x: 340.0, y: 460.0, width: 24.0, height: 24.0 }, to: Rect { x: 352.0, y: 460.0, width: 576.0, height: 24.0 }, repeat_x: true, repeat_y: false },
+            .DrawImage { image: 1, from: Rect { x: 0.0, y: 0.0, width: 320.0, height: 180.0 }, to: Rect { x: 700.0, y: 212.0, width: 160.0, height: 90.0 } },
             .PopClip,
             .FillRoundedRect { shape: shape(352.0, 500.0, 576.0, 8.0, 4.0), color: Color.from_srgb8(56, 189, 248, 1.0) },
             .FillRing { outer: card, inner: shape(322.0, 182.0, 636.0, 356.0, 22.0), color: Color.from_srgb8(56, 189, 248, 0.5) },
@@ -92,7 +100,7 @@ priv fn golden_display() -> DisplayList {
             },
             .PushTransform { matrix: Transform { a: 1.25, b: 0.0, c: 0.0, d: 1.25, e: 352.0, f: 400.0 }, pure_scale: true },
             .DrawGlyphs {
-                font: 1
+                font: 2
                 size: 64.0
                 color: Color.from_srgb8(255, 255, 255, 1.0)
                 glyphs: [Glyph { id: 43, x: 0.0, y: 0.0 }, Glyph { id: 72, x: 46.25, y: 0.0 }]
@@ -139,7 +147,7 @@ test "DisplayList matches its golden bytes and hash both ways" {
         let want = std.sys.Fs.read("pkg/contract/golden/display.bin")?
         assert golden_display().encode()? == want
         assert DisplayList.decode(want)? == golden_display()
-        assert std.enc.hex_str(display_hash(want)) == "44c5615b54f56db0637d056cc6122f8ff9a98dca3914fc56c53526fbd6de4cdd"
+        assert std.enc.hex_str(display_hash(want)) == "916bad491d53f37d8241b82fc058352e28ad3af4c59b80d895ba767ac031fc26"
     }
 }
 
@@ -164,9 +172,22 @@ priv fn draw_source(mut t: std.Tape) -> Option<SourcePos> {
     if t.bool() { .Some(SourcePos { file: draw_name(mut t).replace("\\", "/"), line: draw_id(mut t), column: draw_id(mut t) }) } else { .None }
 }
 
+priv fn draw_video(mut t: std.Tape) -> VideoTime {
+    let rule = [VideoRule.Media, VideoRule.Offthread, VideoRule.Html5][t.pick(3)]
+    let looped = if rule == .Offthread { VideoLoop.None } else { [VideoLoop.None, VideoLoop.Frames, VideoLoop.File][t.pick(3)] }
+    let round_from = if looped == .None { 0.0 } else { t.pick(1000).to_f64() / 7.0 }
+    let since = t.pick(1000000).to_f64() / 7.0
+    VideoTime {
+        time: round_from + since, rule, looped, round_from
+        round_length: if looped == .Frames { since + (1 + t.pick(1000)).to_f64() / 3.0 } else { 0.0 }
+        fit: if rule == .Media { [VideoFit.Contain, VideoFit.Cover, VideoFit.Fill, VideoFit.None, VideoFit.ScaleDown][t.pick(5)] } else { VideoFit.Style }
+        fps: if rule == .Html5 { t.uint_span(1, 240000).to_f64() / 1001.0 } else { 0.0 }
+    }
+}
+
 priv fn draw_op(mut t: std.Tape) -> Op {
     let id = draw_id(mut t)
-    match t.pick(11) {
+    match t.pick(12) {
         0 => Op.Create { id, tag: draw_name(mut t), source: draw_source(mut t) },
         1 => Op.CreateText { id, text: t.utf8(40) },
         2 => Op.Insert { parent: if id == 7 { 8 } else { 7 }, id, before: if id == 9 { 0 } else { 9 } },
@@ -176,23 +197,24 @@ priv fn draw_op(mut t: std.Tape) -> Op {
         6 => Op.SetStyle { id, name: draw_name(mut t), value: t.utf8(12) },
         7 => Op.RemoveStyle { id, name: draw_name(mut t) },
         9 => Op.SetSource { id, source: draw_source(mut t) },
+        10 => Op.SetVideo { id, video: draw_video(mut t) },
         8 => Op.SetAttribute { id, name: draw_name(mut t), value: t.utf8(12) },
         _ => Op.RemoveAttribute { id, name: draw_name(mut t) },
     }
 }
 
 priv fn draw_clip(mut t: std.Tape) -> AudioClip {
-    let trim_start = t.pick(1000).to_u32()
+    let trim_start = t.pick(100000).to_f64() / 7.0
     AudioClip {
-        clip: draw_name(mut t)
+        source: draw_source(mut t)
         asset: draw_name(mut t)
         local_frame: draw_id(mut t)
         volume: t.pick(3000).to_f64() / 1000.0
+        mono_volume: t.pick(3000).to_f64() / 1000.0
         playback_rate: t.uint_span(1, 4000).to_f64() / 1000.0
-        muted: t.bool()
         looped: t.bool()
         trim_start
-        trim_end: if t.bool() { .Some(trim_start + 1 + t.pick(1000).to_u32()) } else { .None }
+        trim_end: if t.bool() { .Some(trim_start + (1 + t.pick(1000)).to_f64() / 3.0) } else { .None }
     }
 }
 
@@ -286,7 +308,7 @@ priv fn draw_paint(mut t: std.Tape) -> Command {
                 paint: Paint.Solid { color: draw_color(mut t) }
             }
         },
-        7 => Command.DrawImage { image: 0, from: draw_rect(mut t), to: draw_rect(mut t) },
+        7 => Command.DrawImage { image: if t.bool() { 1 } else { 0 }, from: draw_rect(mut t), to: draw_rect(mut t) },
         8 => {
             // The place of a copy, so that at most two lie beside it.
             let tile = Rect { width: 1.0 + draw_size(mut t), height: 1.0 + draw_size(mut t), ..draw_rect(mut t) }
@@ -296,7 +318,7 @@ priv fn draw_paint(mut t: std.Tape) -> Command {
         _ => {
             let glyphs: Vec<Glyph> = []
             for _ in 0..t.pick(6) { glyphs.push(Glyph { id: draw_id(mut t), x: draw_number(mut t), y: draw_number(mut t) }) }
-            Command.DrawGlyphs { font: 1, size: draw_size(mut t), color: draw_color(mut t), glyphs }
+            Command.DrawGlyphs { font: 2, size: draw_size(mut t), color: draw_color(mut t), glyphs }
         },
     }
 }
@@ -306,7 +328,8 @@ priv fn draw_display(mut t: std.Tape) -> DisplayList {
     let list = golden_display()
     list.commands = [
         .DrawImage { image: 0, from: draw_rect(mut t), to: draw_rect(mut t) },
-        .DrawGlyphs { font: 1, size: 1.0, color: draw_color(mut t), glyphs: [] },
+        .DrawImage { image: 1, from: draw_rect(mut t), to: draw_rect(mut t) },
+        .DrawGlyphs { font: 2, size: 1.0, color: draw_color(mut t), glyphs: [] },
     ]
     list.width = draw_id(mut t)
     for _ in 0..t.pick(5) {

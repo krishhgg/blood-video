@@ -346,6 +346,22 @@ test "images that are missing are reported" {
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
 }
 
+test "nothing is painted in the box of a missing image" {
+    // In every place that asks for the file: the image, its own background, and that of a box which it covers.
+    let sized = "position: absolute; width: 16px; height: 9px; background-color: red"
+    for html in ["<img src=\"none.png\" style=\"$sized\"/>", "<img style=\"$sized\"/>", "<div style=\"$sized; overflow: hidden\"><img src=\"none.png\" style=\"display: block; width: 16px; height: 9px\"/></div>"] {
+        for images in [Vec.new<ImageFacts>(), [ImageFacts { url: "a.png", width: 5, height: 5, opaque: true }].to_vec()] {
+            let t = Tree.new()
+            t.apply(operations(html))?
+            let p = paint(lay_out(t, images, [], 64, 36), images, [], 64, 36)
+            assert [d.code.clone() for d in p.found.list] == ["BV5003"]
+            assert p.shown.is_empty() && p.list.resources.is_empty()
+            // The red box is there, as it is with a file that does not cover it.
+            assert p.list.commands.len() > 0
+        }
+    }
+}
+
 priv const PAGES: [str; 69] = [
     "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins",
     "block-min-max", "border-widths", "border-widths-2", "box-sizing", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",

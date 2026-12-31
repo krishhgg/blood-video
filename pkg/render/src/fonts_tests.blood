@@ -1,0 +1,43 @@
+namespace bvideo.render
+
+priv fn request(url: str) -> bvideo.js.FontRequest { bvideo.js.FontRequest { id: 1, family: "Poppins", url: url.clone(), weight: "400", style: "normal", stretch: "normal", unicode_range: "U+0-10FFFF" } }
+
+priv fn codes(result: Result<(), Stopped>) -> Vec<str> { if result is .Err(s) { [f.diagnostic.code.clone() for f in s.list] } else { [] } }
+
+test "a frame gets only its own fonts, and a file is read once" {
+    provide { std.sys.Host } {
+        let regular = std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Regular.ttf")?
+        let bold = std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Bold.ttf")?
+        let packed = std.sys.Fs.read("pkg/woff/testdata/cardo.woff2")?
+        let plain = std.sys.Fs.read("pkg/woff/testdata/cardo.ttf")?
+        let half: Vec<u8> = packed[0..packed.len() / 2].to_vec()
+        provide { std.sys.MemFs, bvideo.codecs.VpxRead, bvideo.js.Engine } {
+            write_bundle("/b", std.bytes.of_str(scripted("", "")), [("bad.ttf", std.bytes.of_str("no font")), ("bold.ttf", move bold), ("cardo.ttf", move plain), ("cardo.woff2", move packed), ("half.woff2", move half), ("regular.ttf", move regular)])?
+            let p = open_project("/b")?
+            defer Project.close(move p)
+            let both: Vec<bvideo.js.FontRequest> = [request("regular.ttf"), bvideo.js.FontRequest { weight: "bold", ..request("bold.ttf") }]
+            let w = new_worker()
+            w.load_fonts(p.content, both.clone())?
+            assert [f.weight for f in w.faces] == [400, 700]
+            w.load_fonts(p.content, [request("regular.ttf")])?
+            assert [f.weight for f in w.faces] == [400]
+            // Not read again.
+            std.sys.Fs.remove("/b/assets/1")?
+            w.load_fonts(p.content, both.clone())?
+            assert w.faces.len() == 2 && w.fonts.len() == 2
+            // A packed font is the same font. It keeps the hash of its file.
+            w.load_fonts(p.content, [request("cardo.woff2"), request("cardo.ttf")])?
+            for c in [0xB7u32, 0x304, 0x308, 0x331] { assert w.faces[0].font.glyph_id(c)? != 0 && w.faces[0].font.glyph_id(c)? == w.faces[1].font.glyph_id(c)? }
+            assert w.faces[0].sha256 != w.faces[1].sha256
+            let settings: Vec<bvideo.js.FontRequest> = [
+                bvideo.js.FontRequest { weight: "100 900", ..request("regular.ttf") }, bvideo.js.FontRequest { weight: "0", ..request("regular.ttf") }
+                bvideo.js.FontRequest { style: "oblique 9deg", ..request("regular.ttf") }, bvideo.js.FontRequest { stretch: "75%", ..request("regular.ttf") }
+                bvideo.js.FontRequest { unicode_range: "U+0-FF", ..request("regular.ttf") }
+            ]
+            assert codes(try w.load_fonts(p.content, move settings)) == ["BV4007", "BV4007", "BV4007", "BV4007", "BV4007"]
+            // Found again, and the frame has no fonts then.
+            for _ in 0..2 { assert codes(try w.load_fonts(p.content, [request("bad.ttf"), request("regular.ttf"), request("half.woff2"), request("none.ttf")])) == ["BV4002", "BV4002", "BV4002"] }
+            assert w.faces.is_empty()
+        }
+    }
+}

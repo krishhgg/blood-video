@@ -2,6 +2,13 @@
 /// docs/clips.md has the rules and what is refused.
 namespace bvideo.clip
 
+/// How to get a clip that a render can decode. H.264 cannot be decoded yet, so nobody is sent to MP4.
+pub const CONVERT: str = "Convert the clip to WebM with VP9, for example with `ffmpeg -i clip.mp4 -c:v libvpx-vp9 -crf 20 -b:v 0 -pix_fmt yuv420p clip.webm`, and use the name of the new file in the project."
+/// The same for a clip whose lines belong to two moments.
+priv const CONVERT_INTERLACED: str = "Convert the clip to WebM with VP9 and whole pictures, for example with `ffmpeg -i clip.mp4 -vf yadif -c:v libvpx-vp9 -crf 20 -b:v 0 -pix_fmt yuv420p clip.webm`, and use the name of the new file in the project."
+/// The same for colours that no element was recorded with.
+priv const CONVERT_COLOURS: str = "Convert the clip to BT.709 in limited range, for example with `ffmpeg -i clip.mp4 -vf scale=out_color_matrix=bt709:out_range=tv -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:v libvpx-vp9 -crf 20 -b:v 0 -pix_fmt yuv420p new.webm`, compare its colours, and use the name of the new file in the project."
+
 @derive(Eq, Show)
 pub enum Error {
     /// The file may be fine, but we cannot show it. `feature` names what it has, and `fix` says what to do.
@@ -35,6 +42,8 @@ pub enum ColourAnswer {
     Says(Colours),
     /// The stream and the container name different values for the same thing.
     Contradiction,
+    /// Both sides of a VP9 clip as they are, because the elements do not follow the same one.
+    Vp9 { stream: bvideo.vp9.Colours, track: Colours },
 }
 
 @derive(Copy, Eq, Show)
@@ -131,5 +140,5 @@ priv fn is_equal(pictures: Vec<Shown>, step: i64) -> bool {
 priv fn damaged(what: str) -> Error { Error.Damaged { what: what.clone() } }
 
 priv fn convert(feature: str) -> Error {
-    Error.Unsupported { feature: feature.clone(), fix: "Convert the clip to an MP4 file with H.264, 8 bit, 4:2:0, or use another file." }
+    Error.Unsupported { feature: feature.clone(), fix: CONVERT.clone() }
 }

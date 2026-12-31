@@ -68,7 +68,7 @@ x264 took 52, 35 and 69 ms of processor time for a picture. The program needed a
 
 ## Reading a clip
 
-`Vp9Reader` decodes the packets of a clip into I420 pictures. No render uses it yet.
+`Vp9Reader` decodes the packets of a clip into I420 pictures. The render command uses it through [the store of decoded pictures](clips.md#decoded-pictures).
 
 Before libvpx gets a packet, `pkg/vp9` reads the first bits of every frame in it, by the VP9 bitstream specification. It needs no library, so it works on a Mac too. All errors are a `MediaError`:
 

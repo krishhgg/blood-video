@@ -1,6 +1,6 @@
 {
   "composition": "LateAudio",
   "unsupported": [
-    { "feature": "Audio", "firstFrame": 30, "file": "src/Root.tsx", "line": 7, "text": "<Audio " }
+    { "feature": "Audio", "firstFrame": 30, "file": "src/Root.tsx", "line": 7, "text": "<Audio ", "severity": "warning" }
   ]
 }

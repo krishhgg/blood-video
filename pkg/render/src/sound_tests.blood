@@ -1,0 +1,59 @@
+/// What a render says about sounds, with one worker and with several.
+namespace bvideo.render
+
+/// JavaScript that adds sounds to the message of a frame: `play(address, line, speed, frame of the sound, trim, gain of one channel, end)`, as docs/contracts/scene-ops.md has them.
+priv fn playing() -> str {
+    "const played = [], finish = writer.finish.bind(writer), play = (asset, line, rate = 1, local = frame, trim = 0, mono = 1, end = 99) => played.push([asset, line, rate, local, trim, mono, end]), with_sounds = () => { const out = [...finish()], view = new DataView(new ArrayBuffer(8)); const put = (size, set) => { set(); for (let i = 0; i < size; i++) out.push(view.getUint8(i)); }, u32 = (n) => put(4, () => view.setUint32(0, n, true)), f64 = (n) => put(8, () => view.setFloat64(0, n, true)), str = (s) => { u32(s.length); for (const c of s) out.push(c.charCodeAt(0)); }; out.length -= 4; u32(played.length); for (const [asset, line, rate, local, trim, mono, end] of played) { out.push(1); str('src/a.tsx'); u32(line); u32(1); str(asset); u32(local); f64(1); f64(mono); f64(rate); out.push(0); f64(trim); out.push(1); f64(end); } view.setUint32(0, out.length, true); for (let i = 0; i < 4; i++) out[8 + i] = view.getUint8(i); return new Uint8Array(out); }; Object.defineProperty(writer, 'finish', { value: with_sounds }); "
+}
+
+/// What a film says about its sounds: one from the start, one from frame 6, one that is not in the project, one on the network,
+/// one without an address, one with a setting that is not supported, and some with speeds and trims that change.
+priv fn said_of_sounds(folder: str, names: str, workers: u64, leaves_out_sound: bool) -> Vec<Found> needs { bvideo.codecs.VpxRead, bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { bvideo.contract.Error, std.sys.IoError, std.NotFound, Stopped } {
+    let body = "${playing()} const say = (code, feature, line) => diagnostics.push({ code, severity: 'error', feature, message: 'no', source: { file: 'src/a.tsx', line, column: 1 }, fix: '' }); const all = { early: () => play('/public/a.wav', 9), late: () => frame >= 6 && play('/public/a.wav', 2), gone: () => frame >= 3 && play('/public/b.wav', 5), far: () => play('https://example.com/a.mp3', 7), bare: () => say('BV7001', 'Audio', 8), pitch: () => { play('/public/a.wav', 4); say('BV7003', '<Audio toneFrequency>', 4); }, media: () => play('/public/a.wav', 5, 1, frame, frame < 4 ? 0 : 2), ends: () => play('/public/a.wav', 5, 1, frame, 0, 1, frame < 4 ? 50 : 60), html5: () => play('/public/a.wav', 5, 1, frame, frame, 0.7071), faster: () => play('/public/a.wav', 3, frame < 7 ? 1 : 2), again: () => play('/public/a.wav', 6, frame < 7 ? 1 : 2, frame % 7), list: () => { const [one, two] = [() => frame < 9 && play('/public/a.wav', 1, 1), () => play('/public/a.wav', 1, 2)]; for (const each of frame < 7 ? [one, two] : [two, one]) each(); } }; for (const name of '$names'.split(' ')) all[name]()"
+    write_bundle(folder, std.bytes.of_str(scripted("", body)), [("/public/a.wav", [0])])?
+    let p = open_project(folder)?
+    defer Project.close(move p)
+    let stop = Stop.new()
+    defer stop.close()
+    let video = film(12)?
+    Job { project: p.content, clips: p.clips, video, props: "{}", first: 0, last: 11, workers, stop, leaves_out_sound }.check()?
+}
+
+/// Kind, line, code, feature, first frame and number of frames.
+priv fn lines_said(found: Vec<Found>) -> Vec<str> { ["${if is_error(f) { "Error" } else { "Warning" }} ${if f.diagnostic.source is .Some(s) { s.line } else { 0 }} ${short([f.clone()])[0]}" for f in found] }
+
+test "pictures of a film with sound are a warning, once, and a missing file is an error" {
+    provide { std.sys.Host, bvideo.codecs.VpxRead, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        for workers in [1u64, 4, 8] {
+            let dir = std.test.TempDir.new()?
+            defer dir.close_quiet()
+            let at = dir.path()
+            assert lines_said(said_of_sounds(at, "late early far", workers, true)?) == ["Warning 7 BV7001 Audio 0/12"]
+            assert lines_said(said_of_sounds(at, "late", workers, true)?) == ["Warning 2 BV7001 Audio 6/6"]
+            assert lines_said(said_of_sounds(at, "early gone bare", workers, true)?) == ["Error 8 BV7001 Audio 0/12", "Warning 9 BV7001 Audio 0/12", "Error 5 BV7002 <Audio src=\"/public/b.wav\"> 3/9"]
+            // How it should be played does not matter then.
+            assert lines_said(said_of_sounds(at, "pitch", workers, true)?) == ["Warning 4 BV7001 Audio 0/12"]
+            assert lines_said(said_of_sounds(at, "pitch", workers, false)?) == ["Error 4 BV7001 Audio 0/12", "Error 4 BV7003 <Audio toneFrequency> 0/12"]
+            // For anything else than pictures, each sound is an error at its own place.
+            assert lines_said(said_of_sounds(at, "late early far gone", workers, false)?) == ["Error 7 BV7001 Audio 0/12", "Error 9 BV7001 Audio 0/12", "Error 5 BV7002 <Audio src=\"/public/b.wav\"> 3/9", "Error 2 BV7001 Audio 6/6"]
+        }
+    }
+}
+
+test "a speed or a trim that changes is found with any number of workers" {
+    provide { std.sys.Host, bvideo.codecs.VpxRead, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        // With 12 workers no worker has two frames.
+        for workers in [1u64, 2, 8, 12] {
+            let dir = std.test.TempDir.new()?
+            defer dir.close_quiet()
+            let at = dir.path()
+            assert lines_said(said_of_sounds(at, "faster", workers, false)?) == ["Error 3 BV7001 Audio 0/12", "Error 3 BV7003 <Audio playbackRate> 7/1"]
+            // A sound that begins again, and two from one place of which one ends.
+            assert lines_said(said_of_sounds(at, "again list", workers, false)?) == ["Error 1 BV7001 Audio 0/12", "Error 6 BV7001 Audio 0/12"]
+            assert lines_said(said_of_sounds(at, "media", workers, false)?) == ["Error 5 BV7001 Audio 0/12", "Error 5 BV7003 <Audio trimBefore> 4/1"]
+            assert lines_said(said_of_sounds(at, "ends", workers, false)?) == ["Error 5 BV7001 Audio 0/12", "Error 5 BV7003 <Audio trimAfter> 4/1"]
+            assert lines_said(said_of_sounds(at, "html5", workers, false)?) == ["Error 5 BV7001 Audio 0/12"]
+            assert lines_said(said_of_sounds(at, "faster", workers, true)?) == ["Warning 3 BV7001 Audio 0/12"]
+        }
+    }
+}

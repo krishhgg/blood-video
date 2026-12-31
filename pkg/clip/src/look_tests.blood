@@ -1,0 +1,118 @@
+namespace bvideo.clip
+
+/// 0 stands for "not named".
+priv fn clip_with(primaries: u16, transfer: u16, matrix: u16, full_range: Option<bool>, width: u32, height: u32) -> Info {
+    let code: fn(u16) -> Option<u16> = { x => if x == 0 { .None } else { .Some(x) } }
+    Info {
+        width, height, pixel: (1, 1), turn: .None, timescale: 30, samples: [], pictures: [], edit_end: .None
+        colours: .Says(Colours { primaries: code(primaries), transfer: code(transfer), matrix: code(matrix), full_range })
+        length: Length { ticks: 1, timescale: 30 }, sound: .None, codec: .H264, config: []
+    }
+}
+
+/// What `Video`, `OffthreadVideo` and `Html5Video` read: the matrix and "f" for full range, or "-" for an error.
+priv fn looks(i: Info) -> str {
+    "${one_look(i, .Media)} ${one_look(i, .Offthread)} ${one_look(i, .Html5)}"
+}
+
+priv fn one_look(i: Info, element: Element) -> str {
+    match try i.look(element) {
+        .Ok(l) => "${if l.matrix == .Bt601 { "601" } else { "709" }}${if l.full_range { "f" } else { "" }}",
+        .Err(_) => "-",
+    }
+}
+
+priv fn look_small(p: u16, t: u16, m: u16, range: Option<bool>) -> str { looks(clip_with(p, t, m, range, 640, 360)) }
+
+priv fn look_large(p: u16, t: u16, m: u16, range: Option<bool>) -> str { looks(clip_with(p, t, m, range, 1280, 720)) }
+
+/// For a file that names nothing.
+priv fn look_of(width: u32, height: u32, turn: Turn) -> str { looks(Info { turn, ..clip_with(0, 0, 0, .None, width, height) }) }
+
+test "each row of the contract's table of colours" {
+    let (limited, full) = (Option.Some(false), Option.Some(true))
+    assert std.text.join([look_small(1, 1, 1, limited), look_large(6, 6, 6, limited), look_small(1, 1, 1, full), look_large(6, 6, 6, full)], ", ") == "709 709 709, 601 601 601, 709f 709f 709f, 601f 601f 601f"
+    assert std.text.join([look_small(0, 0, 0, .None), look_large(0, 0, 0, .None)], ", ") == "709 601 601, 709 709 709"
+    assert std.text.join([look_small(0, 0, 1, limited), look_large(0, 0, 1, limited)], ", ") == "709 709 601, 709 709 709"
+    for m in [5u16, 6] {
+        assert std.text.join([look_small(0, 0, m, limited), look_large(0, 0, m, limited)], ", ") == "601 601 601, 601 601 709"
+        assert std.text.join([look_small(0, 0, m, full), look_large(0, 0, m, full)], ", ") == "601f 601f 601, 601f 601f 709"
+    }
+    assert std.text.join([look_small(1, 13, 0, limited), look_large(1, 13, 0, limited)], ", ") == "709 601 601, 709 709 709"
+    assert std.text.join([look_small(0, 0, 0, full), look_large(0, 0, 0, full)], ", ") == "601f 601f -, 601f 601f -"
+}
+
+test "colours that were not recorded are refused" {
+    let (limited, full) = (Option.Some(false), Option.Some(true))
+    let others: [(u16, u16, u16, Option<bool>); 14] = [
+        (1, 1, 1, .None), (5, 5, 5, limited), (5, 6, 5, limited), (1, 1, 6, limited), (9, 16, 9, limited), (9, 18, 9, limited), (1, 13, 1, limited),
+        (0, 0, 1, full), (0, 0, 6, .None), (0, 0, 9, limited), (0, 0, 0, limited), (1, 13, 0, full), (1, 13, 0, .None), (1, 0, 0, limited),
+    ]
+    for (p, t, m, range) in others { assert "$p $t $m ${looks(clip_with(p, t, m, range, 640, 360))}" == "$p $t $m - - -" }
+    assert looks(clip_with(0, 0, 0, full, 1920, 1080)) == "- - -"
+    assert looks(Info { colours: .Contradiction, ..clip_with(1, 1, 1, limited, 640, 360) }) == "- - -"
+}
+
+test "the height decides where the file says nothing" {
+    assert std.text.join([look_of(1280, 718, .None), look_of(1280, 719, .None), look_of(64, 720, .None), look_of(2560, 64, .None)], ", ") == "709 601 601, 709 - -, 709 709 709, 709 601 601"
+    // After a quarter turn, only a size that gives the same from both sides.
+    assert std.text.join([look_of(1280, 720, .Right), look_of(640, 360, .Left), look_of(1280, 640, .Left), look_of(1280, 640, .Half)], ", ") == "709 709 709, 709 601 601, 709 - -, 709 601 601"
+}
+
+/// Every row that was recorded, at the two sizes of the recordings: what the stream says as matrix and range, what the
+/// track says as primaries, transfer, matrix and range, and what each element shows.
+test "each row of the contract's table of VP9 colours" {
+    let (limited, full) = (Option.Some(false), Option.Some(true))
+    let rows: [(u8, bool, u16, u16, u16, Option<bool>, str, str); 24] = [
+        (0, false, 0, 0, 0, .None, "709 601 -", "709 709 -"),
+        (2, false, 0, 0, 0, .None, "709 709 -", "709 709 -"),
+        (1, false, 0, 0, 0, .None, "- 601 -", "- 601 -"),
+        (3, false, 0, 0, 0, .None, "601 601 -", "601 601 -"),
+        (0, true, 0, 0, 0, .None, "- 601f -", "- 601f -"),
+        (2, true, 0, 0, 0, .None, "709f 709f -", "709f 709f -"),
+        (3, true, 0, 0, 0, .None, "601f 601f -", "601f 601f -"),
+        (2, false, 1, 1, 1, limited, "709 709 -", "709 709 -"),
+        (3, false, 6, 6, 6, limited, "601 601 -", "601 601 -"),
+        (2, true, 1, 1, 1, full, "709f 709f -", "709f 709f -"),
+        (3, true, 6, 6, 6, full, "601f 601f -", "601f 601f -"),
+        (0, false, 1, 1, 1, limited, "709 - -", "709 - -"),
+        (0, false, 6, 6, 6, limited, "601 - -", "601 - -"),
+        (0, false, 0, 0, 1, limited, "709 - -", "709 - -"),
+        (0, false, 0, 0, 6, limited, "601 - -", "601 - -"),
+        (0, false, 0, 0, 0, limited, "709 601 -", "709 709 -"),
+        (0, true, 0, 0, 0, full, "- 601f -", "- 601f -"),
+        (0, false, 1, 13, 0, limited, "709 601 -", "709 709 -"),
+        (2, false, 1, 13, 1, limited, "709 709 -", "709 709 -"),
+        (2, false, 6, 6, 6, limited, "601 709 -", "601 709 -"),
+        (3, false, 1, 1, 1, limited, "709 601 -", "709 601 -"),
+        (2, false, 1, 1, 1, full, "709f 709 -", "709f 709 -"),
+        (2, true, 1, 1, 1, limited, "709 709f -", "709 709f -"),
+        // Not recorded.
+        (3, false, 6, 6, 6, full, "- - -", "- - -"),
+    ]
+    for (space, is_full, p, t, m, range, small, large) in rows {
+        let stream = bvideo.vp9.Colours { space, full_range: is_full }
+        for (width, height) in [(640u32, 360u32), (1280, 720)] {
+            let want = if width == 640 { small } else { large }
+            let i = clip_with(p, t, m, range, width, height)
+            let .Says(track) = i.colours else { assert false; return }
+            assert "$space $is_full $p $t $m: ${looks(Info { colours: .Vp9 { stream, track }, ..i })}" == "$space $is_full $p $t $m: $want"
+        }
+    }
+}
+
+test "colours of VP9 that were not recorded are refused" {
+    let (limited, full) = (Option.Some(false), Option.Some(true))
+    let others: [(u8, bool, u16, u16, u16, Option<bool>); 14] = [
+        (4, false, 0, 0, 0, .None), (5, false, 0, 0, 0, .None), (7, false, 0, 0, 0, .None), (1, true, 0, 0, 0, .None), (1, false, 6, 6, 6, limited),
+        (2, false, 0, 0, 1, limited), (2, false, 0, 0, 0, limited), (2, false, 1, 13, 0, limited), (2, true, 6, 6, 6, limited), (3, true, 1, 1, 1, full),
+        (0, false, 0, 0, 5, limited), (0, true, 1, 1, 1, full), (0, false, 1, 1, 1, .None), (0, false, 9, 16, 9, limited),
+    ]
+    for (space, is_full, p, t, m, range) in others {
+        let i = clip_with(p, t, m, range, 640, 360)
+        let .Says(track) = i.colours else { assert false; return }
+        assert "$space $m ${looks(Info { colours: .Vp9 { stream: bvideo.vp9.Colours { space, full_range: is_full }, track }, ..i })}" == "$space $m - - -"
+    }
+    let .Says(nothing) = clip_with(0, 0, 0, .None, 1920, 1080).colours else { assert false; return }
+    assert looks(Info { colours: .Vp9 { stream: bvideo.vp9.Colours { space: 0, full_range: true }, track: nothing }, ..clip_with(0, 0, 0, .None, 1920, 1080) }) == "- - -"
+}

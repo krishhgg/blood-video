@@ -26,7 +26,7 @@ priv struct Site {
 /// Paints a page in a frame of this size, in pixels. `images` and `faces` are those of `lay_out`.
 pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Painted {
     let Laid { boxes, placed, lines, found } = move laid
-    let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], shown: [], cut_by: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
+    let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], numbers: Map.new(), shown: [], is_shown: Set.new(), cut_by: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
     p.context(images, faces, 0)
     if !fits_a_message(p.commands, p.resources.len()) { p.refuse(0, "page", "there is too much on it for one frame", "Draw fewer elements or less text at the same time.") }
     let Painter { commands, resources, shown, cut_by, found, .. } = move p
@@ -55,7 +55,11 @@ priv struct Painter {
     page: Extent
     commands: Vec<bvideo.contract.Command>
     resources: Vec<bvideo.contract.Resource>
+    /// The place of each resource, by its digest, kind and number.
+    numbers: Map<(bvideo.contract.DigestKey, u8, u32), u32>
     shown: Vec<ShownImage>
+    /// The images in `shown`.
+    is_shown: Set<u64>
     /// For each clip in `commands`.
     cut_by: Vec<CutBy>
     found: Findings
@@ -608,7 +612,7 @@ fn Painter.fill(mut p: Painter, x: f64, y: f64, w: f64, h: f64, color: bvideo.co
 fn Painter.is_covered(p: Painter, images: Vec<ImageFacts>, at: u64) -> bool {
     let s = p.boxes[at].style
     let is_solid = has_solid_border(s)
-    if p.boxes[at].content is .Image { image, .. } { return is_solid && images[image].opaque && p.content_box(at) == p.padding_box(at) }
+    if p.boxes[at].content is .Image { image, .. } { return is_solid && image < images.len() && images[image].opaque && p.content_box(at) == p.padding_box(at) }
     s.shadows.is_empty() && p.is_hidden(images, at, p.raw(at, if is_solid { p.placed[at].border } else { Edges {} }, Edges {}), COVER_DEPTH)
 }
 
@@ -625,7 +629,7 @@ fn Painter.is_hidden(p: Painter, images: Vec<ImageFacts>, at: u64, area: Extent,
         if s.corners == SQUARE {
             let is_filled = is_opaque(s.background) || (if s.gradient is .Some(g) { is_opaque_gradient(g) } else { false })
             if is_filled && encloses(p.raw(child, Edges {}, Edges {}), area) { return true }
-            if p.boxes[child].content is .Image { image, .. } { if images[image].opaque && encloses(p.raw(child, p.placed[child].border, p.placed[child].padding), area) { return true } }
+            if p.boxes[child].content is .Image { image, .. } { if image < images.len() && images[image].opaque && encloses(p.raw(child, p.placed[child].border, p.placed[child].padding), area) { return true } }
         }
         if p.is_hidden(images, child, area, depth - 1) { return true }
     }
@@ -749,8 +753,54 @@ fn Painter.is_decoration_seen(mut p: Painter, at: u64, has_background: bool) -> 
     p.is_seen(at, outward(p.reach(at)))
 }
 
+/// A background shows at the soft edge of the clip over it, unless a browser leaves it out. When that happens differs
+/// between the three components, and no rule is confirmed yet. So these cases stop.
+fn Painter.check_behind(mut p: Painter, at: u64, is_round: bool, area: Extent) {
+    if is_filled_box(p.boxes[at].style) && (is_round || p.sites[at].is_turned) {
+        p.refuse(at, "a background on a video", "it is not supported together with round corners, or if the video is turned or scaled", "Remove the background from the video.")
+        return
+    }
+    let place = mapped(p.map(), area)
+    for i in 0..p.cuts.len() {
+        if i >= p.sites[at].clips.len() { break }
+        let around = p.sites[at].clips[i]
+        if !is_filled_box(p.boxes[around].style) || !(p.sites[around].is_turned || reaches_corner(place, p.cuts[i].area, p.inside(around).radii)) { continue }
+        p.refuse(at, "a background behind a video", "it is not supported on an element with `overflow: hidden` that is turned or scaled, or whose round corners cut the video off", "Remove the background from the element around the video.")
+        return
+    }
+}
+
+/// Whether an area comes near a round corner of a box, one pixel for the soft edge included.
+priv fn reaches_corner(area: Extent, box: Extent, radii: bvideo.contract.Radii) -> bool {
+    let corners = [radii.top_left, radii.top_right, radii.bottom_right, radii.bottom_left]
+    for i in 0..4u64 {
+        if corners[i].x <= 0.0 || corners[i].y <= 0.0 { continue }
+        let (w, h) = (corners[i].x.to_f64() + 1.0, corners[i].y.to_f64() + 1.0)
+        let is_beside = if i == 0 || i == 3 { area.left < box.left + w } else { area.right > box.right - w }
+        let is_level = if i < 2 { area.top < box.top + h } else { area.bottom > box.bottom - h }
+        if is_beside && is_level { return true }
+    }
+    false
+}
+
+/// One text for every clip, as for `Html5Video`.
+priv const TURNED_WARNING: str = "drawn, but the picture may differ. A transform turns or scales the clip, and it has at most half the width and height of its file. How the original makes it smaller then was not recorded"
+
+/// Whether a transform that does more than move shows a part of a picture with at most half its sides. From there on it matters whether
+/// smaller copies are used.
+priv fn is_turned_small(from: bvideo.contract.Rect, to: bvideo.contract.Rect, m: [f64; 6]) -> bool {
+    let (wide, high) = ((m[0] * m[0] + m[1] * m[1]).sqrt(), (m[2] * m[2] + m[3] * m[3]).sqrt())
+    let is_move = m[0] == 1.0 && m[1] == 0.0 && m[2] == 0.0 && m[3] == 1.0
+    // One pixel more, because the sides are rounded before they are compared.
+    !is_move && to.width.to_f64() * wide * 2.0 <= from.width.to_f64() + 1.0 && to.height.to_f64() * high * 2.0 <= from.height.to_f64() + 1.0
+}
+
+priv fn is_filled_box(s: Style) -> bool { s.background.a > 0.0 || s.gradient.is_some() }
+
 fn Painter.image(mut p: Painter, images: Vec<ImageFacts>, at: u64, image: u64) {
     let (x, y, w, h) = p.content_box(at)
+    // Without a file, or without a picture to choose from a clip, there is an error already.
+    if image >= images.len() || images[image].clip.is_some() != p.boxes[at].clip.is_some() { return }
     let (width, height) = (images[image].width, images[image].height)
     if w == 0 || h == 0 || width == 0 || height == 0 { return }
     p.clip_to(p.sites[at].clips.clone(), at)
@@ -759,6 +809,21 @@ fn Painter.image(mut p: Painter, images: Vec<ImageFacts>, at: u64, image: u64) {
     let whole = Extent { left: x.to_f64(), top: y.to_f64(), right: (x + w).to_f64(), bottom: (y + h).to_f64() }
     let raw = p.raw(at, p.placed[at].border, p.placed[at].padding)
     if !p.is_seen(at, if is_round { both(whole, raw) } else { outward(raw) }) { return }
+    let from = bvideo.contract.Rect { x: 0.0, y: 0.0, width: width.to_f32(), height: height.to_f32() }
+    let to = bvideo.contract.Rect { x: x.to_f32(), y: y.to_f32(), width: w.to_f32(), height: h.to_f32() }
+    let clip = p.boxes[at].clip
+    if clip is .Some(c) {
+        let .Some((part, place)) = picture_place(raw, width, height, c) else {
+            if p.is_on_page(raw) { p.found.warning("BV5013", "a video that is less than half a pixel wide or high", "it is left out, and in the original it can be one pixel wide or high", p.boxes[at].source.clone(), "Make it larger, or remove it while it is that small.") }
+            return
+        }
+        from = part
+        to = place
+        if p.is_on_page(raw) {
+            p.check_behind(at, is_round, raw)
+            if c.kind == .MediaPicture && is_turned_small(from, to, p.map()) { p.found.warning("BV5013", "<Video>", TURNED_WARNING, p.boxes[at].source.clone(), "Use a smaller file, or OffthreadVideo.") }
+        }
+    }
     if is_round {
         let (left, top, across, down) = p.edges(at)
         let (l, t) = (x.to_f64() - left, y.to_f64() - top)
@@ -767,22 +832,20 @@ fn Painter.image(mut p: Painter, images: Vec<ImageFacts>, at: u64, image: u64) {
         p.push_clip(at, "<img>", less(shape, t, across - l - w.to_f64(), down - t - h.to_f64(), l))
     }
     if p.is_on_page(raw) { p.seen += 1 }
-    let number = p.resource(.Image, images[image].sha256)
-    if !p.shown.any({ s => s.image == image }) { p.shown.push(ShownImage { image, source: p.boxes[at].source.clone() }) }
-    p.commands.push(.DrawImage {
-        image: number
-        from: bvideo.contract.Rect { x: 0.0, y: 0.0, width: width.to_f32(), height: height.to_f32() }
-        to: bvideo.contract.Rect { x: x.to_f32(), y: y.to_f32(), width: w.to_f32(), height: h.to_f32() }
-    })
+    let number = if clip is .Some(c) { p.resource(c.kind, c.number, images[image].sha256) } else { p.resource(.Image, 0, images[image].sha256) }
+    if p.is_shown.insert(image) { p.shown.push(ShownImage { image, source: p.boxes[at].source.clone() }) }
+    p.commands.push(.DrawImage { image: number, from, to })
     if is_round { p.commands.push(.PopClip) }
 }
 
-/// The number of a font or an image in the list of what this picture uses.
-fn Painter.resource(mut p: Painter, kind: bvideo.contract.ResourceKind, sha256: [u8; 32]) -> u32 {
-    let wanted = bvideo.contract.Resource { kind, face: 0, sha256 }
-    for i in 0..p.resources.len() { if p.resources[i] == wanted { return i.to_u32() } }
-    p.resources.push(wanted)
-    (p.resources.len() - 1).to_u32()
+/// The place of a font or an image in the list of what this picture uses.
+fn Painter.resource(mut p: Painter, kind: bvideo.contract.ResourceKind, face: u32, sha256: [u8; 32]) -> u32 {
+    let key = (bvideo.contract.DigestKey.of(sha256), match kind { .Image => 1u8, .Font => 2, .MediaPicture => 3, .OffthreadPicture => 4, .Html5Picture => 5 }, face)
+    if p.numbers.lookup(key) is .Some(i) { return i }
+    let number = p.resources.len().to_u32()
+    p.numbers.insert(key, number)
+    p.resources.push(bvideo.contract.Resource { kind, face, sha256 })
+    number
 }
 
 /// One thing in a line: text, or the background of an inline element.
@@ -814,7 +877,7 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
         // Glyphs can reach out of their line, so for text the place does not count.
         if item.color.a > 0.0 { p.seen += 1 }
         let piece = p.lines[at].pieces[item.i].clone()
-        let font = p.resource(.Font, faces[piece.face].sha256)
+        let font = p.resource(.Font, 0, faces[piece.face].sha256)
         // The baseline is on a whole pixel before any transform.
         let (left, baseline) = ((x + piece.x).to_f64() / 64.0, snap(y + piece.baseline).to_f64())
         let glyphs = [bvideo.contract.Glyph { id: g.id, x: f(left + g.x.to_f64() / 65536.0), y: f(baseline + g.y.to_f64() / 65536.0) } for g in piece.glyphs]

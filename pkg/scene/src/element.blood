@@ -80,15 +80,15 @@ priv fn is_plain_mono(s: TextStyle) -> bool { !s.has_size && s.families.len() ==
 priv fn style_of(n: Node, parent: TextStyle, mut found: Findings) -> Style {
     let start = Style { text: parent.clone() }
     let own = own_styles(n, parent.in_list)
-    if own is .None { found.error("BV3020", "<${n.text}>", "this element is not supported", n.source, instead_of(n.text)) }
+    if own is .None && n.video.is_none() { found.error("BV3020", "<${n.text}>", "this element is not supported", n.source, instead_of(n.text)) }
     for a in n.attributes {
         if a.name == "lang" { start.text.language = .Some(a.value.clone()) }
-        if !is_known(n.text, a) { found.error("BV3021", "${a.name}=\"${a.value}\"", "this attribute is not supported", n.source, "Remove it, or use a style that does the same.") }
+        if !is_known(n.text, a) && !(a.name == "src" && n.video.is_some()) { found.error("BV3021", "${a.name}=\"${a.value}\"", "this attribute is not supported", n.source, "Remove it, or use a style that does the same.") }
     }
     if !n.class.trim_view().is_empty() {
         found.error("BV2003", "className=\"${n.class}\"", "style sheets are not applied, so the class of this <${n.text}> has no effect", n.source, "For now, write its styles in the inline `style` prop.")
     }
-    let s = read_style(own ?? [], n.style, move start, mut found, n.source)
+    let s = read_style(own ?? [], if n.video is .Some(_) { without_fit(n.style) } else { n.style.clone() }, move start, mut found, n.source)
     if holds(LISTS, n.text) { s.text.in_list = true }
     // Chromium takes 13 px for this font where no element gave a size, and the text is reported anyway.
     if is_plain_mono(s.text) && !is_plain_mono(parent) { report_kind("font-family: monospace", "monospace", n.source, mut found) }

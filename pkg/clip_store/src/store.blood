@@ -1,0 +1,291 @@
+/// The decoded pictures of all clips in a render, for all workers together. A coded picture needs those before it, and
+/// the workers take turns with the frames. With a decoder each, every worker would decode the whole clip.
+///
+/// What a picture looks like depends only on the file. The limits here, the number of workers and their order change
+/// how often something is decoded, and nothing else.
+namespace bvideo.clip_store
+
+/// Most memory for pictures that are kept, in bytes. They stay until the store is closed.
+pub const MAX_KEPT_BYTES: u64 = 536_870_912
+/// Most pictures that are kept, so that a search among them is short.
+priv const MOST_KEPT: u64 = 1024
+/// Most clips that are being decoded at a time. One clip can be open at several places.
+priv const MOST_OPEN: u64 = 4
+/// Most memory for the pictures inside of all decoders together. One clip alone can need as much.
+priv const MAX_DECODER_BYTES: u64 = bvideo.codecs.MAX_READ_MEMORY
+/// So many pictures before the one that is asked for are kept too, because another worker may want them next.
+priv const KEEP_BEFORE: u64 = 16
+/// A file is read in pieces of this size to compare it with its digest.
+priv const PIECE: u64 = 1_048_576
+
+/// A decoded picture: the planes Y, Cb and Cr one after the other, without padding. The last two have half the sides, rounded up.
+@derive(Eq)
+pub struct Planes { pub width: u32, pub height: u32, pub bytes: Vec<u8> }
+
+@derive(Eq, Show)
+pub enum Error {
+    /// The file is not the one that the project had when it was opened, or cannot be read.
+    File { why: str },
+    /// A picture cannot be decoded, for a reason that is not in the picture itself.
+    Picture(bvideo.contract.MediaError),
+    /// The coded picture `sample` cannot be decoded. The one that was asked for is this one, or needs it.
+    Sample { sample: u64, why: bvideo.contract.MediaError },
+}
+
+/// Limits of a store. They change no picture, and tests use smaller ones.
+@derive(Copy)
+pub struct Limits { pub kept_bytes: u64 = MAX_KEPT_BYTES, pub open: u64 = MOST_OPEN, pub threads: u32 = 1 }
+
+/// What decoding from one key picture runs into: every picture from `at` up to the next key picture fails like this.
+priv struct Failure { key: u64, at: u64, error: Error }
+
+/// `proved` says which coded pictures were decoded without an error.
+priv struct Entry {
+    path: str
+    sha256: [u8; 32]
+    info: bvideo.clip.Info
+    proved: Vec<bool>
+    failures: Vec<Failure>
+    first: Stated
+    /// Length and time of the file when its digest was compared.
+    seen: Option<(u64, i64)>
+}
+
+/// A clip that is being decoded. `used` is the number of the last request that it answered.
+priv linear struct Place { clip: u64, source: Source, memory: u64, used: u64 }
+
+priv linear struct Kept { clip: u64, sample: u64, planes: std.sync.Shared<Planes>, bytes: u64, used: u64 }
+
+priv linear struct Store {
+    clips: Vec<Entry>
+    numbers: Map<bvideo.contract.DigestKey, u64>
+    places: Vec<Place>
+    kept: Vec<Kept>
+    kept_bytes: u64
+    limits: Limits
+    clock: u64
+    /// How many pictures were decoded, for the tests.
+    decoded: u64
+}
+
+/// One handle on the store. Needs `close`, and the last one frees everything.
+pub linear struct Clips { priv store: std.sync.Shared<std.sync.Mutex<Store>> }
+
+pub fn Clips.new(limits: Limits) -> Clips {
+    Clips { store: std.sync.Shared.new_mutex(Store { clips: [], numbers: Map.new(), places: [], kept: [], kept_bytes: 0, limits, clock: 0, decoded: 0 }) }
+}
+
+/// For another thread.
+pub fn Clips.share(c: Clips) -> Clips { Clips { store: c.store.share() } }
+
+pub fn Clips.close(move c: Clips) needs { bvideo.codecs.VpxRead, std.sys.Fs } {
+    let Clips { store } = move c
+    std.sync.Shared.release_mutex_with(move store, { move s => s.drop_all() })
+}
+
+/// Names a clip by the digest of its file. Nothing is read before a picture is asked for.
+pub fn Clips.add(c: Clips, path: str, sha256: [u8; 32], info: bvideo.clip.Info) {
+    c.store.with_mutex({ s => s.add(path, sha256, info) })
+}
+
+/// Whether the picture `number`, in the order of showing, can be decoded. Its pixels are not kept.
+pub fn Clips.prove(c: Clips, sha256: [u8; 32], number: u64) -> () needs { bvideo.codecs.VpxRead, std.sys.Fs } fails { Error } {
+    let answer: Result<(), Error> = c.store.with_mutex({ s => s.proof(sha256, number) })
+    answer?
+}
+
+/// The picture `number`, in the order of showing. The caller releases it, and may keep it for as long as it likes: then
+/// its memory is not free yet, whatever the limits say.
+pub fn Clips.picture(c: Clips, sha256: [u8; 32], number: u64) -> std.sync.Shared<Planes> needs { bvideo.codecs.VpxRead, std.sys.Fs } fails { Error } {
+    let answer: Result<std.sync.Shared<Planes>, Error> = c.store.with_mutex({ s => s.answer(sha256, number) })
+    (move answer)?
+}
+
+priv fn invalid(why: str) -> Error { Error.Picture(bvideo.contract.MediaError.Invalid { why: why.clone() }) }
+
+priv fn Store.drop_all(move s: Store) needs { bvideo.codecs.VpxRead, std.sys.Fs } {
+    let Store { places, kept, .. } = move s
+    for p in move places { p.close() }
+    for k in move kept { k.release() }
+}
+
+priv fn Kept.release(move k: Kept) {
+    let Kept { planes, .. } = move k
+    std.sync.Shared.release(move planes)
+}
+
+priv fn Place.close(move p: Place) needs { bvideo.codecs.VpxRead, std.sys.Fs } {
+    let Place { source, .. } = move p
+    source.close()
+}
+
+priv fn Store.drop_place(mut s: Store, at: u64) needs { bvideo.codecs.VpxRead, std.sys.Fs } {
+    match move try s.places.swap_remove(at) { .Ok(p) => p.close(), .Err(_) => {} }
+}
+
+priv fn Store.add(mut s: Store, path: str, sha256: [u8; 32], info: bvideo.clip.Info) {
+    let key = bvideo.contract.DigestKey.of(sha256)
+    if s.numbers.lookup(key) is .Some(_) { return }
+    s.numbers.insert(key, s.clips.len())
+    s.clips.push(Entry { path: path.clone(), sha256, info: info.clone(), proved: Vec.filled<bool>(info.samples.len(), false), failures: [], first: Stated { colours: .None }, seen: .None })
+}
+
+/// The number of the coded picture that comes next here.
+priv fn Place.next(p: Place) -> u64 { p.source.next }
+
+priv fn Place.picture_size(p: Place) -> u64 { p.source.picture_size() }
+
+priv fn Place.read(mut p: Place, sample: bvideo.clip.Sample, first: Stated, mut out: [u8]) -> () needs { bvideo.codecs.VpxRead, std.sys.Fs } fails { Error } {
+    p.source.read(sample, first, mut out)?
+}
+
+/// The number of a clip and of the coded picture that `number` shows.
+priv fn Store.find(s: Store, sha256: [u8; 32], number: u64) -> (u64, u64) fails { Error } {
+    let .Some(clip) = s.numbers.lookup(bvideo.contract.DigestKey.of(sha256)) else { fail invalid("a clip that the store does not know") }
+    let info = s.clips[clip].info
+    if number >= info.pictures.len() { fail invalid("picture $number of a clip with ${info.pictures.len()}") }
+    if !can_decode(info.codec) { fail Error.Picture(bvideo.contract.MediaError.Unsupported { why: "no decoder for this clip on this system" }) }
+    (clip, info.pictures[number].sample.to_u64())
+}
+
+/// An error comes out of the lock as a value.
+priv fn Store.proof(mut s: Store, sha256: [u8; 32], number: u64) -> Result<(), Error> needs { bvideo.codecs.VpxRead, std.sys.Fs } { try s.prove(sha256, number) }
+priv fn Store.answer(mut s: Store, sha256: [u8; 32], number: u64) -> Result<std.sync.Shared<Planes>, Error> needs { bvideo.codecs.VpxRead, std.sys.Fs } { try s.picture(sha256, number) }
+
+priv fn Store.prove(mut s: Store, sha256: [u8; 32], number: u64) -> () needs { bvideo.codecs.VpxRead, std.sys.Fs } fails { Error } {
+    let (clip, sample) = s.find(sha256, number)?
+    if s.clips[clip].proved[sample] { return }
+    s.decode(clip, sample, false)?
+}
+
+priv fn Store.picture(mut s: Store, sha256: [u8; 32], number: u64) -> std.sync.Shared<Planes> needs { bvideo.codecs.VpxRead, std.sys.Fs } fails { Error } {
+    let (clip, sample) = s.find(sha256, number)?
+    s.clock += 1
+    if s.lent(clip, sample) is .Some(p) { return move p }
+    s.decode(clip, sample, true)?
+    let found = s.lent(clip, sample)
+    s.shrink()
+    match move found {
+        .Some(p) => move p,
+        .None => fail invalid("a decoded picture was not kept"),
+    }
+}
+
+priv fn Store.lent(mut s: Store, clip: u64, sample: u64) -> Option<std.sync.Shared<Planes>> {
+    let .Some(i) = s.kept.find_index({ k => k.clip == clip && k.sample == sample }) else { return .None }
+    s.kept[i].used = s.clock
+    .Some(s.kept[i].planes.share())
+}
+
+/// Drops the pictures that were not used for the longest time, until the rest fits.
+priv fn Store.shrink(mut s: Store) {
+    while s.kept_bytes > s.limits.kept_bytes || s.kept.len() > MOST_KEPT {
+        let oldest = 0u64
+        for i in 1..s.kept.len() { if s.kept[i].used < s.kept[oldest].used { oldest = i } }
+        s.kept_bytes -= s.kept[oldest].bytes
+        match move try s.kept.swap_remove(oldest) { .Ok(k) => k.release(), .Err(_) => return }
+    }
+}
+
+/// Decodes up to `sample`. With `keep` it and some before it are kept.
+priv fn Store.decode(mut s: Store, clip: u64, sample: u64, keep: bool) -> () needs { bvideo.codecs.VpxRead, std.sys.Fs } fails { Error } {
+    let key = s.clips[clip].info.key_before(sample)
+    for f in s.clips[clip].failures { if f.key == key && sample >= f.at { fail f.error.clone() } }
+    let at = s.place_for(clip, key, sample)?
+    s.places[at].used = s.clock
+    while s.places[at].next() <= sample {
+        let n = s.places[at].next()
+        let is_kept = keep && n + KEEP_BEFORE > sample && !s.kept.any({ k => k.clip == clip && k.sample == n })
+        s.step(at, clip, n, is_kept) catch { cause => {
+            let e = match cause { .Picture(why) => Error.Sample { sample: n, why: why.clone() }, _ => cause.clone() }
+            s.clips[clip].failures.push(Failure { key, at: n, error: e.clone() })
+            // The decoder is of no more use.
+            s.drop_place(at)
+            fail e
+        } }
+        s.clips[clip].proved[n] = true
+    }
+}
+
+/// Decodes the coded picture `n`, the next one of its place.
+priv fn Store.step(mut s: Store, at: u64, clip: u64, n: u64, is_kept: bool) -> () needs { bvideo.codecs.VpxRead, std.sys.Fs } fails { Error } {
+    let sample = s.clips[clip].info.samples[n]
+    let first = s.clips[clip].first
+    let bytes: Vec<u8> = if is_kept { Vec.filled<u8>(s.places[at].picture_size(), 0) } else { [] }
+    s.places[at].read(sample, first, mut bytes)?
+    s.decoded += 1
+    if !is_kept { return }
+    let (width, height) = (s.clips[clip].info.width, s.clips[clip].info.height)
+    let size = bytes.len()
+    s.kept_bytes += size
+    s.kept.push(Kept { clip, sample: n, planes: std.sync.Shared.new(Planes { width, height, bytes: move bytes }), bytes: size, used: s.clock })
+}
+
+/// The best place to go on for `sample`, whose key picture is `key`: the nearest one behind the key picture. Else a new
+/// one, for which older ones make room.
+priv fn Store.place_for(mut s: Store, clip: u64, key: u64, sample: u64) -> u64 needs { bvideo.codecs.VpxRead, std.sys.Fs } fails { Error } {
+    let best: Option<u64> = .None
+    for i in 0..s.places.len() {
+        let next = s.places[i].next()
+        if s.places[i].clip != clip || next < key || next > sample { continue }
+        if best is .Some(b) { if s.places[b].next() >= next { continue } }
+        best = .Some(i)
+    }
+    if best is .Some(b) { return b }
+    let memory = source_memory(s.clips[clip].info)
+    while !s.places.is_empty() && (s.places.len() >= s.limits.open || s.places.fold(memory, { sum, p => sum + p.memory }) > MAX_DECODER_BYTES) {
+        let oldest = 0u64
+        for i in 1..s.places.len() { if s.places[i].used < s.places[oldest].used { oldest = i } }
+        s.drop_place(oldest)
+    }
+    let file = s.open_file(clip)?
+    let source = Source.open(move file, s.clips[clip].info, key, s.limits.threads)?
+    s.places.push(Place { clip, source: move source, memory, used: s.clock })
+    s.places.len() - 1
+}
+
+priv fn file_error(e: std.sys.IoError) -> Error { Error.File { why: "the file cannot be read: ${e.kind.message()}" } }
+
+priv fn changed() -> Error { Error.File { why: "the file has changed since the project was opened" } }
+
+/// Opens the file of a clip. The first time its bytes are compared with the digest, and later its length and time with
+/// those that it had then.
+priv fn Store.open_file(mut s: Store, clip: u64) -> std.os.Fd needs { std.sys.Fs } fails { Error } {
+    let file = std.sys.Fs.open(s.clips[clip].path, .Read) catch { e => fail file_error(e) }
+    s.check_file(clip, file) catch { e => { close_file(move file); fail e } }
+    move file
+}
+
+priv fn Store.check_file(mut s: Store, clip: u64, file: std.os.Fd) -> () needs { std.sys.Fs } fails { Error } {
+    let stat = std.sys.Fs.stat_fd(file) catch { e => fail file_error(e) }
+    let now = (stat.len, stat.modified.ns)
+    if s.clips[clip].seen is .Some(then) {
+        if then != now { fail changed() }
+        return
+    }
+    let digest = std.crypto.Sha256.new()
+    let bytes = std.bytes.Bytes.new()
+    let at = 0u64
+    while at < stat.len {
+        bytes.clear()
+        read_exactly(file, at, std.num.min(PIECE, stat.len - at), mut bytes)?
+        digest.update(bytes.view_of())
+        at += bytes.len()
+    }
+    if digest.finish() != s.clips[clip].sha256 { fail changed() }
+    bytes.clear()
+    let first = s.clips[clip].info.samples[0]
+    read_exactly(file, first.offset, first.size.to_u64(), mut bytes)?
+    s.clips[clip].first = stated(bytes.view_of()) catch { _ => fail changed() }
+    s.clips[clip].seen = .Some(now)
+}
+
+/// Adds `size` bytes of the file from `at` on. One call can give fewer than were asked for.
+priv fn read_exactly(file: std.os.Fd, at: u64, size: u64, mut into: std.bytes.Bytes) -> () needs { std.sys.Fs } fails { Error } {
+    let done = 0u64
+    while done < size {
+        let n = std.sys.Fs.read_at(file, at + done, size - done, mut into) catch { e => fail file_error(e) }
+        if n == 0 { fail changed() }
+        done += n
+    }
+}

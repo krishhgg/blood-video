@@ -82,7 +82,19 @@ export class ScriptWriter {
     this.#source(source);
   }
 
-  /** The message, or null when it is larger than the contract allows. Audio is refused elsewhere, so its list is empty. */
+  /** docs/contracts/video.md, "SceneOps", describes the numbers. */
+  setVideo(id: number, time: number, rule: number, loop: number, roundFrom: number, roundLength: number, fit: number, fps: number) {
+    this.#op(64, id);
+    this.#f64(time);
+    this.#u8(rule);
+    this.#u8(loop);
+    this.#f64(roundFrom);
+    this.#f64(roundLength);
+    this.#u8(fit);
+    this.#f64(fps);
+  }
+
+  /** The message, or null when it is larger than the contract allows. Its list of sounds is empty: see withSounds(). */
   finish(): Uint8Array | null {
     this.#u32(0);
     if (this.#tooLarge || this.#ops > MAX_ITEMS) return null;
@@ -91,6 +103,36 @@ export class ScriptWriter {
     return this.#bytes.slice(0, this.#at);
   }
 
+  sound({ source, asset, localFrame, volume, monoVolume, playbackRate, looped, trimStart, trimEnd }: SoundRecord) {
+    this.#source(source);
+    this.#text(asset);
+    this.#u32(localFrame);
+    this.#f64(volume);
+    this.#f64(monoVolume);
+    this.#f64(playbackRate);
+    this.#flag(looped);
+    this.#f64(trimStart);
+    this.#flag(trimEnd !== null);
+    if (trimEnd !== null) this.#f64(trimEnd);
+  }
+  /** What sound() has written, without a header. */
+  records(): Uint8Array | null {
+    return this.#tooLarge ? null : this.#bytes.slice(HEADER, this.#at);
+  }
+
+  #u8(value: number) {
+    this.#room(1);
+    this.#bytes[this.#at++] = value;
+  }
+  #flag(value: boolean) {
+    this.#u8(value ? 1 : 0);
+  }
+  #f64(value: number) {
+    this.#room(8);
+    // The contract has no negative zero.
+    new DataView(this.#bytes.buffer).setFloat64(this.#at, value === 0 ? 0 : value, true);
+    this.#at += 8;
+  }
   #room(count: number) {
     const needed = this.#at + count;
     if (needed <= this.#bytes.length) return;
@@ -163,6 +205,37 @@ export class ScriptWriter {
     this.#putU32(start, at - start - 4);
     this.#at = at;
   }
+}
+
+/** A sound that is heard in the frame. docs/contracts/scene-ops.md, "Audio record", describes the fields. */
+export interface SoundRecord {
+  source: SourcePosition | null;
+  asset: string;
+  localFrame: number;
+  volume: number;
+  monoVolume: number;
+  playbackRate: number;
+  looped: boolean;
+  trimStart: number;
+  trimEnd: number | null;
+}
+
+/** The finished message with these sounds, or null if it is too large. Written here for every writer, because there are few of them. */
+export function withSounds(message: Uint8Array, sounds: readonly SoundRecord[]): Uint8Array | null {
+  if (sounds.length > MAX_ITEMS) return null;
+  const writer = new ScriptWriter(0);
+  for (const sound of sounds) writer.sound(sound);
+  const records = writer.records();
+  // The message ends with the empty list.
+  const length = message.length + (records?.length ?? MAX_BYTES);
+  if (records === null || length > MAX_BYTES) return null;
+  const bytes = new Uint8Array(length);
+  bytes.set(message);
+  bytes.set(records, message.length);
+  const view = new DataView(bytes.buffer);
+  view.setUint32(8, length, true);
+  view.setUint32(message.length - 4, sounds.length, true);
+  return bytes;
 }
 
 export type SceneWriter = ScriptWriter;

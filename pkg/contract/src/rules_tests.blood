@@ -19,7 +19,7 @@ priv fn raw_scene(ops: Vec<Op>, audio: Vec<AudioClip>) -> Vec<u8> fails { Error 
     let out = start_message(SCENE_MAGIC)
     out.push_u32_le(0)
     put_count(mut out, ops.len())?
-    for op in ops { put_op(mut out, op) }
+    for op in ops { put_op(mut out, op)? }
     put_count(mut out, audio.len())?
     for clip in audio { put_clip(mut out, clip)? }
     finish_message(move out)?
@@ -60,6 +60,7 @@ test "node 0 is only ever a parent" {
             .SetAttribute { id, name: "alt", value: "" },
             .RemoveAttribute { id, name: "alt" },
             .SetSource { id, source: .None },
+            .SetVideo { id, video: offthread() },
         ]
         for op in ops { assert op_verdict(op)? == want }
     }
@@ -109,18 +110,97 @@ test "a source position is complete and relative" {
     }
 }
 
+priv fn offthread() -> VideoTime {
+    VideoTime { time: 1.5, rule: .Offthread, looped: .None, round_from: 0.0, round_length: 0.0, fit: .Style, fps: 0.0 }
+}
+
+test "a video says what its rule and its loop need, and nothing else" {
+    let media = VideoTime { rule: .Media, fit: .Contain, ..offthread() }
+    let html5 = VideoTime { rule: .Html5, fps: 30.0, ..offthread() }
+    let round = VideoTime { looped: .Frames, round_from: 0.5, round_length: 1.001, ..media }
+    let good: Vec<VideoTime> = [
+        offthread(), media, html5, round,
+        VideoTime { time: 0.0, ..offthread() },
+        VideoTime { time: MAX_VIDEO_TIME, ..offthread() },
+        VideoTime { fps: 0.001, ..html5 },
+        VideoTime { fit: .ScaleDown, ..media },
+        VideoTime { looped: .Frames, round_length: 1.501, ..html5 },
+        VideoTime { round_from: 1.5, ..round },
+        VideoTime { looped: .File, ..media },
+        VideoTime { looped: .File, round_from: 1.5, ..html5 },
+    ]
+    for video in good { assert op_verdict(.SetVideo { id: 1, video })? == "ok" }
+    let bad: Vec<VideoTime> = [
+        VideoTime { time: -0.001, ..offthread() },
+        VideoTime { time: MAX_VIDEO_TIME + 0.001, ..offthread() },
+        VideoTime { looped: .File, ..offthread() },
+        VideoTime { fit: .Contain, ..offthread() },
+        VideoTime { fps: 30.0, ..offthread() },
+        VideoTime { fit: .Style, ..media },
+        VideoTime { fps: 30.0, ..media },
+        VideoTime { fps: 0.0, ..html5 },
+        VideoTime { fps: -30.0, ..html5 },
+        VideoTime { fit: .Contain, ..html5 },
+        VideoTime { round_from: 0.5, ..media },
+        VideoTime { round_length: 2.0, ..media },
+        VideoTime { round_from: -0.5, round_length: 3.0, ..round },
+        VideoTime { round_from: 1.501, ..round },
+        VideoTime { round_length: 1.0, ..round },
+        VideoTime { round_from: 0.0, round_length: 0.0, ..round },
+        VideoTime { looped: .File, round_from: 1.501, ..media },
+        VideoTime { looped: .File, round_length: 2.0, ..media },
+    ]
+    for video in bad { assert op_verdict(.SetVideo { id: 1, video })? == "operation breaks a rule" }
+}
+
+test "the numbers of a video are finite, and its codes known" {
+    // The operation is at 20: number, node, time at 26, rule 34, loop 35, round 36 and 44, fit 52, rate 53.
+    let round = VideoTime { time: 1.5, rule: .Html5, looped: .Frames, round_from: 0.5, round_length: 2.0, fit: .Style, fps: 30.0 }
+    let message = raw_scene([.SetVideo { id: 1, video: round }], [])?
+    assert scene_reason(message) == "ok"
+    for at in [26u64, 36, 44, 53] {
+        for bits in [0x8000_0000_0000_0000u64, 0x7ff0_0000_0000_0000, 0xfff0_0000_0000_0000, 0x7ff8_0000_0000_0000] {
+            let changed = message.clone()
+            changed.put_u64_le(at, bits)
+            assert scene_reason(changed) == "number is not finite, or is negative zero"
+        }
+    }
+    assert scene_reason(patched(message, 34, 0)) == "unknown video rule"
+    assert scene_reason(patched(message, 34, 4)) == "unknown video rule"
+    assert scene_reason(patched(message, 35, 3)) == "unknown video loop"
+    assert scene_reason(patched(message, 52, 6)) == "unknown video fit"
+    let endless: Vec<VideoTime> = [VideoTime { round_length: std.f64.INFINITY, ..round }, VideoTime { fps: std.f64.INFINITY, ..round }]
+    for video in endless {
+        assert reason(write_scene_error([.SetVideo { id: 1, video }], [])) == "number is not finite"
+    }
+    for x in [std.f64.NAN, std.f64.INFINITY] {
+        assert reason(write_scene_error([.SetVideo { id: 1, video: VideoTime { time: x, ..round } }], [])) == "operation breaks a rule"
+    }
+}
+
 priv fn clip() -> AudioClip {
-    AudioClip { clip: "a", asset: "a", local_frame: 0, volume: 0.0, playback_rate: 0.001, muted: false, looped: false, trim_start: 5, trim_end: .Some(6) }
+    AudioClip { source: .None, asset: "a", local_frame: 0, volume: 0.0, mono_volume: 0.0, playback_rate: 0.001, looped: false, trim_start: 5.5, trim_end: .Some(5.6) }
 }
 
 test "audio records are in range" {
-    assert clip_verdict(clip())? == "ok"
+    let good: Vec<AudioClip> = [
+        clip(),
+        AudioClip { local_frame: std.u32.MAX, ..clip() },
+        AudioClip { trim_start: 0.0, trim_end: .None, ..clip() },
+        AudioClip { trim_start: MAX_TRIM, trim_end: .None, ..clip() },
+        AudioClip { trim_end: .Some(MAX_TRIM), ..clip() },
+    ]
+    for c in good { assert clip_verdict(c)? == "ok" }
     let bad: Vec<AudioClip> = [
-        AudioClip { clip: "", ..clip() },
+        AudioClip { source: .Some(SourcePos { file: "a", line: 0, column: 1 }), ..clip() },
         AudioClip { asset: "", ..clip() },
         AudioClip { volume: -0.001, ..clip() },
+        AudioClip { mono_volume: -0.001, ..clip() },
         AudioClip { playback_rate: 0.0, ..clip() },
-        AudioClip { trim_end: .Some(5), ..clip() },
+        AudioClip { trim_start: -0.001, ..clip() },
+        AudioClip { trim_start: MAX_TRIM + 1.0, trim_end: .None, ..clip() },
+        AudioClip { trim_end: .Some(5.5), ..clip() },
+        AudioClip { trim_end: .Some(MAX_TRIM + 1.0), ..clip() },
     ]
     for c in bad { assert clip_verdict(c)? == "audio record breaks a rule" }
 }
@@ -197,6 +277,14 @@ test "resources are listed once, in order of first use" {
     assert list_verdict([a, font("a"), a], [draw_image(0), draw_text(1), draw_image(2)])? == "a resource is listed twice"
     assert list_verdict([font("a"), second, font("a")], [draw_text(0), draw_text(1), draw_text(2)])? == "a resource is listed twice"
     assert list_verdict([Resource { face: 1, ..a }], [draw_image(0)])? == "image has a font face"
+    // Two pictures of a video are two resources, and so are two kinds of one picture. Nothing repeats them, and they are no font.
+    let clip = Resource { kind: .MediaPicture, face: 41, ..a }
+    let others = [clip, Resource { face: 42, ..clip }, Resource { kind: .OffthreadPicture, ..clip }, Resource { kind: .Html5Picture, ..clip }]
+    assert list_verdict(others.to_vec(), [draw_image(0), draw_image(1), draw_image(2), draw_image(3), draw_image(0)])? == "ok"
+    assert list_verdict([clip, clip], [draw_image(0), draw_image(1)])? == "a resource is listed twice"
+    assert list_verdict([clip], [draw_text(0)])? == "no such image or font"
+    let tile = Rect { x: 0.0, y: 0.0, width: 1.0, height: 1.0 }
+    assert list_verdict([clip], [.TileImage { image: 0, tile, to: tile, repeat_x: true, repeat_y: true }])? == "no such image or font"
 }
 
 priv fn tiles(tile: Rect, to: Rect, across: bool, down: bool) -> Command { Command.TileImage { image: 0, tile, to, repeat_x: across, repeat_y: down } }
@@ -652,7 +740,7 @@ test "the DisplayList header is checked field by field" {
     }
     let kind = finish_message(raw_display([image("a")], [draw_image(0)])?)?
     assert display_error(kind) == .None
-    assert reason(display_error(patched(kind, 28, 3))) == "unknown resource kind"
+    assert reason(display_error(patched(kind, 28, 6))) == "unknown resource kind"
 }
 
 priv fn scaled(a: f32, b: f32, c: f32, d: f32, pure_scale: bool) -> Command {
@@ -686,7 +774,7 @@ test "unknown numbers, flags and text are refused" {
 }
 
 test "floats are finite and never negative zero" {
-    // The first f32 of a transform is at 34. The volume's f64 is at 38.
+    // The first f32 of a transform is at 34. The volume's f64 is there too.
     let f32s = finish_message(raw_display([], [.PushTransform { matrix: Transform { a: 0.0, b: 0.0, c: 0.0, d: 0.0, e: 0.0, f: 0.0 }, pure_scale: false }, .PopTransform])?)?
     let f64s = raw_scene([], [clip()])?
     assert display_error(f32s) == .None && scene_error(f64s) == .None
@@ -696,7 +784,7 @@ test "floats are finite and never negative zero" {
         assert reason(display_error(f32s)) == why
     }
     for bits in [0x8000_0000_0000_0000u64, 0x7ff0_0000_0000_0000, 0xfff0_0000_0000_0000, 0x7ff8_0000_0000_0000] {
-        f64s.put_u64_le(38, bits)
+        f64s.put_u64_le(34, bits)
         assert reason(scene_error(f64s)) == why
     }
 }
@@ -720,13 +808,16 @@ test "the writer refuses non-finite numbers and writes negative zero as zero" {
     scene.audio = [AudioClip { volume: std.f64.INFINITY, ..clip() }]
     let loud = try scene.encode()
     assert reason((move loud).err()) == "number is not finite"
+    scene.audio = [AudioClip { trim_start: std.f64.NAN, trim_end: .None, ..clip() }]
+    let nowhere = try scene.encode()
+    assert (move nowhere).err().is_some()
 }
 
 test "a false count or string length is refused before anything is reserved" {
     let count = raw_scene([], [])?
     count.put_u32_le(16, 1000000)
     assert scene_error(count) == .Some(.Truncated { at: 16 })
-    // 4 operations need 24 bytes and 10 are left. 2 audio records need 70.
+    // 4 operations need 24 bytes and 10 are left. 2 audio records need 86.
     let few = raw_scene([.Remove { id: 1 }], [])?
     few.put_u32_le(16, 4)
     assert scene_error(few) == .Some(.Truncated { at: 16 })

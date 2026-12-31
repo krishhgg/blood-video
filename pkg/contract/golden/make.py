@@ -32,6 +32,9 @@ def scene():
     def insert(node, parent, before): return u16(3) + u32(node) + u32(parent) + u32(before)
     def style(node, name, value): return u16(34) + u32(node) + text(name) + text(value)
 
+    def video(node, time, rule, loop, round_from, round_length, fit, fps):
+        return u16(64) + u32(node) + f64(time) + u8(rule) + u8(loop) + f64(round_from) + f64(round_length) + u8(fit) + f64(fps)
+
     ops = [
         create(1, "div", 8, 5),
         u16(33) + u32(1) + text("card"),
@@ -52,10 +55,16 @@ def scene():
         insert(2, 1, 4),
         u16(38) + u32(2) + u8(1) + text("src/Title.tsx") + u32(11) + u32(7),
         u16(4) + u32(4),
+        create(5, "canvas", 12, 7),
+        video(5, 1.25, 1, 1, 0.5, 1.5, 2, 0.0),
+        insert(5, 1, 0),
+        create(6, "video", 13, 7),
+        video(6, 0.1, 3, 0, 0.0, 0.0, 0, 29.97),
+        insert(6, 1, 0),
     ]
     audio = [
-        text("music") + text("public/music.wav") + u32(30) + f64(0.8) + f64(1.0) + u8(0) + u8(1) + u32(15) + u8(1) + u32(315),
-        text("click") + text("public/click.wav") + u32(0) + f64(1.0) + f64(1.5) + u8(1) + u8(0) + u32(0) + u8(0),
+        u8(1) + text("src/Title.tsx") + u32(12) + u32(7) + text("public/music.wav") + u32(40) + f64(0.8) + f64(0.7071) + f64(1.0) + u8(1) + f64(15.5) + u8(1) + f64(315.0),
+        u8(0) + text("public/click.wav") + u32(0) + f64(1.0) + f64(1.0) + f64(1.5) + u8(0) + f64(0.0) + u8(0),
     ]
     return message(b"BVSO", u32(30) + records(ops) + records(audio))
 
@@ -68,6 +77,7 @@ def display():
     def shape(x, y, w, h, radius): return f32(x, y, w, h) + f32(*[radius] * 8)
     resources = [
         u8(1) + u32(0) + hashlib.sha256(b"logo").digest(),
+        u8(4) + u32(41) + hashlib.sha256(b"clip").digest(),
         u8(2) + u32(0) + hashlib.sha256(b"font").digest(),
     ]
     stops = [f32(0) + color(30, 41, 59), f32(1) + color(15, 23, 42)]
@@ -89,6 +99,7 @@ def display():
         u16(3) + card,
         u16(64) + u32(0) + f32(0, 0, 256, 256) + f32(352, 212, 64, 64),
         u16(65) + u32(0) + f32(340, 460, 24, 24) + f32(352, 460, 576, 24) + u8(1) + u8(0),
+        u16(64) + u32(1) + f32(0, 0, 320, 180) + f32(700, 212, 160, 90),
         u16(4),
         u16(33) + shape(352, 500, 576, 8, 4) + color(56, 189, 248),
         u16(36) + card + shape(322, 182, 636, 356, 22) + color(56, 189, 248, 0.5),
@@ -96,7 +107,7 @@ def display():
         u16(38) + records([u8(1) + f32(352, 300), u8(2) + f32(400, 300)]) + f32(4) + u8(2) + u8(1) + f32(10)
         + records([f32(8), f32(4.5)]) + f32(2) + u8(0) + solid,
         u16(1) + f32(1.25, 0, 0, 1.25, 352, 400) + u8(1),
-        u16(96) + u32(1) + f32(64) + color(255, 255, 255) + records(glyphs),
+        u16(96) + u32(2) + f32(64) + color(255, 255, 255) + records(glyphs),
         u16(2),
         u16(2),
         u16(6),
