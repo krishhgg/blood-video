@@ -13,5 +13,12 @@ export function readable(code: string): string {
   // esbuild takes the last such comment. So the text itself stays as it is: it may have these words in a string.
   return text.includes("sourceMappingURL=") ? text + EMPTY_MAP : text;
 }
+/** The same for a style sheet. Its source map could even bring paths and texts from outside the project into the bundle. */
+export function readableCss(css: string): string {
+  const text = css.replace(/^\uFEFF/, "");
+  return text.includes("sourceMappingURL=") ? `${text}\n/*# sourceMappingURL=data:application/json,{} */` : text;
+}
+/** esbuild makes the class names of a CSS module unique. */
+export const cssLoaderOf = (file: string): Loader => (file.endsWith(".module.css") ? "local-css" : "css");
 /** Lets esbuild read decorators on parameters. The file has been built with the project's own settings. */
 export const ANY_DECORATORS = { compilerOptions: { experimentalDecorators: true } };

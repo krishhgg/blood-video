@@ -1,0 +1,219 @@
+/// A script that asks for sizes on one thread, and the answers from another. Fixed numbers, no layout.
+namespace bvideo.js
+
+/// Frame n asks for node n, first with a message and then without one. `ops` of the frame is the text of what it got.
+priv const ASKS: str = r#"
+    const { sizes } = bloodVideo;
+    const FONTS = JSON.stringify([{ id: 1, family: "Inter", url: "public/i.woff2", weight: "400", style: "normal", stretch: "normal", unicodeRange: "U+0-10FFFF" }]);
+    const text = (value) => Uint8Array.from(JSON.stringify(value), (c) => c.charCodeAt(0));
+    const done = (value) => ({ made: true, ops: text(value), diagnostics: [], fonts: [], stack: null });
+    bloodVideo.connect({
+        waitingFor: () => [],
+        compositions: () => [typeof sizes],
+        evaluate({ composition, frame }) {
+            if (composition === "Fonts") return done(sizes(null, frame, "no list"));
+            const ask = () => [sizes(new Uint8Array([frame, 7]), frame, FONTS), sizes(null, frame, "[]")];
+            if (composition === "Catches") { try { return done(ask()); } catch (error) { return done(error.message); } }
+            if (composition === "Handles") return Promise.resolve().then(ask).catch((error) => error.message).then(done);
+            return done(ask());
+        },
+    })"#
+
+priv struct Script { desk: DeskKey, composition: str, first: u32, step: u32, count: u32, run_limit_ms: f64 }
+
+/// What one thread with a runtime gets, one text for each frame. An error ends it.
+priv fn run_script(s: Script) -> Vec<str> needs { Engine } {
+    let out: Vec<str> = []
+    try {
+        let rt = Runtime.open_at(Config { run_limit_ms: s.run_limit_ms }, s.desk)?
+        defer Runtime.close(move rt)
+        rt.load_source("test.js", ASKS)?
+        for k in 0..s.count {
+            let n = s.first + k * s.step
+            out.push(decode_text(rt.evaluate(s.composition, "{}", n, 0.0)?.ops))
+        }
+    } catch { e => out.push("$e") }
+    out
+}
+
+priv fn start_script(s: Script) -> std.sys.Thread<Vec<str>> needs { Engine, std.sys.Threads } fails { Error } {
+    match std.sys.Thread.spawn(s.clone(), std.sys.Thread.Options { stack_bytes: .Some(8_388_608) }, { move s => run_script(s) }) {
+        .Ok(t) => t,
+        .Err(e) => fail Error.BadInput { reason: "no thread: ${e.error.kind.message()}" },
+    }
+}
+
+/// Answers until nobody asks any more. Gives how many calls have ended.
+priv fn answer_all(mut desk: Desk) -> u32 needs { Engine } {
+    let ended = 0u32
+    while true {
+        match desk.next() {
+            .Asked(q) => {
+                let ops = match q.ops { .Some(bytes) => bytes.len().to_f64() + bytes[0].to_f64() / 256.0, .None => -1.0 }
+                desk.answer([q.node.to_f64() * 0.1, ops, q.fonts.len().to_f64()])
+            },
+            .CallEnded => ended += 1,
+            .Left => return ended,
+        }
+    }
+    ended
+}
+
+test "a script gets the numbers of another thread, for each question of each frame" {
+    provide { Engine, std.sys.Threads.Live } {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        let script = start_script(Script { desk: desk.key(), composition: "A", first: 1, step: 2, count: 2, run_limit_ms: 60000.0 })?
+        let ended = answer_all(mut desk)
+        assert std.sys.Thread.join(move script) == ["[[0.1,2.00390625,1],[0.1,-1,0]]", "[[0.30000000000000004,2.01171875,1],[0.30000000000000004,-1,0]]"]
+        assert ended == 2
+    }
+}
+
+/// Answers for one worker on a thread of its own, as the renderer will.
+priv fn run_worker(s: Script) -> Vec<str> needs { Engine, std.sys.Threads } {
+    try {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        let script = start_script(Script { desk: desk.key(), ..s.clone() })?
+        let _ = answer_all(mut desk)
+        std.sys.Thread.join(move script)
+    } catch { e => ["$e"] }
+}
+
+/// All frames in their order, from this many workers at once.
+priv fn with_workers(workers: u32, frames: u32) -> Vec<str> needs { Engine, std.sys.Threads } fails { Error } {
+    let none = Desk.open()?
+    let nobody = none.key()
+    Desk.close(move none)
+    let threads: Vec<std.sys.Thread<Vec<str>>> = []
+    let no_thread = ""
+    for k in 0..workers {
+        let s = Script { desk: nobody, composition: "A", first: k, step: workers, count: frames / workers, run_limit_ms: 60000.0 }
+        match std.sys.Thread.spawn(s.clone(), std.sys.Thread.Options { stack_bytes: .Some(8_388_608) }, { move s => run_worker(s) }) {
+            .Ok(t) => threads.push(move t),
+            .Err(e) => no_thread = e.error.kind.message(),
+        }
+    }
+    let parts: Vec<Vec<str>> = []
+    for t in move threads { parts.push(std.sys.Thread.join(move t)) }
+    if no_thread != "" { fail Error.BadInput { reason: "no thread: $no_thread" } }
+    let out: Vec<str> = []
+    for n in 0..frames {
+        let part = parts[(n % workers).to_u64()]
+        out.push(part.get((n / workers).to_u64()) ?? "missing: $part")
+    }
+    out
+}
+
+test "1, 4 and 8 workers get the same answers" {
+    provide { Engine, std.sys.Threads.Live } {
+        let alone = with_workers(1, 64)?
+        assert alone.len() == 64 && alone[63].starts_with("[[6.3") && alone[63].ends_with(",-1,0]]")
+        for _ in 0..5 {
+            assert with_workers(4, 64)? == alone
+            assert with_workers(8, 64)? == alone
+        }
+    }
+}
+
+test "if the thread that answers is gone, a script that waits stops with an error, also if it catches it" {
+    provide { Engine, std.sys.Threads.Live } {
+        for composition in ["A", "Catches", "Handles"] {
+            for questions in 0u32..2 {
+                let desk = Desk.open()?
+                let script = start_script(Script { desk: desk.key(), composition: composition.clone(), first: 1, step: 1, count: 2, run_limit_ms: 60000.0 }) catch { e => {
+                    Desk.close(move desk)
+                    fail e
+                } }
+                // It is gone while the first or the second question waits.
+                for k in 0..questions + 1 {
+                    let asked = match desk.next() { .Asked(_) => true, _ => false }
+                    assert asked
+                    if k < questions { desk.answer([1.0]) }
+                }
+                Desk.close(move desk)
+                let out = std.sys.Thread.join(move script)
+                assert out.len() == 1
+                assert out[0].contains("Exception") && out[0].contains("the renderer has stopped answering questions about sizes")
+            }
+        }
+    }
+}
+
+test "a size that the renderer refuses is an error in the script with the reason, and the next call goes on" {
+    provide { Engine, std.sys.Threads.Live } {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        let script = start_script(Script { desk: desk.key(), composition: "Catches", first: 0, step: 1, count: 3, run_limit_ms: 60000.0 })?
+        let ended = 0u32
+        while true {
+            match desk.next() {
+                // Frame 1 gets no answer, and frame 2 more numbers than there can be.
+                .Asked(q) => match q.node {
+                    0 => desk.refuse("float is not supported"),
+                    1 => (),
+                    _ => desk.answer(Vec.filled<f64>(33, 0.0)),
+                },
+                .CallEnded => ended += 1,
+                .Left => break,
+            }
+        }
+        assert std.sys.Thread.join(move script) == ["\"float is not supported\"", "\"the renderer gave no answer\"", "\"the renderer answered with too many numbers\""]
+        assert ended == 3
+    }
+}
+
+test "a renderer that never answers meets the time limit of the call" {
+    provide { Engine, std.sys.Threads.Live } {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        let script = start_script(Script { desk: desk.key(), composition: "Catches", first: 0, step: 1, count: 1, run_limit_ms: 300.0 })?
+        let asked = match desk.next() { .Asked(_) => true, _ => false }
+        assert asked
+        let out = std.sys.Thread.join(move script)
+        assert out.len() == 1 && out[0].contains("RunLimit")
+        desk.answer([1.0]) // Too late, and it does nothing.
+        let ended = match desk.next() { .CallEnded => true, _ => false }
+        let left = match desk.next() { .Left => true, _ => false }
+        assert ended && left
+    }
+}
+
+test "a bad list of fonts is refused before the renderer sees the question" {
+    provide { Engine, std.sys.Threads.Live } {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        let script = start_script(Script { desk: desk.key(), composition: "Fonts", first: 0, step: 1, count: 1, run_limit_ms: 60000.0 })?
+        assert answer_all(mut desk) == 1
+        assert std.sys.Thread.join(move script)[0].contains("the bundle did not say which fonts there are")
+    }
+}
+
+test "nobody waits for a runtime that does not come" {
+    provide { Engine } {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        assert try { Runtime.close(Runtime.open_at(Config { epoch_ms: 1e300 }, desk.key())?); false } catch { Error.BadInput { .. } => true, e => fail e }
+        let left = match desk.next() { .Left => true, _ => false }
+        assert left
+        // A thread that ends before it opens one.
+        let other = Desk.open()?
+        defer Desk.close(move other)
+        other.key().leave()
+        let left_too = match other.next() { .Left => true, _ => false }
+        assert left_too
+    }
+}
+
+test "without a desk there is no question, and a desk that is closed is refused" {
+    provide { Engine } {
+        let rt = open_with(ASKS)?
+        defer Runtime.close(move rt)
+        assert rt.compositions("{}")? == "[\"undefined\"]"
+        let desk = Desk.open()?
+        let key = desk.key()
+        Desk.close(move desk)
+        assert try { Runtime.close(Runtime.open_at(Config {}, key)?); false } catch { Error.BadInput { .. } => true, e => fail e }
+    }
+}

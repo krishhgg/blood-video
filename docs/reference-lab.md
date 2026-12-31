@@ -9,7 +9,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
 | `fixtures/harbour-notes/` | Wrapped text, an image, a shadow, opacity, movement and a late `Sequence`, in three sizes and rates. `Wide`, `Tall` and `Small` leave out what is listed as a [known difference](drawing.md#known-differences) of more than 2 of 255. `WideRich`, `TallRich` and `SmallRich` have round corners, a gradient, scales and turns too. 60 frames each |
-| `fixtures/layout/*.html` | 69 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/*.html` | 81 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
@@ -48,12 +48,16 @@ Each page has one `#root` element with a fixed size. `fonts.css` only makes the 
 ```sh
 npm --prefix tools/reference ci
 (cd tools/reference && npx playwright install --with-deps --only-shell chromium)
-node tools/reference/verify-layout.mjs --out out/layout --against fixtures/layout/reference/linux-x64
+node tools/reference/verify-layout.mjs --against fixtures/layout/reference/linux-x64
 ```
 
 `verify-layout.mjs` captures every page twice and fails unless the two runs have the same bytes. `--against` also checks the committed files against their `SHA256SUMS`, and compares the capture with them. `--with-deps` installs Linux system packages. Leave it out on macOS.
 
-To replace the references after you change a page, take the `layout-linux-x64` artifact from the Reference workflow. Do not commit a macOS capture. The browser draws text differently there, and some glyph positions differ by 1/64 px.
+All capture and verify scripts put their files into a new folder in `out/`, and print its name at the end. `--out DIR` sets another one, which must be new or empty. No script deletes what is in it. While a script runs, a file `.in-use` marks its folder, so that two at the same time cannot share one. If you stop a script with Ctrl+C, that file can stay.
+
+The tests in `capture-layout.test.mjs`, `fonts.test.mjs`, `settle.test.mjs` and `text-pages.test.mjs` start Chrome, and each says so in its first line.
+
+To replace the references after you change a page, take the `layout-linux-x64` artifact from the Reference workflow. The capture scripts stop on Linux x64 if it is not the Ubuntu and the Node version of the stored references. `ubuntu-latest` on GitHub changes without a word, so use `ubuntu-24.04` there. For a script in `pkg/*/testdata`, run `node tools/reference/check-system.mjs` before it. Do not commit a macOS capture. The browser draws text differently there, and some glyph positions differ by 1/64 px.
 
 ### Painting order
 
@@ -64,6 +68,30 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 ### Translucent images
 
 `image-translucent.html` draws `lantern.png` upright on a dark box, scaled by 1.3, turned by 4 degrees, three times on top of itself, and shrunk to 0.7 and 0.3 of its size on coloured boxes. The picture has flat areas with an alpha of 0, 26, 128, 217 and 255, hard edges, and a glow that ends softly. Its clear pixels are green. A filter that does not multiply colours by alpha shows them as a green fringe.
+
+### Images in lines of text
+
+`images-in-text.html` has images among text: lines that start and end between two pixels, with text in elements with and without a box of their own, images that cover the background around them or do not, every `vertical-align`, and images over text, over each other and in a changed order. A byte may be 64 of 255 off, as edges of letters are, and 12 in the cells with turned images, which have no text.
+
+`images-in-moved-text.html` has 30 such lines in elements that are moved by parts of a pixel, scaled or turned. A baseline that is rounded before the transform puts text there one pixel too low. The same 64 of 255 hold.
+
+`inline-opacity.html` has 30 cells with inline elements that have an opacity: over several lines, inside each other, with images and absolute boxes in them and beside them, and in elements with a clip or a transform. The same 64 of 255 hold.
+
+`boxes-in-text.html` has 30 cells with captions and marked words: padding, borders, round corners, gradients and shadows on inline elements over one to four lines, margins, `position: relative` with and without a `z-index`, and text whose baseline depends on the box around it. The same 64 of 255 hold.
+
+`inline-blocks.html` has 30 cells with `inline-block` and `inline-flex`: words that are moved, scaled and turned one by one, words that rise behind a cover, labels, boxes with several lines, every `vertical-align`, groups, clips and a changed order. The same 64 of 255 hold.
+
+`boxes-in-words.html` has 18 cells with absolute boxes in words: lines under them, markers behind them, frames, dots and small texts, with an opacity, a clip or a turn around them. The same 64 of 255 hold.
+
+`kept-spaces.html` has 18 cells with `white-space: pre`, `pre-wrap` and `pre-line`: indented lines, spaces at the end of a line under every alignment and with a background, inline blocks, and flex items. The same 64 of 255 hold.
+
+`blocks-in-elements.html` has 18 cells with blocks in inline elements: with text before and after them, moved, half transparent, nested, and with an image, a flex box or an absolute box in them. The same 64 of 255 hold.
+
+`content-sizes.html` has 18 cells with `min-content`, `max-content` and `fit-content`: labels, centred boxes, flex items, absolute boxes, and boxes with an image, a limit or a turn. The same 64 of 255 hold.
+
+`letter-case.html` has 12 cells with `text-transform`, over several lines, elements and flex items. The same 64 of 255 hold.
+
+`boxes-in-moved-text.html` has six such elements without visible text, each moved by five different parts of a pixel, and six with a shadow on one line. Round corners may be 72 of 255 off, and at most 200 bytes more than 16. One pixel may be 76 off, the one at 112,97: a round corner that is cut at the clip, see "Round corners cut by a clip" in [drawing.md](drawing.md#known-differences). A border whose edge is counted once too often or too seldom makes far more.
 
 ### Thin boxes and their shadows
 
@@ -94,6 +122,8 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 `scaled-clips.html` has 200 boxes with a border and four transforms, under five kinds of `overflow: hidden`, on whole pixels and between them. No pixel may differ by more than 1 of 255. It was 62 when each layer of a scaled box was cut on its own.
 
 `border-widths.html` and `border-widths-2.html` have 60 boxes each with a border of one colour, whose sides have several widths or are missing. They are scaled, moved by a part of a pixel, or turned. No pixel may differ by more than 2 steps, and by 15 in the two columns with turned ones.
+
+`image-fit.html` has 60 images with every `object-fit` and several `object-position`, also with padding, borders, clips and scales. Single pixels may differ by up to 15 steps there, where a place falls between two weights, see [the drawing](drawing.md#known-differences).
 
 `pure-scales.html` has 16 transforms in columns: seven that only scale and a half turn, then no transform, two that do nothing, two that also move, a quarter turn, a small turn and a skew. In the rows are a border over a background, a box in a box, the same with an opacity, and a shadow, all cut between two pixels. The browser puts the first eight together before it cuts them, and not the others. The last two columns are up to 43 of 255 off at their edges, all others at most 1.
 
@@ -184,7 +214,7 @@ node tools/reference/judge.mjs LIST.json [--jobs N] [--json FILE] [--diff DIR]
 The head of the file shows what `LIST.json` holds: both browser versions, and for each project its size, the folder of its reference, and our renders with 1, 4 and 8 workers. The reference comes from:
 
 ```sh
-node tools/reference/capture-project.mjs --project harbour-notes --composition Small --out out/small
+node tools/reference/capture-project.mjs --project harbour-notes --composition Small
 ```
 
 It renders the composition three times with the pinned Remotion:
@@ -193,7 +223,7 @@ It renders the composition three times with the pinned Remotion:
 2. With a reporter that logs the browser's rectangle of every character. These are the frames that it writes.
 3. With all text transparent. Every pixel that differs from the second render is text, and has to be in the box of a line. The reporter checks here that every text really is transparent.
 
-`text.json` holds the hash of each frame in the first two renders, its lines of text, how many pixels the text changes (`ink`), how many of them are in no box (`loose`), how many elements still show text in the third render (`uncleared`), and the places where text could show and does not (`plain`). `--out` must be a new or an empty folder, and the command never deletes what is in it. The project needs a `Root` in `src/Root.tsx` that returns its compositions directly.
+`text.json` holds the hash of each frame in the first two renders, its lines of text, how many pixels the text changes (`ink`), how many of them are in no box (`loose`), how many elements still show text in the third render (`uncleared`), and the places where text could show and does not (`plain`). The project needs a `Root` in `src/Root.tsx` that returns its compositions directly.
 
 **References for a verdict come from Linux x64 only**, because browsers draw text differently on other systems. The judge reads the system from the `environment.json` of the reference. For another one, or without that file, the project is "not compared".
 
@@ -206,7 +236,7 @@ It renders the composition three times with the pinned Remotion:
 
 - The lines: SSIM of at least 0.985 for the whole frame and 0.95 for each text box, and at most 2 of 255 of difference in flat areas. No option changes them. A flat pixel has one colour in the 5 by 5 pixels around it in the reference. What ours looks like there does not matter for that. SSIM hardly notices the outermost pixels of a picture. So a text box less than 5 px from the edge must hold its line a second time, with the outermost pixels repeated outwards.
 - The places of the text are only read from the folder of the reference. In every frame the boxes must hold all visible characters and all pixels that the text changes, no box may be empty or much larger than its characters, and the hashes must be those of the frames. Otherwise the project is "not compared". The same goes if the two renders of the reference differ in a frame.
-- **A character counts unless it is certainly invisible**, such as with an opacity of 0. A letter of which only a part is in the picture counts too. A line that the edge cuts, or that is almost clear, has no text box if its place has one single colour, with and without the text. That place is then in `plain`: there every pixel of ours must be within 2 of 255 of the reference, up to the edge of the picture. The same goes for the edge beside text that stands outside of the picture, at most its own height away, in every part of that edge that has one single colour for at least 5 px. The 2 px next to anything else there are not checked.
+- **A character counts unless it is certainly invisible**, such as with an opacity of 0. A letter of which only a part is in the picture counts too. A line that the edge cuts, or that is almost clear, has no text box if its place has one single colour, with and without the text. That place is then in `plain`: there every pixel of ours must be within 2 of 255 of the reference, up to the edge of the picture. The same goes for the place at the edge beside text that stands outside of the picture, at most its own height away. Such a place is at least 2 px wide and high. If it has one single colour, all of it counts, also if it is shorter than 5 px. If it has several, only the parts count that have one colour for at least 5 px in a row, without the 2 px next to anything else. So a part can be less than 2 px long.
 - **If any text stays visible in the third render, the project is "not compared"**, for example because its own style has `!important`. A line that changes no pixel there keeps its text box, such as text that only cuts out a gradient (`background-clip: text`). If such text also has a filter, a reflection or a line under it, the project is "not compared".
 - Text turned so far that its box is much higher than a line, `::before` and `::after` with text, lists with numbers or dots, form fields, embedded pages (`<iframe>`), custom elements, an accent without a letter, any shadow root, text in the `defs`, clip or mask of an SVG, and text shadows that reach far out of their line make a project "not compared" too. **Text in a canvas or an image is not seen as text**, and only the other two lines hold for it.
 - The three renders need folders and reports of their own, outside of the reference, also after links are followed. **A copy of the reference in place of our frames, or a forged `text.json`, cannot be noticed.** The judge finds mistakes, not forgery. So whoever starts it must make all of these folders new, and never take one from outside.
@@ -223,10 +253,10 @@ It renders the composition three times with the pinned Remotion:
 npm --prefix fixtures ci
 npm --prefix tools/reference ci
 (cd tools/reference && npx playwright install-deps chromium)   # Linux system packages
-node tools/reference/verify-remotion.mjs --out out/remotion --against fixtures/title-card/reference/linux-x64
+node tools/reference/verify-remotion.mjs --against fixtures/title-card/reference/linux-x64
 ```
 
-This captures everything twice, fails unless both runs have the same bytes, and compares the hashes with the committed list. Use `--part frames`, `--part video` or `--part values` for one part. The frames are then in `out/remotion/run-1/frames/`. Git holds only the hashes and the values, because the frames are large. The Remotion reference workflow uploads the output as artifacts when a check fails, or when you start it by hand.
+This captures everything twice, fails unless both runs have the same bytes, and compares the hashes with the committed list. Use `--part frames`, `--part video` or `--part values` for one part. The frames are then in `run-1/frames/` of the folder that the script prints. Git holds only the hashes and the values, because the frames are large. The Remotion reference workflow uploads the output as artifacts when a check fails, or when you start it by hand.
 
 To judge a render of ours, use [the judge](#judging-whole-projects). `compare.mjs` pairs frames by the names of their files, and ours have other names (`000000.png`) than these (`frame-000.png`).
 
@@ -251,7 +281,7 @@ In `sequence.json` each case has 60 entries, one per composition frame. `null` m
 Nothing else differs, apart from sizes that follow from `box-sizing`. Our layout needs the same defaults. To record it again:
 
 ```sh
-node tools/reference/verify-remotion.mjs --part values --out out/remotion --against fixtures/title-card/reference/linux-x64
+node tools/reference/verify-remotion.mjs --part values --against fixtures/title-card/reference/linux-x64
 ```
 
 The other values are the same on macOS x64 and Linux x64. The browser computes them, so another JavaScript engine can still differ in the last digit of functions such as `Math.sin` and `Math.exp`.
@@ -261,10 +291,10 @@ The other values are the same on macOS x64 and Linux x64. The browser computes t
 `fixtures/motion/` has four boxes from `motion` 15.0.3, each with another way to move by the frame: `x` and the like in `style` (two boxes), `animate` with `initial={false}`, and `initial` alone. Capture them with:
 
 ```sh
-node tools/reference/verify-motion.mjs --out out/motion --against fixtures/motion/reference/linux-x64
+node tools/reference/verify-motion.mjs --against fixtures/motion/reference/linux-x64
 ```
 
-It has the same browser and settings as the title card. Git holds the hashes of frames 0, 1, 30 and 59, and `values/motion.json` has the style that motion wrote for each box, with the computed transform. The pictures are then in `out/motion/run-1/frames/`.
+It has the same browser and settings as the title card. Git holds the hashes of frames 0, 1, 30 and 59, and `values/motion.json` has the style that motion wrote for each box, with the computed transform. The pictures are then in `run-1/frames/` of the folder that the script prints.
 
 **The capture fails if the picture depends on the order of the frames.** It renders all 60 frames in order, then again in one page that goes through them in a shuffled order, and each of the four alone. All must have the same bytes. On macOS x64 the four pictures and the values were the same as on Linux x64.
 

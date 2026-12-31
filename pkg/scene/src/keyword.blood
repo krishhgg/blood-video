@@ -18,7 +18,7 @@ priv fn keyword_of(value: str) -> Option<Keyword> {
 
 /// Properties whose value children take over, as each specification says under "Inherited".
 priv fn is_inherited(name: str) -> bool {
-    name is "color" | "font-size" | "font-family" | "font-weight" | "font-style" | "font-kerning" | "line-height" | "letter-spacing" | "text-align" | "white-space" | "list-style" | "list-style-type" | "list-style-image"
+    name is "color" | "font-size" | "font-family" | "font-weight" | "font-style" | "font-kerning" | "line-height" | "letter-spacing" | "text-align" | "text-transform" | "white-space" | "list-style" | "list-style-type" | "list-style-image"
 }
 
 /// What a property has if nobody gives it a value. The start of a `Style` has `border-box`, which is a rule
@@ -44,6 +44,8 @@ fn apply_keyword(mut c: Cascade, name: str, keyword: Keyword, own: Vec<(str, str
         copy_value(name, initial_style(), mut c.style)?
     }
     if !(keyword is .Revert) { return }
+    // The browser cuts off an image that is larger than its box, and `visible` would show it.
+    if name == "overflow" { c.style.shows_overflow = false }
     // Those of the browser for this tag, with the size and the colour that the element has in the end.
     let base = Cascade { style: c.style.clone(), size: c.size, has_size: c.has_size, color: c.color.clone(), weight: c.weight }
     for (known, value) in own {
@@ -104,12 +106,17 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
         "line-height" => to.text.line_height = from.text.line_height,
         "letter-spacing" => to.text.letter_spacing = from.text.letter_spacing,
         "text-align" => to.text.align = from.text.align,
-        "white-space" => to.text.wraps = from.text.wraps,
+        "text-transform" => to.text.letter_case = from.text.letter_case,
+        "white-space" => {
+            to.text.wraps = from.text.wraps
+            to.text.spaces = from.text.spaces
+        },
         "display" => {
             to.display = from.display
             to.is_list_item = from.is_list_item
         },
         "position" => to.position = from.position,
+        "vertical-align" => to.vertical_align = from.vertical_align,
         "z-index" => to.layer = from.layer,
         "box-sizing" => to.border_box = from.border_box,
         "width" => to.width = from.width,
@@ -163,7 +170,15 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
         },
         "justify-items" => to.justifies_items = from.justifies_items,
         "justify-self" => to.justifies_self = from.justifies_self,
-        "overflow" => to.clips = from.clips,
+        "overflow" => {
+            to.clips = from.clips
+            to.shows_overflow = !from.clips
+        },
+        "object-fit" => to.fit = from.fit,
+        "object-position" => {
+            to.fit_x = from.fit_x
+            to.fit_y = from.fit_y
+        },
         "opacity" => to.opacity = from.opacity,
         "background-color" => to.background = from.background,
         "background-image" => to.gradient = from.gradient.clone(),
