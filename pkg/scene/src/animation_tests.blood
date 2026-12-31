@@ -93,7 +93,7 @@ test "animations are where they are in Chromium" {
         let list = ["$name $n" for (name, n) in refused.entries()]
         list.sort()
         if bad.len() > 12 { bad.truncate(12) }
-        assert bad == []
+        assert std.text.join(bad, "\n") == ""
         // Transforms that do not fit together, and pictures that turn into others.
         assert "$right right with $times values, refused: ${std.text.join(list, ", ")}" == "1006 right with 10705 values, refused: background-image 4, transform 130"
     }
@@ -117,6 +117,47 @@ test "steps before the start and after the end are as in Chromium" {
         if bad.len() > 12 { bad.truncate(12) }
         assert std.text.join(bad, "\n") == ""
         assert count == 672
+    }
+}
+
+@derive(std.Json)
+priv struct ExactCase { animation: str, times: Vec<f64>, values: Vec<f64> }
+
+/// The lines whose values are not those of Chromium. Each has its keyframes, its animation, the times and the values.
+priv fn wrong_opacities(cases: Vec<(str, str, Vec<f64>, Vec<f64>)>) -> Vec<str> fails { BadScene } {
+    let bad: Vec<str> = []
+    for (keyframes, animation, times, values) in cases {
+        let found = Findings { list: [] }
+        let styles = styles_at("@keyframes a { $keyframes }", "opacity: 0.05; animation: $animation", times, mut found)?
+        let got = [s.opacity for s in styles]
+        let is_right = got.len() == values.len() && found.list.is_empty()
+        if is_right { for i in 0..got.len() { if (got[i] - values[i]).abs() > 0.0001 { is_right = false } } }
+        if !is_right { bad.push("$keyframes | $animation | $times: $got, not $values") }
+    }
+    bad
+}
+
+test "steps right after a step are as in Chromium" {
+    provide { std.sys.Host } {
+        let lines: Vec<ExactCase> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/exact-steps.jsonl")?.lines() { lines.push(std.json.decode(line)?) }
+        assert lines.len() == 500
+        let bad = wrong_opacities([("from { opacity: 0 } to { opacity: 1 }", one.animation.clone(), one.times.clone(), one.values.clone()) for one in lines])?
+        let count = bad.len()
+        bad.truncate(8)
+        assert "$count\n${std.text.join(bad, "\n")}" == "0\n"
+    }
+}
+
+test "several keyframes at the same place are as in Chromium" {
+    provide { std.sys.Host } {
+        let lines: Vec<StepCase> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/doubles.jsonl")?.lines() { lines.push(std.json.decode(line)?) }
+        assert lines.len() == 600
+        let bad = wrong_opacities([(one.keyframes.clone(), one.animation.clone(), [0.0, 200.0, 499.0, 500.0, 501.0, 800.0, 1000.0], one.values.clone()) for one in lines])?
+        let count = bad.len()
+        bad.truncate(8)
+        assert "$count\n${std.text.join(bad, "\n")}" == "0\n"
     }
 }
 

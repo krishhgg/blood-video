@@ -3,7 +3,8 @@ namespace bvideo.scene
 
 @derive(Eq, Show)
 priv enum Easing {
-    Curve { x1: f64, y1: f64, x2: f64, y2: f64 }
+    /// `is_word` is for `ease` and the like. In a keyframe Chromium takes them for another easing than the same `cubic-bezier()`: recorded.
+    Curve { x1: f64, y1: f64, x2: f64, y2: f64, is_word: bool }
     /// `from_start` and `to_end` say whether the first and the last value are there for a part of the time.
     Steps { count: f64, from_start: bool, to_end: bool }
     /// Pairs of input and output, with inputs that never go down.
@@ -11,16 +12,16 @@ priv enum Easing {
 }
 
 /// Level 1, section 2.2: `ease`.
-priv const EASE: Easing = Easing.Curve { x1: 0.25, y1: 0.1, x2: 0.25, y2: 1.0 }
+priv const EASE: Easing = Easing.Curve { x1: 0.25, y1: 0.1, x2: 0.25, y2: 1.0, is_word: true }
 
 /// The words of sections 2.1 to 2.3.
 priv fn easing_of(word: str) -> Option<Easing> {
     .Some(match word {
         "ease" => EASE,
-        "linear" => .Curve { x1: 0.0, y1: 0.0, x2: 1.0, y2: 1.0 },
-        "ease-in" => .Curve { x1: 0.42, y1: 0.0, x2: 1.0, y2: 1.0 },
-        "ease-out" => .Curve { x1: 0.0, y1: 0.0, x2: 0.58, y2: 1.0 },
-        "ease-in-out" => .Curve { x1: 0.42, y1: 0.0, x2: 0.58, y2: 1.0 },
+        "linear" => .Curve { x1: 0.0, y1: 0.0, x2: 1.0, y2: 1.0, is_word: true },
+        "ease-in" => .Curve { x1: 0.42, y1: 0.0, x2: 1.0, y2: 1.0, is_word: true },
+        "ease-out" => .Curve { x1: 0.0, y1: 0.0, x2: 0.58, y2: 1.0, is_word: true },
+        "ease-in-out" => .Curve { x1: 0.42, y1: 0.0, x2: 0.58, y2: 1.0, is_word: true },
         "step-start" => .Steps { count: 1.0, from_start: false, to_end: true },
         "step-end" => .Steps { count: 1.0, from_start: true, to_end: false },
         _ => return .None,
@@ -46,7 +47,7 @@ priv fn take_easing(mut v: Values) -> Option<Easing> fails { BadValue } {
                 if i % 2 == 0 && !(value >= 0.0 && value <= 1.0) { fail BadValue {} }
                 n.push(value)
             }
-            Easing.Curve { x1: n[0], y1: n[1], x2: n[2], y2: n[3] }
+            Easing.Curve { x1: n[0], y1: n[1], x2: n[2], y2: n[3], is_word: false }
         },
         .Open("steps") => {
             v.at += 1
@@ -118,12 +119,11 @@ priv fn read_points(mut v: Values) -> Easing fails { BadValue } {
 /// The output for an input from 0 to 1. `is_early` is the "before flag" of the step functions.
 priv fn output_of(e: Easing, x: f64, is_early: bool) -> f64 {
     match e {
-        .Curve { x1, y1, x2, y2 } => if (x1 == y1 && x2 == y2) || x <= 0.0 || x >= 1.0 { x } else { on_curve(y1, y2, curve_place(x1, x2, x)) },
+        .Curve { x1, y1, x2, y2, .. } => if (x1 == y1 && x2 == y2) || x <= 0.0 || x >= 1.0 { x } else { on_curve(y1, y2, curve_place(x1, x2, x)) },
         .Steps { count, from_start, to_end } => {
-            // Section 2.3.1. The input is never below 0 here. A third of the time times 3 can be just below 1, and Chromium takes
-            // the next step then too: recorded.
-            let place = (x * count * 1_000_000.0).round() / 1_000_000.0
-            let step = place.floor() + if from_start { 0.0 } else { 1.0 }
+            // Section 2.3.1. The input is never below 0 here. In this order, because the sum rounds once more: recorded.
+            let place = x * count
+            let step = (place + if from_start { 0.0 } else { 1.0 }).floor()
             if is_early && place == place.floor() { step = std.f64.max(step - 1.0, 0.0) }
             let jumps = count + if from_start == to_end { if to_end { -1.0 } else { 1.0 } } else { 0.0 }
             std.f64.min(step, jumps) / jumps

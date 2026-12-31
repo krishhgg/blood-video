@@ -29,9 +29,10 @@ priv struct Now {
     values: Map<u64, Vec<(str, Vec<Vec<Option<str>>>)>>
 }
 
-/// Times of the video are thirds of a ms and the like. The difference of two of them can be just below the end of a
-/// round, where the picture jumps. This is a millionth of a ms.
-priv fn settled(ms: f64) -> f64 { (ms * 1_000_000.0).round() / 1_000_000.0 }
+/// Where a value jumps, a frame shows what is there just after its time, by a hundredth of a millionth of a ms. So a step comes in
+/// the frame whose time it has, and not one later because of the last bit of a sum. That is our choice: the browser that makes our
+/// references is late in the same way. A curve gets the exact time, because it can be as steep as a wall.
+priv const LATE_MS: f64 = 0.00000001
 
 /// The animations of an element in this frame. One that was there keeps its start: CSS Animations Level 2, section 3,
 /// compares the lists from their ends.
@@ -51,7 +52,7 @@ priv fn running(m: Motion, keyframes: Vec<bvideo.css.Keyframes>, before: Vec<Run
             break
         }
         let is_paused = m.pauses[i % m.pauses.len()]
-        if is_paused && one.held.is_none() { one.held = .Some(settled(time - one.start)) }
+        if is_paused && one.held.is_none() { one.held = .Some(time - one.start) }
         if !is_paused && one.held is .Some(at) {
             one.start = time - at
             one.held = .None
@@ -67,6 +68,8 @@ priv fn running(m: Motion, keyframes: Vec<bvideo.css.Keyframes>, before: Vec<Run
 priv struct Progress {
     /// From 0 to 1 between its keyframes. None if it has no effect now.
     at: Option<f64>
+    /// How much of `at` comes from `LATE_MS`.
+    late: f64
     /// Whether it is not over yet, or still has an effect. A browser then treats the element as with `will-change`: Web
     /// Animations Level 1, section 5.6.
     is_there: bool
@@ -74,15 +77,18 @@ priv struct Progress {
     is_early: bool
 }
 
-/// Web Animations Level 1, sections 4.6 to 4.10. `local` is the time since the start, in ms.
-priv fn progress(local: f64, delay: f64, duration: f64, count: f64, fill: Fill, turn: Turn) -> Progress {
+/// Web Animations Level 1, sections 4.6 to 4.10. `local` is the time since the start and `late` what a frame is later, in ms. The others
+/// are in seconds.
+priv fn progress(local: f64, late: f64, delay: f64, duration: f64, count: f64, fill: Fill, turn: Turn) -> Progress {
     let length = if duration == 0.0 || count == 0.0 { 0.0 } else { duration * count }
-    let inside = settled(local - delay)
+    let inside = (local + late) / 1000.0 - delay
     let is_before = inside < 0.0
     let is_after = !is_before && inside >= length
-    if (is_before && !(fill is .Backwards | .Both)) || (is_after && !(fill is .Forwards | .Both)) { return Progress { at: .None, is_there: is_before, is_early: false } }
+    if (is_before && !(fill is .Backwards | .Both)) || (is_after && !(fill is .Forwards | .Both)) { return Progress { at: .None, late: 0.0, is_there: is_before, is_early: false } }
     let active = std.f64.clamp(inside, 0.0, length)
     let overall = if duration == 0.0 { if is_before { 0.0 } else { count } } else { active / duration }
+    // At the end Chromium takes a number of rounds that is whole but for its last bit as whole: recorded.
+    if is_after && (overall - overall.round()).abs() < 5.0e-16 { overall = overall.round() }
     let round = overall.floor()
     let part = overall - round
     // The end of the last round is not the start of another one.
@@ -95,10 +101,11 @@ priv fn progress(local: f64, delay: f64, duration: f64, count: f64, fill: Fill, 
     }
     let is_odd = round % 2.0 == 1.0
     let goes_back = match turn { .Normal => false, .Reverse => true, .Alternate => is_odd, .AlternateReverse => !is_odd }
-    // Chromium computes a value anew only if the progress changes. So what counts before the start still counts exactly at the
-    // start, and also later if the count is 0: recorded.
-    let is_as_before = is_before || (delay > 0.0 && fill is .Backwards | .Both && (inside == 0.0 || count == 0.0))
-    Progress { at: .Some(if goes_back { 1.0 - part } else { part }), is_there: true, is_early: if is_as_before { !goes_back } else { is_after && goes_back } }
+    // Chromium computes a value anew only if the progress changes. So with a count of 0 what counts before the start still counts after
+    // it: recorded.
+    let is_as_before = is_before || (delay > 0.0 && count == 0.0 && fill is .Backwards | .Both)
+    let moved = if duration == 0.0 { 0.0 } else { (active - std.f64.clamp(local / 1000.0 - delay, 0.0, length)) / duration }
+    Progress { at: .Some(if goes_back { 1.0 - part } else { part }), late: if goes_back { -moved } else { moved }, is_there: true, is_early: if is_as_before { !goes_back } else { is_after && goes_back } }
 }
 
 /// Moves the element to where its animations are. The later ones in the list count more: CSS Animations Level 1, section 4.2.
@@ -122,7 +129,9 @@ priv fn animate(n: Node, place: u64, m: Matches, parent: Style, time: f64, mut s
         let one = list[at]
         at += 1
         let .Some(k) = m.keyframes.find({ k => k.name == one.name }) else { continue }
-        let where_now = progress(one.held ?? settled(time - one.start), motion.animation_delays[i % motion.animation_delays.len()] * 1000.0, motion.animation_durations[i % motion.animation_durations.len()] * 1000.0, motion.counts[i % motion.counts.len()], motion.fills[i % motion.fills.len()], motion.turns[i % motion.turns.len()])
+        // One that is held at its start has not moved at all.
+        let late = if one.held is .Some(at) && at == 0.0 { 0.0 } else { LATE_MS }
+        let where_now = progress(one.held ?? time - one.start, late, motion.animation_delays[i % motion.animation_delays.len()], motion.animation_durations[i % motion.animation_durations.len()], motion.counts[i % motion.counts.len()], motion.fills[i % motion.fills.len()], motion.turns[i % motion.turns.len()])
         if !k.is_sure {
             found.error("BV2006", "@keyframes ${shortened(k.name)}", "it is not known which of the rules with this name counts, because one is in a condition", n.source, "Give them different names.")
             continue
@@ -166,14 +175,15 @@ priv fn Mover.move_to(o: Mover, now: Progress, values: Vec<Vec<Option<str>>>, m:
         let from: (f64, Option<u64>) = (0.0, .None)
         let to: (f64, Option<u64>) = (1.0, .None)
         for i in 0..stops.len() {
-            if !stops[i].names.contains(name) { continue }
-            // The last one with the same place counts.
-            if (stops[i].at <= p && stops[i].at < 1.0) || stops[i].at == 0.0 { from = (stops[i].at, .Some(i)) } else if to.1.is_none() || stops[i].at == to.0 { to = (stops[i].at, .Some(i)) }
+            if !o.counts(stops, i, name) { continue }
+            // Of several at the same place the last one counts after it, and the first one on the way there.
+            if (stops[i].at <= p && stops[i].at < 1.0) || stops[i].at == 0.0 { from = (stops[i].at, .Some(i)) } else if to.1.is_none() || (p >= 1.0 && stops[i].at == to.0) { to = (stops[i].at, .Some(i)) }
         }
         let easing = o.easing.clone()
         if from.1 is .Some(i) && stops[i].easing is .Some(own) { easing = own.clone() }
         // Section 5.3.4 of Web Animations. Where a place has no keyframe, the value under the animation counts.
-        let part = output_of(easing, (p - from.0) / (to.0 - from.0), now.is_early)
+        let exact = if easing is .Curve { .. } { p - now.late } else { p }
+        let part = output_of(easing, (exact - from.0) / (to.0 - from.0), now.is_early)
         let (a, b) = (if from.1 is .Some(i) { stops[i].style.clone() } else { under.clone() }, if to.1 is .Some(i) { stops[i].style.clone() } else { under.clone() })
         let done = try {
             mix_property(name, a, b, part, colors_move, mut s)?
@@ -186,6 +196,21 @@ priv fn Mover.move_to(o: Mover, now: Progress, values: Vec<Vec<Option<str>>>, m:
         if !s.motion[0].moved.contains(name) { s.motion[0].moved.push(name.clone()) }
     }
     if (try { renew_colors(mut s, old)? }) is .Err(_) { found.error("BV2006", "@keyframes ${shortened(o.k.name)}: color", "a colour made from `currentcolor`, or a gradient with it, cannot change with this animation", source, "Write the colours without `currentcolor`.") }
+}
+
+/// Whether a keyframe counts for a property. CSS Animations Level 2, section 3: of keyframes at the same place, those with the same
+/// easing are one. Chromium goes through them from the last one, and what such a keyframe adds counts only if no later one at
+/// this place has the property: recorded, see `testdata/doubles.jsonl`.
+priv fn Mover.counts(o: Mover, stops: Vec<Stop>, at: u64, name: str) -> bool {
+    if !stops[at].names.contains(name) { return false }
+    let is_merged = false
+    let has_later = false
+    for i in at + 1..stops.len() {
+        if stops[i].at != stops[at].at { continue }
+        if (stops[i].easing ?? o.easing) == (stops[at].easing ?? o.easing) { is_merged = true }
+        if stops[i].names.contains(name) { has_later = true }
+    }
+    !(is_merged && has_later)
 }
 
 /// What a keyframe says for this element.

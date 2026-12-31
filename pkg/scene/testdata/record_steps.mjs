@@ -3,7 +3,8 @@
 //   npm --prefix tools/reference ci
 //   node pkg/scene/testdata/record_steps.mjs > pkg/scene/testdata/steps.jsonl
 //
-// Every mix of the lists below. An animation of 1 s with a delay of 1 s, at 0, 999, 1000, 1001 and 9000 ms after the start.
+// Every mix of the lists below. An animation of 1 s with a delay of 1 s, at 0, 999, 1000, 1001 and 9000 ms after the start,
+// and 0.005 ms later, as late as the browser is when it makes our references.
 import { launch } from "../../../tools/reference/lib/browser.mjs";
 
 const cases = [];
@@ -24,7 +25,7 @@ const lines = await page.evaluate((cases) => cases.map((one) => {
   // One after the other, as in a video: while the progress stays the same, Chromium keeps the value of the time before.
   const [a] = e.getAnimations();
   const values = [0, 999, 1000, 1001, 9000].map((time) => {
-    a.currentTime = time;
+    a.currentTime = time + 0.005;
     return Number(getComputedStyle(e).opacity);
   });
   e.remove();

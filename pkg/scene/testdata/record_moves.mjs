@@ -4,8 +4,9 @@
 //   node pkg/scene/testdata/record_moves.mjs > pkg/scene/testdata/moves.jsonl
 //
 // Each line has a style sheet, the style of an element of 200 x 100 px, a property, times in ms, and the computed value of
-// the property at each of these times after the start. The times are set for each animation. Computed values of
-// `transform` are matrices, for the size of the element.
+// the property at each of these times after the start. The times are set for each animation. With `steps()` the browser is asked
+// 0.005 ms later, as late as it is when it makes our references, because these times are often exactly on a step. Computed
+// values of `transform` are matrices, for the size of the element.
 import { launch } from "../../../tools/reference/lib/browser.mjs";
 
 const TIMES = [0, 100, 250, 333.3333333333333, 500, 999, 1000, 1100, 1250, 1500, 1999, 2000, 2250, 2600, 3000, 5000];
@@ -73,8 +74,9 @@ const lines = await page.evaluate((cases) => cases.map(({ css, style, property, 
   document.body.append(e);
   const all = e.getAnimations();
   for (const a of all) a.pause();
+  const late = /step/.test(css + style) ? 0.005 : 0;
   const values = times.map((time) => {
-    for (const a of all) a.currentTime = time;
+    for (const a of all) a.currentTime = time + late;
     // The other way gives lengths of the box instead of `50%` for some properties.
     return property === "transform" ? getComputedStyle(e).transform : String(e.computedStyleMap().get(property));
   });
