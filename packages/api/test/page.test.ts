@@ -85,7 +85,7 @@ test("a listener that does something else each time is an error in every frame",
 
 test("a listener that writes to a module is an error, in every order of the frames", async () => {
   const name = ['BV3008 a listener for "resize"'];
-  for (const scene of ["CountsModule", "KeepsModule", "FailsLater"]) {
+  for (const scene of ["CountsModule", "KeepsModule", "FailsLater", "CountsSound"]) {
     for (const order of [[0, 1, 0], [5, 0], [1, 5, 0]]) {
       const show = await viewer();
       for (const at of order) assert.deepEqual((await show(scene, at)).said.slice(0, 1), name, `${scene} ${order.join()}`);

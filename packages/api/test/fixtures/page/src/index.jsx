@@ -1,7 +1,7 @@
 // What a page answers, and listeners for `resize` and for media queries. One composition for each case.
 import { motion, motionValue } from "motion/react";
 import { Component, useEffect, useId, useMemo, useReducer, useRef, useState } from "react";
-import { Composition, continueRender, delayRender, registerRoot, useCurrentFrame } from "remotion";
+import { Composition, continueRender, delayRender, Html5Audio, registerRoot, useCurrentFrame } from "remotion";
 
 const say = (use) => () => <p>{JSON.stringify(use(useCurrentFrame()))}</p>;
 const matches = (query) => window.matchMedia(query).matches;
@@ -168,6 +168,8 @@ const cases = {
     return <p>it is {outside.count}</p>;
   },
   CountsModule: () => (onResize(() => void module.count++), <p>{module.count}</p>),
+  // The picture stays the same, and the sound does not.
+  CountsSound: () => (onResize(() => void module.count++), <Html5Audio src="/public/a.wav" volume={1 / (1 + module.count)} />),
   // They are gone when the listeners are called again.
   CountsOnce: () => {
     useEffect(() => window.addEventListener("resize", () => void module.once++, { once: true }), []);

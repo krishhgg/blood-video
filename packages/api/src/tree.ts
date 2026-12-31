@@ -5,7 +5,8 @@
 import { type Diagnostic, note, problem, type SourcePosition } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
 import { type Content, contentOf, hasId, hiddenContent, ID_PREFIX, type Texts } from "./style.ts";
-import { SceneWriter } from "./wire.ts";
+import { type Heard, soundsHeard } from "./heard.ts";
+import { SceneWriter, withSounds } from "./wire.ts";
 import { shownAgain, withChanges } from "./written.ts";
 
 export type Props = Record<string, unknown>;
@@ -16,6 +17,7 @@ export type Props = Record<string, unknown>;
  */
 export const STAGE = "blood-video:stage";
 export const PROBLEM = "blood-video:problem";
+export const SOUND = "blood-video:sound";
 export const LISTED = "blood-video:composition";
 
 /** What the last message said about an element. */
@@ -192,11 +194,12 @@ export function take(parent: Container, child: HostNode): void {
 
 /**
  * What is shown, as a flat list. Two lists are the same if the pictures are, also from two trees: nodes have no ids here, and those of useId()
- * are numbered as in a message.
+ * are numbered as in a message. A sound counts too: a frame that sounds different is not the same.
  */
 export function pictureOf(nodes: readonly HostNode[], out: unknown[] = [], idNames = new Map<string, string>()): unknown[] {
   for (const node of nodes) {
     if (node instanceof HostText) out.push(TEXT_NODE, node.hidden ? "" : stableText(node.text, idNames));
+    else if (node.tag === SOUND) out.push(SOUND, JSON.stringify((node.props["heard"] as Heard).record));
     else if (node.tag !== PROBLEM) {
       const { className, style, attributes } = stableContent(node.content, idNames);
       out.push(node.tag, className, style.names.length, ...style.names, ...style.values, attributes.size, ...[...attributes].flat());
@@ -250,8 +253,8 @@ function isInId({ 0: run, index, input }: RegExpExecArray): boolean {
 const TEXT_NODE = Symbol("text");
 const END = Symbol("end");
 
-export function find(parent: Container, tag: string): HostElement[] {
-  return parent.children.flatMap((child) => (child instanceof HostText ? [] : child.tag === tag ? [child] : find(child, tag)));
+export function find(parent: Container, tag: string, onlyShown = false): HostElement[] {
+  return parent.children.flatMap((child) => (child instanceof HostText || (onlyShown && child.hidden) ? [] : child.tag === tag ? [child] : find(child, tag, onlyShown)));
 }
 
 const plain = (text: string) => text.toLowerCase().replace(/["']/g, " ").replace(/\s+/g, " ").trim();
@@ -282,7 +285,7 @@ export function couldUse(parent: Container, families: readonly string[]): boolea
   const inside = (node: HostElement, setsFont: boolean): boolean =>
     (node instanceof HostElement ? node.shownChildren : (node as Container).children).some((child) => {
       if (child instanceof HostText) return !setsFont && child.text.trim() !== "";
-      if (child.tag === PROBLEM) return false;
+      if (child.tag === PROBLEM || child.tag === SOUND) return false;
       const { className, style, attributes } = child.content;
       if (className !== "" || mentions("font-family", attributes.get("font-family") ?? "")) return true;
       if (style.names.some((name, at) => isFont(name) && mentions(name, style.values[at]!))) return true;
@@ -322,15 +325,20 @@ export class Scene {
   #writer = new SceneWriter(0);
   #problems: Diagnostic[] = [];
   #idNames = new Map<string, string>();
+  #hasSound = false;
 
   message(frame: number, stage: Container): { bytes: Uint8Array | null; problems: Diagnostic[] } {
     this.#writer = new SceneWriter(frame);
     this.#problems = [];
     this.#idNames.clear();
+    this.#hasSound = false;
     for (const id of this.#gone) this.#writer.remove(id);
     this.#gone = [];
     this.#sentChildren = this.#children(0, stage.children, this.#sentChildren);
-    return { bytes: this.#writer.finish(), problems: this.#problems };
+    const bytes = this.#writer.finish();
+    // Only then, because it walks through the whole tree once more. #children() does not meet the sounds in the order of the tree.
+    if (!this.#hasSound || bytes === null) return { bytes, problems: this.#problems };
+    return { bytes: withSounds(bytes, soundsHeard(find(stage, SOUND, true).map(({ props }) => props["heard"] as Heard))), problems: this.#problems };
   }
 
   /** To be called when React has dropped the tree. Keeps only the ids, so that the old elements are not in memory beside the new ones. */
@@ -350,7 +358,8 @@ export class Scene {
         const { problem, check } = child.props as { problem?: Diagnostic; check?: (nodes: readonly HostNode[]) => Diagnostic | null };
         const found = check ? check(rendered) : problem!;
         if (found !== null) this.#problems.push(found);
-      } else wanted.push(child);
+      } else if (child instanceof HostElement && child.tag === SOUND) this.#hasSound = true;
+      else wanted.push(child);
     }
     const isWanted = new Set(wanted);
     const left = sent.filter((child) => {

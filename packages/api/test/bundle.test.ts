@@ -210,17 +210,20 @@ for (const [name, order] of Object.entries({ reversed: all.toReversed(), shuffle
 }
 
 for (const name of ["audio-and-blur", "late-audio"]) {
-  test(`${name}: Audio is reported at its first frame, file and line`, async () => {
+  test(`${name}: Audio is in the message from its first frame, with file and line`, async () => {
     const folder = fixture(`refusals/${name}`);
     const { composition, unsupported } = JSON.parse(readFileSync(join(folder, "expected.json"), "utf8")) as { composition: string; unsupported: { feature: string; firstFrame: number; file: string; line: number; text: string }[] };
     const wanted = unsupported.filter(({ feature }) => feature === "Audio");
     assert.equal(wanted.length, 1);
-    const [{ feature, firstFrame, file, line, text }] = wanted as [(typeof wanted)[0]];
+    const [{ firstFrame, file, line, text }] = wanted as [(typeof wanted)[0]];
     const host = await load(bareRealm(), await bundled(join(folder, "src/index.ts")));
     const column = readFileSync(join(folder, file), "utf8").split("\n")[line - 1]!.indexOf(text) + 1;
+    const replayer = new Replayer();
     for (let at = 0; at < 60; at++) {
-      const { diagnostics } = await frame(host, composition, at);
-      assert.deepEqual(diagnostics.map((found) => [found.severity, found.feature, found.source]), at < firstFrame ? [] : [["error", `<${feature} src="/public/chime.wav">`, { file, line, column }]], `frame ${at}`);
+      const { bytes, diagnostics } = await frame(host, composition, at);
+      assert.deepEqual(diagnostics, []);
+      const { sounds } = replayer.apply(bytes);
+      assert.deepEqual(sounds.map(({ asset, source }) => [asset, source]), at < firstFrame ? [] : [["/public/chime.wav", `${file}:${line}:${column}`]], `frame ${at}`);
     }
   });
 }

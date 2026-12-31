@@ -1,29 +1,80 @@
 /// What a render says about the sounds of a film, as long as there is no mixer.
 namespace bvideo.render
 
-/// How the writing API reports a sound that would be heard.
+/// How a sound is reported that would be heard.
 priv const SOUND_CODE: str = "BV7001"
 
-/// The address in the writing API's name for a sound, `<Audio src="...">`.
-priv fn address_of(feature: str) -> Option<str> {
-    let (start, end) = ("<Audio src=\"", "\">")
-    if !feature.starts_with(start) || !feature.ends_with(end) || feature.len() < start.len() + end.len() { return .None }
-    .Some(feature[start.len()..feature.len() - end.len()].clone())
-}
+/// How the writing API reports a setting of a sound that cannot be followed.
+priv const SOUND_SETTING: str = "BV7003"
 
 /// Whether the address names a file of the project, which has to be in the bundle.
 priv fn is_file(address: str) -> bool { !["http://", "https://", "//", "data:", "blob:"].any({ start => address.lower().starts_with(start) }) }
 
-/// A report of the writing API. If it is about a sound: a file that is missing is always an error, and a sound that is
-/// left out is one warning for the film if only pictures are made. A sound without an address stays an error.
-fn about_sound(p: Content, d: bvideo.contract.Diagnostic, is_left_out: bool) -> bvideo.contract.Diagnostic {
-    if d.code != SOUND_CODE { return d.clone() }
-    let .Some(address) = address_of(d.feature) else { return d.clone() }
-    if is_file(address) && !p.assets.any({ a => a.url == address }) {
-        return bvideo.contract.Diagnostic { source: d.source.clone(), ..problem("BV7002", d.feature, "this sound file is not in the project", .Some("Put the file in the public folder, or correct its name.")) }
+/// One warning for the film, because a folder of pictures has no place for its sounds.
+priv fn sound_left_out(move source: Option<bvideo.contract.SourcePos>) -> bvideo.contract.Diagnostic {
+    let d = problem(SOUND_CODE, "Audio", "this film has sound, and a folder of pictures has no place for it, so it is left out", .Some("Add the sound to the finished video with another program."))
+    d.severity = .Warning
+    bvideo.contract.Diagnostic { source, ..d }
+}
+
+/// What there is to say about a sound that is heard. A file that is missing is always an error.
+fn about_sound(p: Content, clip: bvideo.contract.AudioClip, is_left_out: bool) -> bvideo.contract.Diagnostic {
+    if is_file(clip.asset) && !p.assets.any({ a => a.url == clip.asset }) {
+        let missing = problem("BV7002", "<Audio src=\"${clip.asset}\">", "this sound file is not in the project", .Some("Put the file in the public folder, or correct its name."))
+        return bvideo.contract.Diagnostic { source: clip.source.clone(), ..missing }
     }
-    if !is_left_out { return bvideo.contract.Diagnostic { feature: "Audio", ..d.clone() } }
-    let left_out = problem(SOUND_CODE, "Audio", "this film has sound, and a folder of pictures has no place for it, so it is left out", .Some("Add the sound to the finished video with another program."))
-    left_out.severity = .Warning
-    bvideo.contract.Diagnostic { source: d.source.clone(), ..left_out }
+    if is_left_out { return sound_left_out(clip.source.clone()) }
+    bvideo.contract.Diagnostic { source: clip.source.clone(), ..problem(SOUND_CODE, "Audio", "sound is not supported yet", .Some("Remove it, and add the sound to the finished video with another program.")) }
+}
+
+/// A sound in one frame.
+struct Playing { frame: u32, clip: bvideo.contract.AudioClip }
+
+/// Whether both are the same sound, which began in the same frame.
+priv fn is_one_sound(a: Playing, b: Playing) -> bool {
+    a.frame.to_i64() - a.clip.local_frame.to_i64() == b.frame.to_i64() - b.clip.local_frame.to_i64() && a.clip.looped == b.clip.looped && a.clip.asset == b.clip.asset && a.clip.source == b.clip.source
+}
+
+/// Whether the sound `now` goes on from the frame before, but only with another value. Several sounds can come from one
+/// place in the source, and one of them can begin or end here. So a value has to be new, and another one gone.
+priv fn is_changed(old: [Playing], new: [Playing], now: Playing, value: fn(bvideo.contract.AudioClip) -> f64) -> bool {
+    let earlier = [value(p.clip) for p in old if is_one_sound(p, now)]
+    if earlier.is_empty() || earlier.contains(value(now.clip)) { return false }
+    let still = [value(q.clip) for q in new if is_one_sound(q, now)]
+    !earlier.all({ v => still.contains(v) })
+}
+
+priv fn setting_changes(now: Playing, prop: str, what: str) -> Found {
+    let d = problem(SOUND_SETTING, "<Audio $prop>", "$what that changes is not supported", .Some("Give it one number for the whole sound."))
+    at_frame(now.frame, bvideo.contract.Diagnostic { source: now.clip.source.clone(), ..d })
+}
+
+/// The sounds that go on with another speed or another end. `all` has the frames of all workers, because one worker may have no two
+/// frames that follow each other. The rule is in `docs/contracts/audio-timeline.md`.
+fn changed_settings(move all: Vec<Playing>) -> Vec<Found> {
+    all.sort_by({ (a: Playing, b: Playing) -> std.Ordering => a.frame.cmp(b.frame) })
+    let found: Vec<Found> = []
+    let (before, start) = (0u64, 0u64)
+    while start < all.len() {
+        let end = start
+        while end < all.len() && all[end].frame == all[start].frame { end += 1 }
+        if start > 0 && all[start].frame == all[before].frame + 1 {
+            let (old, new) = (all[before..start], all[start..end])
+            for now in new {
+                if is_changed(old, new, now, { c => c.playback_rate }) { found.push(setting_changes(now, "playbackRate", "a speed")) }
+                // Recorded: both components allow another `trimBefore` in each frame. An end that changes was not recorded for `Audio` of
+                // `@remotion/media`, which is the one that plays a file with one channel as loud as it is.
+                if now.clip.mono_volume != 1.0 { continue }
+                if is_changed(old, new, now, { c => c.trim_end ?? -1.0 }) { found.push(setting_changes(now, "trimAfter", "a trim")) }
+            }
+        }
+        before = start
+        start = end
+    }
+    found
+}
+
+/// A report of the writing API. How a sound should be played does not matter if it is left out.
+fn as_reported(move d: bvideo.contract.Diagnostic, is_left_out: bool) -> bvideo.contract.Diagnostic {
+    if is_left_out && d.code == SOUND_SETTING { sound_left_out(d.source.clone()) } else { d }
 }

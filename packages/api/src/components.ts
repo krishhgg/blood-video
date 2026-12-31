@@ -103,16 +103,3 @@ export function Img(props: ImgProps): ReactNode {
   if (effects != null && !(Array.isArray(effects) && effects.length === 0)) problems.push(report(problem("componentProp", "<Img effects>", "effects are not supported", "Remove them, or apply them to the image file.", source), "effects"));
   return timedElement("Img", props, host("img", attributes, props), timing, problems);
 }
-
-/**
- * Draws nothing, and is reported with the address of its file. The host decides what that means: a folder of pictures has no place
- * for a sound, but a video without it would be wrong. Only the host knows whether the file is there.
- */
-export function Audio(props: object): ReactNode {
-  const { src, muted } = props as { src?: unknown; muted?: unknown };
-  if (typeof src !== "string" || src === "") return report(problem("audio", "Audio", 'it needs a "src"', "Give it the address of a sound file.", sourceOf(props)));
-  if (muted === true) return null;
-  // The whole file can be in such an address.
-  const address = /^data:/i.test(src) ? "data:" : src;
-  return report(problem("audio", `<Audio src="${address}">`, "sound is not supported yet", "Remove it, and add the sound to the finished video with another program.", sourceOf(props)));
-}

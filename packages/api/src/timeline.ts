@@ -30,13 +30,19 @@ export interface Time {
   own: number;
   /** The last frame of the composition. */
   last: number;
+  /** In a `freeze`, also further out. */
+  frozen?: true;
+  /** The first of the ends around it, on the scale of `at`. Not below a `freeze`. */
+  end?: number;
+  /** Where the last of the Sequences around it begins to show, on the scale of `at`. 0 if all began before the film. */
+  shownFrom?: number;
 }
 export const Clock = createContext<Time | null>(null);
 /**
  * Learned from the confirm sets, and for <Freeze> from the mixed set: time stands still at a frame that counts from the parent of the
  * nearest Sequence, and not from the composition. Recorded, freeze: it is never before 0 or after the last frame of the composition.
  */
-export const frozenAt = ({ own, last }: Pick<Time, "own" | "last">, frame: number): Time => ({ at: Math.min(Math.max(own + frame, 0), last), start: own, own, last });
+export const frozenAt = ({ own, last }: Pick<Time, "own" | "last">, frame: number): Time => ({ at: Math.min(Math.max(own + frame, 0), last), start: own, own, last, frozen: true });
 
 /** Docs, loop: what Loop.useLoop() returns. */
 export interface LoopInfo {
@@ -144,7 +150,7 @@ export function Timed({ component, source, timing, times = Infinity, width, heig
   const duration = timing.durationInFrames ?? Infinity;
   const outer = useContext(Clock);
   const parent = useVideoConfig();
-  const { at, start, last } = outer!; // useVideoConfig() has already refused a place outside a composition.
+  const { at, start, last, frozen, end, shownFrom = 0 } = outer!; // useVideoConfig() has already refused a place outside a composition.
   // Recorded, first in the confirm sets: a begin or end counts as being on a frame when only rounding keeps it off. Fractions such as
   // 9.41 + 13.72 need this. Recorded, margin sets: up to and including 4 * Number.EPSILON of the largest number involved.
   const rounding = 4 * Number.EPSILON * Math.max(1, Math.abs(at), Math.abs(start), Math.abs(begin), duration === Infinity ? 0 : duration);
@@ -158,8 +164,9 @@ export function Timed({ component, source, timing, times = Infinity, width, heig
   const video = useMemo(() => ({ ...parent, durationInFrames, width: width ?? parent.width, height: height ?? parent.height }), [parent, durationInFrames, width, height]);
   const inner = useMemo(() => {
     const own = from - trimBefore;
-    return freeze == null ? { at, start: start + own, own, last } : frozenAt({ own, last }, freeze);
-  }, [at, start, last, from, trimBefore, freeze]);
+    const stop = Math.min(end ?? Infinity, start + (from + duration));
+    return freeze == null ? { at, start: start + own, own, last, ...(frozen && { frozen }), ...(stop < Infinity && { end: stop }), shownFrom: Math.max(shownFrom, start + from) } : frozenAt({ own, last }, freeze);
+  }, [at, start, last, frozen, end, shownFrom, from, duration, trimBefore, freeze]);
   if (hidden || (loop && !(iteration >= 0 && iteration < times)) || at - (start + from) < -rounding || at - (start + (from + duration)) >= -rounding) return null;
   return createElement(Video.Provider, { value: video }, createElement(Clock.Provider, { value: inner }, createElement(Iteration.Provider, { value: round }, children, uncertainFrame(component, outer!, outerLoop !== null, inner, round !== null, source))));
 }
