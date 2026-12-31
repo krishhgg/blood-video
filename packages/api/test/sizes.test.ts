@@ -166,6 +166,9 @@ test("a size that is not certain fails the frame, also if the project catches th
   // A host without a layout, and frames in any order.
   assert.deepEqual((await one("Width", `${LAYOUT}globalThis.bloodVideo = { time: "video" };\n`)).errors, ["BV3006 p ref: offsetWidth"]);
   assert.match((await one("Width", `${LAYOUT}globalThis.bloodVideo = { sizes };\n`)).errors.join(), /^BV3006 /);
+  // A render without the clock still answers about sound files. That must not look like a layout.
+  const sound = "globalThis.bloodVideo = { soundLength: () => [1, 48000, 1], soundRange: () => [0, 0], soundSamples: () => new ArrayBuffer(0) };\n";
+  assert.deepEqual((await one("Width", LAYOUT + sound)).errors, ["BV3006 p ref: offsetWidth"]);
 });
 
 test("a problem that is gone in the picture still counts if a size was asked for while it was there", async () => {

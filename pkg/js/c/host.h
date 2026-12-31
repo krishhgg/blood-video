@@ -39,6 +39,7 @@ typedef struct BvjsConfig {
     double wait_limit_ms; /* virtual time one frame may wait for */
     double run_limit_ms;  /* real time one call may run for, 0 = no limit */
     uint64_t time;        /* BVJS_TIME_*, any other value counts as BVJS_TIME_STOPS */
+    uint64_t only_fixed;  /* not 0: of the questions at a desk, there are only those whose answer is the same in every frame */
 } BvjsConfig;
 
 #define BVJS_MAX_SOURCE (UINT64_C(8) << 20)

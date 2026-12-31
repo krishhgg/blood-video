@@ -1,13 +1,12 @@
-/// The project's JavaScript, for one worker. If the time follows the video, a script can ask in the middle of a frame how large an
-/// element is, or what of it can be seen. It runs in the thread of the worker, which then waits, so a second thread lays out what there is so
+/// The project's JavaScript, for one worker. A script can ask about sound files and, if the time follows the video, in the middle of a frame
+/// how large an element is, or what of it can be seen. It runs in the thread of the worker, which then waits, so a second thread lays out what there is so
 /// far and answers. That one lives as long as the runtime and sleeps until there is a question: a video that measures nothing never waits for it.
 namespace bvideo.render
 
 /// End it with [[Script.close]].
 linear struct Script {
     priv rt: bvideo.js.Runtime
-    /// None if the script cannot ask, because its frames can come in any order.
-    priv helper: Option<Helper>
+    priv helper: Helper
 }
 
 priv linear struct Helper { thread: std.sys.Thread<()>, page: std.sync.Shared<std.sync.Mutex<Page>> }
@@ -23,18 +22,16 @@ priv linear struct Help { desk: bvideo.js.Desk, page: std.sync.Shared<std.sync.M
 /// Loads the project. `asks_time` is as for [[Content.open_runtime]].
 fn Job.open_script(job: Job, mut asks_time: bool) -> Script needs { bvideo.js.Engine, bvideo.mp3.Decoder, std.sys.Fs, std.sys.Threads } fails { Stopped } {
     let p = job.project
-    if job.engine.time != .FollowsVideo {
-        let rt = p.open_runtime(job.engine, job.props, job.video.metadata, mut asks_time) catch { e => fail Stopped { list: [explain(e)] } }
-        return Script { rt: move rt, helper: .None }
-    }
     let desk = bvideo.js.Desk.open() catch { e => fail Stopped { list: [explain(e)] } }
     let key = desk.key()
     // Before the script loads, because it can ask from its first line on.
     let helper = start_helper(move desk, job)?
-    match try p.open_runtime(job.engine, job.props, job.video.metadata, mut asks_time, .Some(key)) {
-        .Ok(rt) => Script { rt: move rt, helper: .Some(move helper) }
+    // The size of an element can depend on all frames before. What a file has does not.
+    let engine = bvideo.js.Config { asks_only_fixed: job.engine.time != .FollowsVideo, ..job.engine }
+    match try p.open_runtime(engine, job.props, job.video.metadata, mut asks_time, .Some(key)) {
+        .Ok(rt) => Script { rt: move rt, helper: move helper }
         // The desk knows that no script comes any more, so the helper ends.
-        .Err(e) => { end_helper(.Some(move helper)); fail Stopped { list: [explain(e)] } }
+        .Err(e) => { end_helper(move helper); fail Stopped { list: [explain(e)] } }
     }
 }
 
@@ -46,12 +43,10 @@ fn Script.close(move js: Script) needs { bvideo.js.Engine } {
 }
 
 /// Waits until it has ended. The runtime must be closed before.
-priv fn end_helper(move helper: Option<Helper>) {
-    if move helper is .Some(h) {
-        let Helper { thread, page } = move h
-        std.sys.Thread.join(move thread)
-        std.sync.Shared.release_mutex(move page)
-    }
+priv fn end_helper(move helper: Helper) {
+    let Helper { thread, page } = move helper
+    std.sys.Thread.join(move thread)
+    std.sync.Shared.release_mutex(move page)
 }
 
 fn Script.uses_time(js: Script) -> bool needs { bvideo.js.Engine } { js.rt.uses_time() }
@@ -60,17 +55,18 @@ fn Script.uses_time(js: Script) -> bool needs { bvideo.js.Engine } { js.rt.uses_
 /// the message of the frame has only the changes after the last question.
 fn Worker.evaluate(mut w: Worker, mut js: Script, job: Job, n: u32, mut found: Vec<Found>) -> bvideo.js.Evaluation needs { bvideo.js.Engine } fails { bvideo.js.Error } {
     let time_ms = n.to_f64() * 1000.0 / job.video.fps
-    let .Some(helper) = js.helper else { return js.rt.evaluate(job.video.id, job.props, n, time_ms)? }
+    // Then nobody asks about the page.
+    if job.engine.time != .FollowsVideo { return js.rt.evaluate(job.video.id, job.props, n, time_ms)? }
     // The images, the fonts and the time of the last question can be other ones.
     w.sizes = .None
-    std.sync.Shared.with_mutex(helper.page, { mut page =>
+    std.sync.Shared.with_mutex(js.helper.page, { mut page =>
         page.is_lent = true
         page.n = n
         page.time = time_of(job, n)
         std.mem.swap(mut page.w, mut w)
     })
     let out = try js.rt.evaluate(job.video.id, job.props, n, time_ms)
-    std.sync.Shared.with_mutex(helper.page, { mut page =>
+    std.sync.Shared.with_mutex(js.helper.page, { mut page =>
         std.mem.swap(mut page.w, mut w)
         page.is_lent = false
         found.append_move(std.mem.take(mut page.found))

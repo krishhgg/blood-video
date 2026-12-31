@@ -59,7 +59,7 @@ While a script makes a frame, it can ask for the length of a sound file, for the
 - If there is no answer, the script gets a report as JSON with `code`, `feature`, `message` and `fix`. It is the same one each time and for every worker, also if the file has come back meanwhile.
 - The limit of 1 GiB counts for all files that scripts asked about together. A file that is also heard is decoded a second time for the mixer of the film and counts there once more, against that one's own 1 GiB. So a render can hold up to 2 GiB of sound. Over the limit, which file is refused depends on which one a worker asked for first. It is an error every time.
 
-So far a script can ask only in a render whose time follows the video.
+A script can ask in every render, also in one whose time does not follow the video, because the answers are the same in every frame.
 
 ## Between two samples
 
