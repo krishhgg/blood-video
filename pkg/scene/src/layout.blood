@@ -104,11 +104,11 @@ priv fn margins(s: Style, base: i64) -> Edges {
 
 /// None for `auto`.
 priv fn offset(size: Size, base: i64) -> Option<i64> {
-    match size { .Auto => .None, .Set(length) => .Some(resolve(length, base)) }
+    match size { .Set(length) => .Some(resolve(length, base)), _ => .None }
 }
 
 priv fn offset_in(size: Size, base: Option<i64>) -> Option<i64> {
-    match size { .Auto => .None, .Set(length) => resolve_in(length, base) }
+    match size { .Set(length) => resolve_in(length, base), _ => .None }
 }
 
 /// The border box that a `width` or `height` asks for, or none if the contents decide it. `frame` is
@@ -160,7 +160,11 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     } else if space.width is .Some(w) {
         width = w
     } else {
-        let wanted = outer(s.width, .Some(space.base), s.border_box, frame.across()) ?? limited(space.base - margin.left - margin.right)
+        let room = limited(space.base - margin.left - margin.right)
+        let wanted = if s.width is .Content(fit) {
+            let inner = known_height.map({ move h => std.num.max(h - frame.down(), 0) })
+            by_contents(fit, child_widths(boxes, faces, at, inner, space.base_height, .Some(space.base), mut l)?, room)
+        } else { outer(s.width, .Some(space.base), s.border_box, frame.across()) ?? room }
         width = fit_width(s, wanted, .Some(space.base), frame.across())
     }
     let least = std.num.max((outer(s.min_height, space.base_height, s.border_box, frame.down()) ?? 0) - frame.down(), 0)

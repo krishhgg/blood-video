@@ -140,7 +140,7 @@ priv fn place_absolute(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at:
         .None
     } else if set_width is .Some(w) {
         .Some(fit_width(s, w, .Some(area.width), across))
-    } else if left.is_some() && right.is_some() {
+    } else if left.is_some() && right.is_some() && s.width == .Auto {
         .Some(fit_width(s, free, .Some(area.width), across))
     } else {
         let inner = if height is .Some(h) { Option.Some(h - down) } else { height_for(boxes, parent, at, .Some(area.height), area.width) }
@@ -152,7 +152,7 @@ priv fn place_absolute(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at:
             let room = if boxes[parent].content == .Flex { space_alone(boxes[parent].style, start, p.width - p.border.across() - p.padding.across(), s.align_self, area) } else { area.width - (start - area.x) }
             free = std.num.max(room, 0) - margin.across()
         }
-        .Some(fit_width(s, shrink_to_fit(widths, free), .Some(area.width), across))
+        .Some(fit_width(s, by_contents(if s.width is .Content(fit) { fit } else { .Room }, widths, free), .Some(area.width), across))
     }
     let done = flow(boxes, faces, at, Space { width, height, base: area.width, base_height: .Some(area.height) }, true, mut l)?
 
