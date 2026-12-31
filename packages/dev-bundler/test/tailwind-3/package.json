@@ -1,0 +1,7 @@
+{
+  "name": "blood-video-tailwind-3-for-tests",
+  "private": true,
+  "dependencies": {
+    "tailwindcss": "3.4.19"
+  }
+}

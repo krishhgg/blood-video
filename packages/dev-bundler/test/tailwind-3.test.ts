@@ -1,0 +1,148 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, symlinkSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { test, type TestContext } from "node:test";
+import { type BundleOptions, type BundleResult, bundle } from "../src/bundle.ts";
+import { NotPlain, readSettings } from "../src/tailwind-3-settings.ts";
+import { project } from "./run-bundle.ts";
+
+const require = createRequire(import.meta.url);
+/** The released package. No copy of it is in this repository or in what we ship. */
+const THREE = join(import.meta.dirname, "tailwind-3/node_modules/tailwindcss");
+// On GitHub it is always installed, so there the tests fail without it.
+const skip = !existsSync(THREE) && process.env["CI"] === undefined ? "npm --prefix packages/dev-bundler/test/tailwind-3 ci --ignore-scripts installs Tailwind 3" : false;
+
+const START = 'import { registerRoot } from "remotion";\nimport "./in.css";\nimport { Film } from "./Film";\nregisterRoot(Film);\n';
+const FILM = 'export const Film = () => <b className="flex bg-brand p-[7px]">x</b>;\n';
+const CONFIG = 'module.exports = { content: ["./src/**/*.{ts,tsx}"], theme: { extend: { colors: { brand: "#112233" } } } };\n';
+const ALL = "@tailwind base;\n@tailwind components;\n@tailwind utilities;\n";
+
+/** In a folder of its own, so that there is room for a folder outside. */
+function film(t: TestContext, css: string, files: Record<string, string> = {}, hasThree = true): string {
+  const all = { "package.json": "{}", "src/index.ts": START, "src/Film.tsx": FILM, "src/in.css": css, "tailwind.config.js": CONFIG, ...files };
+  const root = join(project(t, Object.fromEntries(Object.entries(all).filter(([, text]) => text !== "").map(([path, text]) => [join("project", path), text]))), "project");
+  mkdirSync(join(root, "node_modules"), { recursive: true });
+  symlinkSync(dirname(require.resolve("react/package.json")), join(root, "node_modules/react"), "dir");
+  if (hasThree) symlinkSync(THREE, join(root, "node_modules/tailwindcss"), "dir");
+  return root;
+}
+const run = (root: string, options: Partial<BundleOptions> = {}) => bundle({ entry: join(root, "src/index.ts"), apiPackage: join(import.meta.dirname, "api-double"), projectTailwind: true, ...options });
+function good(result: BundleResult) {
+  assert.ok(result.ok, JSON.stringify(result.diagnostics, null, 2));
+  assert.deepEqual(result.diagnostics, []);
+  return { ...result, css: Buffer.from(result.files["styles.css"]).toString(), map: JSON.parse(Buffer.from(result.files["styles.css.map"]).toString()) as { sources: string[] } };
+}
+const errors = (result: BundleResult) => result.diagnostics.map(({ code, feature, source }) => [code, feature, source && `${source.file}:${source.line}:${source.column}`]);
+
+test("the installed Tailwind 3 makes the rules for the classes of the project", { skip }, async (t) => {
+  const { css, tailwind, map } = good(await run(film(t, `${ALL}.own { @apply grid; color: theme("colors.brand"); }\n`)));
+  assert.deepEqual(tailwind, [{ version: "3.4.19", from: "project", project: "3.4.19" }]);
+  for (const rule of [".flex {", "rgb(17 34 51", ".p-\\[7px\\] {", ".own {\n  display: grid;\n  color: #112233;", "box-sizing: border-box"]) assert.ok(css.includes(rule), rule);
+  assert.ok(!css.includes(".table {"), "only what the project uses");
+  assert.deepEqual(map.sources, ["src/in.css"]);
+});
+
+test("imports of its parts, and of other sheets, which come first", { skip }, async (t) => {
+  const { css } = good(await run(film(t, '@import "tailwindcss/base";\n@import "tailwindcss/utilities";\n@import "./more.css";\n', { "src/more.css": ".more { @apply p-1; }\n" })));
+  const [more, flex] = [css.indexOf(".more {"), css.indexOf(".flex {")];
+  assert.ok(more > -1 && more < flex, `${more} ${flex}`);
+  // Only the version says what this is for.
+  good(await run(film(t, "@tailwind utilities;\n")));
+});
+
+test("the settings of the project never run", { skip }, async (t) => {
+  const own = 'export default { content: { relative: true, files: ["../src/*.tsx"] }, theme: { colors: { brand: "red" } }, prefix: "" } satisfies object;\n';
+  const root = film(t, `@config "../style/tw.ts";\n${ALL}`, { "style/tw.ts": own, "tailwind.config.js": 'throw new Error("this ran");' });
+  assert.match(good(await run(root)).css, /background-color: rgb\(255 0 0/);
+  assert.deepEqual(errors(await run(film(t, ALL, { "tailwind.config.js": 'throw new Error("this ran");' }))), [["BV1013", "the settings of Tailwind", "tailwind.config.js:1:1"]]);
+});
+
+test("without the option nothing of it runs, and the error names the option", async (t) => {
+  for (const [css, place, hasThree] of [[ALL, "@tailwind base", true], ["a { top: 0 }\n@tailwind utilities;\n", "@tailwind", true], [ALL, "@tailwind base", false]] as [string, string, boolean][]) {
+    if (hasThree && skip) continue;
+    const result = await run(film(t, css, {}, hasThree), { projectTailwind: false });
+    assert.deepEqual(errors(result), [["BV1013", place, css.startsWith("a") ? "src/in.css:2:1" : "src/in.css:1:1"]]);
+    assert.match(result.diagnostics[0]!.fix, hasThree ? /^Use --project-tailwind\. / : /^Install tailwindcss 3 in the project, and use --project-tailwind\. /);
+  }
+  // Nothing runs either if there is no version 3.
+  assert.deepEqual(errors(await run(film(t, ALL, {}, false))), [["BV1013", "@tailwind base", "src/in.css:1:1"]]);
+});
+
+test("what cannot be compiled is an error at its place", { skip }, async (t) => {
+  const cases: [css: string, files: Record<string, string>, ...expected: string[]][] = [
+    [`${ALL}.a { @apply no-such; }`, {}, "BV1013", "Tailwind", "src/in.css:4:6"],
+    [`${ALL}.a { top: 0 } }`, {}, "BV1013", "Tailwind", "src/in.css:4:15"],
+    [`${ALL}.a { background: url(./gone.png) }`, {}, "BV1004", "./gone.png", "src/in.css:4:18"],
+    [ALL, { "tailwind.config.js": 'module.exports = {\n  plugins: [require("tailwindcss-animate")],\n};' }, "BV1013", "plugins: tailwindcss-animate", "tailwind.config.js:2:13"],
+    [ALL, { "tailwind.config.js": 'module.exports = { content: ["../outside/*.html"] };' }, "BV1020", 'content: "../outside/*.html"', "tailwind.config.js:1:1"],
+    [ALL, { "tailwind.config.js": 'module.exports = { content: ["./src/*.+(tsx|ts)"] };' }, "BV1013", 'content: "./src/*.+(tsx|ts)"', "tailwind.config.js:1:1"],
+    [ALL, { "tailwind.config.js": 'module.exports = { content: "./src" };' }, "BV1013", "content", "tailwind.config.js:1:1"],
+    [`@config "./no.js";\n${ALL}`, {}, "BV1004", '@config "./no.js"', "src/in.css:1:1"],
+    [`@config "../../outside/a.js";\n${ALL}`, {}, "BV1020", '@config "../../outside/a.js"', "src/in.css:1:1"],
+  ];
+  for (const [css, files, ...expected] of cases) {
+    const root = film(t, css, { "../outside/a.js": CONFIG, "../outside/a.html": "flex", ...files });
+    assert.deepEqual(errors(await run(root)), [expected], `${css} ${Object.values(files)}`);
+    if (expected[0] === "BV1020") good(await run(root, { alsoRead: ["../outside"] }));
+  }
+});
+
+test("a rule for a word that is no real class is left out, and a mistake of the project is not", { skip }, async (t) => {
+  const word = { "src/Film.tsx": `const text = 'data-[x=\\\\"y\\\\"]:grid';\n${FILM}` };
+  const { css } = good(await run(film(t, ALL, word)));
+  assert.deepEqual([css.includes("data-"), css.includes(".flex {"), css.includes(".p-\\[7px\\] {")], [false, true, true]);
+  assert.deepEqual(errors(await run(film(t, `${ALL}.mine:is(a=b) { top: 0 }\n`, word))), [["BV1017", "=", "src/in.css:4:11"]]);
+});
+
+test("without files in the settings there is a warning", { skip }, async (t) => {
+  for (const files of [{ "tailwind.config.js": "" }, { "tailwind.config.js": "module.exports = { content: [] };" }]) {
+    const result = await run(film(t, ALL, files));
+    assert.ok(result.ok);
+    assert.deepEqual([errors(result), result.diagnostics[0]!.severity], [[["BV1013", "content", "src/in.css:1:1"]], "warning"]);
+  }
+});
+
+const read = (code: string, name = "tailwind.config.ts") => readSettings(code, name, "ask.");
+
+test("settings that are plain data are read", async () => {
+  const same: [code: string, expected: object][] = [
+    ['/** @type {import("tailwindcss").Config} */\nmodule.exports = { content: ["./src/**/*.{ts,tsx}", \'a\\\'b\'], darkMode: ["class"], plugins: [], };', { content: ["./src/**/*.{ts,tsx}", "a'b"], darkMode: ["class"], plugins: [] }],
+    ['"use strict";\nimport type { Config } from "tailwindcss";\nconst brand = "#123", more = { 50: "x", "a-b": `y`, c: { DEFAULT: "z" } };\nconst config: Config = { theme: { colors: { brand, more } } };\nexport default config;', { theme: { colors: { brand: "#123", more: { 50: "x", "a-b": "y", c: { DEFAULT: "z" } } } } }],
+    ["export default { a: -1, b: .5, c: 1e3, d: 0x10, e: true, f: null, 1.5: (2), ['g']: 3, /* no */ h: 'é\\u00e9\\n' } as const", { a: -1, b: 0.5, c: 1000, d: 16, e: true, f: null, 1.5: 2, g: 3, h: "éé\n" }],
+    ['import plugin from "tailwindcss/plugin";\nexport default { important: "#a" };\n//! end', { important: "#a" }],
+  ];
+  for (const [code, expected] of same) assert.deepEqual(await read(code), expected, code);
+});
+
+test("anything else in the settings is an error with its place", async () => {
+  const wrong: [code: string, place: string, feature: string, message: RegExp][] = [
+    ['import colors from "tailwindcss/colors";\nexport default {\n  theme: { colors: { a: colors.red } },\n};', "3:24", "theme.colors.a", /colors, which comes from "tailwindcss\/colors"/],
+    ['import animate from "tailwindcss-animate";\nexport default { plugins: [animate] };', "2:27", "plugins: tailwindcss-animate", /a plugin of Tailwind 3 is code/],
+    ['const plugin = require("tailwindcss/plugin");\nmodule.exports = { plugins: [plugin(() => {})] };', "2:29", "plugins: tailwindcss/plugin", /a plugin of Tailwind 3 is code/],
+    ['module.exports = { presets: [require("./x")] };', "1:29", "presets: ./x", /a preset of Tailwind 3 is code/],
+    ["module.exports = { theme: { a: ({ theme }) => ({}) } };", "1:31", "theme.a", /a function/],
+    ["module.exports = { theme: { a: x => 1 } };", "1:31", "theme.a", /a function/],
+    ["module.exports = { theme: { a() { return 1 } } };", "1:28", "theme.a", /a function/],
+    ["module.exports = { theme: { get a() { return 1 } } };", "1:28", "theme.get", /a function/],
+    ["module.exports = { theme: { ...x } };", "1:28", "theme", /"\.\.\."/],
+    ["module.exports = { safelist: [{ pattern: /a/ }] };", "1:41", "safelist.pattern", /a regular expression/],
+    ['module.exports = { a: "x" + y };', "1:22", "a", /a computed value/],
+    ["module.exports = { a: `x${y}` };", "1:22", "a", /a text with \$\{\}/],
+    ["module.exports = { a: process.env.HOME };", "1:22", "a", /process/],
+    ["const x = {}; x.a = 1; module.exports = x;", "1:14", "the settings of Tailwind", /this is no plain data/],
+    ["module.exports = {}; module.exports.a = 1;", "1:21", "the settings of Tailwind", /this is no plain data/],
+    ["module.exports = f({});", "1:17", "the settings of Tailwind", /f is no plain data/],
+    ['module.exports = { "__proto__": { a: 1 } };', "1:19", "the settings of Tailwind", /__proto__/],
+    ["export const a = 1;", "1:7", "the settings of Tailwind", /this is no plain data/],
+    ["", "1:0", "the settings of Tailwind", /without an object as its export/],
+    ["module.exports = {", "1:18", "the settings of Tailwind", /Expected/],
+    [`module.exports = { a: ${"[".repeat(200)}${"]".repeat(200)} };`, "1:122", "a", /as deep as this/],
+  ];
+  for (const [code, place, feature, message] of wrong) {
+    const error = await read(code).then(() => null, (error: unknown) => error);
+    assert.ok(error instanceof NotPlain, code);
+    assert.deepEqual([`${error.line}:${error.column}`, error.detail.feature], [place, feature], code);
+    assert.match(error.detail.message, message, code);
+  }
+});

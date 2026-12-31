@@ -62,6 +62,7 @@ An option is written as `--name value` or `--name=value`.
 | `--overwrite` | Replaces an older folder of frames, or an older video. That is also what happens without this option, except in a project with a `remotion.config.ts` (or `.js`). [`setOverwriteOutput(false)`](https://www.remotion.dev/docs/config#setoverwriteoutput) could be set there, and this version does not read it. So the command stops with BV6020 if the output exists, and asks for `--overwrite`. |
 | `--codec <h264 or vp9>` | Only says again what the output's name says: `.mp4` or `.webm`. Anything else is an error. |
 | `--ignore-bundler-settings` | Accepts that settings of `remotion.config.ts` are not applied (BV1016) |
+| `--project-tailwind` | Runs the `tailwindcss` that the project has installed. Its code gets all rights of this command, so use it only for a project that you trust. Tailwind 3 needs it, and the error for it shows the whole command. |
 | `--no-network` | Loads nothing from the web. This version never does, with or without this option. |
 | `--allow-host <host:port>` | Once files are loaded from the web: allows this host although it is in a private network or on this computer, and `http://` for it. Without a port it is 443. More than once is fine. Not together with `--no-network`. No effect yet. |
 | `--concurrency <n or n%>` | As `--workers`, or a part of the threads of the task pool |

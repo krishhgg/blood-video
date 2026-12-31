@@ -83,7 +83,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1010 | `import.meta`. Only `import.meta.env` in a file below `node_modules` is a warning instead: it is `undefined`. There is one for each installed package, at the first place. A workspace package that is linked into `node_modules` has its files elsewhere, so there it is an error. |
 | BV1011 | Top-level `await` |
 | BV1012 | JSX runtime other than React's |
-| BV1013 | Tailwind source that is not compiled: a stylesheet for Tailwind 3, `@plugin` or `@config`, or what Tailwind 4 itself refuses |
+| BV1013 | Tailwind source that is not compiled: a stylesheet for Tailwind 3 without `--project-tailwind`, settings of Tailwind 3 that are no plain data, `@plugin` or `@config` for Tailwind 4, or what Tailwind itself refuses |
 | BV1014 | `url(/…)` in CSS. Only the path of a file from the project's folder works, such as `url(/src/a.png)`. It is refused too if `public/` has the same path, if the path has a `%`, or if `remotion.config.ts` sets a public folder that is not used or takes in something that is not read here, because then it is not known which file is meant. |
 | BV1015 | React major version that we do not support |
 | BV1016 | Bundler override in `remotion.config.ts` or a file of the project that it imports. It is not applied. A warning if the config takes in something that is not read here, and the project has settings for PostCSS. Also `setPublicDir` if its folder is not used: because the call may not run or is not the only one, or because the folder has the whole project in it. A warning if it cannot be told which folder it is, for example because the path is computed or `Config` is passed on, and if the folder does not exist. |

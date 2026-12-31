@@ -51,7 +51,7 @@ export interface BundleOptions {
   apiPackage?: string;
   /** Accept that overrides in remotion.config.ts are not applied. Another public folder is then a warning. */
   ignoreBundlerSettings?: boolean;
-  /** Run the tailwindcss that the project has installed, if it is a finished version 4. Without this, no code of a project runs. */
+  /** Run the tailwindcss that the project has installed, if it is a finished version 3 or 4. Without this, no code of a project runs. */
   projectTailwind?: boolean;
 }
 
