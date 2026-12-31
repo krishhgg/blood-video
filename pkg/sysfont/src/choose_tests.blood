@@ -177,7 +177,7 @@ test "the rules choose the fonts that Chromium chose on the reference machine" {
             }
         }
         assert std.text.join(wrong, "\n") == ""
-        assert (right, unsure) == (4248u64, 12u64)
+        assert (right, unsure) == (4196u64, 64u64)
     }
 }
 

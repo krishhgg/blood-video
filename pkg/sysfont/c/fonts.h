@@ -16,13 +16,14 @@
 #define BVSF_BAD_LIST 6 /* Its list is broken as a whole, or has more fonts than we take. */
 
 /* What a question for one font can return instead of its number. */
-#define BVSF_NONE (-1)
+#define BVSF_NONE (-1) /* No font is installed. */
 #define BVSF_FAILED (-2)
 
 /* Why a single font cannot be used. The others still can. */
 #define BVSF_NO_FILE 1
 #define BVSF_NO_FAMILY 2
 #define BVSF_LONG_TEXT 3
+#define BVSF_MANY_FAMILIES 4 /* bvsf_text has only the first ones */
 
 typedef struct BvsfFont {
     double weight; /* fontconfig's scale, -1 for a variable font without a weight of its own */
