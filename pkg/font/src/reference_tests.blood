@@ -324,6 +324,6 @@ test "both steps are needed to match Chromium" {
     provide { std.sys.Host } {
         let d = std.sys.Fs.read("pkg/font/testdata/glyphs.bin")?
         let counts = [misses(d, look)?.0.len() for look in [EXACT, ROUNDED, Look { rounding: false }]]
-        assert counts == [694, 585, 317]
+        assert counts == [694, 572, 317]
     }
 }
