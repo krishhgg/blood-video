@@ -12,6 +12,8 @@ interface Offered {
   SceneWriter?: typeof ScriptWriter;
   /** The JSON text of an object: the props that the user gave to the render. They stay the same as long as this bundle runs. */
   inputProps?: string;
+  /** "video": clocks and timers follow the video, and random numbers repeat. Without it they are errors. */
+  time?: string;
 }
 const globals = globalThis as { bloodVideo?: Offered };
 const offered = globals.bloodVideo;
@@ -29,4 +31,6 @@ export const NativeWriter = offered?.SceneWriter;
 const offeredProps: unknown = offered?.inputProps;
 /** Null for a host that gives the props only with a request. */
 export const inputProps = offeredProps === undefined ? null : objectText(offeredProps, "bloodVideo.inputProps");
+/** The one switch for it. Nothing else has a default of its own. */
+export const timeFollowsVideo = offered?.time === "video";
 delete globals.bloodVideo;

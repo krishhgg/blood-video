@@ -125,6 +125,9 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3030 | The code of the project failed |
 | BV3031 | `--props` is not valid |
 | BV3032 | The list of problems is not complete. A warning if only warnings are missing. An error if some frames were not checked, or if errors are missing. One frame reports up to 255 different problems of layout and painting, and then this one. |
+| BV3033 | The project uses the time, and it follows the video. A warning that names the first call, and also the first that asks for a date: a video starts at 1 January 2026, 00:00 UTC. Only if the host lets the time follow the video |
+| BV3034 | The project uses random numbers, and they are the same in every render. A warning that names the first call. Only if the host lets the time follow the video |
+| BV3035 | Frame that comes too late for time that follows the video. It would need all frames before it |
 | BV4001 | Font source not supported |
 | BV4002 | Font that could not be loaded. Also when the host calls `poll()` again before it has answered any font of the list. |
 | BV4003 | Font that a component added in an earlier frame but not in this one, which could use it |
