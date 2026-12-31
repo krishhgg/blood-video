@@ -1,5 +1,6 @@
 // The components of the npm packages motion and framer-motion, such as <motion.div>. They animate by changing the page by real time, and
 // there is no page here. So only their first render counts. Observed with version 15.0.3; test/motion.test.ts shows it.
+import { BY_FRAME } from "./browser.ts";
 import { type Diagnostic, problem } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
 
@@ -108,6 +109,15 @@ function missed(now: Values, first: Values): string[] {
   return [...found, ...namesOf(style, firstStyle).filter((name) => !isStyleRead(name) && !same(style[name], firstStyle[name]))];
 }
 
+/** The line to write in place of `animate`. With the project's own numbers if a value goes from one to another. */
+function styleFor({ initial, animate }: Values): string {
+  const [from, to] = [initial, animate].map((one) => (isPlain(one) ? one : {})) as [Values, Values];
+  const isFinite = (value: unknown) => typeof value === "number" && Number.isFinite(value);
+  const name = Object.keys(to).find((name) => /^[a-zA-Z]+$/.test(name) && isFinite(from[name]) && isFinite(to[name]));
+  const line = name === undefined ? `opacity: ${BY_FRAME}` : `${name}: interpolate(frame, [0, 30], [${String(from[name])}, ${String(to[name])}])`;
+  return `Calculate the values from the frame and pass them in style, for example style={{ ${line} }}, with frame from useCurrentFrame().`;
+}
+
 const isSet = (value: unknown) => value !== undefined && value !== null && value !== false;
 /** From useAnimation(). They start an animation later. */
 const isControls = (value: unknown) => typeof value === "object" && value !== null && typeof (value as { start?: unknown }).start === "function";
@@ -130,22 +140,38 @@ function movesWithParent(fiber: Fiber): boolean {
   }
   return false;
 }
-/** In <MotionConfig isStatic> a component never moves, and reads everything anew each time. */
-function isStatic(fiber: Fiber): boolean {
+/** What a property holds. Nothing for a getter: those of the packages have none, and one of a project could throw or change something. */
+const heldBy = (value: Values, name: string): unknown => Object.getOwnPropertyDescriptor(value, name)?.value;
+
+/** Whether a context value above is of this kind. The nearest one counts, and a project may have contexts of its own with the same names. */
+function answerAbove(fiber: Fiber, ask: (value: Values) => boolean | null): boolean | null {
   for (let above = fiber.return; above !== null; above = above.return) {
-    const value = above.tag === PROVIDER ? above.memoizedProps["value"] : null;
-    if (isPlain(value) && "isStatic" in value && "reducedMotion" in value) return value["isStatic"] === true;
+    if (above.tag !== PROVIDER) continue;
+    try {
+      const value = above.memoizedProps["value"];
+      const answer = isPlain(value) ? ask(value) : null;
+      if (answer !== null) return answer;
+    } catch {
+      // A Proxy of the project that does not want to be looked at.
+    }
   }
-  return false;
+  return null;
 }
+/** Only <AnimatePresence> keeps a child that has left, and lets it move. Without one, `exit` does nothing. */
+const canLeaveSlowly = (fiber: Fiber): boolean => answerAbove(fiber, (value) => (typeof heldBy(value, "isPresent") === "boolean" && typeof heldBy(value, "onExitComplete") === "function" ? true : null)) !== null;
+/** In <MotionConfig isStatic> a component never moves, and reads everything anew each time. */
+const isStatic = (fiber: Fiber): boolean => answerAbove(fiber, (value) => (Object.hasOwn(value, "isStatic") && Object.hasOwn(value, "reducedMotion") ? heldBy(value, "isStatic") === true : null)) === true;
 
 function problemsOf(fiber: Fiber): Diagnostic[] {
   const now = fiber.memoizedProps;
   const source = sourceOf(now);
   const found: Diagnostic[] = [];
-  const moves = (name: string, fix: string) => found.push(problem("motionComponent", `${name} on a motion component`, "it moves by real time and not by the frame, so the video would show only its start", fix, source));
-  const IN_STYLE = "Calculate the values from useCurrentFrame() and pass them in style.";
-  if (isSet(now["exit"])) moves("exit", "Remove it, and calculate how the element leaves from useCurrentFrame().");
+  const moves = (name: string, fix: string, why = "it moves by real time and not by the frame, so the video would show only its start") => found.push(problem("motionComponent", `${name} on a motion component`, why, fix, source));
+  const IN_STYLE = styleFor(now);
+  // Also while nothing leaves. A frame alone does not show that another child was here before, which a browser would still be moving out.
+  if (isSet(now["exit"]) && canLeaveSlowly(fiber)) {
+    moves("exit", "Remove it, and calculate how the element leaves from useCurrentFrame().", "in a browser, an element in <AnimatePresence> stays for a while after it has left, and moves by real time. Here it is gone at once, and one frame alone cannot tell whether something is leaving");
+  }
   if (isStatic(fiber)) return found;
   if (isSet(now["animate"]) && (now["initial"] !== false || isControls(now["animate"]))) {
     moves("animate", isControls(now["animate"]) ? IN_STYLE : `${IN_STYLE} They also work in animate if this component itself has initial={false}. That prop on <AnimatePresence> is not enough.`);

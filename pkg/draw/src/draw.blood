@@ -23,6 +23,8 @@ pub enum Error {
     OutsidePicture { command: u64 },
     /// The smaller copies of pictures for this list would take more than `MAX_COPY_BYTES`.
     TooManyCopies { command: u64 },
+    /// The pictures that the list names need more than `MAX_PICTURE_BYTES`.
+    TooManyPictures { bytes: u64 },
     /// The layers inside each other from here on would take more than `MAX_LAYER_BYTES`.
     TooManyLayers { command: u64 },
     /// The shadows up to here would take more than `MAX_SHADOW_BYTES`.
@@ -44,14 +46,29 @@ pub struct Drawer {
 priv struct LoadedFont { sha256: [u8; 32], face: u32, font: font.Font }
 
 /// Limits for the memory that is kept from frame to frame, in bytes. They never change a pixel.
-/// `glyphs` counts glyph masks. `pictures` counts the pictures and their smaller copies: when these
-/// are too many, the copies that were not used for the longest time go first. The pictures stay.
+/// `glyphs` counts glyph masks. `pictures` counts the pixels of pictures and of their smaller copies. When these are too
+/// many, those that were not used for the longest time go first, and `missing_pictures` asks for them again. What the
+/// next list uses is kept, even if it is more.
 pub fn Drawer.new(glyphs: u64, pictures: u64) -> Drawer { Drawer { fonts: [], masks: font.MaskCache.new(glyphs), album: new_album(pictures), shadows: [] } }
 
 /// Adds the font that a list names by the SHA-256 of its file.
 pub fn Drawer.add_font(mut d: Drawer, sha256: [u8; 32], face: u32, move font: font.Font) { d.fonts.push(LoadedFont { sha256, face, font }) }
 
-/// Adds the picture that a list names by the SHA-256 of its file. Its pixels have to be multiplied by alpha, as
+/// Starts with `list`: drops pictures and copies that it does not use down to the limit, and returns the resources of the
+/// list whose pixels are not here. Call `add_picture` for each of them, and then `draw`.
+pub fn Drawer.missing_pictures(mut d: Drawer, list: bvideo.contract.DisplayList) -> Vec<u64> {
+    let _ = start(mut d.album, list.resources)
+    let out: Vec<u64> = []
+    let seen: Set<bvideo.contract.DigestKey> = Set.new()
+    for i in 0..list.resources.len() {
+        let r = list.resources[i]
+        if r.kind != .Image || !seen.insert(bvideo.contract.DigestKey.of(r.sha256)) { continue }
+        if (if find_picture(d.album, r.sha256) is .Some(n) { is_dropped(d.album.pictures[n]) } else { true }) { out.push(i) }
+    }
+    out
+}
+
+/// Adds the picture that a list names by the SHA-256 of its file, or its pixels again if they were dropped. Its pixels have to be multiplied by alpha, as
 /// `bvideo.picture.decode` returns them. A colour above its alpha would give wrong colours, and nothing checks it.
 pub fn Drawer.add_picture(mut d: Drawer, sha256: [u8; 32], move picture: bvideo.picture.Picture) { put_picture(mut d.album, sha256, move picture) }
 
@@ -64,8 +81,13 @@ pub fn Drawer.picture_bytes(d: Drawer) -> u64 { bytes_of(d.album) }
 
 /// Fails as `draw` would for this list, and draws nothing. Pictures need only their size.
 pub fn Drawer.check(mut d: Drawer, list: bvideo.contract.DisplayList) -> () fails { Error } {
-    trim(mut d.album)
-    let _ = prepare(mut d, list, MAX_INK_BYTES)?
+    let _ = plan_of(mut d, list)?
+}
+
+priv fn plan_of(mut d: Drawer, list: bvideo.contract.DisplayList) -> Plan fails { Error } {
+    let bytes = start(mut d.album, list.resources)
+    if bytes > MAX_PICTURE_BYTES { fail Error.TooManyPictures { bytes } }
+    prepare(mut d, list, MAX_INK_BYTES)?
 }
 
 /// Most memory for clips that are open at the same time, for each worker. A clip takes `BAND` bytes for
@@ -102,10 +124,10 @@ priv struct Plan { steps: Vec<Step>, ink: Ink, shadows: Vec<Sketch> }
 /// on the caller's `Tasks`.
 pub fn Drawer.draw(mut d: Drawer, list: bvideo.contract.DisplayList, move into: Vec<u8>) -> bvideo.contract.CpuFrame needs { std.tasks.Tasks } fails { Error } {
     let bytes = move into
-    trim(mut d.album)
-    let plan = prepare(mut d, list, MAX_INK_BYTES)?
+    let plan = plan_of(mut d, list)?
+    // Never a hole where a picture was dropped, or where only its size is known.
     for i in 0..list.resources.len() {
-        if list.resources[i].kind == .Image && find_picture(d.album, list.resources[i].sha256) is .Some(n) && d.album.pictures[n].raster.pixels.is_empty() { fail Error.Missing { resource: i } }
+        if list.resources[i].kind == .Image && find_picture(d.album, list.resources[i].sha256) is .Some(n) && is_dropped(d.album.pictures[n]) { fail Error.Missing { resource: i } }
     }
     make_all(mut d.shadows, plan.shadows)
     make_copies(mut d.album)
@@ -157,8 +179,7 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                 let .Some(next) = combine(matrix, inner) else { fail Error.TooLarge { command: i } }
                 matrix = next
                 culls.push(cull)
-                let own = matrix_of(inner)
-                cull = if flattens(matrix) { EMPTY } else { moved(cull, inverse(own)) }
+                cull = if flattens(matrix) { EMPTY } else { whole_inside(cull, matrix_of(inner)) }
             },
             .PopTransform => {
                 let (around, whole) = outer.pop() ?? (IDENTITY, false)
@@ -178,7 +199,7 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                     outside = fences[outside - 1].outside
                 }
                 if !is_in_reach(frame, matrix, outer.len() > 1) { fail Error.TooLarge { command: i } }
-                let shape = outline_of_clip(frame, matrix, outer.len() > 1, w, h)
+                let shape = outline_of_clip(frame, matrix, outer.len() > 1, w, h, .Some(room_of(fences, outside, w, h)))
                 let sides = within(sides_around(fences, outside, groups), sides_of(shape))
                 fences.push(Fence { area: common(room_of(fences, outside, w, h), area_of(shape, w)), sides, frame, outside, space, used: .No })
                 steps.push(Step.PushClip { shape, outside })
@@ -189,16 +210,16 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                 steps.push(Step.PopClip)
             },
             .FillRect { rect, color } => {
-                let shape = outline(bvideo.contract.RoundedRect { rect, radii: SQUARE }, matrix, w, h)
+                let shape = outline(bvideo.contract.RoundedRect { rect, radii: SQUARE }, matrix, w, h, .Some(room_of(fences, fences.len(), w, h)))
                 steps.push(Step.Fill { shape, paint: Paint.Solid { color: rgba(color, 1.0) } })
             },
-            .FillRoundedRect { shape, color } => steps.push(Step.Fill { shape: outline(shape, matrix, w, h), paint: Paint.Solid { color: rgba(color, 1.0) } }),
+            .FillRoundedRect { shape, color } => steps.push(Step.Fill { shape: outline(shape, matrix, w, h, .Some(room_of(fences, fences.len(), w, h))), paint: Paint.Solid { color: rgba(color, 1.0) } }),
             .FillRing { outer: around, inner, color } => {
-                let (outside, hole) = outlines_of_ring(around, inner, matrix, w, h)
+                let (outside, hole) = outlines_of_ring(around, inner, matrix, w, h, .Some(room_of(fences, fences.len(), w, h)))
                 steps.push(Step.Ring { outer: outside, inner: hole, color: rgba(color, 1.0) })
             },
             .FillLinearGradient { shape, start, end, stops } => {
-                steps.push(Step.Fill { shape: outline(shape, matrix, w, h), paint: linear_paint(start, end, stops, matrix, 1.0) })
+                steps.push(Step.Fill { shape: outline(shape, matrix, w, h, .Some(room_of(fences, fences.len(), w, h))), paint: linear_paint(start, end, stops, matrix, 1.0) })
             },
             .PushLayer { opacity } => {
                 counted.push(opacity < 1.0)
@@ -229,7 +250,7 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
             .DrawImage { image, from, to } => {
                 let .Some(number) = find_picture(d.album, list.resources[image.to_u64()].sha256) else { fail Error.Missing { resource: image.to_u64() } }
                 if !holds(d.album, number, from) { fail Error.OutsidePicture { command: i } }
-                let shape = outline(bvideo.contract.RoundedRect { rect: to, radii: SQUARE }, matrix, w, h)
+                let shape = outline(bvideo.contract.RoundedRect { rect: to, radii: SQUARE }, matrix, w, h, .Some(room_of(fences, fences.len(), w, h)))
                 // A picture that cannot be seen needs no copy.
                 if shape.top >= shape.bottom { continue }
                 let view = try { view_of(mut d.album, number, from, to, matrix)? } catch { AlbumFull { .. } => fail Error.TooManyCopies { command: i } }
@@ -237,16 +258,19 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
             },
             .TileImage { image, tile, to, repeat_x, repeat_y } => {
                 let .Some(number) = find_picture(d.album, list.resources[image.to_u64()].sha256) else { fail Error.Missing { resource: image.to_u64() } }
-                let shape = outline(bvideo.contract.RoundedRect { rect: to, radii: SQUARE }, matrix, w, h)
+                let shape = outline(bvideo.contract.RoundedRect { rect: to, radii: SQUARE }, matrix, w, h, .Some(room_of(fences, fences.len(), w, h)))
                 if shape.top >= shape.bottom { continue }
                 let view = try { view_of_tiles(mut d.album, number, tile, to, repeat_x, repeat_y, matrix, w, h)? } catch { AlbumFull { .. } => fail Error.TooManyCopies { command: i } }
                 if view is .Some(view) { steps.push(Step.Image { shape, plain: false, view, weight: 256 }) }
             },
             .DrawGlyphs { font: resource, size, color, glyphs } => {
                 let number = d.find_font(list.resources, resource.to_u64())?
-                let text = try { stamp(d.fonts[number].font, number.to_u32(), mut d.masks, mut ink, size, color, glyphs, matrix, w, h)? } catch {
+                let text = try { stamp(d.fonts[number].font, number.to_u32(), mut d.masks, mut ink, mut d.album, size, color, glyphs, matrix, w, h)? } catch {
                     InkFull { .. } => fail Error.TooMuchText { command: i },
+                    AlbumFull { .. } => fail Error.TooManyCopies { command: i },
+                    BadPicture { why } => fail Error.Glyph { command: i, why },
                     font.Malformed { .. } => fail Error.Glyph { command: i, why: "the font is damaged" },
+                    font.Unsupported { tag, .. } => fail Error.Glyph { command: i, why: "the font has pictures of glyphs that are not read yet ($tag)" },
                     _ => fail Error.Glyph { command: i, why: "the text is too large" },
                 }
                 steps.push(Step.Glyphs { text })
@@ -494,7 +518,13 @@ priv fn draw_step(plan: Plan, step: Step, album: Album, shadows: Vec<Shadow>, wi
             }
         },
         .Glyphs { text } => {
-            for stamp in text.stamps {
+            let next = 0u64
+            for i in 0..text.stamps.len() {
+                let stamp = text.stamps[i]
+                while next < text.badges.len() && text.badges[next].after == i {
+                    draw_badge(album, text.badges[next], text.color.a, width, top, clips, base, mut rows, mut s)
+                    next += 1
+                }
                 for y in std.num.max(stamp.top, top)..std.num.min(stamp.top + stamp.height, top + count) {
                     let from = stamp.from + (y - stamp.top) * stamp.width
                     for x in 0..stamp.width { s.coverage[stamp.left + x] = plan.ink.bytes[from + x] }
@@ -503,6 +533,7 @@ priv fn draw_step(plan: Plan, step: Step, album: Album, shadows: Vec<Shadow>, wi
                     blend_solid(mut rows, (y - top) * width * 4, text.color, s.coverage, span)
                 }
             }
+            for badge in text.badges[next..] { draw_badge(album, badge, text.color.a, width, top, clips, base, mut rows, mut s) }
         },
         // `draw_band` does these.
         .PushLayer { .. } | .PopLayer => {},
