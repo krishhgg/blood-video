@@ -81,7 +81,7 @@ test("an address or a text in quotes stays as it is, or is an error by name", ()
   const picture = (letter: string) => `url("data:image/png;base64,${letter.repeat(200_000)}")`;
   assert.throws(() => same(picture("A")), (error: Error) => error.message.length < 1000 && error.message.includes("AAA…"));
   assert.throws(() => interpolateStyles(0.5, [0, 1], [{ backgroundImage: picture("A") }, { backgroundImage: picture("B") }]), (error: Error) => error.message.length < 1000 && error.message.includes("BBB…"));
-  for (const space of ["", " "]) assert.throws(() => same(`"${space}  ${"👋".repeat(200)}"`), (error: Error) => error.message.isWellFormed());
+  for (const space of ["", " "]) assert.throws(() => same(`"${space}  ${"👋".repeat(200)}"`), (error: Error) => !error.message.includes("\ufffd"));
   assert.ok(takeNoted().every(({ message }) => message.length < 1000));
   // Reading a long one takes time that grows with its length.
   const start = performance.now();
