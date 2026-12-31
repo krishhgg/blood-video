@@ -40,9 +40,10 @@ test("listeners for what never comes are taken and never called, and there is st
 test("an event that may come is an error that names it, also if the project catches it", () =>
   inBoth(async (show) => {
     const cases: Record<string, [said: string, message: RegExp]> = {
-      Resize: ['BV3007 window.addEventListener("resize")', /comes in every frame.*Remove the listener/],
-      Hidden: ['BV3007 window.addEventListener("resize")', /comes in every frame/],
-      PackageResizes: ['BV3007 window.addEventListener("resize")', /comes in every frame/],
+      Prints: ['BV3007 window.addEventListener("beforeprint")', /^it is not among the events that are known never to come while a video is made\. Remove the listener/],
+      Hidden: ['BV3007 window.addEventListener("beforeprint")', /./],
+      PackagePrints: ['BV3007 window.addEventListener("beforeprint")', /./],
+      DocumentResize: ['BV3007 document.addEventListener("resize")', /./],
       Transition: ['BV3006 img ref: addEventListener("transitionend")', /^it is not among the events that are known never to come while a video is made\. Remove the listener/],
       DocumentUnknown: ['BV3007 document.addEventListener("made-up")', /^it is not among the events that are known never to come while a video is made\. Remove the listener/],
       LoadCapture: ['BV3007 document.addEventListener("load")', /with `capture` it also hears every image/],
@@ -52,7 +53,7 @@ test("an event that may come is an error that names it, also if the project catc
       ObservesFalse: ["BV3001 component", /TypeError: .*attributes is false/],
       ObservesNull: ["BV3001 component", /TypeError: .*attributes is false/],
       ObservesText: ["BV3001 component", /TypeError: .*characterData is false/],
-      HtmlClass: ["BV3007 document.documentElement.classList", /^there is no browser page\./],
+      HtmlStyle: ["BV3007 document.documentElement.style", /^there is no browser page\./],
       // The standard throws only if the option for the old value is true: https://dom.spec.whatwg.org/#dom-mutationobserver-observe, steps 4 and 6.
       ObservesFalseAndFalse: ["BV3007 MutationObserver.observe()", /only its attributes/],
       ObservesRef: ["BV3007 MutationObserver.observe()", /only document\.documentElement/],
@@ -72,16 +73,15 @@ const TO_WINDOW = "a browser sends this event to the window, and it never comes 
 const TO_WINDOW_AND_IMAGES = "a browser sends this event to the window, and to elements that load something, such as an image, and it never comes here";
 const TO_BOTH = "a browser sends this event to the document, from where it goes on to the window, and it never comes here";
 const TO_DOCUMENT = "a browser sends this event to the document, and it never comes here";
-const EVERY_FRAME = "in Remotion this event comes in every frame, also if the size stays the same";
 const EACH_TAB = "in Remotion this event comes for each browser tab, after the modules have loaded";
 const IMAGES = "with `capture` it also hears every image that loads";
 const NOT_KNOWN = "it is not among the events that are known never to come while a video is made";
 const FIX = "Remove the listener. Calculate what it does from useCurrentFrame() and useVideoConfig().";
 const TARGETS = ["window", "document", "html", "ref"] as const;
 type Reasons = [name: string, capture: boolean, window: string | null, document: string | null, html: string | null, ref: string | null];
-/** Null if the listener is taken. */
+/** Null if the listener is taken. The one for `resize` on window is called: page.test.ts. */
 const inComponent: Reasons[] = [
-  ["resize", false, EVERY_FRAME, TO_WINDOW, TO_WINDOW, TO_WINDOW],
+  ["resize", false, null, TO_WINDOW, TO_WINDOW, TO_WINDOW],
   ["load", false, null, null, TO_WINDOW_AND_IMAGES, TO_WINDOW_AND_IMAGES],
   ["load", true, null, IMAGES, TO_WINDOW_AND_IMAGES, TO_WINDOW_AND_IMAGES],
   ["pageshow", false, null, null, TO_WINDOW, TO_WINDOW],
@@ -92,7 +92,7 @@ const inComponent: Reasons[] = [
   ["toString", false, NOT_KNOWN, NOT_KNOWN, NOT_KNOWN, NOT_KNOWN],
 ];
 const whileLoading: Reasons[] = [
-  ["resize", false, EVERY_FRAME, TO_WINDOW, TO_WINDOW, TO_WINDOW],
+  ["resize", false, null, TO_WINDOW, TO_WINDOW, TO_WINDOW],
   ["load", false, EACH_TAB, TO_WINDOW_AND_IMAGES, TO_WINDOW_AND_IMAGES, null],
   ["load", true, EACH_TAB, IMAGES, TO_WINDOW_AND_IMAGES, null],
   ["pageshow", false, EACH_TAB, TO_WINDOW, TO_WINDOW, null],
@@ -117,8 +117,13 @@ test("the reason is true for its target while the modules load too", async () =>
   const listens = await bundled(join(import.meta.dirname, "fixtures/browser/src/load-listens.js"));
   for (const [name, capture, ...reasons] of whileLoading) {
     for (const [i, target] of TARGETS.slice(0, 3).entries()) {
+      const run = () => bareRealm().run(`globalThis.listensTo = ${JSON.stringify({ target, name, capture })};\n${listens}`);
+      if (reasons[i] === null) {
+        assert.doesNotThrow(run, `${name} on ${target}`);
+        continue;
+      }
       const said = `${NAMES[target].replace(" ", ": ")}addEventListener("${name}"): ${reasons[i]!}, and the project's own code uses it. ${FIX}`;
-      assert.throws(() => bareRealm().run(`globalThis.listensTo = ${JSON.stringify({ target, name, capture })};\n${listens}`), (error: Error) => (assert.ok(error.message.includes(said), `${name} on ${target}: ${error.message}`), true));
+      assert.throws(run, (error: Error) => (assert.ok(error.message.includes(said), `${name} on ${target}: ${error.message}`), true));
     }
   }
 });
@@ -133,7 +138,8 @@ test("what never came to a component in Remotion is taken where it was recorded"
   };
   for (const [target, names] of Object.entries(recorded.never)) assert.equal(await count(target, names), 0, target);
   for (const [target, names] of Object.entries(recorded.beforeTheFirstEffect)) assert.equal(await count(target, Object.keys(names)), 0, target);
-  for (const [target, names] of [...Object.entries(recorded.inEveryFrame), ...Object.entries(recorded.byRealTime)]) assert.equal(await count(target, names), names.length, target);
+  for (const [target, names] of Object.entries(recorded.inEveryFrame)) assert.equal(await count(target, names), 0, target);
+  for (const [target, names] of Object.entries(recorded.byRealTime)) assert.equal(await count(target, names), names.length, target);
 });
 
 test("at the top of a module, an event of the start is an error in every frame", async () => {

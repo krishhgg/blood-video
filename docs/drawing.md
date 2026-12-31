@@ -15,7 +15,7 @@ Keep one `Drawer` for a video, so that repeated glyphs are drawn once and pictur
 
 ## What it draws
 
-Every command of the display list: solid fills, linear gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images, opacity layers, filled paths, and lines along paths with or without dashes. These parts are refused with `Unsupported`: a StrokePath that is at most 1 px wide on the surface under a transform that stretches (see [Thin lines](#thin-lines)), and paths with `smooth: false`.
+Every command of the display list: solid fills, linear and radial gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images, opacity layers, filled paths, and lines along paths with or without dashes. Boxes and paths can both have gradients. These parts are refused with `Unsupported`: a StrokePath that is at most 1 px wide on the surface under a transform that stretches (see [Thin lines](#thin-lines)), paths with `smooth: false`, a radial gradient whose focus is almost on its circle (see [Gradients of paths](#gradients-of-paths)), and a gradient in Oklab with some colours outside of sRGB (see [Gradients of boxes](#gradients-of-boxes-and-in-oklab)).
 
 A transform whose determinant is 0 flattens everything to a line. Nothing is drawn under it, and a clip under it hides everything. This also holds for the transforms inside it, and for transforms that flatten only together, because their numbers become too small for an `f64`. A transform that is almost flat can still colour a few pixels, because heights are rounded to 1/4 px.
 
@@ -25,7 +25,8 @@ A transform whose determinant is 0 flattens everything to a line. Nothing is dra
 - **Layers.** Layers that are open at the same point may take 16 MiB for each worker (`MAX_LAYER_BYTES`). A layer takes 128 bytes for each column of the picture, so 34 can be open one inside the other at 3840 columns, and 68 at 1920. More fail with `TooManyLayers`, before anything is drawn. A layer holds only the 32 rows that a worker is drawing, never the whole picture, and rows that its contents do not touch need none. Groups that need no layer do not count, except inside a group with an opacity of 0. An element that is only scaled is a group too.
 - **Shadows.** The shadows of one list may take 128 MiB (`MAX_SHADOW_BYTES`), with the memory that is needed while they are made. A shadow needs one byte for each pixel of three pictures: the shape as far as the blur reads it, the result of the first pass, and what can be seen. A large box without round corners needs only one byte for each of its rows and columns. The title card's shadow, on 1920 by 1080, needs about 2.2 MB. Equal shadows count once, and one that cannot be seen needs none. More fail with `TooManyShadows`, before anything is drawn.
 - **Glyphs.** The visible parts of all glyphs of a picture may take 128 MiB (`MAX_INK_BYTES`), one byte for each pixel. Equal glyphs share theirs. A page of text at 3840 by 2160 takes at most 8 MB, however many letters it has, unless their boxes overlap. More fails with `TooMuchText`.
-- **Smaller copies.** The smaller copies of images that one list needs may take 256 MiB (`MAX_COPY_BYTES`). The same copy counts once, and an image that cannot be seen needs none. More fails with `TooManyCopies`. A copy is at most as large as one with half the sides of its image, so four images of 8192 by 8192 px fit. Odd sides are rounded up and a side of 1 px stays, so the copy of another image can be larger, up to twice as large.
+- **Smaller copies.** The smaller copies of images that one list needs may take 256 MiB (`MAX_COPY_BYTES`). The same copy counts once, and an image that cannot be seen needs none. The small pictures of [repeated gradients](#repeated-gradients) count too, one for each command, with 4 bytes for each pixel. More fails with `TooManyCopies`. A copy is at most as large as one with half the sides of its image, so four images of 8192 by 8192 px fit. Odd sides are rounded up and a side of 1 px stays, so the copy of another image can be larger, up to twice as large.
+- **Repeated gradients.** For each frame, the small pictures share the 256 MiB of the smaller copies, one for each command that can be seen, also if two are equal. That is 67,108,864 pixels in all. They are written where they stay, so making them needs no other memory. For each band, a worker keeps 24 bytes for each column of the surface while it draws one FillTiles, at most 768 KiB. Only a gradient with a hard edge is looked at before, to find pixels on that edge: one row or column of its picture if it goes straight to one side, else every pixel. That time grows with the logarithm of the number of edges.
 - **Paths.** All points of a path, also control points, have to be within 1,048,576 px of the corner of the picture in x and in y (`MAX_REACH`), after the transform. Else the list fails with `TooFar`. The paths of a list may become 1,000,000 straight pieces (`MAX_PIECES`). Every piece counts, also a level one. More fail with `TooManyEdges`. The time for a path depends on the rows that its edges cross. So each edge also counts 16 for each row and 1 for each column that it touches in the picture, and the sum may be 134,217,728 (`MAX_WORK`). More fails with `TooManyRows`. [Speed of paths](#speed-of-paths) has the time for that much. An edge takes 40 bytes. All three limits are checked before anything is drawn. A line along a path counts with its outline: the tips of its miters have to be near enough too, if they are drawn, and the pieces of the outline count while it is made. The pieces of a dashed path count in the same way, also those outside the picture. A piece of a thin line takes 72 bytes, and counts 4 for each column if it is flat.
 - **Images in memory.** The images that one list names may take 1 GiB (`MAX_PICTURE_BYTES`), with 4 bytes for each pixel of the whole file: 129 of 1920 by 1080, or 4 of 8192 by 8192. The same image counts once, and also counts if it cannot be seen. More fails with `TooManyPictures`. From one list to the next, a drawer keeps images and smaller copies up to the limit it was given. Those that were not used for the longest time go first, and `missing_pictures` names what has to be read again. This changes no pixel.
 - **Images.** The part `from` has to lie in the image, else the list fails with `OutsidePicture`.
@@ -58,7 +59,7 @@ Measured with Chrome Headless Shell 161.0.8219.4, scale factor 1, from its outpu
 - **A ring of one width** is a wide line for Chromium, and has other curves. This holds if it is wider than 1 px on the surface, and if each corner is square, or a circle with a radius of at least the width. A quarter of an edge is one curve up to a radius of 4.12 px, two up to 76.7 px and four up to about 1,120 px, for each of the two edges by itself. The radius is that on the surface, for the longer of the two axes of the transform. A quarter is cut at the middle of the conic that it is, so the second cuts are at 21.6 and 68.4 degrees, not at 22.5 and 67.5. In Chromium on Linux arm64 paths made of these curves have the same pixels as the line, for circles with a radius of up to 2,500 px. A ring wider than 1 px by up to 1/256 px still has the curves of a fill here, while Chromium takes the line from just above 1 px. Every other ring has the curves of a fill.
 - **A shape that reaches out of the clips around it** is cut before its curves become straight pieces. It is cut at the box of whole pixels around those clips, or at the frame if there is none. Each curve is first cut where it turns up, down, left or right. After that, each part crosses every side of the box at most once. Then it is cut at the box, so every part has its own number of pieces. What lies left or right of the box goes along that side. The cut at a turn is also seen where the box does not cut anything there: the curve `M80 10 Q10 60 90 130` under a clip from y = 30 on turns right at y = 61. Without a cut there, 132 pixels differ from Chromium's picture by up to 43 steps, and with it none. Found from pairs of pictures in a local Chromium on Linux arm64, one with the clip and one with the path cut by hand. With a clip above or below, 80 of 80 are equal. With clips at the left and right 53 of 80 are, or 59 if the path cut by hand has the clip too. Then up to 32 steps are left in 29 pixels, and we do not know why. That a cut changes the curve, and where, was read from recordings.
 - **A curve** becomes 2 straight pieces if it bends less than 3.75 px, 4 below 15.75 px, 8 below 63.75 px, and so on: twice as many from 1/4 px below each power of 4. The bend is `|P0 - 2 P1 + P2|`, taken as the longer of x and y plus half of the shorter. A curve that turns up or down is cut there first. The upper end goes to 1/4 px, and the whole curve moves with it. Then each point between the ends is rounded, from the upper end down. If it lies at least 2 px below the point before it, both not rounded, it goes to the nearest whole row, and moves sideways with the line that comes from the rounded point before it. Else its height goes to 1/4 px, halves up, and it does not move sideways. No point lies below the rounded lower end. The limits are for this measure of the bend: with the longer side alone, the length or the sum of both sides, the limit is not the same in all directions, on Linux arm64. The recording `pkg/font/testdata/curves.bin`, made on Linux x86-64, shows the rule for the points, see [fonts.md](fonts.md). It was found with two runs on Linux arm64 whose pictures are not in this repository. In one, curves were drawn four times, moved by 1/4 px. The other checked the rule with 64 random curves: the largest difference fell from 77 to 13 steps, and a limit of 1.9 or 2.1 px instead of 2 fits worse. The limits at 15.75 px fit 48 sheared corners on Linux x86-64 better than 15 or 16. For the larger ones we only have captures of [glyphs](fonts.md), because such a corner is larger than a tile.
-- **The colour of a gradient** is that at the centre of the pixel. It is interpolated between colours that are multiplied by alpha.
+- **The colour of a gradient** is that at the centre of the pixel. FillLinearGradient interpolates between colours that are multiplied by alpha.
 
 `capture_blend.mjs` records 40 stacks of 1 to 25 layers, with opacities from 5% to 80%, and 600 boxes with random colours whose ends lie inside a pixel. All of them are equal to Chromium, byte for byte, on Linux arm64 and x86-64. So are white with each opacity from 0 to 1 in steps of 0.01, and on x86-64 also 40 stacks of 1 to 25 translucent images. It also draws 288 small shapes. Their edge pixels differ by 1.8 to 2.0 steps of 255 in the mean if the corners are square, and by 2.1 to 2.2 if they are round.
 
@@ -239,6 +240,152 @@ The lowest SSIM is 0.9757, and flat areas are equal within 2 steps. The largest 
 
 **Where these rules come from.** The places are from the specification, and the four differences to it were read from recordings. The exact length and the last 0.05 px are our own choice.
 
+### Gradients of paths
+
+[Gradients](contracts/display-list.md#gradients) says what the numbers mean, from [the SVG specification](https://www.w3.org/TR/SVG2/pservers.html) and for the two circles from [the text on canvas in the HTML standard](https://html.spec.whatwg.org/multipage/canvas.html#dom-context-2d-createradialgradient). `capture_gradients.mjs` records 124 cells on Linux x86-64, `gradients.png`, and `gradient_tests.blood` compares them.
+
+- **The colour** is mixed in `f64` at the centre of the pixel, multiplied by its alpha and the opacity, and then rounded once to the nearest step. It is blended like that of FillLinearGradient.
+- **A thin line** that crosses itself lies over itself, each piece with the alpha of its own pixel, as a line of one colour does.
+- **Where the specification and Chromium differ, we follow Chromium,** because that is what people compare with. For a gradient without a length and with reflect or repeat, SVG 2 says: "If ‘x1’ = ‘x2’ and ‘y1’ = ‘y2’, then the area to be painted will be painted as a single color using the color and opacity of the last gradient stop." Chromium shows the mean colour. The writer resolves this, so nothing of it is in the list. For a focus on the circle and repeat, SVG 2 says that the area beyond the circle has the average colour. In Chromium it stays clear, and here too.
+- **Refused:** a focus almost on the circle. There the colours change very fast with the last digits. The limit of 1/20 is our own choice, and nothing was measured for it. Exactly on the circle, up to the rounding of an `f32`, is drawn.
+
+The limits were set before 1,200 random cells were compared (`SEED=9203 MORE=1200`, Linux x86-64). Half of them are radial. They are fills, lines, thin lines, dashed lines, and `<ellipse>` and `<rect rx>` drawn as paths of conics, a third of them each upright, turned and stretched. "Inside" is at least one pixel from the edge of the shape and from a hard change of colour. A focus between 0.95 and 1.05 radii from the centre is not among them.
+
+| | Limit | Upright | Turned or stretched |
+| --- | --- | --- | --- |
+| At most 2 steps in every pixel inside | 99% | 308 of 311 | 641 of 643 |
+| SSIM of at least 0.95 | 99% | 400 of 400 | 799 of 800 |
+
+In the 5 cells beyond the limit 8 of 217,561 pixels inside differ, by up to 14 steps. They all lie where sides or dashes of a line meet, and the same line in black differs there too. The cell below 0.95 has 0.9478: a sharply bent curve with dashes, 12.6 px wide, which differs by up to 157 steps in black.
+
+At the edges 240 of the 1,200 cells differ by more than 25 steps, up to 135. In every one of them the same shape in black (`SOLID=1`) also differs by more than 25 steps. So these come from the shapes, not from the gradients. They are 84 of 198 fills with curves, 73 of 198 dashed lines, 37 of 270 wide lines, 20 of 132 thin lines, 19 of 198 round boxes and ellipses, and 7 of 204 fills with straight sides.
+
+**Where these rules come from.** The meaning of the numbers is from the two specifications above. Read from recordings: where Chromium differs from them, and how the colour is rounded. The refused band around the circle is our own value.
+
+### Gradients of boxes, and in Oklab
+
+[Gradients](contracts/display-list.md#gradients) has the formulas. FillPaint and FillLinearGradient share one drawing code, and a test compares their bytes. `capture_css_gradients.mjs` records 144 cells on Linux x86-64, `css_gradients.png`, 48 for each `mix` from 2 to 4: linear, round, repeating, turned and in a group, with alpha and with colours outside of sRGB. All 349,326 pixels inside of the shapes are within 2 steps of Chromium.
+
+The limits were set before random cells were compared, all on Linux x86-64 and half of them radial. "Inside" is at least one pixel from the edge of the shape and from a hard change of colour. Cells with a colour that is more than 1/4 outside of sRGB are counted apart as "far".
+
+| At most 2 steps in every pixel inside | Limit | Upright | Turned or stretched | Far, upright | Far, turned |
+| --- | --- | --- | --- | --- | --- |
+| `mix` 2 | 99% | 150 of 150 | 149 of 149 | 50 of 50 | 50 of 50 |
+| `mix` 3, Oklab | 99% | 331 of 331 | 319 of 319 | 362 of 362 | 357 of 357 |
+| `mix` 4, Oklab as in SVG | 99% | 150 of 150 | 146 of 147 | 50 of 50 | 49 of 49 |
+
+`mix` 2 and 4 are 400 cells each (`SEED=8123 MORE=1200`), and `mix` 3 has 1,600 (`SEED=9461 MORE=1600 MIX=oklab WHERE=in,out,far,far`). SSIM is 0.95 or better in every cell that is drawn.
+
+**Refused colours.** In the first 1,200 cells `mix` 3 missed the limit in turned boxes, with 147 of 149. All 5 misses of `mix` 3 and 4, of up to 14 steps, had a colour outside of sRGB for which one of the three numbers between Oklab and light was almost 0. For `oklab(0.1732 -0.2815 -0.2245)` the first is 0.013, and Chromium takes 0.018. This was found by calculating the last colour back from pictures on Linux arm64. We found no rule for how far it moves. So [the contract](contracts/display-list.md#gradients) refuses such colours, with a wide limit of our own, and the 1,600 cells are a new set for that. Of them 223 are refused: none of the 408 inside of sRGB, 153 of the 400 up to 1/4 outside, and 70 of the 792 far ones. Most of these would have been right. The one miss of `mix` 4 is refused now too.
+
+At the edges 84 of the 1,377 drawn cells of `mix` 3 differ by more than 25 steps, 27 of `mix` 2 and 22 of `mix` 4, by up to 62. In every one of them the same box in black (`SOLID=1`) also differs by more than 25 steps.
+
+One gradient that covers 1920 by 1080 px, best of 30 (release build, Linux arm64 with 16 cores, load 22):
+
+| | Opaque, 1 thread | With alpha, 1 thread | Opaque, 8 threads | With alpha, 8 threads |
+| --- | --- | --- | --- | --- |
+| `mix` 2 | 19 ms | 29 ms | 3.6 ms | 4.3 ms |
+| `mix` 3 | 73 ms | 82 ms | 11.4 ms | 12.1 ms |
+| `mix` 4 | 68 ms | 77 ms | 10.8 ms | 11.5 ms |
+
+The curve of sRGB is read from a table. Where the table could give another step than the exact curve, the exact curve is calculated, so the bytes are the same.
+
+**Where these rules come from.** Mixing with alpha, the matrices of Oklab and the curve of sRGB are in [CSS Color 4](https://www.w3.org/TR/css-color-4/), and the places of the stops in [CSS Images 4](https://www.w3.org/TR/css-images-4/). Read from recordings: that colours outside of sRGB are mixed as they are and cut after that, and that SVG mixes without alpha. Which colours are refused is our own choice.
+
+### Repeated gradients
+
+[Repeated gradients](contracts/display-list.md#repeated-gradients) has the rules. They come from recordings, and other forms were tried on 357 of them on Linux x86-64: 120 grids and dots with fixed sizes, and 237 random cells. These numbers compare forms and are not the result of this package. They come from a model in JavaScript, which puts the layers together without rounding, leaves out the corners where lines cross at the side of the box, and counts a cell as right up to 2.5 steps.
+
+| Form | Grids and dots | Random |
+| --- | --- | --- |
+| **a small picture, its size rounded up as an `f32`, and exact weights of four pixels** | **117** | **231** |
+| the same, its size rounded up without the `f32` | 117 | 231 |
+| the same, its size rounded to the nearest | not counted | 114 |
+| the same, its size rounded down | 73 | 50 |
+| the same, with weights in sixteenths, as for repeated pictures | 68 | 65 |
+| the nearest pixel of the picture | 60 | 45 |
+| no small picture, the colour at the centre of each pixel | 60 | 38 |
+| no small picture, the mean over each pixel | 10 | 18 |
+
+The weights in sixteenths were compared later, with colours that are rounded in between. There the exact weights had 119 and 229.
+
+`pkg/draw` itself has 113 of the 120 grids and dots within 2 steps. It rounds each layer to steps of 255 and counts all pixels that are 1 px inside. The other 7 are grids with alpha, with 3 steps where lines cross. A test holds these numbers.
+
+The `f32` matters for sizes such as 25 px at a scale of 0.6. Of 80 pairs of a size and a scale whose exact product is whole, recorded on Linux arm64, 6 have one pixel more, and those are the 6 whose product is above that as an `f32`.
+
+The limits were set, and the code was frozen, before 3,350 new cells were recorded on Linux x86-64 (`MORE=1600 SEED=7103`, `EDGES=400 SEED=7207` and `GROUNDS=1350 SEED=6101`). 107 cells are refused, all for a hard edge on a pixel. SSIM is 0.9945 or better in the other 3,243. At first it was 109: two tiles that are much longer across the gradient than along it were refused for no reason. They are within 1 step.
+
+**The rule for differences.** Every pixel inside that is more than 2 steps away is a miss, and this table lists all of them. Up to 3 steps nothing tells of it in a render. A warning on most grids for one step in a few pixels would only teach people to ignore warnings. From 4 steps on the render warns: every kind of box in which a pixel was 4 steps away gets the warning, whatever its own pixels do. A background colour counts as a layer.
+
+| Layers | Box | Cells | With a miss | Pixels | Most steps | Warning |
+| --- | --- | --- | --- | --- | --- | --- |
+| one | both | 1,397 | 3 | 3 | 3 | no |
+| two, opaque or with holes | square | 140 | 3 | 4 | 3 | no |
+| the same | round | 373 | 3 | 3 | 3 | no |
+| two, one translucent | square | 225 | 31 | 867 | 3 | no |
+| the same | round | 378 | 57 | 1,551 | 3 | yes |
+| a colour under one opaque layer | both | 44 | 0 | 0 | 2 | no |
+| a colour under one translucent layer | square | 61 | 6 | 43 | 3 | no |
+| the same | round | 117 | 9 | 58 | 3 | yes |
+| a colour under two opaque layers | both | 21 | 0 | 0 | 2 | no |
+| a colour under two layers, one translucent | square | 65 | 19 | 95 | **4** | yes |
+| the same | round | 132 | 29 | 528 | **4** | yes |
+| two opaque ones in a round parent that clips | both | 27 | 0 | 0 | 2 | no |
+| two in a round parent, one translucent | square | 124 | 14 | 55 | 3 | no |
+| the same | round | 139 | 13 | 51 | 3 | yes |
+
+So 187 of 3,243 cells have a miss, and 60 of them are in boxes without a warning, all with 3 steps. Round boxes with two layers get the warning although they had 3 steps at most, because those with a colour below had 4.
+
+Two limits from before the recording were missed:
+
+- **Opaque grids:** 99% of the cells within 2 steps. It was 204 of 210, 97.1%. The 6 misses are 1 or 2 pixels where two lines cross, and all have a colour in `oklab()`. We do not know the cause.
+- **At most 3 steps with a translucent layer.** One pixel of a square box and 4 pixels of two round ones have 4.
+
+One layer reached its 99%: 1,127 of 1,130, and all 267 lines with a hard edge from the list. The 8 cells with a hard edge and two opaque layers are all within 2 steps too.
+
+**Hard edges on a pixel.** Where an edge lies exactly on a pixel of the small picture, the last digit decides which colour the pixel gets. We have no rule for that, so [a list](contracts/display-list.md#repeated-gradients) says which edges are drawn, and all others are refused. The list is what `capture_tile_edges.mjs` recorded on Linux x86-64: lines at 1, 2 or 4 px in even tiles from 8 to 64 px, to the right and to the bottom, in sRGB and in Oklab, on every number of pixels from 1/4 to 3 times the size at which the edge lies on one. These are 1,060 combinations, nearly all at two scales. All of them had the colour after the edge. A test compares the list in the code with that file, so it can be neither wider nor narrower. Of 1,500 other edges, recorded on Linux arm64, 258 had the colour before. No frame of a zoom from 1/2 to 2 and of three springs is refused, with 6,000 combinations of a frame, a tile and a grid or dot in each.
+
+**Two layers of which one is translucent**, such as a grid of `rgba(0, 0, 0, 0.1)`, had a line of their own from the start: at most 3 steps, more than 2 only where lines of both layers cross, and an SSIM of at least 0.985. In the new cells it holds for all 309 grids and lines, 225 in square boxes and 84 in round ones. 42 of them have a miss, 31 and 11.
+
+**Round boxes.** With two or more layers, a background colour included, Chromium applies the round corners once to all of them. So the clip has to go around [a group](contracts/display-list.md#layers-with-repeated-gradients). The line of 3 steps was set for these boxes too, before anything was recorded. **It was missed**, by one cell of the second set with 4 steps. So they are drawn, and `needs_of_tiles` tells the writer to warn. Both ways on the same cells, Linux x86-64:
+
+| Two layers in a round box, at least one translucent | Cells | Lowest SSIM | Below 0.985 | Most steps inside |
+| --- | --- | --- | --- | --- |
+| clip on each layer, first set | 229 | 0.979 | 1 | 3 |
+| clip on the group, first set | 229 | 0.996 | 0 | 3 |
+| clip on each layer, second set | 235 | 0.991 | 0 | 3 |
+| clip on the group, second set | 235 | 0.995 | 0 | **4** |
+
+Other boxes, recorded before the code was frozen. Each entry is the lowest SSIM, the cells below 0.985 and the most steps:
+
+| Box | Cells | Clip on each layer | Clip on the group |
+| --- | --- | --- | --- |
+| two opaque layers | 76 | 0.973, 4, 2 | 0.998, 0, 2 |
+| layers that are only translucent between their stops | 236 | 0.984, 2, 3 | 0.997, 0, 3 |
+| a colour under one layer | 78 | 0.971, 1, 3 | 0.997, 0, 3 |
+| a square box in a round parent that clips | 80 | 0.998, 0, 3 | 0.973, 2, 3 |
+
+- **The corners of a parent do not count.** The last row says why: with a group 2 of 80 are below 0.985, and without one none is.
+- **A layer with holes** is one like `#ccc 1px, transparent 1px`: opaque or clear, and nothing between. Two of them need the group and no warning, as in 52 of the 76 cells with opaque layers. Beside a translucent layer the box gets the warning: 169 of the 480 recorded cells of the first two sets have such a pair.
+
+**The rule for the warning was changed after this result.**
+
+- **Square boxes.** The rule from before was: if a single pixel is 4 steps away, this kind of box is refused by name. The cell `square, colour below, 746` broke it: a translucent colour under two layers, with one pixel. We do not refuse such boxes, but warn: a square box with three or more layers, the colour included, and a translucent gradient among them. Round boxes with the same difference were treated like that already, and a refusal would take the whole background away for one pixel.
+- **Round boxes with an opaque colour under a translucent layer** had no warning before, and get it now.
+
+Only the condition of the warning changed. The pictures of all 3,350 cells have the same bytes as before. The new condition was then checked with 540 other cells (`GROUNDS=540 SEED=9311`). It was written down before that a cell with more than 2 steps has to get a warning, except square boxes with two layers and opaque grids in `oklab()`, both with up to 3, and that no cell may have more than 4. That holds for all 525 cells that were drawn. None has more than 3, and 6 square boxes with two layers have 3 without a warning.
+
+**Three translucent layers.** In the stored cell `colour below two, 32` one of 6,840 pixels is 4 steps away, at (60, 52). It is in the test as a known miss. Our guess is that each layer adds its own rounding. In 233 other cells with a colour under two layers no pixel was more than 3 steps away.
+
+**Speed.** Two layers of a grid with tiles of 40 px on 1920 by 1080 px, best of 30 (release build, Linux arm64 with 16 cores, load 22 to 26). A FillPaint for each copy is what a writer would have to send without FillTiles. The white page alone takes 5 ms with one thread.
+
+| Scale | FillTiles, 1 thread | FillPaint for each copy, 1 thread | FillTiles, 8 threads | FillPaint for each copy, 8 threads |
+| --- | --- | --- | --- | --- |
+| 1 | 39 ms | 74 ms | 7 ms | 13 ms |
+| 1.03 | 60 ms | 75 ms | 11 ms | 15 ms |
+
+At a scale of 1 both ways give the same bytes. The small picture is made once for each command, by one thread, before the bands are drawn. [Limits](#limits) says how large it can be.
+
 ### Shadows
 
 [The contract](contracts/display-list.md#shadows) has the rules for shadows in numbered steps. They were found from captures on Linux x86-64 and arm64. More than 3,000 of them go over the limits between the ways to blur in small steps. Both machines gave the same pictures, except for 2 cases with a difference of 1 step.
@@ -330,12 +477,35 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 - **What counts as drawn in a clip.** Chromium leaves out a drawing that lies beside the clips, and decides that before layout moves the boxes to whole pixels. The display list only has them after that. In a page a drawing can reach into a clip by a part of a pixel and just touch it in the list. So we draw everything that the list has, and only its maker can leave something out. For the same reason two clips can sometimes become one here and not in Chromium, or the other way round.
 - **Pages with boxes between pixels.** `capture_cells.mjs` records 29 small pages, picked from 2,304 random ones because they went wrong in some version of our code. The lists are those of the painter, with `pure_scale` added by hand. 11 of them are equal, and 13 more differ by at most 6 steps. Four have round corners and differ by 11 to 24. In one of these, `1:15,29` with 11 steps, Chromium leaves out an image that we draw, and we do not know why. With a photo instead of the noise it was 21. The last one, `4:9,26`, has no round corners and differs by 14, and its boxes on whole pixels give another picture in Chromium too.
 - **The last digit of a clip.** If a side of a clip lies half way between two quarters of a pixel, the last digit decides where it goes, and Chromium's depends on every step of its transforms. A wrong side changes its row by 64 steps. If all sides of the clip are then on whole pixels, its left and right side can change by 32. We compared 12 ways to round nested transforms with recordings, and none was right everywhere. With our rule 265 of 3,601 upper and lower sides that lie exactly on such a middle are wrong, and 651 are without it. They come from up to three nested scales. With a single transform no such side was wrong. The rule has a price: of 3,000 sides that we placed a few steps beside a middle, 257 are wrong, and 160 are without it. These cases are made up, so they do not show how often each kind occurs in real videos. `unsure_clip_steps` tells how much a clip can differ by this. Above 2 steps the painter gives the [warning BV5013](css.md#painting). All these wrong sides were ones that it names. For a box whose four sides all go to whole pixels, with no middle of two quarters in reach, the answer is 0 under any number of transforms: then the exact places do not matter. It takes all open transforms and computes how large the places are on the way, with the absolute value of every number. So moves that cancel each other out count with their size. For one transform a side is unsure within 2 steps of an `f32` of that size, and for two or three within 5, which is from recordings. For `n` transforms beyond that it is a bound and not a measurement, so it also names many sides that are right. One rounding changes a number by at most `u = 1 / 2^24` of it, and `k` of them by at most `k u / (1 - k u)`. We take `k = 8 n`, so eight for each transform: three moves with one sum each (to the place, to the origin and back), a matrix with one product and two sums, and one each for a number of the matrix and of a move. With 1,024 transforms that is 0.00048852 of the size. All this holds as long as every number on the way keeps its 24 binary digits in an `f32`. If one does not, because it is too large or because it is below `1 / 2^126` and not 0, the answer is 255, also if a later scale brings it back to an ordinary size. So 255 can also stand for a clip that is right. An example is the box at (1, 10) of 40 by 10 px in a scale of `2^19`, inside turns of -90 and 90 degrees, inside a scale of `1 / 2^19`: the cosine of 90 degrees is not quite 0 in a computer, and what is left of it becomes 7e-39, which is too small to keep its digits. With `2^18` it does not happen, and neither with the small scale or a turn alone. This is checked in both orders: from the clip outwards, and with the transforms multiplied from the outermost inwards. A square, upright clip with a side on the surface that is too large for an `f32`, under more than one transform, is refused with `TooLarge`. It also counts the straight sides of clips with round corners, which are drawn without the new rule: there 122 of 731 were wrong. `clip-ties.tsv` has 360 cases, recorded with `capture_clip_ties.mjs` on Linux x86-64.
+- **Groups with something outside of their box.** An element with an opacity below 1, or in a [pure scale](contracts/display-list.md#pure-scales), can be blurred in Chromium where ours is sharp. The largest differences are in texts, up to 255 steps. It looks as if Chromium draws the group by itself first and then scales or turns the finished picture. In other cases a text moves a little. We do not know when exactly it happens, so we do not draw it, and `unsure_group_steps` says when it can. This comes only from our recordings:
+  - An element in the group reaches out of the border box of the group. An element without anything to draw is enough. What an `overflow: hidden` in the group or on it cuts off does not reach out. If the group is as large as the picture and all transforms only scale and move, an element that covers the whole box of the group does not count either.
+  - A transform around the group, on it or in it is more than a move by whole pixels, or there is an image or a round corner anywhere in the group. That counts for its own box, for its clips and for what lies inside of its box too.
+
+  Random groups on Linux x86-64:
+
+  | Groups | Blurred |
+  |---|---|
+  | turned, everything in the box | 0 of 900 |
+  | any transforms, inline elements, everything in the box | 0 of 1,619 |
+  | only moved by whole pixels, no image and no round corner, something outside | 0 of 779 |
+  | only moved by whole pixels, an image or a round corner, something outside | 383 of 1,727 |
+  | turned, something outside | 212 of 300 |
+  | only scaled or moved, something outside | 52 to 85 of 300, in five kinds |
+  | as large as the picture, only scaled or moved, all that is outside covers the box | 0 of 5,400 |
+  | smaller, only scaled or moved, all that is outside covers the box | 1 of 1,914 |
+  | turned, all that is outside covers the box | 2 of 821 |
+  | only scaled or moved, `overflow: hidden` on the group | 0 of 1,800 |
+  | any transforms, `overflow: hidden` on the group | 0 of 600 |
+
+  So a slow zoom into an image that is larger than its frame is safe, if nothing else reaches out of the frame. We measured this with scales from 0.8 to 1.5, in pictures of 800 by 600 and for 600 of the groups in 1920 by 1080. In the other cases many warnings are for a picture that is right. In the last two rows some groups still differ from the pages that we compared them with: 14 of the 600, in letters or edges that lie exactly between two pixels, along the edge of a clip by up to 40 steps, or because another group inside has something outside of its own box. That group is reported by itself. Of 733 more groups with everything in the box, one has a text in a quarter turn that lies a little beside Chromium's. That is not reported.
+
+  The way out is `overflow: hidden` on the group, or to make it at least as large as everything in it. Scale and rotation in one `transform` also help, because then there is no pure scale. The opacity on another element around it does not.
 - **Scaled elements with nothing in them.** In Chromium an element that is only scaled uses the clips around it even if it is empty, as long as it has a size and lies in them. A later clip then does not become one with the clip around, see [the contract](contracts/display-list.md#clips-inside-each-other). The display list has nothing for such an element. We measured a clip in an equal clip that ends inside of a pixel, white on black: without the empty element both we and Chromium cover half of the pixel, and with it Chromium covers a quarter, so 64 steps less. That is the most that two clips can differ by.
 - **A thin drawing beside a stretched shadow.** In a group the shadow is cut at the box around all drawings. A box of 2 by 280 px that begins 120 px above the shadow should make that box larger, but Chromium still cut the shadow as if it were alone. We do not, and differ by up to 19 steps there. With closer or wider boxes both are the same.
 - **Groups and images with an opacity.** In `clips.tsv` one group and two images with an opacity differ by 1 step in 303 to 540 pixels for a reason that we do not know.
 - **Plain clips.** Two ways to blend a layer differ by at most 1 step, and Chromium chooses by the clips around it. Our rule for that is in "Opacity". Where it should choose wrongly, the steps add up: 25 layers with an opacity of 1% to 3% on top of each other differ by up to 25 steps on a dark ground.
 - **Places in images cut by a clip.** Chromium counts the columns of an image from the edge of a clip that is a box, and we count from the edge of the image. If a place falls exactly between two weights, this can change it. In 2 of 16 captures of scaled images in such clips one column differs, by up to 9 steps.
-- **Places in images on large pages.** Where a place in an upright image falls exactly between two weights of the filter, the last digit decides. That digit depends on where the picture stands on the page. For Chromium it is the place in the browser's own tile, as far as the captures show, and for us the place in the frame. So whole rows or columns of a scaled image can differ, and more on noise than on photos. On pages of up to 480 by 360 px it hardly happens: of 410,935 pixels of scaled noise none differs by more than 1 step, and 78 by 1. In the 62 upright cells of `images.png` one column of one cropped image differs, by up to 13 steps. On the page `image-translucent` seven columns differ by 1 step, and none if we count from the tile. We do not, because a frame must not depend on tiles.
+- **Places in images on large pages.** Where a place in an upright image falls exactly between two weights of the filter, the last digit decides. That digit depends on where the picture stands on the page. For Chromium it is the place in the browser's own tile, as far as the captures show, and for us the place in the frame. So whole rows or columns of a scaled image can differ, and more on noise than on photos. On pages of up to 480 by 360 px it hardly happens: of 410,935 pixels of scaled noise none differs by more than 1 step, and 78 by 1. In the 62 upright cells of `images.png` one column of one cropped image differs, by up to 13 steps. Images with `object-fit` have more such places: of 415 small images of noise without round corners or a turn, on Linux x86-64, 28 have rows or columns that differ by 3 to 14 steps, and all others at most by 2. The 15 of them without a transform differ only where a place falls exactly between two weights. On the page `image-translucent` seven columns differ by 1 step, and none if we count from the tile. We do not, because a frame must not depend on tiles.
 - **Last digits in turned images.** Our numbers are more exact than Chromium's. Inside a turned or skewed image 1 or 2 pixels of 100 differ, by 1 step.
 - **Copies of copies.** Chromium can make a smaller copy of an image from another copy that it made for an earlier frame. What it shows then depends on what was drawn before. We always start from the image itself.
 - **Repeated images.** With seams in both directions a place can lie exactly between two sixteenths of a pixel, and Chromium then takes the other one in some rows or columns. This changed 61 of 428 upright cells by 3 to 17 steps. 2 of 622 cells with a seam in one direction also differ, by up to 18. The outlines of turned ones differ like those of single images, by up to 29 steps in a few pixels. That was before outlines were cut at the clips around them. Of the 240 cells below two have changed since, from 29 and 9 steps to 5, and now none is more than 13 steps off. Inside of the outline, 149 of 150 turned cells are within 2 steps. The other one, and one of 60 that we looked at before, differ in the whole area by up to 134 steps, with an SSIM of 0.92 and 0.96. Both have a seam in one direction. We do not know why.
