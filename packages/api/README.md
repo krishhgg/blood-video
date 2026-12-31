@@ -314,7 +314,7 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | `innerWidth`, `innerHeight`, `devicePixelRatio`, `matchMedia()`, `addEventListener()`, `removeEventListener()` | As in the table above, with or without `window.`. An error at the top of a module stays one |
 | A name that a browser does not have, such as `window.global` | `undefined` |
 | A function or class that a browser has and we do not, such as `fetch` or `document.createElement` | `typeof` says `"function"`. Every use is BV3007 with its name: a call, `new`, or reading a part of it. Many packages only look, to find out where they are |
-| `x instanceof` such a class | `false` if we did not make `x`, otherwise BV3007. For the element of a ref, only the classes of elements are an error, such as `HTMLDivElement` |
+| `x instanceof` such a class | The window is a `Window` and an `EventTarget`. Otherwise `false` if we did not make `x`, and BV3007 if we did. For the element of a ref, only the classes of elements are an error, such as `HTMLDivElement` |
 | `new Path2D()` | An object with `addPath()`. Nothing can draw it, because there is no canvas |
 | Anything else that a browser has and we do not, such as `window.localStorage` | `"localStorage" in window` is `true`, and reading it is BV3007. Without `window.` it is still missing: `typeof localStorage` is `"undefined"` |
 | `window.x = 1` | Kept for all later frames, also as `x`. An error for names where a browser would do something, such as `window.onresize` and `window.location` |

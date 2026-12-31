@@ -16,6 +16,8 @@ export const QUESTIONS: [code: string, answer: unknown][] = [
   // A variable of the page.
   ["(window.madeUp = 1, madeUp)", 1],
   ["(delete window.madeUp, typeof madeUp)", "undefined"],
+  // Before the next two write to them.
+  ["['matchMedia', 'innerWidth'].map((name) => Object.getOwnPropertyDescriptor(window, name)).map(({ value, get, set, ...more }) => [typeof value, typeof get, typeof set, more.writable ?? null, more.enumerable, more.configurable])", [["function", "undefined", "undefined", true, true, true], ["undefined", "function", "function", null, true, true]]],
   // [Replaceable]: writing makes it an ordinary property.
   ["(window.innerWidth = 5, innerWidth)", 5],
   ["(window.matchMedia = 'own', matchMedia)", "own"],
@@ -30,7 +32,6 @@ export const QUESTIONS: [code: string, answer: unknown][] = [
   ["[window.constructor === Window, window.constructor.name]", [true, "Window"]],
   // To describe a property is not to read it.
   ["(() => { let reads = 0; Object.defineProperty(window, 'lazy', { get: () => ++reads, configurable: true }); const { get, configurable } = Object.getOwnPropertyDescriptor(window, 'lazy'); return [reads, typeof get, configurable, window.lazy]; })()", [0, "function", true, 1]],
-  ["['matchMedia', 'innerWidth'].map((name) => Object.getOwnPropertyDescriptor(window, name)).map(({ value, get, set, ...more }) => [typeof value, typeof get, typeof set, more.writable ?? null, more.enumerable, more.configurable])", [["function", "undefined", "undefined", true, true, true], ["undefined", "function", "function", null, true, true]]],
   ["['addEventListener', 'removeEventListener'].map((name) => [name in window, Object.hasOwn(window, name)])", [[true, false], [true, false]]],
   // https://html.spec.whatwg.org/multipage/canvas.html#dom-path2d-addpath takes a Path2D and nothing else.
   ["[document, {}, null, undefined, 'M0 0'].map((value) => { try { return typeof new Path2D().addPath(value); } catch (error) { return error.name; } })", ["TypeError", "TypeError", "TypeError", "TypeError", "TypeError"]],

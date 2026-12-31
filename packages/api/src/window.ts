@@ -6,7 +6,7 @@ import { isEvaluating, only, pageSize, videoTime } from "./environment.ts";
 import { elementOf } from "./element.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { readQuery } from "./media.ts";
-import { isStandIn, knowElements, missingFunction } from "./missing-function.ts";
+import { isStandIn, knowKinds, missingFunction } from "./missing-function.ts";
 import { addPageListener, removePageListener } from "./page-events.ts";
 import { refuse } from "./problem.ts";
 import { WINDOW_ATTRIBUTES, WINDOW_FUNCTIONS, WINDOW_READ_ONLY, WINDOW_VALUES } from "./window-names.ts";
@@ -68,7 +68,7 @@ const FIXED_PARTS: object = Object.freeze(Object.defineProperties({}, Object.fro
 const NOT_HERE = "this part of the browser does not exist here";
 const PASS_IN = "Pass the value in as a prop, or look for an option of the package that works without a browser.";
 function openWindow(): object {
-  knowElements((value) => elementOf(value) !== null);
+  knowKinds((value) => elementOf(value) !== null, (value) => value === page);
   const names = (list: string) => new Set(list.trim().split(/\s+/));
   const [values, attributes, readOnly] = [names(WINDOW_VALUES), names(WINDOW_ATTRIBUTES), names(WINDOW_READ_ONLY)];
   /** A browser has it, and here it is neither ours nor the project's. */
@@ -89,6 +89,7 @@ function openWindow(): object {
       // The page is in no frame. https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-parent
       if (name === "frames" || name === "parent" || name === "top") return page;
       if (name === Symbol.toStringTag) return "Window";
+      if (name === "constructor" && !Object.hasOwn(target, name)) return Reflect.get(target, "Window") as unknown;
       return isMissing(name) ? report(name) : (Reflect.get(target, name) as unknown);
     },
     // Code that asks takes the way that it takes in a browser. If it then uses the part, that is reported.
@@ -98,8 +99,19 @@ function openWindow(): object {
       if (isMissing(name) && attributes.has(name)) report(`${name} =`, "a browser would do something with this value, and nothing would happen here", "Remove it.");
       return Reflect.set(target, name, value);
     },
-    // For what stands in for a function it would show our getter, which a browser does not have there.
-    getOwnPropertyDescriptor: (target, name) => (isMissing(name) || isStandIn(Reflect.get(target, name)) ? report(String(name)) : Reflect.getOwnPropertyDescriptor(target, name)),
+    // Our methods are behind getters, which a browser does not have there. A getter of the project is not called.
+    getOwnPropertyDescriptor(target, name) {
+      if (isMissing(name)) return report(name);
+      const found = Reflect.getOwnPropertyDescriptor(target, name);
+      if (typeof name !== "string") return found;
+      const get = ours.get(name);
+      if (get === undefined || found?.get !== get) return found;
+      if (Object.hasOwn(PARTS, name) && !Object.hasOwn(methods, name)) return found; // The sizes have getters there too.
+      const value = get();
+      if (isStandIn(value)) return report(name);
+      // These two come from EventTarget: https://dom.spec.whatwg.org/#interface-eventtarget
+      return name === "addEventListener" || name === "removeEventListener" ? undefined : { value, writable: true, enumerable: true, configurable: true };
+    },
     ownKeys: () => refuse("browserGlobal", "the list of what is in window", "it would differ from that of a browser", PASS_IN),
     setPrototypeOf: () => refuse("browserGlobal", "Object.setPrototypeOf() on window", "a project cannot change the window like this", "Remove it."),
     preventExtensions: () => refuse("browserGlobal", "Object.freeze(), Object.seal() or Object.preventExtensions() on window", "a project cannot change the window like this", "Remove it."),
