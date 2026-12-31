@@ -23,6 +23,8 @@ priv struct Motion {
     /// The animations that the element has in this frame, and the properties that they have moved.
     running: Vec<Running> = []
     moved: Vec<str> = []
+    /// The custom properties with a type that a change would move, and what they are in this frame.
+    typed: Vec<(str, str)> = []
     /// Whether one was reported, because there was no time.
     is_animated: bool = false
     /// The declaration that a report about a transition names.
@@ -335,7 +337,16 @@ priv fn started(before: Style, after: Style) -> Vec<str> {
     if !can_move(after) { return [] }
     // Section 3: what an animation moves is no change.
     let is_moved: fn(Style, str) -> bool = { s, name => !s.motion.is_empty() && s.motion[0].moved.any({ one => bvideo.css.is_shared(one, name) }) }
-    [name.clone() for name in changes_between(before, after) if after.motion[0].moves(name) && !is_moved(before, name) && !is_moved(after, name)]
+    let out = [name.clone() for name in changes_between(before, after) if after.motion[0].moves(name) && !is_moved(before, name) && !is_moved(after, name)]
+    let old: Vec<(str, str)> = if before.motion.is_empty() { [] } else { before.motion[0].typed.clone() }
+    for (name, value) in after.motion[0].typed {
+        match old.find({ pair => pair.0 == name }) {
+            .Some((_, was)) => if was != value { out.push(name.clone()) },
+            // The transition is new. Only elements that have one say what the value is.
+            .None => out.push("$name, whose value before is not known, perhaps"),
+        }
+    }
+    out
 }
 
 /// Moves the element to where its animations are, or reports them if there is no time. Notes which declaration a
@@ -347,10 +358,16 @@ priv fn look_at_motion(n: Node, place: u64, m: Matches, parent: Style, allows_cl
     }
     if !can_move(s) { return }
     s.motion[0].by = declaration_text("transition", "transition-duration", n, m.elements[place], m)
-    // Recorded: `all` leaves out custom properties, and one without a type has nothing between two values.
+    // Recorded: `all` leaves out custom properties, and one without a type has nothing between two values. `started`
+    // compares those whose value is known.
+    let values = m.typed_values.lookup(place) ?? []
     for i in 0..s.motion[0].properties.len() {
         let name = s.motion[0].properties[i]
         if name.starts_with("--") && m.typed.contains(name) && s.motion[0].time(i) > 0.0 {
+            if values.find({ pair => pair.0 == name }) is .Some(known) {
+                s.motion[0].typed.push(known)
+                continue
+            }
             found.error("BV2007", s.motion[0].by, "a transition of `${shortened(name)}` is not supported, because it runs by the clock of the browser", n.source, "Compute the values from useCurrentFrame(), or remove the transition.")
         }
     }

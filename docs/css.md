@@ -355,7 +355,7 @@ In a browser they run by a clock. An animation takes the time of the video inste
 
 - **A transition starts if a computed value changes from one frame to the next,** whatever has changed it: a class, the `style` attribute, a custom property, or a value of an element around it. It has to be a property of `transition-property`, with a duration that is more than 0 s together with the delay, and with something between the two values. This is [CSS Transitions Level 1](https://www.w3.org/TR/css-transitions-1/#starting), section 3. BV2007 names the properties.
 - **None starts** on an element that is new in the frame, was not displayed in the frame before, or was put in another place of the page.
-- With an `@starting-style` in the project, every element with a transition is reported, because it can start when the element appears. So is a transition of a custom property that has a type.
+- With an `@starting-style` in the project, every element with a transition is reported, because it can start when the element appears. A custom property that has a type is compared like any other, by the text of its value: another way to write the same value counts as a change. If its value is not worked out here, or depends on `currentcolor`, a transition of it is reported in every frame.
 
 `lay_out` reports every transition that could start, unless its caller says with `compares_frames` that it looks at each frame and the one before. For that, `Laid.styled(tree)` keeps the computed styles of a frame, and `Styled.transitions_from(before)` gives the reports for the way from the frame before. A worker that starts at frame 40 has to lay out frame 39 first. `Laid.has_transitions()` is false if no change could start one, and then neither is needed for that frame.
 
