@@ -93,7 +93,8 @@ pub fn Vp9Encoder.open(config: Vp9Config) -> Vp9Encoder needs { Vpx } fails { bv
 
 pub fn Vp9Encoder.close(move e: Vp9Encoder) needs { Vpx } {
     let Vp9Encoder { handle, .. } = move e
-    Vpx.close(handle)
+    // A Mac has no library to call, and this must still compile there for `pkg/video_file`.
+    if std.os.target_os() != 1 { Vpx.close(handle) }
 }
 
 pub fn Vp9Encoder.acquire(mut _e: Vp9Encoder, _timeout_ms: u32) -> bvideo.contract.Target { bvideo.contract.Target.CpuBuffer }

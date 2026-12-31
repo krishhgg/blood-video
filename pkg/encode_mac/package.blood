@@ -2,6 +2,7 @@ Package {
     name: "encode_mac"
     deps: [
         Dep { name: "bvideo.contract", source: .Path { path: "../contract" } }
+        Dep { name: "bvideo.yuv", source: .Path { path: "../yuv" } }
     ]
     ffi: Ffi {
         symbols: [
@@ -19,7 +20,7 @@ Package {
             "encodeWaitForEvent:value:", "endEncoding", "localizedDescription",
             "newCommandQueue", "newComputePipelineStateWithFunction:error:", "newFunctionWithName:",
             "newLibraryWithSource:options:error:", "newSharedEvent", "newTextureWithDescriptor:iosurface:plane:",
-            "setBytes:length:atIndex:", "setComputePipelineState:", "setTexture:atIndex:",
+            "setComputePipelineState:", "setTexture:atIndex:",
             "setSignaledValue:", "setUsage:", "status",
             "texture2DDescriptorWithPixelFormat:width:height:mipmapped:", "waitUntilCompleted",
             "waitUntilSignaledValue:timeoutMS:",

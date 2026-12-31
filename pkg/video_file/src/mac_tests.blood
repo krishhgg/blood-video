@@ -1,0 +1,98 @@
+/// The tests with the tag `hardware` need Apple's hardware encoder. Without one they are skipped and say so.
+/// `pkg/encode_frames/check-mac.mjs` decodes whole videos.
+namespace bvideo.video_file
+
+priv const MP4: str = "/out/a.mp4"
+
+priv fn mac_config() -> VideoConfig { VideoConfig { width: 320, height: 240, rate: timeline.Timebase.NTSC_29_97 } }
+
+priv fn mac_picture(n: u64, alpha: bvideo.contract.Alpha) -> bvideo.contract.Frame {
+    let bytes: Vec<u8> = []
+    for i in 0u64..320 * 240 { bytes.push_bytes([((i + n * 7) % 256).to_u8(), 90, 200, 255]) }
+    bvideo.contract.Frame.Cpu { frame: bvideo.contract.CpuFrame {
+        picture: bvideo.contract.Picture { format: .Rgba8, color: .Srgb, alpha, width: 320, height: 240 }
+        planes: [bvideo.contract.Plane { offset: 0, stride: 1280 }]
+        bytes
+    } }
+}
+
+/// False, after marking the test as skipped, if the machine has no encoder.
+priv fn has_encoder() -> bool needs { Encoders, std.Unsafe, std.test.Asserts } fails { bvideo.contract.MediaError } {
+    mac_config().check() catch {
+        bvideo.contract.MediaError.Unsupported { why } => { std.test.skip("SKIPPED: $why"); return false }
+        e => fail e
+    }
+    true
+}
+
+priv fn files() -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } { [e.name.clone() for e in std.sys.Fs.list("/out")?] }
+
+priv fn text_of(e: bvideo.contract.MediaError) -> str {
+    match e { .Failed { why } | .Invalid { why } | .Unsupported { why } => why.clone() }
+}
+
+@target(os: "macos")
+test "a Mac refuses what it cannot encode before the first picture, and leaves no file" {
+    provide { std.sys.MemFs, Encoders, std.Unsafe } {
+        std.sys.Fs.make_dir_all("/out")?
+        for (wrong, part) in [
+            (VideoConfig { width: 65, ..mac_config() }, "even"), (VideoConfig { height: 0, ..mac_config() }, "height is out of range"),
+            (VideoConfig { channels: 1, ..mac_config() }, "sound"), (VideoConfig { channels: 3, ..mac_config() }, "one or two channels"),
+        ] {
+            let said = try { wrong.check()?; "" } catch { e => text_of(e) }
+            let same = try { let v = VideoFile.create(MP4, wrong)?; v.close(); "" } catch { e => text_of(e) }
+            assert said.contains(part) && same == said && files()?.is_empty()
+        }
+    }
+}
+
+/// Adds pictures and stops. Returns how many files there were before that.
+priv fn cancel_mac() -> u64 needs { Encoders, std.Unsafe, std.sys.Fs } fails { bvideo.contract.MediaError, std.sys.IoError } {
+    let v = VideoFile.create(MP4, mac_config())?
+    defer v.close()
+    for n in 0..10 { v.add(mac_picture(n, .Opaque))? }
+    files()?.len()
+}
+
+priv fn save_mac(calls: bvideo.encode_mac.CallTime) -> bvideo.contract.EncodeReport needs { Encoders, std.Unsafe, std.sys.Fs, std.test.Asserts } fails { bvideo.contract.MediaError } {
+    let v = VideoFile.create_timed(MP4, mac_config(), calls)?
+    defer v.close()
+    for n in 0..40 { v.add(mac_picture(n, .Opaque))? }
+    let report = v.finish()?
+    assert (try v.add(mac_picture(40, .Opaque))).is_err()
+    report
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "a Mac writes H.264 in an MP4 file, and a cancelled video leaves nothing" {
+    provide { std.sys.MemFs, Encoders, std.Unsafe } {
+        std.sys.Fs.make_dir_all("/out")?
+        if !has_encoder()? { return }
+        std.sys.Fs.write(MP4, [1u8, 2, 3])?
+        assert cancel_mac()? >= 1
+        assert files()? == ["a.mp4"] && std.sys.Fs.read(MP4)? == [1u8, 2, 3]
+
+        let calls = bvideo.encode_mac.CallTime.new()
+        defer calls.close()
+        let report = save_mac(calls)?
+        assert report.hardware && report.frames == 40 && report.packets == 40 && files()? == ["a.mp4"]
+        // No call is still noted, however late it is.
+        assert calls.stuck(bvideo.encode_mac.awake_ms() + 1000000).is_none()
+        let bytes = std.sys.Fs.read(MP4)?
+        assert bytes.slice(4, 8) == [0x66u8, 0x74, 0x79, 0x70]
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "a picture that one can see through stops the video on a Mac" {
+    provide { std.sys.MemFs, Encoders, std.Unsafe } {
+        std.sys.Fs.make_dir_all("/out")?
+        if !has_encoder()? { return }
+        let v = VideoFile.create(MP4, mac_config())?
+        defer v.close()
+        assert (try { v.add(mac_picture(0, .Premultiplied))?; "" } catch { e => text_of(e) }).contains("alpha")
+        assert (try { v.add(mac_picture(0, .Opaque))?; "" } catch { e => text_of(e) }) == "the video has failed or finished"
+    }
+}
