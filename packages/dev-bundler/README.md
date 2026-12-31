@@ -153,7 +153,7 @@ A remote `@import` moves to the start of the sheet, because it counts only there
 
 ## Diagnostics
 
-The bundler reports BV1001 to BV1023, BV1025, BV4009 and BV4010 for the font lock file, and BV9003 for a fault of its own, listed in the [Diagnostics contract](../../docs/contracts/diagnostics.md#codes). `--ignore-bundler-settings` accepts BV1016 and bundles without those settings, and the output may then differ.
+The bundler reports BV1001 to BV1025, BV4009 and BV4010 for the font lock file, and BV9003 for a fault of its own, listed in the [Diagnostics contract](../../docs/contracts/diagnostics.md#codes). `--ignore-bundler-settings` accepts BV1016 and bundles without those settings, and the output may then differ.
 
 Settings of `remotion.config.ts` for the video are not applied. Each one that changes the video is BV1016, once, with its name and never with its value:
 
@@ -190,7 +190,7 @@ All stylesheets are joined in `styles.css`, so the script cannot see when each w
 - If the project's own files ask for something that only a browser has, there is a warning, one for each file and name, because the code behind it is left out in silence. It finds `typeof navigator`, `"fetch" in globalThis` and `globalThis.matchMedia`, for the names in `packages/api/src/browser-names.ts` that are not here, unless one of the project's own files gives the name a value on `globalThis`. That counts for all files, also if the value comes later than the question or only under a condition. It does not find a name that is in a variable, `const { fetch } = globalThis`, `Object.assign(globalThis, …)` or `try { localStorage } catch {}`, and it does not know what a package puts on `globalThis`. Dependencies are not checked. Any other use of such a name fails when the code runs.
 - An import for its effect alone, such as `import "./setup"`, follows `sideEffects` in the `package.json` that the file belongs to, as in other bundlers. esbuild can drop it.
 - A remote `@import` in CSS stays in `styles.css`. The renderer has to load or refuse it.
-- `.env` files are not read. `process.env` holds what the API's setup puts there.
+- Remotion's command gives a video the variables of `.env` or `.env.local`, or of the file that `setDotEnvLocation` names, and every `REMOTION_…` of the shell. They do not reach the video here, and `process.env` holds what the API's setup puts there. The bundler reads only their names. If the code in the bundle reads one of them, that is BV1024, once for each name. If a file of the project takes all of `process.env`, for example to pass it on, that is one BV1024 without a name. Other ways to it are not detected, such as `const p = process; p.env.NAME`. No value is shown or written anywhere.
 - Sass and Less are not supported.
 - A CommonJS file in loose mode cannot load an `.mjs` file, or a file of a package with `"type": "module"`, through a computed path such as `require("./parts/" + name)`. That is BV1009. Other files work.
 - Two `import()` calls of the same ES module in a loose file give two objects with the same contents.

@@ -95,7 +95,7 @@ const OTHERS = new Set([
   ...["setNumberOfGifLoops", "setProResProfile", "setProResBitsPerMacroblock", "setStillImageFormat"],
   // The command names these itself.
   ...["setEntryPoint", "setOutputLocation", "setOverwriteOutput"],
-  // .env files are not read: README.md.
+  // env-names.ts reports the variables.
   "setDotEnvLocation",
   // How the video is made, and not what is in it.
   ...["setConcurrency", "setHardwareAcceleration", "setDisallowParallelEncoding", "setDisableSharedMemoryCapture", "setOffthreadVideoCacheSizeInBytes", "setPreferredEffectBackend"],

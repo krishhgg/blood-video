@@ -12,6 +12,7 @@ import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLoc
 import { browserChecks, type Question } from "./browser-checks.ts";
 import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, customJsx, fromEsbuild, locate, problem, type SourcePosition } from "./diagnostics.ts";
 import { readConfig } from "./bundler-settings.ts";
+import { type EnvLocation, envProblems } from "./env-names.ts";
 import { type LockedFamily, missingLicenses, readFontLock } from "./font-lock.ts";
 import { googleFontModule, googleFontPath } from "./google-fonts.ts";
 import { carriesMap, dataText, readDataText, withoutInlineMaps } from "./inline-maps.ts";
@@ -487,6 +488,11 @@ async function silentProblems(context: Context, inputs: esbuild.Metafile["inputs
 
 /** A dependency is made for pages without a window too, and mostly does the right thing there. */
 const inDependency = (input: string) => /(^|\/)node_modules\/|^blood-video:/.test(input);
+
+async function variableProblems(root: string, inputs: readonly string[], { sizes }: Output, location: EnvLocation | null): Promise<Diagnostic[]> {
+  const files = inputs.filter((input) => (sizes.get(input) ?? 0) > 0 && isOnDisk(input) && !isOwn(input) && /\.[cm]?[jt]sx?$/.test(input));
+  return envProblems(root, files.map((file) => ({ file, isOwn: !inDependency(file) })), location);
+}
 
 const ASKED: Record<Question["form"], (name: string) => [feature: string, answer: string]> = {
   typeof: (name) => [`typeof ${name}`, 'this gives "undefined" and the code for a browser does not run'],
@@ -1114,6 +1120,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
       return { inputs: apart.metafile.inputs, sizes: outputOf(apart).sizes };
     })),
     ...(await browserProblems(root, inputNames, first)),
+    ...(await variableProblems(root, inputNames, first, config.envLocation)),
     ...oldReactIs(root, built.metafile.inputs, first.sizes),
     ...settings,
   ];
