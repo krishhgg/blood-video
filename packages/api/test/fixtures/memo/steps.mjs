@@ -1,5 +1,5 @@
 // What we get wrong without a message, see "A wrong number without a message" in ../../../README.md: a listener for `resize` that counts and
-// shows only every second or third step, one that counts and writes something else in each frame, and an effect that counts beside a listener. Plain React in a browser, without Remotion. The rows
+// shows only some of the steps, here every second or third, one that counts and writes something else in each frame, and an effect that counts beside a listener. Plain React in a browser, without Remotion. The rows
 // "EverySecond", "EveryThird", "Moves" and "EffectCounts" in ../../observed-memo.json are what this gave once in Chromium 161.0.8219.4 on Linux arm64.
 // What we expected was written down before, and all of it was right. Run it like page.mjs.
 import { createElement as h, memo, useEffect, useRef, useState, createContext, useContext } from "react"; import { createRoot } from "react-dom/client"; import { flushSync } from "react-dom";
