@@ -284,6 +284,7 @@ priv fn painted_words(faces: Vec<Face>, html: str) -> str fails { BadScene } {
             .PushTransform { .. } => "move",
             .PopTransform => "back",
             .PushLayer { .. } => "layer",
+            .PushGroup => "group",
             .PopLayer => "end",
             .FillRect { .. } | .FillRoundedRect { .. } => "fill",
             .FillRing { .. } => "border",
@@ -390,7 +391,7 @@ test "what is too large, too far away or too deep is reported" {
             let (open, deepest) = (0u64, 0u64)
             for command in list.commands {
                 match command {
-                    .PushClip { .. } | .PushTransform { .. } | .PushLayer { .. } => { open += 1; deepest = std.num.max(deepest, open) },
+                    .PushClip { .. } | .PushTransform { .. } | .PushLayer { .. } | .PushGroup => { open += 1; deepest = std.num.max(deepest, open) },
                     .PopClip | .PopTransform | .PopLayer => open -= 1,
                     _ => {},
                 }

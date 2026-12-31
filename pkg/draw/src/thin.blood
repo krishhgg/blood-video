@@ -1,0 +1,249 @@
+namespace bvideo.draw
+
+// A line that is at most 1 px wide on the surface has no outline. Chromium draws straight pieces of it that are always
+// 1 px high, or 1 px wide if they are steep. docs/drawing.md has the captures that these rules were checked against.
+
+/// A round cap makes a thin line longer by this. Half a disc that is 1 px wide has the area of a box of this length.
+priv const ROUND_END: f64 = 0.39269908169872414
+
+/// How much the coverage of a thin line may depend on its direction, in parts of 1. This is our own choice.
+priv const UNSURE_WIDTH: f64 = 8.0 / 255.0
+
+/// Whether a thin line of `width` is stretched too much. We do not know how strong Chromium draws it then. This looks at the
+/// difference between `width` times the smallest and times the largest scale of the transform.
+priv fn is_unsure_width(width: f32, m: Matrix) -> bool {
+    let between = m.a * m.a + m.b * m.b + m.c * m.c + m.d * m.d - 2.0 * (m.a * m.d - m.b * m.c).abs()
+    width.to_f64() * std.f64.sqrt(std.f64.max(between, 0.0)) > UNSURE_WIDTH
+}
+
+/// A straight piece of a thin line. Its longer way is that from `from` to `to`: along the rows if it is flat, and down
+/// the columns if it is steep. `at` is its place across that way at `from`.
+@derive(Copy)
+priv struct Piece {
+    steep: bool
+    from: f64
+    to: f64
+    at: f64
+    slope: f64
+    /// How much a pixel is covered at most. That is the width of the line on the surface.
+    width: f64
+    /// The rows that it can touch.
+    top: u64
+    bottom: u64
+}
+
+/// A thin line. Its pieces are `from..to` in the list of the frame, by their first row.
+@derive(Copy)
+priv struct Thin { from: u64, to: u64, area: Area }
+
+/// Makes the pieces of a line.
+priv struct Threader { width: f64, cap: bvideo.contract.Cap, m: Matrix, columns: u32, rows: u32, pieces: Vec<Piece>, area: Area, command: u64 }
+
+/// The pieces of the line along `path` on a surface of `columns` by `rows` pixels.
+priv fn trace_thin(path: Vec<bvideo.contract.Segment>, width: f32, cap: bvideo.contract.Cap, m: Matrix, columns: u32, rows: u32, mut all: Edges, command: u64) -> Thin fails { Error } {
+    check_reach(path, m, command)?
+    let t = Threader { width: width.to_f64(), cap, m, columns, rows, pieces: [], area: NO_AREA, command }
+    let arms: Vec<Arm> = []
+    let (start, at) = (CORNER_SPOT, CORNER_SPOT)
+    for i in 0..path.len() {
+        let end = match path[i] {
+            .Move { to } | .Line { to } | .Quad { to, .. } | .Conic { to, .. } | .Cubic { to, .. } => on_surface(m, to),
+            .Close => start,
+        }
+        match path[i] {
+            .Move { .. } => {
+                if i > 0 && !(path[i - 1] is .Close) { t.add_subpath(mut arms, start, false, mut all)? }
+                start = end
+            },
+            .Line { .. } => add_arm(mut arms, .Line, [at, at, end, end], 1.0, false),
+            .Quad { control, .. } => {
+                let c = on_surface(m, control)
+                add_arm(mut arms, .Conic, [at, c, c, end], 1.0, false)
+            },
+            .Conic { control, weight, .. } => {
+                let c = on_surface(m, control)
+                add_arm(mut arms, .Conic, [at, c, c, end], weight.to_f64(), false)
+            },
+            .Cubic { first, second, .. } => add_arm(mut arms, .Cubic, [at, on_surface(m, first), on_surface(m, second), end], 1.0, false),
+            .Close => {
+                add_arm(mut arms, .Line, [at, at, start, start], 1.0, false)
+                t.add_subpath(mut arms, start, true, mut all)?
+            },
+        }
+        at = end
+    }
+    if !(path[path.len() - 1] is .Close) { t.add_subpath(mut arms, start, false, mut all)? }
+    let from = all.thin.len()
+    t.pieces.sort_by { a, b => a.top.cmp(b.top) }
+    all.thin.append_move(move t.pieces)
+    Thin { from, to: all.thin.len(), area: t.area }
+}
+
+/// Adds one subpath, and takes its arms away. Joins do nothing. A cap makes the line longer.
+priv fn Threader.add_subpath(mut t: Threader, mut arms: Vec<Arm>, start: Spot, closed: bool, mut all: Edges) -> () fails { Error } {
+    let more = match t.cap {
+        .Butt => 0.0f64,
+        .Square => 0.5,
+        .Round => ROUND_END,
+    }
+    if arms.is_empty() { return t.add(Spot { x: start.x - more, y: start.y }, Spot { x: start.x + more, y: start.y }, mut all)? }
+    if !closed && more > 0.0 {
+        let last = arms.len() - 1
+        let (first_way, last_way) = (way_on(arms[0], 0.0), way_on(arms[last], 1.0))
+        arms[0].p[0] = plus(arms[0].p[0], first_way, -more)
+        arms[last].p[3] = plus(arms[last].p[3], last_way, more)
+    }
+    for arm in arms {
+        let p = arm.p
+        match arm.kind {
+            .Line => t.add(p[0], p[3], mut all)?,
+            .Conic => {
+                let (n, off) = (1u64, distance_of_conic(p[0], p[1], p[3], arm.weight))
+                while off > 0.25 {
+                    n *= 2
+                    off /= 4.0
+                }
+                t.add_conic((p[0], p[1], p[3]), arm.weight, n, mut all)?
+            },
+            .Cubic => {
+                let (n, off) = (1u64, 0.75 * std.f64.max(length_of(p[0], p[1], p[2]), length_of(p[1], p[2], p[3])))
+                while off > 0.125 {
+                    n *= 2
+                    off /= 4.0
+                }
+                t.add_points(arm, n, mut all)?
+            },
+        }
+    }
+    arms.clear()
+}
+
+/// Adds an arc as `n` quadratic curves of equal angle, a power of two.
+priv fn Threader.add_conic(mut t: Threader, curve: (Spot, Spot, Spot), w: f64, n: u64, mut all: Edges) -> () fails { Error } {
+    let (a, c, b) = curve
+    if n > 1 {
+        let (near, far) = (between(a, c, w / (1.0 + w)), between(b, c, w / (1.0 + w)))
+        let (middle, half) = (between(near, far, 0.5), std.f64.sqrt((1.0 + w) / 2.0))
+        t.add_conic((a, near, middle), half, n / 2, mut all)?
+        return t.add_conic((middle, far, b), half, n / 2, mut all)?
+    }
+    // At most 3/8 px between a piece and the curve, and at least two pieces. This is our own choice.
+    let (count, off) = (2u64, length_of(a, c, b) / 16.0)
+    while off > 0.375 {
+        count *= 2
+        off /= 4.0
+    }
+    t.add_points(Arm { kind: .Conic, p: [a, c, c, b], weight: 1.0, turns_back: false }, count, mut all)?
+}
+
+/// Adds `n` straight pieces between points of a curve.
+priv fn Threader.add_points(mut t: Threader, arm: Arm, n: u64, mut all: Edges) -> () fails { Error } {
+    let from = arm.p[0]
+    for i in 1..n + 1 {
+        let to = if i == n { arm.p[3] } else { point_on(arm, i.to_f64() / n.to_f64()) }
+        t.add(from, to, mut all)?
+        from = to
+    }
+}
+
+/// Counts a straight piece, and keeps it if it can be seen.
+priv fn Threader.add(mut t: Threader, a: Spot, b: Spot, mut all: Edges) -> () fails { Error } {
+    if a == b { return }
+    all.pieces += 1
+    if all.pieces > MAX_PIECES { fail Error.TooManyEdges { command: t.command } }
+    let way = less(b, a)
+    let steep = way.y.abs() > way.x.abs()
+    // Places along the longer way first, and then across it.
+    let (p, q) = if steep { (Spot { x: a.y, y: a.x }, Spot { x: b.y, y: b.x }) } else { (a, b) }
+    if p.x > q.x { std.mem.swap(mut p, mut q) }
+    let slope = (q.y - p.y) / (q.x - p.x)
+    let (along, across) = if steep { (t.rows.to_f64(), t.columns.to_f64()) } else { (t.columns.to_f64(), t.rows.to_f64()) }
+    let (from, to) = (std.f64.max(p.x, 0.0), std.f64.min(q.x, along))
+    if from >= to { return }
+    let (c, d) = (p.y + slope * (from - p.x), p.y + slope * (to - p.x))
+    // Half a pixel for the piece itself, and half for a middle of a pixel beyond its end.
+    let (low, high) = (std.f64.max(std.f64.min(c, d) - 1.0, 0.0), std.f64.min(std.f64.max(c, d) + 1.0, across))
+    if low >= high { return }
+    let long = (from.floor().to_u64(), to.ceil().to_u64())
+    let short = (low.floor().to_u64(), high.ceil().to_u64())
+    let (x, y) = if steep { (short, long) } else { (long, short) }
+    all.work += (y.1 - y.0) * LINES + (if steep { 0 } else { 4 * (x.1 - x.0) })
+    if all.work > MAX_WORK { fail Error.TooManyRows { command: t.command } }
+    // The width of the line on the surface, across its way there. Only a transform that stretches makes it depend on the way,
+    // and never by much, see `is_unsure_width`.
+    let back = Spot { x: t.m.d * way.x - t.m.c * way.y, y: t.m.a * way.y - t.m.b * way.x }
+    let width = std.f64.min(t.width * (size_of(back) / size_of(way)), 1.0)
+    t.pieces.push(Piece { steep, from: p.x, to: q.x, at: p.y, slope, width, top: y.0, bottom: y.1 })
+    t.area = both(t.area, Area { left: x.0, top: y.0, right: x.1, bottom: y.1 })
+}
+
+priv fn start_thin_walk(mut w: Walk, line: Thin) {
+    w.active.clear()
+    w.next = line.from
+}
+
+/// Writes the coverage of row `y`, as `cover_path` does, with `alpha` in it. Pieces in one pixel lie on top of each other, each
+/// with the alpha. So a line is darker where it crosses itself. A gradient has another alpha in each pixel: that is in
+/// `colors`, four bytes for each pixel. Else it is empty.
+priv fn cover_thin(line: Thin, pieces: Vec<Piece>, y: u64, alpha: u8, colors: [u8], mut w: Walk, mut cells: Vec<i64>, mut out: Vec<u8>) -> Span {
+    let kept = 0u64
+    for k in 0..w.active.len() {
+        let i = w.active[k]
+        if pieces[i.to_u64()].bottom > y {
+            w.active[kept] = i
+            kept += 1
+        }
+    }
+    w.active.truncate(kept)
+    while w.next < line.to && pieces[w.next].top <= y {
+        if pieces[w.next].bottom > y { w.active.push(w.next.to_u32()) }
+        w.next += 1
+    }
+    let touched = Touched { from: out.len(), to: 0 }
+    let row = y.to_f64()
+    for i in w.active {
+        let p = pieces[i.to_u64()]
+        let strength = p.width * alpha.to_f64() / 255.0
+        if p.steep {
+            let part = std.f64.min(p.to, row + 1.0) - std.f64.max(p.from, row)
+            if part <= 0.0 { continue }
+            let left = p.at + p.slope * (row + 0.5 - p.from) - 0.5
+            let first = left.floor()
+            let share = first + 1.0 - left
+            lay_over(first, share * part * strength, colors, mut cells, mut touched, out.len())
+            lay_over(first + 1.0, (1.0 - share) * part * strength, colors, mut cells, mut touched, out.len())
+            continue
+        }
+        // The columns where the piece reaches into this row, and one more on each side.
+        let (from, to) = (std.f64.max(p.from.floor(), 0.0), std.f64.min(p.to.ceil(), out.len().to_f64()))
+        if p.slope != 0.0 {
+            let (a, b) = (p.from + (row - 0.5 - p.at) / p.slope, p.from + (row + 1.5 - p.at) / p.slope)
+            from = std.f64.max(from, std.f64.min(a, b).floor() - 1.0)
+            to = std.f64.min(to, std.f64.max(a, b).ceil() + 1.0)
+        }
+        let x = from
+        while x < to {
+            let top = p.at + p.slope * (x + 0.5 - p.from) - 0.5
+            let share = 1.0 - (top - row).abs()
+            let part = std.f64.min(p.to, x + 1.0) - std.f64.max(p.from, x)
+            if share > 0.0 && part > 0.0 { lay_over(x, share * part * strength, colors, mut cells, mut touched, out.len()) }
+            x += 1.0
+        }
+    }
+    if touched.from >= touched.to { return NOTHING }
+    for x in touched.from..touched.to {
+        out[x] = ((cells[x] * 255 + ONE / 2) / ONE).to_u8()
+        cells[x] = 0
+    }
+    Span { from: touched.from, to: touched.to, full_from: touched.to, full_to: touched.to }
+}
+
+/// Covers `part` of what is left of a pixel. `cells` has how much is covered, in 1/65536.
+@inline
+priv fn lay_over(x: f64, part: f64, colors: [u8], mut cells: Vec<i64>, mut touched: Touched, columns: u64) {
+    if x < 0.0 || x >= columns.to_f64() { return }
+    let i = x.to_u64()
+    let own = if colors.is_empty() { part } else { part * colors[i * 4 + 3].to_f64() / 255.0 }
+    cells[i] += (ONE - cells[i]) * to_fixed(own) / ONE
+    include_cells(mut touched, Touched { from: i, to: i + 1 })
+}

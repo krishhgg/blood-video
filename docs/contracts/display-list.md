@@ -39,7 +39,15 @@ Paths have three more types. A `Segment` begins where the one before it ends:
 | 5 Conic | `control: Point`, `to: Point`, `weight: f32` |
 | 6 Close | |
 
-A `Path` is a `Segment[]`, and a `Paint` is a `u8` kind and its fields. The only kind so far is 1 Solid, with a `color: Color`. [Paths](#paths) has the rules.
+A `Path` is a `Segment[]`. A `Paint` is a `u8` kind and its fields:
+
+| Paint | Fields |
+| --- | --- |
+| 1 Solid | `color: Color` |
+| 2 Linear | `start: Point`, `end: Point`, `spread: u8`, `mix: u8`, `stops: PlainStop[]` |
+| 3 Radial | `focus: Point`, `focus_radius: f32`, `centre: Point`, `radius: f32`, `matrix: Transform`, `spread: u8`, `mix: u8`, `stops: PlainStop[]` |
+
+A `PlainStop` is `offset: f32`, `x: f32`, `y: f32`, `z: f32`, `a: f32`. `mix` says what `x`, `y` and `z` are. They are **not** multiplied by alpha, unlike a `Color`. [Gradients](#gradients) has the rules.
 
 Colour channels are sRGB-encoded and already multiplied by alpha, so each is between 0 and `a`. All blending is source-over on these encoded values, as browsers do it. The surface starts fully transparent.
 
@@ -55,6 +63,7 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 | 4 | PopClip | |
 | 5 | PushLayer | `opacity: f32` |
 | 6 | PopLayer | |
+| 8 | PushGroup | |
 | 32 | FillRect | `rect: Rect`, `color: Color` |
 | 33 | FillRoundedRect | `shape: RoundedRect`, `color: Color` |
 | 34 | FillLinearGradient | `shape: RoundedRect`, `start: Point`, `end: Point`, `stops: Stop[]` |
@@ -62,6 +71,8 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 | 36 | FillRing | `outer: RoundedRect`, `inner: RoundedRect`, `color: Color` |
 | 37 | FillPath | `path: Path`, `rule: u8`, `smooth: bool`, `paint: Paint` |
 | 38 | StrokePath | `path: Path`, `width: f32`, `cap: u8`, `join: u8`, `miter_limit: f32`, `dashes: f32[]`, `dash_offset: f32`, `smooth: bool`, `paint: Paint` |
+| 39 | FillPaint | `shape: RoundedRect`, `paint: Paint` |
+| 40 | FillTiles | `rect: Rect`, `tile: Rect`, `repeat_x: bool`, `repeat_y: bool`, `paint: Paint` |
 | 64 | DrawImage | `image: u32`, `from: Rect`, `to: Rect` |
 | 65 | TileImage | `image: u32`, `tile: Rect`, `to: Rect`, `repeat_x: bool`, `repeat_y: bool` |
 | 96 | DrawGlyphs | `font: u32`, `size: f32`, `color: Color`, `glyphs: Glyph[]` |
@@ -71,8 +82,11 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 - **Stacks.** Transforms, clips and layers share one stack. Each pop must match the last push still open, all pushes are closed at the end, and at most 1024 are open at once.
 - **PushTransform** applies to a point before the transforms already on the stack. All shapes, clips included, use the current transform. `pure_scale` says that the element is only scaled, and then what is in it is put together first. [Pure scales](#pure-scales) has the condition and the rule.
 - **PushClip** intersects with the clips already open. Its edges are anti-aliased. [drawing.md](../drawing.md#drawing-like-chromium) says how the edges of a clip that is a box are rounded. That depends on whether more than one PushTransform is open, and not on what their product looks like. Chromium loses digits after each transform, and a backend that multiplies them exactly does not. So a side near the middle of two quarters can go the other way, also after moves that cancel each other out. `unsure_clip_steps` says so for any number of open transforms. Two clips that cover a pixel partly either become one clip first, or their coverage is multiplied. [Clips inside each other](#clips-inside-each-other) says which.
-- **PushLayer** draws its contents to a clear surface, then composites that once with `opacity`, from 0 to 1. The transforms and clips that are open around it hold as for any other command. With an opacity of 1 it changes nothing, not even the rounding. If a layer holds only one FillRect, FillRoundedRect, FillLinearGradient, FillRing, FillPath, StrokePath, DrawImage or TileImage, a backend may give the opacity directly to it. Each of them colours a pixel at most once, so this can only round to another step of 255. DrawGlyphs always needs the layer, because letters can overlap. [drawing.md](../drawing.md#opacity) has the rules of Chromium, which `pkg/draw` follows.
-- **FillLinearGradient.** A `Stop` is `offset: f32` and `color: Color`. `start` has offset 0 and `end` has offset 1. There are at least two stops, and offsets never decrease. They may be outside 0 to 1. Colours are interpolated premultiplied, and the first and last colours continue outside the stops. If `start` equals `end`, the last colour fills the shape.
+- **PushLayer** draws its contents to a clear surface, then composites that once with `opacity`, from 0 to 1. The transforms and clips that are open around it hold as for any other command. With an opacity of 1 it changes nothing, not even the rounding. If a layer holds only one FillRect, FillRoundedRect, FillLinearGradient, FillPaint, FillRing, FillPath, StrokePath, FillTiles, DrawImage or TileImage, a backend may give the opacity directly to it. Each of them colours a pixel at most once, so this can only round to another step of 255. DrawGlyphs always needs the layer, because letters can overlap. [drawing.md](../drawing.md#opacity) has the rules of Chromium, which `pkg/draw` follows.
+- **PushGroup** draws its contents to a clear surface too, and composites that once, always and without an opacity. PopLayer ends it. The clips that are open around it cover the result once, instead of each drawing in it. If only one drawing can be seen in it, it needs no surface, as with a [pure scale](#pure-scales). A writer sends it for [layers in a round box](#layers-with-repeated-gradients).
+- **FillLinearGradient.** A `Stop` is `offset: f32` and `color: Color`. `start` has offset 0 and `end` has offset 1. There are at least two stops, and offsets never decrease. They may be outside 0 to 1. Colours are interpolated premultiplied, and the first and last colours continue outside the stops. If `start` equals `end`, the last colour fills the shape. Else it is the short form of a FillPaint with a Linear paint, `spread` pad and `mix` 2, and has the same bytes.
+- **FillPaint** colours the box `shape` with a `Paint`, and with the same edges as a FillRoundedRect. The points and circles of the paint do not depend on `shape`, because CSS counts them from another box than the one it paints if there is a border. [Gradients](#gradients) has the rules.
+- **FillTiles** fills the box `rect` with copies of `tile`, each painted with `paint`. `paint` is meant for the copy at `tile`, in the same space. [Repeated gradients](#repeated-gradients) has the rules.
 - **BoxShadow** is a CSS outer shadow of the box `shape`. `RoundedRect.outside` gives the shape that is blurred. Nothing is drawn inside `shape` itself, except along its edge if `opaque_box` is true. [Shadows](#shadows) says how it is blurred, and what `opaque_box` means.
 - **FillRing** fills what is inside `outer` and outside `inner`, such as a rounded border of one colour. The coverage of a pixel is that of `outer` minus that of `inner`, and never below 0. Subtract first and then blend once, so that no seam shows. No edge of the rectangle of `inner` may lie outside that of `outer`: `inner.x >= outer.x` and `(inner.x - outer.x) + inner.width <= outer.width`, computed as `f64`, and the same for `y` and `height`. Equal edges are allowed, for a side without a border. `inner` may have no width or no height, and then the ring is all of `outer`. Use `RoundedRect.inside` to make `inner` from `outer` and the widths of the border. It is the only place that does this, and the reader accepts every result, also where `f32` cannot hold the exact edge. A width that is negative or not finite is an error. Report the border as unsupported if `RoundedRect.has_ring` says no. That is where a curve runs into the border on the side opposite, for example in a quarter circle. Browsers then paint a shape that no `RoundedRect` has. The curves are not checked: next to a side without a border the inner curve can reach outside the outer one, and the coverage is 0 there.
 - **FillPath** fills a path, and **StrokePath** draws a line along it. Each colours a pixel at most once, also where the path crosses itself. [Paths](#paths) says what they mean.
@@ -82,7 +96,7 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 
 ## Paths
 
-`pkg/draw` does not draw FillPath and StrokePath yet. It refuses a list that has one.
+`pkg/draw` draws FillPath and StrokePath. It refuses lines of at most 1 px on the surface if a transform stretches them. [drawing.md](../drawing.md#thin-lines) says how it measures the width and the stretch.
 
 **The path** has 2 to 65,536 segments. A `Move` begins a subpath. The first segment is a `Move`, and so is each one after a `Close`. No `Move` stands before another `Move` or at the end. The writer leaves such a move out, because nothing is drawn for it, and so equal shapes get equal bytes.
 
@@ -109,7 +123,7 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 - Every dash has a cap at both ends, and a join at each corner that it goes over.
 - A dash with a length of 0 in `dashes` is only its two caps: a circle if they are round, a square if they are square, and nothing if they are butt.
 
-Chromium differs from that text in four points, and this contract follows Chromium. Each was seen on Linux x86-64 and arm64, in pairs of pictures: one with dashes, and one with the pieces drawn by hand. The cells named here are recorded on x86-64 in `pkg/draw/testdata/dashes.png` and `dashes.tsv`, which come with the pull request that draws dashes (#143).
+Chromium differs from that text in four points, and this contract follows Chromium. Each was seen on Linux x86-64 and arm64, in pairs of pictures: one with dashes, and one with the pieces drawn by hand. The cells named here are recorded on x86-64 in `pkg/draw/testdata/dashes.png` and `dashes.tsv`. [drawing.md](../drawing.md#dashes) has the other rules of the drawing.
 
 - **An offset that is just the end of a dash.** The line begins with the gap after it. In the specification it begins with a dash of length 0, which would be a dot with round caps. Cells "ends, an offset of a gap" and "dots, at the offset".
 - **The square of a dash of length 0** lies along the axes of the path's own space, like that of a subpath without a length. In the specification it is turned with the path. Cells "dots, slanted".
@@ -118,7 +132,105 @@ Chromium differs from that text in four points, and this contract follows Chromi
 
 **`smooth`** is true for edges as all other shapes have them. It is false for `shape-rendering: crispEdges`. How such edges are drawn is not decided yet, so a writer reports them, and a backend refuses `smooth: false`. The field is there already because the fields of a command cannot change later.
 
-A backend can have a limit for how far points reach on the surface, and must report a path beyond it.
+A backend can have a limit for how far points reach on the surface, and must report a path beyond it. That of `pkg/draw` is in [drawing.md](../drawing.md#limits).
+
+## Gradients
+
+A Linear or Radial paint gives each pixel a colour by a number `t` at its centre, in the space of the path or box, before the open transforms.
+
+- **Linear.** `t` is 0 at `start` and 1 at `end`, and the same along each line at a right angle to the way between them: `t = ((P - start) · (end - start)) / |end - start|²`.
+- **Radial.** `matrix` leads from the space of the two circles to that of the path or box. For each `t` there is a circle with the centre `focus + t (centre - focus)` and the radius `focus_radius + t (radius - focus_radius)`. A point has the largest `t` whose circle goes through it with a radius of at least 0. A point without such a circle is not painted.
+  - The focus lies **on** the circle if `|centre - focus|` and `|radius - focus_radius|` differ by at most `m / 2^21`, taken in `f64`, where `m` is the largest absolute value of the six numbers of the two circles. Then they count as equal, whatever the last digits are: all circles touch in one point, and the points on their common tangent and beyond it are not painted. A writer can calculate the numbers in any way that is exact to an `f32`.
+  - `pkg/draw` refuses a focus that is not on the circle, but where the two differ by less than 1/20 of `|radius - focus_radius|`. That is our own choice. `focus_place` in `pkg/contract` tells both apart for backends and writers.
+- **`spread`** is 1 pad, 2 reflect or 3 repeat. With pad the colour of the first stop goes on before it, and that of the last stop after it. Repeat takes `t - floor(t)`. Reflect goes back and forth: with `k = t - 2 floor(t / 2)` it takes `k`, or `2 - k` if `k` is above 1.
+- **`stops`.** There are 2 to 1,024. Offsets are from 0 to 1 and never decrease. At an offset that several stops share, the last one of them counts.
+- **`mix`** says what `x`, `y` and `z` of the stops are, and how the two stops around `t` are mixed:
+
+| `mix` | `x`, `y`, `z` | Mixed | For |
+| --- | --- | --- | --- |
+| 1 Plain | Red, green and blue, sRGB-encoded, from 0 to 1 | All four numbers as they are | SVG |
+| 2 Premultiplied | The same, but any finite numbers | Multiplied by alpha first. The result is divided by the mixed alpha. | CSS `in srgb`, and CSS without a space if all colours have an old form |
+| 3 Oklab | `L` (0 is black, 1 is white), `a` and `b` of Oklab, any finite numbers | As 2 | CSS `in oklab`, and CSS without a space if a colour has a newer form |
+| 4 PlainOklab | As 3 | As 1 | SVG if a colour has a newer form |
+
+An old form is a name, `#f00`, `rgb()`, `hsl()` or `hwb()`. A newer one is `oklch()`, `color()` and all others.
+
+**Why there are two for Oklab.** As soon as one stop of an SVG gradient has a newer form, Chromium mixes in Oklab, but does not multiply by alpha first. 200 random gradients of this kind were within 1.31 steps of 255 of `mix` 4. As `mix` 3 they would be up to 93 steps off, and as `mix` 1 up to 117 (Linux arm64).
+
+**The colour of a pixel** is made in this order, and nothing is rounded before the end:
+
+1. Mix the stops at `t`, as the table says. Where the mixed alpha is 0, the pixel is clear.
+2. For `mix` 3 and 4: with `p = L + 0.3963377773761749 a + 0.2158037573099136 b`, `q = L - 0.1055613458156586 a - 0.0638541728258133 b` and `r = L - 0.0894841775298119 a - 1.2914855480194092 b`, the linear light is
+   - red `4.076741636075958 p³ - 3.307711539258062 q³ + 0.2309699031821045 r³`,
+   - green `-1.268437973285032 p³ + 2.6097573492876887 q³ - 0.34131937600265727 r³`,
+   - blue `-0.004196076138675557 p³ - 0.7034186179359363 q³ + 1.7076146940746117 r³`.
+
+   These are the matrices of [CSS Color 4](https://www.w3.org/TR/css-color-4/#color-conversion-code), multiplied together. Then each channel `v` is encoded: `12.92 v` up to 0.0031308, and `1.055 v^(1/2.4) - 0.055` above.
+3. Cut red, green and blue to 0 to 1, each by itself. A writer never cuts the stops: a colour outside of sRGB is mixed as it is, and cut first it would be up to 167 steps off (Linux arm64).
+4. Multiply by alpha, and round once to the nearest step of 255, halves up.
+
+**Refused stops.** For `mix` 3 and 4, a backend refuses a stop that lies outside of sRGB if one of its `p`, `q` and `r` is closer to 0 than 0.1. Chromium mixes from a colour a little beside such a stop, by a rule that we do not know. The limit is our own choice, and 0.1 is a round value with room: where we saw a difference above 2 steps, the number was at most 0.02. "Outside" means an encoded channel below -0.001 or above 1.001. `is_unsure_stop` in `pkg/contract` says it for backends and writers, so that a writer can report the colour with its place in the source. No colour of sRGB is refused, and none of the 286 colours of Tailwind 4.
+
+**How exact.** Before the rounding, each channel has to be within 1/100 step of 255 of these formulas. So a backend can be one step off only where the exact value is that close to the middle between two steps. `pkg/draw` calculates in `f64`, only with `+ - * /` and square roots in a fixed order, without a mathematics library and without fused steps. So it has the same bytes on every machine. `srgb_encoded` in `pkg/contract` is that curve. For a channel from 0 to 1 its error is below 1.1e-13. That is measured, with a bound for the parts of the two series that are left out, and it is not a full proof of the rounding. `oklab_light` has the matrices. Writers that convert colours use them too.
+
+The reader refuses an alpha outside 0 to 1, with `mix` 1 also such a colour, a negative radius, `start` equal to `end`, two equal circles, two circles with a radius of 0, and a `matrix` whose determinant is 0 in `f64`. The writer resolves these cases.
+
+**Gradients of SVG.** `paint_of` in `pkg/svg` does it for a gradient whose attributes are found, so that no writer needs its own rules:
+
+- **`gradientUnits` and `gradientTransform`** go into `start` and `end` of a linear gradient, with `end` moved so that the lines of equal colour stay at a right angle. Those of a radial gradient go into `matrix`, because a stretched circle is no circle.
+- **Opacity** of a stop, a fill or a stroke is multiplied into `a`.
+- **Offsets** are cut to 0 to 1, and raised to the one before if they are below it.
+- **One stop** is Solid.
+- **A gradient without a length** is Solid: a linear one whose ends are equal, and a radial one whose two radii are 0 and whose focus is the centre. With pad it has the last colour, as [SVG 2](https://www.w3.org/TR/SVG2/pservers.html) says. With reflect and repeat SVG 2 says the last colour too, but Chromium shows the mean over `t` from 0 to 1, and so do we. Each sRGB-encoded channel and alpha have their own mean, and are multiplied after that. This holds for `mix` 4 too. The channels are not cut before the mean, and below 0 the curve is mirrored.
+- **The colour after the `url()`**, or nothing if there is none, is painted if the determinant of the transform is 0, or if `gradientUnits` is `objectBoundingBox` and the box of the shape has no width or no height. This holds whatever the stops are.
+- **Nothing is painted**, even with a colour after the `url()`, for two radii of 0 with a focus that is not the centre, and without stops.
+- **Reported, not sent:** a focus almost on the circle, as above, with the advice to move `fx` and `fy` inward, two equal circles, `color-interpolation: linearRGB`, and a refused stop, as above.
+
+**Gradients of CSS.** The writer turns them into a paint like this:
+
+- **Colours** go to the space of the mix without being cut, except that the lightness of `oklab()` and `oklch()` is cut to 0 to 1, as in Chromium, and `opacity` of the element is not in them. A component that is `none` takes the value of the stop next to it. A stop between two others can need two stops at one place for that.
+- **Places outside of 0 to 1.** Without repeating, `start` and `end` of a linear gradient move out to the first and the last stop. A radial one has no colour before 0. If its first stops lie there, it begins at 0 with the mixed colour of that place. Two things about that colour were measured with 80 gradients of each form on Linux arm64, all within 1.3 steps of 255. If the CSS names no space, it is mixed in sRGB, multiplied by alpha, also where the rest of the gradient is mixed in Oklab. With `in oklab` it is mixed in Oklab. And without a named space, all colours count for the space of the rest, except the last one below 0.
+- **Repeating** is `spread` 3. Then `start` and `end`, or the two radii, are the places of the first and the last stop. If that is before 0 for a circle, both move out by the same number of whole lengths.
+- **`radial-gradient`** has `focus` equal to `centre`. An ellipse is a circle with a `matrix`.
+- **Without a length,** as Chromium shows them: a `linear-gradient` whose stops are all at one place has a hard change there. The last colour alone is seen for a `repeating-linear-gradient` like that, and for a `radial-gradient` with a size of 0 in one or both directions. A `repeating-radial-gradient` with a size of 0 has the mean colour.
+- **Reported, not sent:** `conic-gradient`, another space than sRGB and Oklab, a refused stop, as above, a tile that [cannot be drawn yet](#repeated-gradients), and a place alone between two colours, as in `red, 25%, blue`. There Chromium's colours are not those of the formula in the specification.
+
+### Repeated gradients
+
+A FillTiles is a CSS gradient with a `background-size`. The pixels of the surface do not show the gradient itself: it is drawn once into a small picture, and that picture is repeated. This holds under every open transform that only scales and moves.
+
+1. **The picture** of a tile has `max(1, ceil(f32(width * sx)))` by `max(1, ceil(f32(height * sy)))` pixels, where `sx` and `sy` are the scales of the open transforms as `f32`. So a tile of 25 px at a scale of 0.6 has 16 pixels, because the product is a little above 15 in `f32`. Pixel `i` has the colour of the paint at `tile.x + (i + 1/2) * width / pixels`, and the same in the other direction. It follows the rules above and is rounded to steps of 255, multiplied by alpha.
+2. **The place.** The centre of each pixel of the surface goes back through the transforms to a place in the picture. The colour is mixed from the four pixels around that place, with exact weights, and each channel is rounded once, halves up. After the last pixel of the picture comes the first one again.
+3. **On pixels.** If a direction of the picture starts within 0.0001 px of a pixel and has the size of the pixels to one part in 1,000,000, its weights are exactly 0 and 1. These two limits are our own choice.
+4. **A last digit of Chromium.** If one direction lies on pixels and the other one does not, some copies show the last row or column of the picture in place of their first one. For copy `k`, counted from the first copy that reaches the box, and a side of `n` pixels, that is so exactly if `f32(f32(k * n) * f32(1 / n)) < k`. With `n` = 55 these are the copies 1, 2, 4 and 8, and with `n` = 20 there are none.
+5. **The edges** are those of a FillRect of `rect`. A round box is a PushClip of its shape around the FillTiles. Chromium also multiplies the coverage of the two. With more than one layer it needs [a group](#layers-with-repeated-gradients).
+
+**Limits.** All numbers are finite, and `tile` has a width and a height above 0. At least one direction repeats. In each direction that does, at most 1,048,576 copies fit between the start of `tile` and either side of `rect`. In one that does not, `rect` reaches at most 1/64 px out of `tile`. The reader refuses anything else. Both numbers are limits of this contract and not measured.
+
+**A writer** sends a FillPaint if one copy covers the box in both directions, because Chromium then colours each pixel by itself. If a side of the tile and of its box differ by at most half a pixel, the tile takes the size of the box. Its gradient is stretched with it, and its place is counted with the old size.
+
+**Refused by a backend, so a writer reports them:**
+
+- a gradient that repeats in one direction only,
+- a transform that turns, skews or mirrors,
+- a hard edge that lies exactly on a pixel of the picture. There the last digit decides which of the two colours it gets, and we have no rule for that. "Exactly" is within 1/100,000 of the way that the place on the gradient goes across the picture (`sqrt(x² + y²)` of the ways in the two directions), plus the rounding of the numbers in the list. This is our own choice. It is taken along the gradient, so a tile can be as long as it likes in the other direction. The edge can lie beside a pixel at one scale and on it at another, so only the drawing knows. An edge at 1, 2 or 4 px, an even size of the tile, or two stops a little apart help.
+
+  Drawn are only the edges that were recorded, and they all had the colour after the edge: a linear gradient straight to the right or to the bottom that begins where the tile does, with `spread` pad and `mix` 2 or 3, an edge at 1, 2 or 4 px from the start of the tile, a side of the tile with an even number of px from 8 to 64, and a picture with 1/4 to 3 times as many pixels on that side. These are 1,060 combinations, and `pkg/draw/testdata/tile_edges.tsv` has each of them. This is a list and not a rule. In other gradients 258 of 1,500 such edges had the colour before.
+
+### Layers with repeated gradients
+
+Chromium applies the round corners of an element once to all layers of its background, if one of them is a repeated gradient. Those of a parent that clips are applied to each layer. And where several translucent layers cross, single pixels can differ from Chromium. `needs_of_tiles` in `pkg/contract` says what a writer does. It gets the element's own shape and its layers from the lowest to the highest, with a background colour as a FillRect.
+
+| Answer | When | What the writer sends |
+|---|---|---|
+| `Nothing` | no layer repeats, or none of the rows below fits. Single pixels can still be up to 3 steps away, and [drawing.md](../drawing.md#repeated-gradients) lists that | each layer by itself, in the PushClip for the box if one is needed |
+| `Warning` | a square box, three or more layers, and a translucent gradient among them | the same, and it warns |
+| `Group` | a round box and two or more layers | PushClip, PushGroup, all layers with square shapes, PopLayer, PopClip |
+| `GroupAndWarning` | the same, with a translucent gradient among the layers | the same group, and it warns |
+
+The warning says that single pixels where the layers cross can differ by a few steps of 255. Fewer layers or opaque colours avoid it, and in a box with two layers also no `border-radius`.
+
+A background colour is a layer, unless it is completely clear. A gradient is translucent if a stop has an alpha between 0 and 1, or if two neighbouring stops at different places have different alphas. The lines of a usual grid, `#ccc 1px, transparent 1px`, are opaque with holes, and not translucent. [drawing.md](../drawing.md#repeated-gradients) has the measurements.
 
 ## Pure scales
 
@@ -135,7 +247,7 @@ An element with `left`, `top` or another origin, or in another transform, has th
 
 **What a backend does.** From this PushTransform to its PopTransform everything is a group: it is drawn to a clear surface, and that is then composited once, with an opacity of 1. The clips that are open around the element cover the result once, instead of each drawing. So a background and a border that end at such a clip inside of a pixel leave no seam there. This also holds without a clip around, because the steps of 255 are rounded in another way. A group in which only one drawing can be seen, and no transform, clip or layer is opened, needs no surface of its own. That drawing keeps its transform, also for the colours of a gradient.
 
-**How far shadows reach in a group.** This holds for a pure scale and for a PushLayer with an opacity below 1. The surface of the group is the box around the drawings in it, and what lies outside is cut off. A BoxShadow counts there with the box of its shape, moved by the offset and made larger by `spread + 1.5 * blur` on each side. The sides of this box go outwards to whole numbers in the space of the shadow, and once more to whole pixels after the transform. This second time a side that reaches less than 0.001 px into a pixel does not count for that pixel: it often lies exactly between two, and the numbers of the list are only `f32`. The [deviation](#shadows) is the same in all directions, so after a transform that stretches, a shadow can reach further than this. Then it ends there with a hard edge, unless something else makes the surface larger. Without a group nothing is cut off.
+**How far shadows reach in a group.** This holds for a pure scale, for a PushGroup and for a PushLayer with an opacity below 1. The surface of the group is the box around the drawings in it, and what lies outside is cut off. A BoxShadow counts there with the box of its shape, moved by the offset and made larger by `spread + 1.5 * blur` on each side. The sides of this box go outwards to whole numbers in the space of the shadow, and once more to whole pixels after the transform. This second time a side that reaches less than 0.001 px into a pixel does not count for that pixel: it often lies exactly between two, and the numbers of the list are only `f32`. The [deviation](#shadows) is the same in all directions, so after a transform that stretches, a shadow can reach further than this. Then it ends there with a hard edge, unless something else makes the surface larger. Without a group nothing is cut off.
 
 ## Clips inside each other
 
