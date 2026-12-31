@@ -26,7 +26,7 @@ test "an element with a depth has the warning of will-change" {
     let box = "position: absolute; left: 10px; top: 5px; width: 40px; height: 20px; background: #f00"
     // The cases of `will-change: transform` from pull request #389.
     for (html, wanted) in [
-        ("<div style=\"$box; transform: translateZ(0)\"></div>", ""), ("<div style=\"$box; transform: translateX(7px) translateZ(4px)\"></div>", "")
+        ("<div style=\"$box; transform: translateZ(0)\"></div>", ""), ("<div style=\"$box; transform: translateX(7px) translateZ(0)\"></div>", "")
         ("<div style=\"$box; transform: translateZ(0); left: 10.3px\"></div>", "BV5013 transform"), ("<div style=\"$box; transform: translateZ(0); width: 40.3px\"></div>", "BV5013 transform")
         ("<div style=\"$box; transform: translateZ(0)\"><div style=\"margin-top: 3.3px; height: 5px; background: #00f\"></div></div>", "BV5013 transform")
         ("<div style=\"$box; transform: translate3d(7.5px, 0, 0)\"></div>", "BV5013 transform"), ("<div style=\"$box; transform: scale(2) translateZ(0)\"></div>", "BV5013 transform")
@@ -82,9 +82,9 @@ test "an order that the depth would change is reported" {
     // Seen from behind, the first one is the nearest. The background of the parent is in the same space.
     let pair = "<div style=\"$red\"></div><div style=\"$blue; transform: translateZ(5px)\"></div>"
     for (outer, wanted) in [("transform: rotateX(180deg)", true), ("transform: rotateX(80deg)", false), ("background: #0f0", false)] {
-        assert "$outer ${drawn_in_space("<div style=\"position: absolute; width: 100px; height: 80px; transform-style: preserve-3d; $outer\">$pair</div>")?.0.contains("BV5010")}" == "$outer $wanted"
+        assert "$outer ${drawn_in_space("<div style=\"position: absolute; width: 100px; height: 80px; transform-style: preserve-3d; $outer\">$pair</div>")?.0.contains("BV5010 transform-style: preserve-3d")}" == "$outer $wanted"
     }
-    assert drawn_in_space("<div style=\"position: absolute; width: 100px; height: 80px; transform-style: preserve-3d; background: #0f0\"><div style=\"$red; transform: translateZ(-1px)\"></div></div>")?.0 == "BV5010 transform-style: preserve-3d"
+    assert drawn_in_space("<div style=\"position: absolute; width: 100px; height: 80px; transform-style: preserve-3d; background: #0f0\"><div style=\"$red; transform: translateZ(-1px)\"></div></div>")?.0 == "BV5013 transform, BV5010 transform-style: preserve-3d"
 }
 
 test "transforms with a depth are animated between functions of one kind" {
@@ -107,7 +107,7 @@ test "planes that are flat inside of a turned one are reported" {
         ("<div style=\"$deep; transform: rotateX(20deg)\">$inner</div>", ""), ("<div style=\"$deep; transform: rotateX(20deg)\"><div>$inner</div></div>", "BV5010 transform")
         ("<div style=\"$own; transform: rotateX(20deg)\">$inner</div>", "BV5010 transform"), ("<div style=\"$deep; transform: rotateX(20deg)\"><div style=\"$own; transform: rotateY(5deg)\">$inner</div></div>", "BV5010 transform")
         // A turn without a depth is no other plane.
-        ("<div style=\"$own; transform: rotate(20deg)\">$inner</div>", ""), ("<div style=\"$own; transform: translateZ(5px)\">$inner</div>", "")
+        ("<div style=\"$own; transform: rotate(20deg)\">$inner</div>", ""), ("<div style=\"$own; transform: translateZ(0)\">$inner</div>", "")
         ("<div style=\"$own; transform: rotateX(20deg)\"><div style=\"$own; background: #f00; transform: scaleY(0.5)\"></div></div>", "")
         // The next element is not in the turned one any more.
         ("<div style=\"$own; transform: rotateX(20deg)\"></div>$inner", "")
@@ -119,4 +119,18 @@ test "planes that are flat inside of a turned one are reported" {
         let errors = [c.trim().clone() for c in drawn_in_space(html)?.0.split(",") if c.contains("BV5010")]
         assert "$html: ${std.text.join(errors, ", ")}" == "$html: $wanted"
     }
+}
+
+test "a depth other than 0 has a warning if the element is not turned" {
+    let box = "position: absolute; left: 10px; top: 5px; width: 40px; height: 20px; background: #f00"
+    let deep = "position: absolute; width: 80px; height: 60px; transform-style: preserve-3d"
+    for (html, is_silent) in [
+        ("<div style=\"$box; transform: translateZ(0)\"></div>", true), ("<div style=\"$box; transform: translateZ(4px)\"></div>", false), ("<div style=\"$box; transform: translate3d(3px, 2px, -0.5px)\"></div>", false)
+        ("<div style=\"$box; translate: 1px 2px 3px\"></div>", false), ("<div style=\"$box; transform: rotate(5deg) translateZ(4px)\"></div>", false), ("<div style=\"$box; transform: matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 7, 1)\"></div>", false)
+        ("<div style=\"$box; transform: translateZ(4px) translateZ(-4px)\"></div>", true), ("<div style=\"$box; transform: rotateX(20deg) translateZ(4px)\"></div>", false)
+        // In a space it is the depth of both together.
+        ("<div style=\"$deep\"><div style=\"$box; transform: translateZ(4px)\"></div></div>", false), ("<div style=\"$deep; transform: rotateX(20deg)\"><div style=\"$box; transform: translateZ(4px)\"></div></div>", false)
+        // Nothing of it is drawn.
+        ("<div style=\"$box; transform: translateZ(4px) scaleX(0)\"></div>", true)
+    ] { assert "$html: ${drawn_in_space(html)?.0}" == "$html: ${if is_silent { "" } else { "BV5013 transform" }}" }
 }

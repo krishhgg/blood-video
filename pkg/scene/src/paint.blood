@@ -371,6 +371,13 @@ fn Painter.check_flat_in_space(mut p: Painter, at: u64, is_in_space: bool) {
     }
 }
 
+/// Warns about a plane that is only nearer or farther away. Chromium draws it almost as without the depth, but not where a
+/// round corner and the edge of the picture meet: `testdata/depth-pairs.tsv`.
+fn Painter.look_at_depth(mut p: Painter, at: u64, m: [f64; 16]) {
+    if p.is_away || !has_depth(p.boxes[at].style.transform) || !is_only_deep(m) || !p.is_on_pixels(at) { return }
+    p.found.warning("BV5013", "transform", "this element has a depth other than 0, which Chromium draws a little differently, so the picture may differ. Look at its round corners and its text: they can be lighter or darker", p.boxes[at].source.clone(), "Without a perspective a depth changes only what covers what. If nothing overlaps, write `translateZ(0)`, or leave it out.")
+}
+
 /// Reports `preserve-3d` where another property makes the element flat, and that changes something.
 fn Painter.check_made_flat(mut p: Painter, at: u64) {
     let s = p.boxes[at].style
@@ -401,6 +408,7 @@ fn Painter.enter_space(mut p: Painter, at: u64, mut outer: Outer) {
     }
     let is_own = is_moved || is_deep(s)
     if is_own { p.is_away = is_edge_on(m) || (s.hides_back && shows_back(m)) } else if s.hides_back && shows_back(m) { p.is_away = true }
+    p.look_at_depth(at, m)
     if around.is_none() && is_deep(s) { outer.planes = .Some(std.mem.replace(mut p.planes, [])) }
     if around.is_some() || is_deep(s) { p.depth = if is_edge_on(m) { .None } else { .Some(depth_on_page(m, p.map())) } }
     p.space = if is_deep(s) { .Some(Solid { m, pushed }) } else { .None }
@@ -426,6 +434,12 @@ fn Painter.leave_space(mut p: Painter, at: u64, move outer: Outer) {
     p.is_turned_in_space = is_turned
 }
 
+/// Whether a box and all in it are neither turned, scaled nor between two pixels.
+fn Painter.is_on_pixels(p: Painter, at: u64) -> bool {
+    let m = p.map()
+    m[0..4] == [1.0, 0.0, 0.0, 1.0] && m[4].floor() == m[4] && m[5].floor() == m[5] && !p.parts[at]
+}
+
 /// Chromium draws an element with a depth on a layer of its own, as with `will-change: transform`. That looks like other
 /// elements as long as all of it is on whole pixels: `testdata/will-change-pictures.tsv`. This is the rule of
 /// `will-change` from pull request #389 and has to become one with it.
@@ -433,9 +447,7 @@ fn Painter.look_at_layer(mut p: Painter, at: u64) {
     let s = p.boxes[at].style
     let is_solid = has_depth(s.transform)
     if p.is_away || !(is_solid || s.hides_back) { return }
-    let m = p.map()
-    let is_moved_whole = m[0..4] == [1.0, 0.0, 0.0, 1.0] && m[4].floor() == m[4] && m[5].floor() == m[5]
-    if is_moved_whole && !p.parts[at] { return }
+    if p.is_on_pixels(at) { return }
     p.found.warning("BV5013", if is_solid { "transform" } else { "backface-visibility" }, "this element is turned, scaled or between two pixels, and Chromium draws it in another way because it can have a depth, so the picture may differ. Look at its edges and its text: they can be up to a pixel elsewhere, and lighter or darker", p.boxes[at].source.clone(), if is_solid { "Use the functions without a depth, such as `scaleY()` instead of `rotateX()`." } else { "Remove `backface-visibility` if the back is never seen." })
 }
 

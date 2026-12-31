@@ -69,6 +69,9 @@ priv const NO_AREA: f64 = 1e-12
 /// Whether nothing of a plane can be seen: it is seen from its edge, or its matrix has no inverse.
 priv fn is_edge_on(m: [f64; 16]) -> bool { area_of(m).abs() <= NO_AREA || volume_of(m).abs() <= NO_AREA }
 
+/// Whether a plane is parallel to the screen, and not on it.
+priv fn is_only_deep(m: [f64; 16]) -> bool { m[2].abs() < 1e-9 && m[6].abs() < 1e-9 && m[14].abs() > 1e-9 }
+
 /// Whether the screen shows the back of a plane. CSS Transforms Level 2, section 6: by the sign of the third number on
 /// the diagonal of the inverse.
 priv fn shows_back(m: [f64; 16]) -> bool { !is_edge_on(m) && (area_of(m) < 0.0) != (volume_of(m) < 0.0) }

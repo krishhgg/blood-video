@@ -43,3 +43,10 @@ priv fn judged_in_space() -> (str, Vec<str>) needs { std.sys.Fs, std.tasks.Tasks
     }
     ("$cell cells, $refused refused, $warned with a warning", bad)
 }
+
+test "random elements with a depth are as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (all, bad) = judged_in_space()?
+        assert "$all: ${std.text.join(bad, "; ")}" == "160 cells, 0 refused, 0 with a warning: "
+    }
+}
