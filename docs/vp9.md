@@ -21,7 +21,7 @@ Whoever passes on a program with libvpx in it has to pass on its texts too. They
 | Pictures it looks ahead | 24. The packet of a picture comes that much later | no |
 | Format | profile 0: 8 bits, chroma at half size. BT.709, limited range | no |
 
-The size must be even, and the rate from 1 to 1,000,000,000 pictures in a second. The pictures must be opaque.
+The size must be even, and the pictures must be opaque. The rate is a fraction such as 30000/1001. It can be below 1 picture a second. Neither of its numbers can be above 1,000,000,000, because libvpx 1.17.0 does not open with more. We measured that limit, its documents do not name it for a rate.
 
 **The same pictures give the same bytes** on one type of processor, with any number of threads from 2. One thread would give another video, so it is refused. **arm64 and x86-64 give slightly different files.** libvpx has its own code for each. libvpx's own program `vpxenc`, with the settings above and 5 threads, turned the same 150 pictures into 11,828 kB on arm64 and 11,953 kB on x86-64.
 
@@ -77,5 +77,9 @@ python3 pkg/encode_frames/check.py ./encode_frames
 ```
 
 The check makes 150 moving pictures with squares of flat colour. ffmpeg decodes the video. Size, colour tags, times, SSIM and flat colours must be right in every picture. Then it makes six wrong videos and has to refuse each: a black picture, one twice, all one late, one moved by 2 pixels, red and blue swapped, and one missing.
+
+The good videos have 30, 30000/1001 and half a picture in a second. At 1280x720, the size that CI uses, they pass. The one with half a picture in a second has a lowest SSIM of 0.9938 and flat colours within 3 of 255.
+
+**At 640x360 the check fails.** The flat colours are off by up to 5 there, and the line is 4: in 1 picture at 30 pictures in a second, and in 8 at half a picture in a second. VP9 causes that. The same pictures, stored without loss, are within 2.
 
 We have not tried any player yet.

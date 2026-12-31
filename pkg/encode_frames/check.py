@@ -6,8 +6,8 @@ The pictures move as a whole, so that a picture that comes late does not look li
 16 squares of flat colour are at the top. Over 32 pictures they show 512 colours. At 2 seconds one
 picture is white below the squares.
 
-After the good videos, the same check gets videos made from wrong pictures. It has to refuse each
-of them.
+The good videos have 30, 30000/1001 and half a picture in a second. After them, the same check gets
+videos made from wrong pictures. It has to refuse each of them.
 
 Usage: python3 pkg/encode_frames/check.py PATH_TO_ENCODE_FRAMES [WIDTH HEIGHT]
        python3 pkg/encode_frames/check.py PATH_TO_ENCODE_FRAMES WIDTH HEIGHT memory [PICTURES]
@@ -128,16 +128,18 @@ def check_pictures(path, pictures, folder):
 
     SSIM compares Y, Cb and Cr after ffmpeg, not our code, converts the input. In RGB the halved
     chroma alone brings these pictures to 0.93, without any encoder. The lowest of the three counts.
-    The flat colours are compared in RGB.
+    The flat colours are compared in RGB. ffmpeg is told where chroma sits: at the left, between two
+    rows, as docs/contracts/media.md says. It counts that in 1/256 of a pixel.
     """
-    exact = "flags=bicubic+accurate_rnd+full_chroma_int"
+    exact = "flags=bicubic+accurate_rnd+full_chroma_inp+full_chroma_int"
+    left = "out_h_chr_pos=0:out_v_chr_pos=128"
     listing, small = folder / "ssim.txt", folder / "squares.rgb"
     square, side = pictures.square, pictures.square // 2
     middle = f"crop={pictures.width}:{side}:0:{square // 4},format=rgb24"
     run("ffmpeg", "-v", "error", "-y", "-i", path, "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{pictures.width}x{pictures.height}",
         "-r", "30", "-i", pictures.path, "-filter_complex",
         f"[0:v]settb=1/30,setpts=N,split[a][c];[c]scale=in_color_matrix=bt709:in_range=tv:{exact},{middle}[e];"
-        f"[1:v]settb=1/30,setpts=N,scale=out_color_matrix=bt709:out_range=tv:{exact},format=yuv420p[b];[a][b]ssim=stats_file={listing}[d]",
+        f"[1:v]settb=1/30,setpts=N,scale=out_color_matrix=bt709:out_range=tv:{exact}:{left},format=yuv420p[b];[a][b]ssim=stats_file={listing}[d]",
         "-map", "[d]", "-fps_mode", "passthrough", "-f", "null", "-",
         "-map", "[e]", "-fps_mode", "passthrough", "-f", "rawvideo", small)
     scores = [min(float(part.split(":")[1]) for part in line.split() if part[:2] in ("Y:", "U:", "V:")) for line in listing.read_text().splitlines()]
@@ -196,10 +198,14 @@ def main():
         if sys.argv[4:5] == ["memory"]:
             memory(program, pictures, output, int(sys.argv[5]) if len(sys.argv) > 5 else 3000)
             return
-        for rate in ("30/1", "30000/1001"):
+        for rate in ("30/1", "30000/1001", "1/2"):
             before = os.getloadavg()[0]
             said, _ = make(program, pictures, output, rate)
-            print(f"ok: {rate}: {check(output, rate, pictures, folder)}\n    {said} Load {before:.1f}.", flush=True)
+            try:
+                found = check(output, rate, pictures, folder)
+            except Wrong as why:
+                sys.exit(f"FAILED: {rate}: {why}")
+            print(f"ok: {rate}: {found}\n    {said} Load {before:.1f}.", flush=True)
 
         everything = list(range(COUNT))
         wrong = {
