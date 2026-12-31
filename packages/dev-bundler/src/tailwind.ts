@@ -86,6 +86,9 @@ export function installedMajor(root: string): number | null {
   return own === null ? null : Number.parseInt(own.version, 10);
 }
 
+/** Whether --project-tailwind can compile stylesheets for Tailwind 3 in this project. */
+export const hasThree = (root: string): boolean => FINISHED_3.test(installedIn(createRequire(join(root, "package.json")))?.version ?? "");
+
 /** Ours. The code of a project runs only if the caller asks for that, and if it is a finished version 4. */
 function installedFor(own: Omit<Installed, "from"> | null, mayRunProject: boolean): Installed {
   if (mayRunProject && own !== null && FINISHED.test(own.version) && ["dist/lib.mjs", "index.css"].every((name) => existsSync(join(own.folder, name)))) return { ...own, from: "project" };

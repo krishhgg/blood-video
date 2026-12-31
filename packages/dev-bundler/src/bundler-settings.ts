@@ -10,7 +10,7 @@ import { loaderOf, readable } from "./loader.ts";
 import { isPlainPath } from "./not-found.ts";
 import { realPath } from "./real-path.ts";
 import { sourcePath } from "./source-map.ts";
-import { installedMajor } from "./tailwind.ts";
+import { hasThree, installedMajor } from "./tailwind.ts";
 import type { Named } from "./tailwind-3.ts";
 
 const FOLLOWING = Symbol("following");
@@ -338,9 +338,13 @@ export async function readConfig(root: string): Promise<ConfigReport> {
   // What is certain comes last, and so it stays.
   const publicFolders = publicFolder !== null ? [] : [...new Map(found.map((one) => [JSON.stringify(one.source), one])).values()];
   const isPublicFolderSure = configs.every(({ unknown }) => unknown.length === 0) && publicFolders.length === 0;
+  // The render command puts the whole command in the place of these two options, so they stay side by side.
+  const [forThree, others] = hasThree(root)
+    ? ["If it is for Tailwind 3, try --project-tailwind --ignore-bundler-settings. Then the code of the installed tailwindcss runs, with all rights of this process, and the rest of the override is left out. For anything else: ", "PostCSS"]
+    : ["", "Tailwind or PostCSS"];
   const overrides = sorted.flatMap(([file, code]) => {
     const override = locate(file, code, OVERRIDE);
-    return override ? [problem("ignoredSettings", override.found, "this override is not applied", "Move path aliases to compilerOptions.paths in tsconfig.json. If it is for Tailwind or PostCSS, import stylesheets that are already compiled. Then pass --ignore-bundler-settings to bundle without the override. The output may then differ.", override.at)] : [];
+    return override ? [problem("ignoredSettings", override.found, "this override is not applied", `${forThree}Move path aliases to compilerOptions.paths in tsconfig.json. If it is for ${others}, import stylesheets that are already compiled. Then pass --ignore-bundler-settings to bundle without the override. The output may then differ.`, override.at)] : [];
   });
   const postcss = names.find((name) => POSTCSS.test(name));
   const three = configs.find(({ tailwind }) => tailwind?.version === 3 && isApplied(tailwind));

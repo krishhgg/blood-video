@@ -263,6 +263,25 @@ test("an override that does more, or that this cannot follow, is still an error"
   assert.deepEqual(errors(await run(four, { projectTailwind: false })), error);
 });
 
+test("the error for an override written by hand names the options that compile Tailwind 3 without it", { skip }, async (t) => {
+  const byHand = { "remotion.config.ts": 'import { Config } from "@remotion/cli/config";\nConfig.overrideWebpackConfig((c) => ({ ...c, module: { rules: [{ test: /\\.css$/, use: ["postcss-loader"] }] } }));\n' };
+  const advice = async (root: string) => {
+    const result = await run(root, { projectTailwind: false });
+    assert.deepEqual(errors(result).filter(([code]) => code === "BV1016"), [["BV1016", "overrideWebpackConfig", "remotion.config.ts:2:8"]]);
+    return result.diagnostics.find(({ code }) => code === "BV1016")!.fix;
+  };
+  const root = film(t, ALL, byHand);
+  assert.match(await advice(root), /^If it is for Tailwind 3, try --project-tailwind --ignore-bundler-settings\. .* the rest of the override is left out\. .*compilerOptions\.paths/);
+  // And they work.
+  assert.match(good(await run(root, { ignoreBundlerSettings: true })).css, /rgb\(17 34 51/);
+  // Where they would not work, they are not named.
+  assert.match(await advice(film(t, ALL, byHand, false)), /^Move path aliases .* Tailwind or PostCSS/);
+  for (const version of ["4.3.5", "3.5.0-beta.1"]) {
+    const other = film(t, ALL, { ...byHand, "node_modules/tailwindcss/package.json": JSON.stringify({ name: "tailwindcss", version }) }, false);
+    assert.match(await advice(other), /^Move path aliases /, version);
+  }
+});
+
 test("settings for PostCSS beside it are an error, except for the two plugins that every project has", { skip }, async (t) => {
   const beside = (text: string, config = ON) => run(film(t, ALL, { "remotion.config.ts": config, "postcss.config.js": text }));
   good(await beside("// For the website.\nmodule.exports = {\n  plugins: {\n    tailwindcss: {},\n    autoprefixer: {},\n  },\n};\n"));
