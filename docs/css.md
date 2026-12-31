@@ -175,7 +175,9 @@ There is no perspective: `perspective`, `perspective()` and a `matrix3d` with a 
 
 - Nothing is drawn of an element that is seen exactly from its edge, or that has no depth left, as with `scaleZ(0)`.
 - With `backface-visibility: hidden`, nothing is drawn of an element that shows its back. This counts for all in it that has no `transform` or `preserve-3d` of its own in the same space.
-- With `transform-style: preserve-3d`, the children are in the space of the element. `overflow: hidden`, an `opacity` below 1 and an animation of the opacity make it flat again.
+- With `transform-style: preserve-3d`, the children are in the space of the element.
+
+Two kinds of flat planes in others are errors (BV5010), because their pictures were too far from Chromium: `preserve-3d` together with `overflow: hidden`, an `opacity` below 1 or an animation of the opacity, which make the element flat, and an element with a depth in a turned one without `preserve-3d` on every element between them.
 
 Elements are not sorted by their depth. They are painted in the usual order, and if an element is behind one that was painted before it and both overlap on the screen, that is an error (BV5010). So is one that cuts through another.
 

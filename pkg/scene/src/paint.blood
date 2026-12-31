@@ -80,6 +80,8 @@ priv struct Painter {
     depth: Option<Depth> = .None
     /// Whether it cannot be seen, because it shows its edge or a hidden back.
     is_away: bool = false
+    /// Whether a group around this one is turned or scaled by a transform with a depth.
+    is_turned_in_space: bool = false
     /// What was painted in the space that is open.
     planes: Vec<Plane> = []
 }
@@ -275,10 +277,11 @@ fn Painter.contents(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, a
 /// Opens the group of a box. Returns what was so before.
 fn Painter.enter(mut p: Painter, at: u64) -> Outer {
     let s = p.boxes[at].style
-    let outer = Outer { base: p.base, is_away: p.is_away, space: p.space.clone(), depth: p.depth, closed: .None, planes: .None }
+    let outer = Outer { base: p.base, is_away: p.is_away, space: p.space.clone(), depth: p.depth, is_turned: p.is_turned_in_space, closed: .None, planes: .None }
     if !is_group(s) { return outer }
     p.clip_to(p.sites[at].clips.clone(), at)
     p.base = p.open.len()
+    p.check_made_flat(at)
     if is_deep(s) || has_depth(s.transform) || p.space_around(at).is_some() {
         p.enter_space(at, mut outer)
     } else {
@@ -359,10 +362,28 @@ fn Painter.is_turned_away(p: Painter, at: u64) -> bool {
     s.hides_back && s.transform.is_empty() && !is_deep(s) && p.space_around(at) is .Some(o) && shows_back(o.m)
 }
 
+/// Reports a plane with a depth that Chromium draws into another turned plane, and not into the space around it. These
+/// two kinds were too far from Chromium: their pixels are moved twice there, which makes them softer.
+fn Painter.check_flat_in_space(mut p: Painter, at: u64, is_in_space: bool) {
+    let s = p.boxes[at].style
+    if !is_in_space && p.is_turned_in_space && has_depth(s.transform) {
+        p.refuse(at, "transform", "an element with a depth in another one that is turned is supported only with `transform-style: preserve-3d` on every element between them", "Give the element around it `transform-style: preserve-3d`, or use functions without a depth, such as `scaleY()`.")
+    }
+}
+
+/// Reports `preserve-3d` where another property makes the element flat, and that changes something.
+fn Painter.check_made_flat(mut p: Painter, at: u64) {
+    let s = p.boxes[at].style
+    if !s.keeps_depth || is_deep(s) { return }
+    let is_solid = has_depth(s.transform) || p.boxes[at].children.any({ child => has_depth(p.boxes[child].style.transform) || p.boxes[child].style.hides_back })
+    if is_solid { p.refuse(at, "transform-style: preserve-3d", "it is not supported together with `overflow: hidden`, an `opacity` below 1 or an animated opacity, which make the element flat", "Put those on an element inside, or remove `preserve-3d`.") }
+}
+
 /// Opens a box that is in a space, or has a transform with a depth.
 fn Painter.enter_space(mut p: Painter, at: u64, mut outer: Outer) {
     let s = p.boxes[at].style
     let around = p.space_around(at)
+    p.check_flat_in_space(at, around.is_some())
     let is_moved = !s.transform.is_empty()
     let m = if around is .Some(o) { o.m } else { STILL }
     let pushed: Option<bvideo.contract.Transform> = if around is .Some(o) { o.pushed } else { .None }
@@ -374,6 +395,7 @@ fn Painter.enter_space(mut p: Painter, at: u64, mut outer: Outer) {
             outer.closed = pushed
         }
         let n = flattened(m)
+        if has_depth(s.transform) && n[0..4] != [1.0, 0.0, 0.0, 1.0] { p.is_turned_in_space = true }
         p.open_transform(at, bvideo.contract.Transform { a: f(n[0]), b: f(n[1]), c: f(n[2]), d: f(n[3]), e: f(n[4]), f: f(n[5]) }, around.is_none() && p.is_pure_scale(at))
         pushed = .Some(bvideo.contract.Transform { a: f(n[0]), b: f(n[1]), c: f(n[2]), d: f(n[3]), e: f(n[4]), f: f(n[5]) })
     }
@@ -386,7 +408,7 @@ fn Painter.enter_space(mut p: Painter, at: u64, mut outer: Outer) {
 
 /// Goes back to how it was before the box.
 fn Painter.leave_space(mut p: Painter, at: u64, move outer: Outer) {
-    let Outer { base, is_away, space, depth, closed, planes } = move outer
+    let Outer { base, is_away, space, depth, is_turned, closed, planes } = move outer
     if closed is .Some(t) {
         p.commands.push(.PushTransform { matrix: t, pure_scale: false })
         p.maps.push(times(p.map(), [t.a.to_f64(), t.b.to_f64(), t.c.to_f64(), t.d.to_f64(), t.e.to_f64(), t.f.to_f64()]))
@@ -401,6 +423,7 @@ fn Painter.leave_space(mut p: Painter, at: u64, move outer: Outer) {
     p.is_away = is_away
     p.space = space
     p.depth = depth
+    p.is_turned_in_space = is_turned
 }
 
 /// Chromium draws an element with a depth on a layer of its own, as with `will-change: transform`. That looks like other

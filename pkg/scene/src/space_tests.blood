@@ -57,7 +57,6 @@ test "nothing is drawn of an edge and of a hidden back" {
         ("<div style=\"$deep; $hidden; transform: rotateY(180deg)\"><div style=\"$box\"></div></div>", 0), ("<div style=\"$deep; $hidden; transform: rotateY(180deg)\"><div style=\"$box; transform: translate(0, 0)\"></div></div>", 1)
         ("<div style=\"$deep; $hidden; transform: rotateY(180deg)\"><div style=\"$box; z-index: 1\"></div></div>", 0)
         ("<div style=\"$deep; transform: rotateY(90deg)\"><div style=\"$box\"></div></div>", 0), ("<div style=\"$deep; transform: rotateY(90deg)\"><div style=\"$box; transform: rotateY(-90deg)\"></div></div>", 1)
-        ("<div style=\"$deep; overflow: hidden; transform: rotateY(90deg)\"><div style=\"$box; transform: rotateY(-90deg)\"></div></div>", 0)
     ] {
         let (codes, got) = drawn_in_space(html)?
         assert "$html: $got ${codes.contains("BV5010")}" == "$html: $count false"
@@ -75,7 +74,7 @@ test "an order that the depth would change is reported" {
         ("rotateY(30deg)", "rotateY(-30deg)", false), ("rotateY(30deg)", "translateZ(30px)", true)
     ] {
         let inner = "<div style=\"$red; transform: $a\"></div><div style=\"$blue; transform: $b\"></div>"
-        for (outer, is_deep) in [("transform-style: preserve-3d", true), ("transform-style: preserve-3d; transform: rotate(20deg)", true), ("transform-style: preserve-3d; opacity: 0.5", false), ("transform: rotateX(20deg)", false)] {
+        for (outer, is_deep) in [("transform-style: preserve-3d", true), ("transform-style: preserve-3d; transform: rotate(20deg)", true), ("transform: rotateX(20deg)", false)] {
             let codes = drawn_in_space("<div style=\"position: absolute; left: 50px; top: 50px; width: 100px; height: 80px; $outer\">$inner</div>")?.0
             assert "$a, $b, $outer: ${codes.contains("BV5010 transform-style: preserve-3d")}" == "$a, $b, $outer: ${is_deep && !is_known}"
         }
@@ -98,4 +97,26 @@ test "transforms with a depth are animated between functions of one kind" {
     assert found.list == []
     let _ = styles_at("@keyframes a { from { transform: rotateX(0deg) } to { transform: rotateY(90deg) } }", "animation: a 1s linear", [500.0], mut found)?
     assert ["${d.code}" for d in found.list] == ["BV2006"]
+}
+
+test "planes that are flat inside of a turned one are reported" {
+    let own = "position: absolute; width: 80px; height: 60px"
+    let deep = "$own; transform-style: preserve-3d"
+    let inner = "<div style=\"$own; background: #f00; transform: rotateX(-20deg)\"></div>"
+    for (html, wanted) in [
+        ("<div style=\"$deep; transform: rotateX(20deg)\">$inner</div>", ""), ("<div style=\"$deep; transform: rotateX(20deg)\"><div>$inner</div></div>", "BV5010 transform")
+        ("<div style=\"$own; transform: rotateX(20deg)\">$inner</div>", "BV5010 transform"), ("<div style=\"$deep; transform: rotateX(20deg)\"><div style=\"$own; transform: rotateY(5deg)\">$inner</div></div>", "BV5010 transform")
+        // A turn without a depth is no other plane.
+        ("<div style=\"$own; transform: rotate(20deg)\">$inner</div>", ""), ("<div style=\"$own; transform: translateZ(5px)\">$inner</div>", "")
+        ("<div style=\"$own; transform: rotateX(20deg)\"><div style=\"$own; background: #f00; transform: scaleY(0.5)\"></div></div>", "")
+        // The next element is not in the turned one any more.
+        ("<div style=\"$own; transform: rotateX(20deg)\"></div>$inner", "")
+        ("<div style=\"$deep; opacity: 0.5\">$inner</div>", "BV5010 transform-style: preserve-3d"), ("<div style=\"$deep; overflow: hidden\">$inner</div>", "BV5010 transform-style: preserve-3d")
+        ("<div style=\"$deep; overflow: hidden; transform: rotateX(4deg)\"></div>", "BV5010 transform-style: preserve-3d")
+        // Nothing in it has a depth.
+        ("<div style=\"$deep; opacity: 0.5\"><div style=\"$own; background: #f00\"></div></div>", "")
+    ] {
+        let errors = [c.trim().clone() for c in drawn_in_space(html)?.0.split(",") if c.contains("BV5010")]
+        assert "$html: ${std.text.join(errors, ", ")}" == "$html: $wanted"
+    }
 }

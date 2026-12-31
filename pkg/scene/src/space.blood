@@ -161,6 +161,7 @@ priv struct Outer {
     is_away: bool
     space: Option<Solid>
     depth: Option<Depth>
+    is_turned: bool
     /// The transform to open again.
     closed: Option<bvideo.contract.Transform>
     /// What was painted in the space around this one, if the box starts one.
