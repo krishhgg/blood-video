@@ -364,11 +364,20 @@ export function leaveOut(): () => void {
   };
 }
 const told = new Set<string>();
-function tellOnce(what: string, code: "timeFollows" | "randomRepeats", feature: string, message: string, fix: string): void {
+function tellOnce(what: string, code: "timeFollows" | "randomRepeats" | "caughtBrowserGlobal", feature: string, message: string, fix: string): void {
   if (told.has(what)) return;
   told.add(what);
   keep([problem(code, feature, message, fix, null, "warning")]);
 }
+
+/** What `HTMLCanvasElement.prototype` gives. canvas-confetti looks there while it loads, and draws without a worker if a canvas cannot be given to one. */
+let canvasPrototype: object | null = null;
+export const prototypeOfCanvas = (): object => (canvasPrototype ??= only("HTMLCanvasElement.prototype", {
+  get transferControlToOffscreen(): undefined {
+    tellOnce("offscreen", "caughtBrowserGlobal", "HTMLCanvasElement.prototype.transferControlToOffscreen", "the code asked whether a canvas can be drawn in a worker. It was told that this is not there, so it may take another path than in a browser, and the picture may differ", "Compare the picture. If it is wrong, tell the package not to use a worker.");
+    return undefined;
+  },
+}, "this part of the browser does not exist here", "Pass the value in as a prop, or look for an option of the package that works without a browser."));
 
 let askedNavigator: { readonly names: string; readonly found: Diagnostic } | null = null;
 /** One report with all names, because many packages only look. A later one takes the place of the one before. */
