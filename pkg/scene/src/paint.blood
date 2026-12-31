@@ -425,6 +425,11 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     }
     let raw = p.raw(at, Edges {}, Edges {})
     let unrounded = bvideo.contract.Rect { x: f(raw.left), y: f(raw.top), width: f(raw.right - raw.left), height: f(raw.bottom - raw.top) }
+    let m = p.map()
+    // How such a shadow is cut in a group was only recorded for boxes that are upright and not stretched.
+    if shape.rect != unrounded && (if m[1] != 0.0 || m[2] != 0.0 { p.layers > 0 } else { m[0].abs() != m[3].abs() }) && s.shadows.any({ c => c.blur == 0.0 && c.color.a > 0.0 }) && p.is_on_page(p.reach(at)) {
+        p.found.warning("BV5013", "box-shadow", "the element lies between two pixels, is turned or stretched, and has a shadow without a blur. In an element with an opacity or a scale a browser may leave out the last row or column of that shadow, so the picture may differ", p.boxes[at].source.clone(), "Give the element a size and a place in whole px.")
+    }
     // The first shadow is on top.
     for i in 0..s.shadows.len() {
         let c = s.shadows[s.shadows.len() - 1 - i]

@@ -152,6 +152,7 @@ Drawn with the warning BV5013:
 | What | How far it can be off |
 |---|---|
 | A blurred shadow whose element is stretched by more than 4 to 1, with all transforms around it | In 121 shadows with stretches of 4.2 to 50 to 1, single pixels were up to 78 of 255 off, on Linux arm64. That was at 50 to 1, where the shadow ended in another place. |
+| A shadow without a blur, if the element lies between two pixels and is stretched, or is turned and in an element with an opacity | A browser can leave out the last row or column of the shadow. We cut it by the rule for elements that are upright and scaled the same in both directions, see [drawing.md](drawing.md#known-differences). These cases are not recorded. |
 
 The tests draw every page of `fixtures/layout` and compare it with the picture of Chromium: SSIM of at least 0.985 for the page and 0.95 for each line of text, and at most 2 of 255 in flat areas.
 
