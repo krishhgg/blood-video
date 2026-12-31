@@ -88,7 +88,7 @@
       "path": "root.3",
       "tag": "div",
       "display": "block",
-      "box": { "x": 220, "y": 80, "width": 109.921875, "height": 40 },
+      "box": { "x": 220, "y": 80, "width": 84.453125, "height": 40 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "text": [
@@ -99,16 +99,15 @@
             {
               "x": 220,
               "y": 72,
-              "width": 109.921875,
+              "width": 84.453125,
               "height": 56,
               "baseline": 114,
-              "text": "To Yo",
+              "text": "To Y",
               "glyphs": [
                 { "index": 0, "text": "T", "x": 220, "width": 23.640625 },
                 { "index": 1, "text": "o", "x": 243.625, "width": 25.5 },
                 { "index": 2, "text": " ", "x": 269.109375, "width": 8.5 },
-                { "index": 3, "text": "Y", "x": 277.59375, "width": 26.859375 },
-                { "index": 4, "text": "o", "x": 304.4375, "width": 25.484375 }
+                { "index": 3, "text": "Y", "x": 277.59375, "width": 26.859375 }
               ]
             }
           ]
@@ -119,7 +118,7 @@
       "path": "root.4",
       "tag": "div",
       "display": "block",
-      "box": { "x": 12, "y": 140, "width": 317.984375, "height": 60 },
+      "box": { "x": 12, "y": 140, "width": 265.875, "height": 60 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "text": [
@@ -130,10 +129,10 @@
             {
               "x": 12,
               "y": 130,
-              "width": 317.984375,
+              "width": 265.875,
               "height": 79,
               "baseline": 192,
-              "text": "Quay & r. T",
+              "text": "Quay & r.",
               "glyphs": [
                 { "index": 0, "text": "Q", "x": 12, "width": 44.25 },
                 { "index": 1, "text": "u", "x": 56.234375, "width": 36.328125 },
@@ -143,9 +142,7 @@
                 { "index": 5, "text": "&", "x": 170.859375, "width": 52.765625 },
                 { "index": 6, "text": " ", "x": 223.609375, "width": 15.21875 },
                 { "index": 7, "text": "r", "x": 238.8125, "width": 22.296875 },
-                { "index": 8, "text": ".", "x": 261.09375, "width": 14.671875 },
-                { "index": 9, "text": " ", "x": 275.75, "width": 15.21875 },
-                { "index": 10, "text": "T", "x": 290.953125, "width": 39.03125 }
+                { "index": 8, "text": ".", "x": 261.09375, "width": 16.78125 }
               ]
             }
           ]
@@ -396,7 +393,7 @@
       "path": "root.12",
       "tag": "div",
       "display": "block",
-      "box": { "x": 540, "y": 80, "width": 109.921875, "height": 40 },
+      "box": { "x": 540, "y": 80, "width": 84.453125, "height": 40 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "text": [
@@ -407,16 +404,15 @@
             {
               "x": 540,
               "y": 72,
-              "width": 109.921875,
+              "width": 84.453125,
               "height": 56,
               "baseline": 114,
-              "text": "To Yo",
+              "text": "To Y",
               "glyphs": [
                 { "index": 0, "text": "T", "x": 540, "width": 23.640625 },
                 { "index": 1, "text": "o", "x": 563.625, "width": 25.5 },
                 { "index": 2, "text": " ", "x": 589.109375, "width": 8.5 },
-                { "index": 3, "text": "Y", "x": 597.59375, "width": 26.859375 },
-                { "index": 4, "text": "o", "x": 624.4375, "width": 25.484375 }
+                { "index": 3, "text": "Y", "x": 597.59375, "width": 26.859375 }
               ]
             }
           ]
@@ -427,7 +423,7 @@
       "path": "root.13",
       "tag": "div",
       "display": "block",
-      "box": { "x": 332, "y": 140, "width": 317.984375, "height": 60 },
+      "box": { "x": 332, "y": 140, "width": 265.875, "height": 60 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "text": [
@@ -438,10 +434,10 @@
             {
               "x": 332,
               "y": 130,
-              "width": 317.984375,
+              "width": 265.875,
               "height": 79,
               "baseline": 192,
-              "text": "Quay & r. T",
+              "text": "Quay & r.",
               "glyphs": [
                 { "index": 0, "text": "Q", "x": 332, "width": 44.25 },
                 { "index": 1, "text": "u", "x": 376.234375, "width": 36.328125 },
@@ -451,9 +447,7 @@
                 { "index": 5, "text": "&", "x": 490.859375, "width": 52.765625 },
                 { "index": 6, "text": " ", "x": 543.609375, "width": 15.21875 },
                 { "index": 7, "text": "r", "x": 558.8125, "width": 22.296875 },
-                { "index": 8, "text": ".", "x": 581.09375, "width": 14.671875 },
-                { "index": 9, "text": " ", "x": 595.75, "width": 15.21875 },
-                { "index": 10, "text": "T", "x": 610.953125, "width": 39.03125 }
+                { "index": 8, "text": ".", "x": 581.09375, "width": 16.78125 }
               ]
             }
           ]

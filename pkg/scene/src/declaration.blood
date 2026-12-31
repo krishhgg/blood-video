@@ -379,7 +379,6 @@ priv fn read_font_size(mut v: Values, mut c: Cascade) fails { BadValue } {
     c.style.text.size = in_32(std.f64.min(if length is .Percent(p) { c.size * p / 100.0 } else { length.of(c.size) }, MAX_FONT_SIZE))
 }
 
-/// The value that belongs to the next word.
 /// SVG 2, section 13.8: `normal`, or some of the three words. Those that are left out follow in the order fill, stroke, markers.
 /// Letters have no markers. True if the stroke comes before the fill.
 priv fn read_paint_order(mut v: Values) -> bool fails { BadValue } {
@@ -395,6 +394,7 @@ priv fn read_paint_order(mut v: Values) -> bool fails { BadValue } {
     at < (fill ?? place)
 }
 
+/// The value that belongs to the next word.
 priv fn pick<T: std.Copy>(mut v: Values, choices: [(str, T)]) -> T fails { BadValue } {
     for (word, value) in choices {
         if v.take_word(word) { return value }

@@ -23,7 +23,7 @@
       "path": "root.1",
       "tag": "div",
       "display": "block",
-      "box": { "x": 14, "y": 8, "width": 343.875, "height": 56 },
+      "box": { "x": 14, "y": 8, "width": 298.625, "height": 56 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "text": [
@@ -54,15 +54,13 @@
             {
               "x": 246.03125,
               "y": -4,
-              "width": 111.84375,
+              "width": 66.59375,
               "height": 79,
               "baseline": 55,
-              "text": "AWAY",
+              "text": "AW",
               "glyphs": [
                 { "index": 0, "text": "A", "x": 246.03125, "width": 24.484375 },
-                { "index": 1, "text": "W", "x": 270.5, "width": 42.125 },
-                { "index": 2, "text": "A", "x": 312.609375, "width": 24.484375 },
-                { "index": 3, "text": "Y", "x": 337.078125, "width": 20.796875 }
+                { "index": 1, "text": "W", "x": 270.5, "width": 42.125 }
               ]
             }
           ]
@@ -107,7 +105,7 @@
       "path": "root.2",
       "tag": "div",
       "display": "block",
-      "box": { "x": 14, "y": 70, "width": 343.875, "height": 56 },
+      "box": { "x": 14, "y": 70, "width": 298.625, "height": 56 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "text": [
@@ -138,15 +136,13 @@
             {
               "x": 246.03125,
               "y": 58,
-              "width": 111.84375,
+              "width": 66.59375,
               "height": 79,
               "baseline": 117,
-              "text": "AWAY",
+              "text": "AW",
               "glyphs": [
                 { "index": 0, "text": "A", "x": 246.03125, "width": 24.484375 },
-                { "index": 1, "text": "W", "x": 270.5, "width": 42.125 },
-                { "index": 2, "text": "A", "x": 312.609375, "width": 24.484375 },
-                { "index": 3, "text": "Y", "x": 337.078125, "width": 20.796875 }
+                { "index": 1, "text": "W", "x": 270.5, "width": 42.125 }
               ]
             }
           ]
@@ -191,7 +187,7 @@
       "path": "root.3",
       "tag": "div",
       "display": "block",
-      "box": { "x": 14, "y": 132, "width": 343.875, "height": 56 },
+      "box": { "x": 14, "y": 132, "width": 298.625, "height": 56 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "text": [
@@ -222,15 +218,13 @@
             {
               "x": 246.03125,
               "y": 120,
-              "width": 111.84375,
+              "width": 66.59375,
               "height": 79,
               "baseline": 179,
-              "text": "AWAY",
+              "text": "AW",
               "glyphs": [
                 { "index": 0, "text": "A", "x": 246.03125, "width": 24.484375 },
-                { "index": 1, "text": "W", "x": 270.5, "width": 42.125 },
-                { "index": 2, "text": "A", "x": 312.609375, "width": 24.484375 },
-                { "index": 3, "text": "Y", "x": 337.078125, "width": 20.796875 }
+                { "index": 1, "text": "W", "x": 270.5, "width": 42.125 }
               ]
             }
           ]
@@ -359,7 +353,7 @@
       "path": "root.6",
       "tag": "div",
       "display": "block",
-      "box": { "x": 334, "y": 8, "width": 343.875, "height": 56 },
+      "box": { "x": 334, "y": 8, "width": 298.625, "height": 56 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "text": [
@@ -390,15 +384,13 @@
             {
               "x": 566.03125,
               "y": -4,
-              "width": 111.84375,
+              "width": 66.59375,
               "height": 79,
               "baseline": 55,
-              "text": "AWAY",
+              "text": "AW",
               "glyphs": [
                 { "index": 0, "text": "A", "x": 566.03125, "width": 24.484375 },
-                { "index": 1, "text": "W", "x": 590.5, "width": 42.125 },
-                { "index": 2, "text": "A", "x": 632.609375, "width": 24.484375 },
-                { "index": 3, "text": "Y", "x": 657.078125, "width": 20.796875 }
+                { "index": 1, "text": "W", "x": 590.5, "width": 42.125 }
               ]
             }
           ]
@@ -443,7 +435,7 @@
       "path": "root.7",
       "tag": "div",
       "display": "block",
-      "box": { "x": 334, "y": 70, "width": 343.875, "height": 56 },
+      "box": { "x": 334, "y": 70, "width": 298.625, "height": 56 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "text": [
@@ -474,15 +466,13 @@
             {
               "x": 566.03125,
               "y": 58,
-              "width": 111.84375,
+              "width": 66.59375,
               "height": 79,
               "baseline": 117,
-              "text": "AWAY",
+              "text": "AW",
               "glyphs": [
                 { "index": 0, "text": "A", "x": 566.03125, "width": 24.484375 },
-                { "index": 1, "text": "W", "x": 590.5, "width": 42.125 },
-                { "index": 2, "text": "A", "x": 632.609375, "width": 24.484375 },
-                { "index": 3, "text": "Y", "x": 657.078125, "width": 20.796875 }
+                { "index": 1, "text": "W", "x": 590.5, "width": 42.125 }
               ]
             }
           ]
@@ -527,7 +517,7 @@
       "path": "root.8",
       "tag": "div",
       "display": "block",
-      "box": { "x": 334, "y": 132, "width": 343.875, "height": 56 },
+      "box": { "x": 334, "y": 132, "width": 298.625, "height": 56 },
       "padding": [0, 0, 0, 0],
       "border": [0, 0, 0, 0],
       "text": [
@@ -558,15 +548,13 @@
             {
               "x": 566.03125,
               "y": 120,
-              "width": 111.84375,
+              "width": 66.59375,
               "height": 79,
               "baseline": 179,
-              "text": "AWAY",
+              "text": "AW",
               "glyphs": [
                 { "index": 0, "text": "A", "x": 566.03125, "width": 24.484375 },
-                { "index": 1, "text": "W", "x": 590.5, "width": 42.125 },
-                { "index": 2, "text": "A", "x": 632.609375, "width": 24.484375 },
-                { "index": 3, "text": "Y", "x": 657.078125, "width": 20.796875 }
+                { "index": 1, "text": "W", "x": 590.5, "width": 42.125 }
               ]
             }
           ]
