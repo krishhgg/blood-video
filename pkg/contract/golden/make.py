@@ -54,8 +54,8 @@ def scene():
         u16(4) + u32(4),
     ]
     audio = [
-        text("music") + text("public/music.wav") + u32(30) + f64(0.8) + f64(1.0) + u8(0) + u8(1) + u32(15) + u8(1) + u32(315),
-        text("click") + text("public/click.wav") + u32(0) + f64(1.0) + f64(1.5) + u8(1) + u8(0) + u32(0) + u8(0),
+        u8(1) + text("src/Title.tsx") + u32(12) + u32(7) + text("public/music.wav") + u32(40) + f64(0.8) + f64(0.7071) + f64(1.0) + u8(1) + f64(15.5) + u8(1) + f64(315.0),
+        u8(0) + text("public/click.wav") + u32(0) + f64(1.0) + f64(1.0) + f64(1.5) + u8(0) + f64(0.0) + u8(0),
     ]
     return message(b"BVSO", u32(30) + records(ops) + records(audio))
 
