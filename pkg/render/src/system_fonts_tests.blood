@@ -279,6 +279,12 @@ test "a coloured font of the computer is used if its letters are pictures" {
         let green = 0u64
         for i in 0..frame.w * frame.h { if frame.pixels[i * 4 + 1] > frame.pixels[i * 4] { green += 1 } }
         assert green > 100
+        // In bold text the font has no bold file, and a browser leaves its pictures as they are.
+        let plain = text_film("['Demo']", "BC").replace("20px", "32px")
+        let normal = told_with(dir, "normal", plain, fonts, 2)?
+        let bold = told_with(dir, "bold", plain.replace("const wanted", "writer.setStyle(1, 'font-weight', '700'); const wanted"), fonts, 2)?
+        assert normal.len() == 1 && normal[0].starts_with("BV4011 Severity.Warning") && bold == normal
+        assert std.sys.Fs.read(png_name(dir.join("bold-out")?, 0))? == std.sys.Fs.read(png_name(dir.join("normal-out")?, 0))?
         for kind in ["COLR", "SVG ", "sbix"] {
             std.sys.Fs.write(file, font_of_pictures(picture, [(kind.clone(), [0u8; 16].to_vec())]))?
             let told = told_with(dir, "other", text_film("['Demo']", "BC"), fonts, 2)?
