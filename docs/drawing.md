@@ -134,6 +134,15 @@ An earlier set (seed 4715) found a mistake: we cut the finished group at the bor
 
 **Where these rules come from.** That a mask multiplies by its alpha, that it covers the border box, and the order of filter, mask and opacity: [CSS Masking 1](https://www.w3.org/TR/css-masking-1/). Read from recordings, each against other forms: that the gradient counts with its dither, that the product is rounded to the nearest of 255, that the group is blended to the nearest step, and that each drawing is cut at the border box.
 
+### Backgrounds in the letters of a text
+
+`background-clip: text` is a [mask](contracts/display-list.md#masks) with the text in it. `node pkg/draw/testdata/capture_filters.mjs letters` records 51 such texts and one plain text over noise on Linux x86-64: five gradients at three angles and two sizes, the text's own colour over it, a background that is moved, and a group, a filter, a clip, a mask or a transform around the element. The bounds were written down before the recording:
+
+- **The SSIM is at least 0.99.** This holds. The lowest is 0.9996.
+- **No pixel is more than 40 steps off,** which is the bound for a text. **This is missed by 18 of the 51,** with 58 steps at most. In nearly all of them it is one pixel at the edge of an "o", and the same text without a background is 58 steps off there. So it comes from the letters and not from the mask.
+
+**Where these rules come from.** Read from recordings, each against other forms: that the letters in the mask are black, what is in the mask besides them, the order of background, shadow and text, and that a part of a pixel below one half is not drawn at the edge of the background. The last one was found on arm64 and is the same on x86-64, in 77 rows of numbers.
+
 ### Clips
 
 [The contract](contracts/display-list.md#clips-inside-each-other) says which clips become one shape and which multiply their coverage. `capture_clips.mjs` records 485 drawings on Linux x86-64: two to four clips inside each other, with and without round corners, under eight transforms, with a transform, a group or a drawing between them, and with fills, images and groups inside. 100 of them are random. No case has a text. How far shadows and texts reach was tried one by one, and is only in our own tests.

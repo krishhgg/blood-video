@@ -1,0 +1,52 @@
+black text by itself	text 3 27 20 0,0,0,1 Hago
+three colours, 90 degrees, 12 px	letters 3 6 50 31 12 90 0,0,0,0 - 0,0,255,1 0,170,0,1 255,0,0,1 Hago
+three colours, 90 degrees, 20 px	letters 3 6 50 31 20 90 0,0,0,0 - 0,0,255,1 0,170,0,1 255,0,0,1 Hago
+three colours, 180 degrees, 12 px	letters 3 6 50 31 12 180 0,0,0,0 - 0,0,255,1 0,170,0,1 255,0,0,1 Hago
+three colours, 180 degrees, 20 px	letters 3 6 50 31 20 180 0,0,0,0 - 0,0,255,1 0,170,0,1 255,0,0,1 Hago
+three colours, 135 degrees, 12 px	letters 3 6 50 31 12 135 0,0,0,0 - 0,0,255,1 0,170,0,1 255,0,0,1 Hago
+three colours, 135 degrees, 20 px	letters 3 6 50 31 20 135 0,0,0,0 - 0,0,255,1 0,170,0,1 255,0,0,1 Hago
+two colours, 90 degrees, 12 px	letters 3 6 50 31 12 90 0,0,0,0 - 255,240,120,1 200,40,90,1 Hago
+two colours, 90 degrees, 20 px	letters 3 6 50 31 20 90 0,0,0,0 - 255,240,120,1 200,40,90,1 Hago
+two colours, 180 degrees, 12 px	letters 3 6 50 31 12 180 0,0,0,0 - 255,240,120,1 200,40,90,1 Hago
+two colours, 180 degrees, 20 px	letters 3 6 50 31 20 180 0,0,0,0 - 255,240,120,1 200,40,90,1 Hago
+two colours, 135 degrees, 12 px	letters 3 6 50 31 12 135 0,0,0,0 - 255,240,120,1 200,40,90,1 Hago
+two colours, 135 degrees, 20 px	letters 3 6 50 31 20 135 0,0,0,0 - 255,240,120,1 200,40,90,1 Hago
+partly clear, 90 degrees, 12 px	letters 3 6 50 31 12 90 0,0,0,0 - 255,255,255,1 255,255,255,0.1 Hago
+partly clear, 90 degrees, 20 px	letters 3 6 50 31 20 90 0,0,0,0 - 255,255,255,1 255,255,255,0.1 Hago
+partly clear, 180 degrees, 12 px	letters 3 6 50 31 12 180 0,0,0,0 - 255,255,255,1 255,255,255,0.1 Hago
+partly clear, 180 degrees, 20 px	letters 3 6 50 31 20 180 0,0,0,0 - 255,255,255,1 255,255,255,0.1 Hago
+partly clear, 135 degrees, 12 px	letters 3 6 50 31 12 135 0,0,0,0 - 255,255,255,1 255,255,255,0.1 Hago
+partly clear, 135 degrees, 20 px	letters 3 6 50 31 20 135 0,0,0,0 - 255,255,255,1 255,255,255,0.1 Hago
+one colour, 90 degrees, 12 px	letters 3 6 50 31 12 90 0,0,0,0 - 255,255,255,1 255,255,255,1 Hago
+one colour, 90 degrees, 20 px	letters 3 6 50 31 20 90 0,0,0,0 - 255,255,255,1 255,255,255,1 Hago
+one colour, 180 degrees, 12 px	letters 3 6 50 31 12 180 0,0,0,0 - 255,255,255,1 255,255,255,1 Hago
+one colour, 180 degrees, 20 px	letters 3 6 50 31 20 180 0,0,0,0 - 255,255,255,1 255,255,255,1 Hago
+one colour, 135 degrees, 12 px	letters 3 6 50 31 12 135 0,0,0,0 - 255,255,255,1 255,255,255,1 Hago
+one colour, 135 degrees, 20 px	letters 3 6 50 31 20 135 0,0,0,0 - 255,255,255,1 255,255,255,1 Hago
+dark, 90 degrees, 12 px	letters 3 6 50 31 12 90 0,0,0,0 - 11,31,36,1 0,0,0,1 Hago
+dark, 90 degrees, 20 px	letters 3 6 50 31 20 90 0,0,0,0 - 11,31,36,1 0,0,0,1 Hago
+dark, 180 degrees, 12 px	letters 3 6 50 31 12 180 0,0,0,0 - 11,31,36,1 0,0,0,1 Hago
+dark, 180 degrees, 20 px	letters 3 6 50 31 20 180 0,0,0,0 - 11,31,36,1 0,0,0,1 Hago
+dark, 135 degrees, 12 px	letters 3 6 50 31 12 135 0,0,0,0 - 11,31,36,1 0,0,0,1 Hago
+dark, 135 degrees, 20 px	letters 3 6 50 31 20 135 0,0,0,0 - 11,31,36,1 0,0,0,1 Hago
+text in 200,40,90,0.5 over it	letters 3 6 50 31 20 90 200,40,90,0.5 - 0,0,255,1 0,170,0,1 255,0,0,1 Hago
+text in 255,255,255,0.2 over it	letters 3 6 50 31 20 90 255,255,255,0.2 - 0,0,255,1 0,170,0,1 255,0,0,1 Hago
+text in 0,0,0,1 over it	letters 3 6 50 31 20 90 0,0,0,1 - 0,0,255,1 0,170,0,1 255,0,0,1 Hago
+background at 0%	letters 3 6 50 31 20 90 0,0,0,0 0 0,0,255,1 0,170,0,1 255,0,0,1 Hago
+background at 25%	letters 3 6 50 31 20 90 0,0,0,0 25 0,0,255,1 0,170,0,1 255,0,0,1 Hago
+background at 33.3%	letters 3 6 50 31 20 90 0,0,0,0 33.3 0,0,255,1 0,170,0,1 255,0,0,1 Hago
+background at 50%	letters 3 6 50 31 20 90 0,0,0,0 50 0,0,255,1 0,170,0,1 255,0,0,1 Hago
+background at 71.7%	letters 3 6 50 31 20 90 0,0,0,0 71.7 0,0,255,1 0,170,0,1 255,0,0,1 Hago
+background at 100%	letters 3 6 50 31 20 90 0,0,0,0 100 0,0,255,1 0,170,0,1 255,0,0,1 Hago
+in a group	group 0.6;letters 3 6 50 31 20 90 0,0,0,0 - 0,0,255,1 0,170,0,1 255,0,0,1 Hago;end
+in a filter	filter saturate 0.5;letters 3 6 50 31 20 90 0,0,0,0 - 0,0,255,1 0,170,0,1 255,0,0,1 Hago;end
+in a blur	filter blur 2;letters 3 6 50 31 20 90 0,0,0,0 - 0,0,255,1 0,170,0,1 255,0,0,1 Hago;end
+in a clip	clip 12 10 24 20 0;letters 3 6 50 31 20 90 0,0,0,0 - 0,0,255,1 0,170,0,1 255,0,0,1 Hago;end
+in a mask	mask 6 6 40 30 90 0,0,0,1 0,0,0,0;letters 3 6 50 31 20 90 0,0,0,0 - 0,0,255,1 0,170,0,1 255,0,0,1 Hago;end
+moved	move 1 0 0 1 0.3 0.4;letters 3 6 50 31 20 90 0,0,0,0 - 0,0,255,1 0,170,0,1 255,0,0,1 Hago;end
+larger	move 1.3 0 0 1.3 -4 -3;letters 3 6 50 31 20 90 0,0,0,0 - 0,0,255,1 0,170,0,1 255,0,0,1 Hago;end
+smaller	move 0.8 0 0 0.8 5 4;letters 3 6 50 31 20 90 0,0,0,0 - 0,0,255,1 0,170,0,1 255,0,0,1 Hago;end
+stretched	move 0.7 0 0 1.2 3 -3;letters 3 6 50 31 20 90 0,0,0,0 - 0,0,255,1 0,170,0,1 255,0,0,1 Hago;end
+turned	move 0.96 0.28 -0.28 0.96 6 -2;letters 3 6 50 31 20 90 0,0,0,0 - 0,0,255,1 0,170,0,1 255,0,0,1 Hago;end
+the box cuts the letters	letters 8 6 30 14 20 90 0,0,0,0 - 0,0,255,1 0,170,0,1 255,0,0,1 Hago
+the box cuts the letters, moved	move 1 0 0 1 0.3 0.4;letters 8 6 30 14 20 90 0,0,0,0 - 0,0,255,1 0,170,0,1 255,0,0,1 Hago;end

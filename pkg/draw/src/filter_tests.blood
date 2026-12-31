@@ -177,3 +177,21 @@ test "what stands in a mask is drawn as in a filter" {
         assert with_tile(all)? == with_tile(want)?
     }
 }
+
+test "texts with a background in their letters are near Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let all: Vec<u8> = []
+        let (cases, pixels, largest, wrong) = (0u64, 0u64, 0u32, "")
+        for (name, d) in filter_cases("pkg/draw/testdata", "letters", mut all)? {
+            cases += 1
+            pixels += d.pixels
+            largest = std.num.max(largest, d.largest)
+            // The text by itself is as far off.
+            if d.largest > 58 || d.ssim < 0.999 { wrong.push("$name: ${d.pixels} px, ${d.largest}, ${d.ssim}\n") }
+        }
+        assert wrong == ""
+        assert (cases, pixels, largest) == (52u64, 12311u64, 58u32)
+        // The same on all machines, with any number of threads.
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "d9821768ca91826a9ab83e799341977cf486f7e4b56f78e041cea6f32a629b02"
+    }
+}

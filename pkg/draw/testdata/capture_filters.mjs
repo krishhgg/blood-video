@@ -18,6 +18,13 @@
 //   mask 6 6 40 30 90 0,0,0,1 0,0,0,0    end            a box, and a linear gradient in it with its angle and two colours
 //
 // `MASKS=1 node capture_filters.mjs SEED` records 400 random ones.
+//
+// `node capture_filters.mjs letters` records letters.png and letters.tsv, texts with `background-clip: text`:
+//
+//   letters 3 6 50 31 20 90 200,40,90,0.5 - 0,0,255,1 0,170,0,1 255,0,0,1 Hago
+//
+// a box, the size of the text, the angle of the gradient behind it, the text's own colour, `background-position` in % of a background that is
+// twice as wide as the box (`-` for one like the box), the colours of the gradient, and the text.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -93,6 +100,21 @@ const masks = () => [
   }).flatMap(([name, make]) => [[`${name}, down`, make(`mask 6 6 40 30 180 ${FADE}`)], [`${name}, right`, make(`mask 12 10 30 21 90 ${FADE}`)]]),
 ];
 
+const THREE = "0,0,255,1 0,170,0,1 255,0,0,1", CLEAR = "0,0,0,0";
+const letters = () => [
+  // The same letters without a background behind them, to compare with.
+  ["black text by itself", "text 3 27 20 0,0,0,1 Hago"],
+  ...Object.entries({ "three colours": THREE, "two colours": "255,240,120,1 200,40,90,1", "partly clear": "255,255,255,1 255,255,255,0.1", "one colour": "255,255,255,1 255,255,255,1", "dark": "11,31,36,1 0,0,0,1" })
+    .flatMap(([name, colors]) => [90, 180, 135].flatMap((angle) => [12, 20].map((size) => [`${name}, ${angle} degrees, ${size} px`, `letters 3 6 50 31 ${size} ${angle} ${CLEAR} - ${colors} Hago`]))),
+  ...["200,40,90,0.5", "255,255,255,0.2", "0,0,0,1"].map((color) => [`text in ${color} over it`, `letters 3 6 50 31 20 90 ${color} - ${THREE} Hago`]),
+  ...[0, 25, 33.3, 50, 71.7, 100].map((at) => [`background at ${at}%`, `letters 3 6 50 31 20 90 ${CLEAR} ${at} ${THREE} Hago`]),
+  ...Object.entries({
+    "in a group": "group 0.6", "in a filter": "filter saturate 0.5", "in a blur": "filter blur 2", "in a clip": "clip 12 10 24 20 0", "in a mask": `mask 6 6 40 30 90 ${FADE}`,
+    "moved": "move 1 0 0 1 0.3 0.4", "larger": "move 1.3 0 0 1.3 -4 -3", "smaller": "move 0.8 0 0 0.8 5 4", "stretched": "move 0.7 0 0 1.2 3 -3", "turned": `move ${TURNED}`,
+  }).map(([name, around]) => [name, `${around};letters 3 6 50 31 20 90 ${CLEAR} - ${THREE} Hago;end`]),
+  ["the box cuts the letters", `letters 8 6 30 14 20 90 ${CLEAR} - ${THREE} Hago`], ["the box cuts the letters, moved", `move 1 0 0 1 0.3 0.4;letters 8 6 30 14 20 90 ${CLEAR} - ${THREE} Hago;end`],
+];
+
 // Random drawings, to check a rule that is finished.
 const random = (seed) => {
   let s = seed >>> 0;
@@ -120,7 +142,7 @@ const random = (seed) => {
   });
 };
 const wanted = process.argv[2];
-const cases = !wanted ? list() : wanted === "blurs" ? blurs() : wanted === "masks" ? masks() : random(Number(wanted));
+const cases = !wanted ? list() : wanted === "blurs" ? blurs() : wanted === "masks" ? masks() : wanted === "letters" ? letters() : random(Number(wanted));
 
 const data = (type, file) => `url(data:${type};base64,${readFileSync(file).toString("base64")})`;
 const picture = (name) => data("image/png", `${FOLDER}/noise-${name}.png`).slice(4, -1);
@@ -140,6 +162,8 @@ const html = (drawing) => drawing.split(";").map((part) => {
     case "image": return `<img src="${picture(v[4])}" style="left:${v[0]}px;top:${v[1]}px;width:${v[2]}px;height:${v[3]}px">`;
     // The line is as high as Poppins needs, so that the baseline is where the file says.
     case "text": return box(v[0], v[1] - v[2] * 1.05, 0, 0, `font:${v[2]}px/1.4 Poppins;color:rgba(${v[3]})`, `${v[4]}</div>`);
+    // Its first baseline is 1.05 times the size below its upper edge, as for "text".
+    case "letters": return box(...v.slice(0, 4), `font:${v[4]}px/1.4 Poppins;background:linear-gradient(${v[5]}deg,${v.slice(8, -1).map((c) => `rgba(${c})`)})${v[7] === "-" ? "" : ` ${v[7]}% 0/200% 100%`};background-clip:text;color:rgba(${v[6]})`, `${v.at(-1)}</div>`);
     case "group": return box(0, 0, 0, 0, `opacity:${v[0]}`);
     case "filter": return box(0, 0, 0, 0, `filter:${v.map((w, i) => (i % 2 ? "" : `${w}(${values(w, v[i + 1])})`)).join(" ")}`);
     case "move": return box(0, 0, 0, 0, `transform-origin:0 0;transform:matrix(${v})`);
@@ -169,6 +193,6 @@ for (const [i, [, drawing]] of cases.entries()) {
 }
 await browser.close();
 mkdirSync(OUT, { recursive: true });
-const name = !wanted ? "filters" : ["blurs", "masks"].includes(wanted) ? wanted : `${process.env.MASKS ? "masks" : "filters"}-${wanted}`;
+const name = !wanted ? "filters" : ["blurs", "masks", "letters"].includes(wanted) ? wanted : `${process.env.MASKS ? "masks" : "filters"}-${wanted}`;
 writeFileSync(`${OUT}/${name}.png`, PNG.sync.write(sheet, { colorType: 2 }));
 writeFileSync(`${OUT}/${name}.tsv`, cases.map((c) => `${c.join("\t")}\n`).join(""));

@@ -131,6 +131,10 @@ What is drawn between PushMask and UseMask is the mask, and what is drawn betwee
 - **The mask counts by its alpha,** and its colours do not matter. It is drawn to a clear surface like anything else, with the rounding and the dither of what is in it. Where nothing is drawn, nothing of the content is seen. So a mask without a drawing hides everything.
 - **The rounding.** The content is drawn to a clear surface of its own. Each of its bytes is multiplied by the alpha of the mask, `round(byte * alpha / 255)`. Then it is blended to the nearest step, `color + round(there * (255 - alpha) / 255)`, like a [filter](#filters).
 - **CSS.** `mask-image` is one linear gradient over the border box of the element. Chromium also cuts each drawing of the content at that box. So the writer puts a PushClip with the box right after the UseMask, and an edge between two pixels counts twice. The order is filter, then mask, then opacity: the PushMask of an element comes inside of its PushTransform and PushLayer and around its PushFilter.
+- **`background-clip: text`** is a mask too: PushMask, the texts of the element, UseMask, its background, PopMask. After that the writer sends the shadows, the texts and their lines as for any other element, in their own colours, if these are not clear.
+  - The texts in the mask are opaque black, whatever their colour is. The colour of a mask does not matter, but the edges of black letters are other ones than those of light letters: with the text's own colour, single pixels were up to 17 steps off.
+  - Underlines and other lines of the text are in the mask, in opaque black, also if their own colour is clear. Shadows are not.
+  - The background covers its exact part of the pixels at its edges, as always, but a part below one half is not drawn. So under a transform that only moves and scales, the writer cuts the box of the background at `floor(edge + 1/2)` on the surface: an upper or left edge moves to that place if it lies further in, and so does a lower or right one. The gradient keeps its place.
 
 ## Paths
 
