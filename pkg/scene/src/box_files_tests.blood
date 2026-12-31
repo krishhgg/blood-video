@@ -90,6 +90,8 @@ test "other characters without a font stay errors" {
             }
             let (_, laid) = lay_out_page(faces, "<div style=\"font: 100px F; width: 600px\">A$text</div>", 640, 360)?
             assert "$text ${laid.found.list.any({ d => d.severity == .Error })}" == "$text true"
+            // No warning says that there is a box for it.
+            assert "$text ${laid.found.list.any({ d => d.severity == .Warning && d.feature != "U+1F44B" })}" == "$text false"
         }
     }
 }
