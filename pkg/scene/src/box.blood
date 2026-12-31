@@ -311,6 +311,10 @@ priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move
     if (style.names_start && content == .Flex && is_reversed(style)) || (style.self_names_start && is_in_flex && is_reversed(p)) {
         b.found.error("BV5001", "start or end in a reversed flex box", "`start` and `end` are supported only without `row-reverse`, `column-reverse` and `wrap-reverse`", n.source, "Use `flex-start` or `flex-end`. In a reversed flex box they are on the other side.")
     }
+    if is_in_grid && style.position != .Absolute && content is .Drawing { .. } {
+        // How a grid measures it is not recorded.
+        b.found.error("BV5001", "<svg> in a grid", "an <svg> that is itself an item of a grid is not supported", n.source, "Put it into a <div> that is the item.")
+    }
     let moves_items: fn(Justify) -> bool = { j => j != .Auto && j != .Normal && j != .Stretch }
     if content == .Blocks && moves_items(style.justify_items) {
         b.found.error("BV5001", "justify-items", "it is supported only in a grid, and on a flex box, where it does nothing", n.source, "Add `display: flex` and use `justify-content`, or remove it. `place-items` sets it too.")

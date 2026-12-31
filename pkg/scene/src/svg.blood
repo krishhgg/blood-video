@@ -91,6 +91,13 @@ priv const PRESENTATION: [str; 21] = [
     "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-opacity", "stroke-width",
 ]
 
+/// Properties of a style sheet that a box can have, but that place or change a shape in another way.
+priv const MOVES_SHAPES: [str; 12] = ["filter", "backdrop-filter", "clip-path", "mask", "mask-image", "width", "height", "transform", "translate", "rotate", "scale", "transform-origin"]
+
+/// SVG 2, "Geometry Properties". Every value of them is reported as unsupported, but `initial` and its like are not read as
+/// values, and they replace an attribute too.
+priv const GEOMETRY: [str; 8] = ["cx", "cy", "d", "r", "rx", "ry", "x", "y"]
+
 /// The attributes that say where a shape is. None if the element is not supported in an `<svg>`.
 priv fn places_of(tag: str) -> Option<Vec<str>> {
     .Some(match tag {
@@ -278,6 +285,15 @@ priv fn shape_style(t: Tree, place: u64, m: Matches, allows_classes: bool, paren
         }
     }
     let winners = m.elements[place].clone()
+    for win in winners.wins {
+        let .Sheet(i) = win.from else { continue }
+        let .Some(text) = m.texts.lookup(i) else { continue }
+        let (name, value) = (bvideo.css.modern_name(text.name), text.value.lower())
+        // Chromium draws a shape in another way with some values of `will-change`.
+        if (holds(MOVES_SHAPES, name) && value != "none") || (name == "will-change" && value != "auto") || (holds(GEOMETRY, name) && keyword_of(value).is_some()) {
+            found.error("BV2001", rule_text(text), "this CSS property is not supported on a <${n.text}> in an <svg>", n.source, "Remove it, or put it on the <svg> itself.")
+        }
+    }
     winners.wins.retain({ win => !(win.from is .Inline(i)) || counts_on_shape(n.text, n.style[i].name) })
     // What places an element in its line does nothing here.
     let lines = Findings { list: [] }
@@ -286,7 +302,18 @@ priv fn shape_style(t: Tree, place: u64, m: Matches, allows_classes: bool, paren
     if found.asks_container { found.askers.push(place) }
     found.asks_container = others_ask || found.asks_container
     report_doubts(m.elements[place], m, n.source, mut found)
+    if s.display != .None { refuse_motion(n, place, m, allows_classes, s, mut found) }
     s
+}
+
+/// Only boxes are compared from one frame to the next, and attributes such as `r` can start a transition as well.
+priv fn refuse_motion(n: Node, place: u64, m: Matches, allows_classes: bool, s: Style, mut found: Findings) {
+    if is_animated(s, m, allows_classes) {
+        found.error("BV2006", declaration_text("animation", "animation-name", n, m.elements[place], m), "an animation of a style sheet is not supported on a <${n.text}> in an <svg>", n.source, "Compute the values from useCurrentFrame(), or animate the <svg> itself.")
+    }
+    if can_move(s) {
+        found.error("BV2007", declaration_text("transition", "transition-duration", n, m.elements[place], m), "a transition is not supported on a <${n.text}> in an <svg>", n.source, "Compute the values from useCurrentFrame(), or remove the transition.")
+    }
 }
 
 /// `around` is the product of the transforms between the `<svg>` and this element.

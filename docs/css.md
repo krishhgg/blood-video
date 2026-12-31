@@ -462,7 +462,7 @@ Each warning comes once, with the first frame, the number of frames and the elem
 
 A transformed box starts at a whole pixel here, as it does when it is painted. If an element or a clip only just touches a clip after a transform, the 32-bit numbers of Chromium decide, and there is no answer.
 
-There is no answer, but a reason, for a `<br>`, for an inline element with a block in it, and for what counts from such an element. If the layout reports an error, no element has an answer.
+There is no answer, but a reason, for every element in an `<svg>`, also for HTML in a `<foreignObject>`: that is not recorded. The `<svg>` itself has one. There is none either for a `<br>`, for an inline element with a block in it, and for what counts from such an element. If the layout reports an error, no element has an answer.
 ## Inline SVG
 
 An `<svg>` is laid out like an `<img>`: as a flex item, as a block and as an absolute box. In a line of text it is reported, as images are. Rules and defaults come from [SVG 2](https://www.w3.org/TR/SVG2/).
@@ -499,6 +499,7 @@ From SVG 2, section 8.12, and CSS 2.2, sections 10.3.2 and 10.6.2. What they lea
 
 - An attribute loses against `style`. `fill` and the like are taken over from every element around the shape, those of HTML included, and `currentcolor` is taken over as the word.
 - Animations (`<animate>`, `<animateTransform>`, `<animateMotion>`, `<set>`) are not played. They are reported with BV3020 inside of shapes and groups, also with `display: none`. In `<defs>` that is so for a `<style>` and for animations that name another element with `href`. Compositions get their movement from the frame number.
+- **Style sheets.** Rules, custom properties and `<style>` count for the elements in an `<svg>` as for boxes. They win over an attribute such as `fill`, which has no specificity. A rule that would move, size, cut or filter a shape is reported (BV2001): those are drawn only from attributes. So are `r`, `cx`, `d` and the like in a rule, also with `initial`. An animation or a transition on a shape is reported too (BV2006, BV2007). HTML in a `<foreignObject>` gets its rules as any other HTML.
 - Other elements are reported with BV3020, other attributes and lengths in other units with BV3021, other properties with BV2001. `transform` in `style` is one of them, except on the `<svg>` itself, and so is `transform-origin`.
 - A `fill` or `stroke` with `url(#id)` takes the first element with this id. If there is none, or if it is neither a `<pattern>` nor a gradient, the colour behind the reference counts, as in `url(#id) red`. Without one the shape stays empty, as in a browser, and that gives a warning (BV3021). In Chromium the same happens with a `<pattern>` that has no size, no elements or `display: none`, and with a gradient that has `display: none`. A gradient without a `<stop>` draws nothing, also with a colour behind it. The 35 recorded cases are in `pkg/scene/testdata/pattern-links.txt`, from Linux x86-64.
 - A `<pattern>` without `patternUnits="userSpaceOnUse"`, or with a `patternTransform`, a `viewBox`, a `href` or percentages, is reported when a shape uses it (BV3021). So is a pattern in a pattern, one in another `<svg>`, and one as a `stroke` (BV5010).

@@ -36,6 +36,10 @@ priv fn add_html(t: Tree, place: u64, n: Node, s: Style, has_effect: bool, aroun
         refuse_html(n, "it is not supported with an opacity, a filter or a `clip-path` of its own, or in a group with an opacity", "Put the effect on an element in the <foreignObject>, or on the <svg> itself. A `clip-path` can be on a <g> around it.", mut found)
         return
     }
+    if is_styled_as_box(s) {
+        refuse_html(n, "a background, a border, a padding, a margin, round corners, `position`, `display: flex` and the like are not supported on it", "Put them on an element in the <foreignObject>.", mut found)
+        return
+    }
     let (across, down) = if d.view is .Some(v) { (v[2], v[3]) } else { (0.0f64, 0.0f64) }
     let (width, height) = (measure(n, "width", across), measure(n, "height", down))
     // Nothing of it is drawn then, but a style sheet and an animation in it still count.
@@ -49,6 +53,12 @@ priv fn add_html(t: Tree, place: u64, n: Node, s: Style, has_effect: bool, aroun
 priv fn measure(n: Node, name: str, whole: f64) -> f64 {
     for a in n.attributes { if a.name == name { return attribute_length(a.value) ?? (attribute_part(a.value) ?? 0.0) * whole } }
     0.0
+}
+
+/// Whether it has something that a browser draws or lays out for the box of the element itself. None of that is recorded.
+priv fn is_styled_as_box(s: Style) -> bool {
+    is_decorated(s) || s.padding != ZERO_LENGTHS || s.margin != ZERO_SIZES || s.corners != SQUARE || s.display == .Flex || s.display == .Grid || s.position != .Static
+        || [s.min_width, s.min_height, s.max_width, s.max_height].any({ size => size != .Auto })
 }
 
 priv fn refuse_html(n: Node, message: str, fix: str, mut found: Findings) { found.error("BV3020", "<foreignObject> in an <svg>", message, n.source, fix) }
@@ -77,6 +87,17 @@ priv fn open_html(at: u64, i: u64, mut b: Builder) -> u64 {
 priv fn flow_html(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, mut l: Layout) -> () fails { TooComplex } {
     for part in boxes[at].drawing.html {
         let _ = flow(boxes, faces, part.box, Space { width: .Some(part.width), height: .Some(part.height), base: part.width, base_height: .Some(part.height) }, true, mut l)?
+    }
+}
+
+/// No element in an `<svg>` has a size that a script may ask for: that is not recorded. Also not one that is not drawn.
+priv fn hide_sizes(t: Tree, svg: u64, mut known: Map<u32, Known>) {
+    let open: Vec<(u64, bool)> = [(child, false) for child in t.children(svg)]
+    while open.try_pop() is .Some((at, is_in_html)) {
+        let n = t.nodes[at]
+        let is_hidden = is_in_html || n.text == "foreignObject"
+        if n.kind == .Element { let _ = known.insert(n.id, Known.Not(if is_hidden { "it is in a <foreignObject>" } else { "it is in an <svg>" })) }
+        for child in t.children(at) { open.push((child, is_hidden)) }
     }
 }
 

@@ -49,6 +49,7 @@ These are errors (BV3020), because they are not recorded:
 - a turn, a skew, a mirror, or a stretch in one direction, on the element or on anything around it;
 - an opacity, a filter or a `clip-path` on the element itself, and an opacity on a `<g>` around it. A `clip-path` on a `<g>` around it works;
 - `backdrop-filter` in the HTML inside;
+- a background, a border, a padding, a margin, `position` and the like that a style sheet gives the element itself;
 - a `<foreignObject>` in a `<pattern>` or a `<clipPath>`;
 - a place or a size in percent in an `<svg>` without a `viewBox`.
 

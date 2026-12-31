@@ -71,6 +71,32 @@ test "the box of a <foreignObject> changes nothing outside" {
     assert laid.placed[laid.boxes[part.box].children[0]].x == -450 * PX
 }
 
+test "no element in an <svg> tells a size, and the <svg> does" {
+    provide { std.sys.Host } {
+        let html = "<div style=\"display: flex\"><svg width=\"200\" height=\"100\"><g><rect width=\"9\" height=\"9\"></rect></g><foreignObject width=\"WIDTH\" height=\"40\"><div style=\"height: 400px\"><div style=\"display: flex\"><svg width=\"9\" height=\"9\"></svg></div></div></foreignObject></svg></div>"
+        // With 0 nothing in it has a box, and `scrollWidth` would be 0.
+        for width in ["50", "0"] {
+            let t = Tree.new()
+            t.apply(operations(html.replace("WIDTH", width)))?
+            let sizes = sizes_in(t, lay_out(t, [], [], 640, 360))?
+            let answers: Vec<str> = []
+            // `in_order` stops at an <svg>.
+            let open: Vec<u64> = [ROOT]
+            while open.try_pop() is .Some(p) {
+                let children = t.children(p)
+                for i in 0..children.len() { open.push(children[children.len() - 1 - i]) }
+                if p == ROOT || t.nodes[p].kind == .Text { continue }
+                let said = try { if sizes.of(t.nodes[p].id)? is .Some(s) { "${s.offset.width} ${s.scroll.0 == .Some(200)}" } else { "none" } } catch { NoSize { reason } => reason.clone() }
+                // An observer gets no answer either.
+                assert (try { let _ = sizes.visible(t.nodes[p].id)?; true } catch { NoSize { .. } => false }) == !said.starts_with("it is")
+                answers.push("${t.nodes[p].text}: $said")
+            }
+            let (drawn, html) = ("it is in an <svg>", "it is in a <foreignObject>")
+            assert std.text.join(answers, "; ") == "div: 640 false; svg: 200 true; g: $drawn; rect: $drawn; foreignObject: $html; div: $html; div: $html; svg: $html"
+        }
+    }
+}
+
 test "HTML in a <foreignObject> gets rules, variables and percentages like any other HTML" {
     let t = Tree.new()
     t.apply(operations("<div style=\"display: flex; --c: #00f\"><svg width=\"200\" height=\"100\"><foreignObject width=\"50\" height=\"40\"><div></div></foreignObject></svg></div>"))?
@@ -79,6 +105,18 @@ test "HTML in a <foreignObject> gets rules, variables and percentages like any o
     let seen = 0u64
     for command in painted.list.commands { if command is .FillRect { rect, color } { seen += 1; assert rect.width == 25.0 && rect.height == 10.0 && color.b == 1.0 && color.r == 0.0 } }
     assert seen == 1
+}
+
+test "a style sheet cannot style the box of a <foreignObject> itself" {
+    for (rule, is_refused) in [
+        ("background: red", true), ("border: 1px solid red", true), ("padding: 4px", true), ("margin-left: 4px", true), ("border-radius: 4px", true), ("display: flex", true), ("position: absolute", true), ("max-width: 9px", true)
+        ("margin: 0; padding: 0; border: 0 solid red; box-sizing: border-box", false), ("color: red; font-size: 30px; line-height: 2", false), ("overflow: visible", false)
+    ] {
+        let t = Tree.new()
+        t.apply(operations("<div style=\"display: flex\"><svg width=\"200\" height=\"100\"><foreignObject width=\"50\" height=\"40\">$BOX</foreignObject></svg></div>"))?
+        let found = paint(lay_out(t, [], [], 640, 360, Sheets.read([("a.css", "foreignObject { $rule } @keyframes k { to { opacity: 0.5 } }")], false, 640, 360)), [], [], 640, 360).found.list
+        assert "$rule: ${found.any({ d => d.code == "BV3020" && d.severity == .Error })}" == "$rule: $is_refused"
+    }
 }
 
 test "drawings in HTML in drawings fit on the stack of a thread" {
