@@ -5,7 +5,7 @@ import { missingBrowserPart } from "./browser.ts";
 import { checkInputProps, setInputProps } from "./input-props.ts";
 import { type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
-import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepForAllFrames, keepNoted, keepRandom, leaveOut, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, setPageSize, settleFont, undoChanges, videoTime } from "./environment.ts";
+import { addedFonts, askedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepForAllFrames, keepNoted, keepRandom, leaveOut, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, setPageSize, settleFont, undoChanges, videoTime } from "./environment.ts";
 import { addNew, type Diagnostic, errorText, problem, refusalOf, stackOf, takeNoted } from "./problem.ts";
 import { callPageListeners, hasPageListeners } from "./page-events.ts";
 import { commitCount, finishReactWork, isChanging, Mount } from "./reconciler.ts";
@@ -221,7 +221,7 @@ measureWith(() => {
   const [stage] = find(mounted.mount.container, STAGE);
   if (!stage) return null;
   const { frame } = order;
-  return { frame, version: commitCount() + writeCount(), isChanging: isChanging(), fonts: addedFonts(), children: stage.children, changes: () => scene.message(frame, stage) };
+  return { frame, version: commitCount() + writeCount(), isChanging: isChanging(), fonts: askedFonts(), children: stage.children, changes: () => scene.message(frame, stage) };
 });
 
 /** Loading is not over before it has ended its own holds and there is something to render. */

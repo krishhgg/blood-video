@@ -603,12 +603,62 @@ export function settleFont(id: number, error: string | null): boolean {
   return isOpen;
 }
 
-/** The request of a face, and whether its font can be drawn. Not on the class, where a project could change it. */
-let readFace: (face: FontFace) => { request: FontRequest | null; isLoaded: boolean };
+/**
+ * The fonts that the project has waited for. In Remotion a component can run before the font of `loadFont()` is there, and what it measures
+ * then has another font. So the renderer warns if a script measures text before it has waited. Recorded with version 4.0.552.
+ */
+const waitedFor = new Set<FontFace>();
+/** Those that it has only waited for while its modules load. That can hold the picture alone, and then the components run all the same. */
+const waitedWhileLoading = new Set<FontFace>();
+function noteWait(faces: readonly FontFace[], isInFrame: boolean): void {
+  for (const face of faces) {
+    if (!isInFrame) waitedWhileLoading.add(face);
+    else if (!waitedFor.has(face)) {
+      waitedFor.add(face);
+      undoAfterFrame(() => void waitedFor.delete(face));
+    }
+  }
+}
+/** What was there before registerRoot() is there before every component. */
+export function noteRoot(): void {
+  for (const face of waitedWhileLoading) waitedFor.add(face);
+}
+
+const samePromise = Promise.prototype.then;
+/**
+ * What a project gets that asks for a font. It notes when code that waited for it goes on. `await` calls `then` too, because this is a class of
+ * its own. What the project makes from it with `then` or `catch` is one too, because that also comes after the font.
+ */
+class FontPromise<T> extends Promise<T> {
+  #faces: readonly FontFace[];
+  constructor(start: ConstructorParameters<typeof Promise<T>>[0], faces: readonly FontFace[] = []) {
+    super(start);
+    this.#faces = faces;
+  }
+  override then<A = T, B = never>(onAnswer?: ((value: T) => A | PromiseLike<A>) | null, onError?: ((reason: unknown) => B | PromiseLike<B>) | null): Promise<A | B> {
+    const [faces, isInFrame] = [this.#faces, evaluating];
+    const next = super.then(typeof onAnswer !== "function" ? onAnswer : (value) => {
+      noteWait(faces, isInFrame);
+      return onAnswer(value);
+    }, onError);
+    const same: object = next;
+    if (#faces in same) same.#faces = faces;
+    return next;
+  }
+}
+/** Ends when all of them have ended. With `mayFail` it does not matter how. */
+export function waitForFonts<T>(faces: readonly FontFace[], mayFail: boolean, result: () => T): Promise<T> {
+  const all = faces.map((face) => readFace(face).end);
+  const end: Promise<unknown> = mayFail ? Promise.allSettled(all) : Promise.all(all);
+  return new FontPromise<T>((resolve, reject) => void Reflect.apply(samePromise, end, [() => resolve(result()), reject]), faces);
+}
+
+/** The request of a face, whether its font can be drawn, and a promise for our own use. Not on the class, where a project could change it. */
+let readFace: (face: FontFace) => { request: FontRequest | null; isLoaded: boolean; end: Promise<unknown> };
 
 export class FontFace {
   static {
-    readFace = (face) => (#request in face ? { request: face.#request, isLoaded: face.#status === "loaded" } : { request: null, isLoaded: false });
+    readFace = (face) => (#request in face ? { request: face.#request, isLoaded: face.#status === "loaded", end: face.#end } : { request: null, isLoaded: false, end: Promise.resolve() });
   }
   readonly family: string;
   readonly weight: string;
@@ -618,6 +668,8 @@ export class FontFace {
   #status: "unloaded" | "loading" | "loaded" | "error" = "unloaded";
   readonly #url: string;
   #loaded!: Promise<FontFace>;
+  /** The same, for our own code, which does not count as the project. */
+  #end!: Promise<unknown>;
   #finish!: (error: string | null) => void;
   #request: FontRequest | null = null;
 
@@ -630,6 +682,7 @@ export class FontFace {
     this.#unload();
   }
   get status() {
+    if (this.#status === "loaded") noteWait([this], evaluating); // Code that looks at it need not wait for the promise.
     return this.#status;
   }
   get loaded(): Promise<FontFace> {
@@ -638,15 +691,20 @@ export class FontFace {
   #unload() {
     this.#status = "unloaded";
     this.#request = null;
-    this.#loaded = new Promise((resolve, reject) => {
+    let end: () => void;
+    let fail: (error: Error) => void;
+    this.#end = new Promise<void>((resolve, reject) => ([end, fail] = [resolve, reject]));
+    this.#loaded = new FontPromise<FontFace>((resolve, reject) => {
       this.#finish = (error) => {
         this.#status = error === null ? "loaded" : "error";
-        if (error === null) return resolve(this);
+        if (error === null) return end(), resolve(this);
         note(problem("fontFailed", `font ${this.family}`, error, "Check that the file is in public/ and is a TrueType font."));
-        reject(new Error(`${this.family}: ${error}`));
+        const failure = new Error(`${this.family}: ${error}`);
+        fail(failure);
+        reject(failure);
       };
-    });
-    this.#loaded.catch(() => {}); // It has been reported, whether or not the project looks at it.
+    }, [this]);
+    for (const one of [this.#loaded, this.#end]) one.catch(() => {}); // It has been reported, whether or not the project looks at it.
   }
   load(): Promise<FontFace> {
     if (this.#status === "unloaded") {
@@ -685,6 +743,12 @@ function changeFaces(change: () => void): void {
 /** Fonts that text may use, in the order in which the project added them. */
 export const addedFonts = (): FontRequest[] => [...faces].map(readFace).flatMap(({ request, isLoaded }) => (isLoaded ? [request!] : []));
 
+/** The same for a question about the page, and whether the project has waited for each. */
+export const askedFonts = (): (FontRequest & { waited: boolean })[] => [...faces].flatMap((face) => {
+  const { request, isLoaded } = readFace(face);
+  return isLoaded ? [{ ...request!, waited: waitedFor.has(face) }] : [];
+});
+
 export const fontSet = {
   // A browser loads an added font when text first uses it. We cannot know that here, so it is loaded at once.
   add(face: FontFace) {
@@ -701,7 +765,7 @@ export const fontSet = {
   },
   has: (face: FontFace) => faces.has(face),
   get ready() {
-    return Promise.allSettled([...faces].map((face) => face.loaded)).then(() => pageFonts);
+    return waitForFonts([...faces], true, () => pageFonts);
   },
 };
 

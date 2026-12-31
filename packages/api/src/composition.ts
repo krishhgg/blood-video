@@ -1,5 +1,5 @@
 import { type ComponentType, createContext, createElement, type ReactNode, useContext, useMemo } from "react";
-import { setFrameTime, setPageSize } from "./environment.ts";
+import { noteRoot, setFrameTime, setPageSize } from "./environment.ts";
 import { type Diagnostic, problem, type SourcePosition } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
 import { Clock, report, Video, type VideoConfig } from "./timeline.ts";
@@ -131,4 +131,5 @@ export function registerRoot(component: ComponentType): void {
   if (typeof component !== "function" && (typeof component !== "object" || component === null)) throw new TypeError("registerRoot() needs a component.");
   if (root !== null) throw new Error("registerRoot() was called more than once.");
   root = component;
+  noteRoot();
 }

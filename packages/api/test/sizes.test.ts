@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import { ask, type Host, Replayer, type ReplayedNode } from "./engine-host.ts";
 
-const scriptOf = async (body: string): Promise<string> => {
+const scriptOf = async (body: string, register = "register();"): Promise<string> => {
   const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
   try {
     writeFileSync(join(folder, "package.json"), "{}");
@@ -16,7 +16,8 @@ const scriptOf = async (body: string): Promise<string> => {
       import { createElement as h, useEffect, useLayoutEffect, useRef, useState } from "react";
       import { Composition, continueRender, delayRender, registerRoot, staticFile, useCurrentFrame } from "remotion";
       ${body}
-      registerRoot(() => Object.keys(scenes).map((id) => h(Composition, { key: id, id, component: scenes[id], width: 6, height: 4, fps: 30, durationInFrames: 100 })));
+      const register = () => registerRoot(() => Object.keys(scenes).map((id) => h(Composition, { key: id, id, component: scenes[id], width: 6, height: 4, fps: 30, durationInFrames: 100 })));
+      ${register}
     `);
     return await bundled(join(folder, "index.ts"));
   } finally {
@@ -195,4 +196,69 @@ test("a font that is ready asks the layout again, with all fonts that are ready"
   const { questions, errors } = await (await open(script))("Font", 0);
   assert.deepEqual(errors, []);
   assert.deepEqual(questions.map(({ changes, fonts }) => [changes !== null, (JSON.parse(fonts) as { family: string }[]).map(({ family }) => family)]), [[true, []], [false, ["Own"]]]);
+});
+
+/** Whether the project has waited, as each question says it. A scene measures in its first layout effect, and again if `loaded` changes. */
+const WAITS: [name: string, scene: string, register: string, waited: boolean[]][] = [
+  ["nobody asks", "", "register();", [false]],
+  ["continueRender() alone, as many projects do", "", "const held = delayRender(); font.loaded.then(() => continueRender(held)); register();", [false]],
+  ["registerRoot() after the font", "", "font.load().then(register);", [true]],
+  ["registerRoot() after await", "", "(async () => { await font.load(); register(); })();", [true]],
+  ["registerRoot() after document.fonts.ready", "", "document.fonts.ready.then(() => register());", [true]],
+  ["registerRoot() after a look at status", "", "setTimeout(() => { if (font.status === 'loaded') register(); }, 50);", [true]],
+  ["registerRoot() after another font", "", "const other = new FontFace('Other', 'url(/other.woff2)'); other.load().then(register);", [false]],
+  ["an effect, as the documentation advises", "useEffect(() => void font.loaded.then(() => setLoaded(true)), []);", "register();", [false, true]],
+  ["an effect with await", "useEffect(() => void (async () => { await font.load(); setLoaded(true); })(), []);", "register();", [false, true]],
+  ["an effect with Promise.all", "useEffect(() => void Promise.all([font.loaded]).then(() => setLoaded(true)), []);", "register();", [false, true]],
+  ["an effect with document.fonts.ready", "useEffect(() => void document.fonts.ready.then(() => setLoaded(true)), []);", "register();", [false, true]],
+  ["an effect that only looks for errors", "useEffect(() => { font.loaded.catch(() => {}); setLoaded(true); }, []);", "register();", [false, false]],
+  ["a look at status", "useEffect(() => { if (font.status === 'loaded') setLoaded(true); }, []);", "register();", [false, true]],
+  ["a promise from the module, asked in an effect", "useEffect(() => void early.then(() => setLoaded(true)), []);", "register();", [false, true]],
+  ["an effect with catch before then", "useEffect(() => void font.load().catch(() => {}).then(() => setLoaded(true)), []);", "register();", [false, true]],
+  ["an effect with await and catch", "useEffect(() => void (async () => { await font.load().catch(() => {}); setLoaded(true); })(), []);", "register();", [false, true]],
+  ["a promise made from it in the module, asked in an effect", "useEffect(() => void chain.then(() => setLoaded(true)), []);", "const chain = font.load().then((f) => f); register();", [false, true]],
+  ["a promise made from it in the module, that nobody asks", "", "const held = delayRender(); font.load().catch(() => {}).then(() => 1).then(() => continueRender(held)); register();", [false]],
+];
+test("a question says for each font whether the project has waited for it", async (t) => {
+  for (const [name, scene, register, waited] of WAITS) {
+    const script = await scriptOf(`
+      const font = new FontFace("Own", "url(/own.woff2)");
+      document.fonts.add(font);
+      const early = font.load();
+      const scenes = { Font: () => {
+        const ref = useRef(null);
+        const [loaded, setLoaded] = useState(false);
+        ${scene}
+        useLayoutEffect(() => void ref.current.offsetWidth, [loaded]);
+        return h("p", { ref, style: { fontFamily: "Own", width: loaded ? 2 : 1 } }, "x");
+      } };`, register);
+    const quickjs = await quickJsRealm();
+    t.after(() => quickjs.dispose());
+    for (const realm of [bareRealm(), quickjs]) {
+      const view = await open(script, HOST, realm);
+      const said = ({ questions }: { questions: Question[] }) => questions.map(({ fonts }) => (JSON.parse(fonts) as { family: string; waited: boolean }[]).find(({ family }) => family === "Own")!.waited);
+      const first = await view("Font", 0);
+      assert.deepEqual([name, first.errors, said(first)], [name, [], waited]);
+    }
+  }
+});
+test("what a project has waited for stays for later frames, also if frames are left out", async () => {
+  const script = await scriptOf(`
+    const font = new FontFace("Own", "url(/own.woff2)");
+    document.fonts.add(font);
+    const scenes = { Font: () => {
+      const ref = useRef(null);
+      const frame = useCurrentFrame();
+      useEffect(() => { if (frame === 3) font.loaded.then(() => {}); }, [frame]);
+      useLayoutEffect(() => void ref.current.offsetWidth, [frame]);
+      return h("p", { ref, style: { fontFamily: "Own", width: frame } }, "x");
+    } };`);
+  const inOrder = [false, false, false, false, true, true];
+  // As one worker, and as each of two or four that share the video.
+  for (const frames of [[0, 1, 2, 3, 4, 5], [1, 3, 5], [2, 5], [5]]) {
+    const view = await open(script);
+    const all: boolean[] = [];
+    for (const frame of frames) for (const { fonts } of (await view("Font", frame)).questions) all.push((JSON.parse(fonts) as { waited: boolean }[])[0]!.waited);
+    assert.deepEqual(all, inOrder);
+  }
 });
