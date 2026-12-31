@@ -107,6 +107,10 @@ test "a border needs a style and has a whole width" {
     let s = styled("border: 2px solid red; border-right-color: lime; border-bottom-width: 9px; border-left-style: none")
     assert s.border.b == Border { width: 2, color: color(0, 255, 0) }
     assert s.border.c.width == 9 && s.border.d == NO_BORDER && s.border.a.width == 2
+    let s = styled("border: 2px solid red; border-left-style: dashed")
+    assert !s.border.a.dashed && s.border.d == Border { width: 2, color: color(255, 0, 0), dashed: true }
+    assert styled("border: 2px dashed red; border: 2px solid red").border == Four.all(Border { width: 2, color: color(255, 0, 0) })
+    for style in ["dotted", "double", "groove", "ridge", "inset", "outset"] { assert !refusals("border: 2px $style red").is_empty() }
 }
 
 priv fn even(x: f64) -> Corner { Corner { x: .Px(x), y: .Px(x) } }

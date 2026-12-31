@@ -43,7 +43,7 @@ pub enum TextAlign { Left, Right, Center }
 pub enum LineHeight { Normal, Times(f64), Px(f64) }
 
 @derive(Copy, Eq, Show)
-pub struct Border { pub width: u32 = 0, pub color: bvideo.contract.Color = BLACK }
+pub struct Border { pub width: u32 = 0, pub color: bvideo.contract.Color = BLACK, pub dashed: bool = false }
 
 @derive(Copy, Eq, Show)
 pub struct Corner { pub x: Length, pub y: Length }
