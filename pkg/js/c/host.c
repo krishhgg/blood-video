@@ -1,6 +1,7 @@
 #if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
 #endif
+#include "desk.h"
 #include "host.h"
 
 /* The clocks must round alike on every platform. See engine.c. */
@@ -95,6 +96,7 @@ typedef struct Host {
     bool failed; /* a turn failed, so the project's state is unknown */
     uint64_t time; /* BVJS_TIME_* */
     bool uses_time;
+    BvDesk *desk; /* NULL if sizes are not answered */
     bool load_began; /* so it is too late for bvjs_set_input_props */
     bool loading; /* so an error is kept for on_failed_load */
     bool may_explain; /* the load failed in a way after which on_failed_load can run, and it has not run yet */
@@ -737,6 +739,74 @@ static JSValue js_loaded(JSContext *ctx, JSValueConst this_val, int argc, JSValu
     return accept_builtins(JS_GetContextOpaque(ctx)) < 0 ? JS_EXCEPTION : JS_UNDEFINED;
 }
 
+static bool may_wait(void *opaque) {
+    Host *h = opaque;
+    return on_interrupt(h->ctx, h) == 0;
+}
+
+/* bloodVideo.sizes(ops, node, fonts): asks the thread at the desk and waits. `ops` is a Uint8Array, or null if nothing has changed
+ * since the last question, and `fonts` is text. Neither is looked at. Returns the numbers of the answer. */
+static JSValue js_sizes(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    (void)argc; /* QuickJS fills up to three */
+    Host *h = JS_GetContextOpaque(ctx);
+    BvQuestion question = {0};
+    if (!JS_IsNull(argv[0])) {
+        if (JS_GetTypedArrayType(argv[0]) != JS_TYPED_ARRAY_UINT8) {
+            return JS_ThrowTypeError(ctx, "bloodVideo.sizes needs a Uint8Array or null");
+        }
+        question.ops = JS_GetUint8Array(ctx, &question.ops_len, argv[0]);
+        if (!question.ops) {
+            return JS_HasException(ctx) ? JS_EXCEPTION : JS_ThrowTypeError(ctx, "bloodVideo.sizes got an empty message");
+        }
+    }
+    if (!JS_IsNumber(argv[1]) || !JS_IsString(argv[2])) {
+        return JS_ThrowTypeError(ctx, "bloodVideo.sizes needs the number of a node and the fonts as text");
+    }
+    JS_ToUint32(ctx, &question.node, argv[1]);
+    const char *fonts = JS_ToCStringLen(ctx, &question.fonts_len, argv[2]);
+    if (!fonts) {
+        return JS_EXCEPTION;
+    }
+    question.fonts = (const uint8_t *)fonts;
+    double numbers[BVJS_MAX_NUMBERS];
+    size_t count = 0;
+    char *text = NULL;
+    size_t text_len = 0;
+    BvReply reply = bv_desk_ask(h->desk, &question, may_wait, h, numbers, &count, &text, &text_len);
+    JS_FreeCString(ctx, fonts);
+    switch (reply) {
+    case BV_ANSWERED:
+        break;
+    case BV_REFUSED: {
+        JSValue error = JS_NewError(ctx);
+        JSValue message = text ? JS_NewStringLen(ctx, text, text_len) : JS_NewString(ctx, "the size is not known");
+        free(text);
+        if (JS_IsException(error) || JS_IsException(message)
+            || JS_DefinePropertyValueStr(ctx, error, "message", message, JS_PROP_C_W_E) < 0) {
+            JS_FreeValue(ctx, error);
+            return JS_EXCEPTION;
+        }
+        return JS_Throw(ctx, error);
+    }
+    case BV_NOBODY: /* Ends the call: neither `try` nor a promise catches an InternalError in QuickJS-ng. */
+        return JS_ThrowInternalError(ctx, "the renderer has stopped answering questions about sizes");
+    case BV_TOO_LATE: /* may_wait has noted it, and `finish` reports it */
+        return JS_ThrowInternalError(ctx, "interrupted");
+    case BV_NO_MEMORY:
+        h->limits.ran_out = true;
+        return JS_ThrowOutOfMemory(ctx);
+    }
+    JSValue answer = JS_NewArray(ctx);
+    for (size_t i = 0; i < count && !JS_IsException(answer); i++) {
+        if (JS_DefinePropertyValueUint32(ctx, answer, (uint32_t)i, JS_NewFloat64(ctx, numbers[i]), JS_PROP_C_W_E) < 0) {
+            JS_FreeValue(ctx, answer);
+            answer = JS_EXCEPTION;
+        }
+    }
+    return answer;
+}
+
 /* bloodVideo.usesTime(), for a bundle whose project has asked for the time or for something that runs by it. */
 static JSValue js_uses_time(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val;
@@ -786,6 +856,9 @@ static int install_globals(Host *h) {
     failed |= set_property(ctx, api, "usesTime", JS_NewCFunction(ctx, js_uses_time, "usesTime", 0)) < 0;
     if (h->time == BVJS_TIME_ASKS || h->time == BVJS_TIME_FOLLOWS_VIDEO) {
         failed |= set_property(ctx, api, "time", JS_NewString(ctx, h->time == BVJS_TIME_ASKS ? "asks" : "video")) < 0;
+    }
+    if (h->desk) {
+        failed |= set_property(ctx, api, "sizes", JS_NewCFunction(ctx, js_sizes, "sizes", 3)) < 0;
     }
     failed |= bv_add_scene_writer(ctx, api, &h->scene_writer) < 0;
     failed |= set_property(ctx, global, "bloodVideo", api) < 0;
@@ -1115,10 +1188,19 @@ int32_t bvjs_config_problem(const BvjsConfig *config) {
     if (!within(config->wait_limit_ms, 0, BVJS_MAX_TIME_MS)) {
         return BVJS_BAD_WAIT_LIMIT;
     }
-    return within(config->run_limit_ms, 0, BVJS_MAX_TIME_MS) ? 0 : BVJS_BAD_RUN_LIMIT;
+    if (!within(config->run_limit_ms, 0, BVJS_MAX_TIME_MS)) {
+        return BVJS_BAD_RUN_LIMIT;
+    }
+    return 0;
 }
 
-uint64_t bvjs_open(const BvjsConfig *config) {
+static void leave_desk(Host *h) {
+    if (h->desk) {
+        bv_desk_drop(h->desk);
+    }
+}
+
+static uint64_t open_host(const BvjsConfig *config, uint64_t desk) {
     if (bvjs_config_problem(config) != 0) {
         return 0;
     }
@@ -1138,6 +1220,13 @@ uint64_t bvjs_open(const BvjsConfig *config) {
     h->run_limit_ms = config->run_limit_ms;
     h->epoch_ms = config->epoch_ms;
     h->time = config->time;
+    if (desk != 0) {
+        h->desk = bv_desk_use(desk);
+        if (!h->desk) {
+            free(h);
+            return 0;
+        }
+    }
     h->limits.memory = (size_t)config->memory_limit_bytes;
     h->limits.source = (size_t)(config->max_source_bytes > 0 ? config->max_source_bytes : BVJS_MAX_SOURCE);
 
@@ -1152,6 +1241,7 @@ uint64_t bvjs_open(const BvjsConfig *config) {
     };
     h->rt = JS_NewRuntime3(&options);
     if (!h->rt) {
+        leave_desk(h);
         free(h);
         return 0;
     }
@@ -1175,6 +1265,7 @@ uint64_t bvjs_open(const BvjsConfig *config) {
             JS_FreeContext(h->ctx);
         }
         JS_FreeRuntime(h->rt);
+        leave_desk(h);
         free(h);
         return 0;
     }
@@ -1183,6 +1274,18 @@ uint64_t bvjs_open(const BvjsConfig *config) {
     begin_turn(h, LOAD_TURN, 0);
     h->used_inputs = 0;
     return (uint64_t)(uintptr_t)h;
+}
+
+uint64_t bvjs_open(const BvjsConfig *config) {
+    return open_host(config, 0);
+}
+
+uint64_t bvjs_open_at(const BvjsConfig *config, uint64_t desk) {
+    uint64_t host = bvjs_desk_is_open(desk) ? open_host(config, desk) : 0;
+    if (host == 0) {
+        bvjs_desk_leave(desk); /* so that nobody waits there */
+    }
+    return host;
 }
 
 int32_t bvjs_uses_time(uint64_t handle) {
@@ -1211,6 +1314,7 @@ void bvjs_close(uint64_t handle) {
     }
 #endif
     free(h->log);
+    leave_desk(h);
     free(h);
 }
 
@@ -1823,8 +1927,15 @@ int32_t bvjs_load_problems(uint64_t handle) {
     return rc;
 }
 
-int32_t bvjs_compositions(uint64_t handle, const uint8_t *props, size_t props_len) {
-    Host *h = host_of(handle);
+/* The thread that answers waits for this after each of the two calls, however it ended. */
+static int32_t tell_desk(Host *h, int32_t rc) {
+    if (h->desk) {
+        bv_desk_call_ended(h->desk);
+    }
+    return rc;
+}
+
+static int32_t call_compositions(Host *h, const uint8_t *props, size_t props_len) {
     int32_t rc = begin_call(h);
     if (rc != BVJS_OK) {
         return rc;
@@ -1834,6 +1945,11 @@ int32_t bvjs_compositions(uint64_t handle, const uint8_t *props, size_t props_le
     }
     begin_turn(h, COMPOSITIONS_TURN, 0);
     return end_turn(h, compositions(h, props, props_len));
+}
+
+int32_t bvjs_compositions(uint64_t handle, const uint8_t *props, size_t props_len) {
+    Host *h = host_of(handle);
+    return tell_desk(h, call_compositions(h, props, props_len));
 }
 
 /* { composition, frame, props } */
@@ -1983,9 +2099,8 @@ static int32_t evaluate(Host *h, JSValue request) {
     return BVJS_OK;
 }
 
-int32_t bvjs_evaluate(uint64_t handle, const uint8_t *composition, size_t composition_len,
+static int32_t call_evaluate(Host *h, const uint8_t *composition, size_t composition_len,
                       const uint8_t *props, size_t props_len, uint32_t frame, double time_ms) {
-    Host *h = host_of(handle);
     int32_t rc = begin_call(h);
     if (rc == BVJS_OK) {
         rc = check_time(h, time_ms);
@@ -1998,6 +2113,12 @@ int32_t bvjs_evaluate(uint64_t handle, const uint8_t *composition, size_t compos
     }
     begin_turn(h, FRAME_TURN(frame), time_ms);
     return end_turn(h, evaluate(h, new_frame_request(h, composition, composition_len, props, props_len, frame)));
+}
+
+int32_t bvjs_evaluate(uint64_t handle, const uint8_t *composition, size_t composition_len,
+                      const uint8_t *props, size_t props_len, uint32_t frame, double time_ms) {
+    Host *h = host_of(handle);
+    return tell_desk(h, call_evaluate(h, composition, composition_len, props, props_len, frame, time_ms));
 }
 
 uint64_t bvjs_diagnostics_len(uint64_t handle) {

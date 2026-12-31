@@ -13,8 +13,9 @@ import { setTimeout as wait } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { save } from "./lib/files.mjs";
 import { processor, watchMemory } from "./lib/processes.mjs";
-import { machine, versions } from "./lib/remotion.mjs";
+import { versions } from "./lib/remotion.mjs";
 import { choose, concurrencyLevels, summarise } from "./lib/statistics.mjs";
+import { system } from "./lib/system.mjs";
 
 const cores = cpus().length;
 const { values: args } = parseArgs({
@@ -104,7 +105,7 @@ try {
   const options = [`--concurrency ${levels.join(",")}`, `--runs ${runs}`, ...(args.frames ? [`--frames ${frames}`] : [])].join(" ");
   save(resolve(args.out), {
     command: `node tools/reference/baseline.mjs ${options}`,
-    machine: { ...machine(), cpu: processor(), cores, memoryBytes: totalmem() },
+    machine: { ...system(), cpu: processor(), cores, memoryBytes: totalmem() },
     versions,
     project: "fixtures/title-card",
     frames,

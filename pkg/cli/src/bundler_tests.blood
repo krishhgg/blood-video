@@ -18,6 +18,7 @@ priv layer Answers: std.sys.Process {
             "only warned.tsx" => (1, said(false, [warning]), "")
             "late.tsx" => (1, said(true, []), "no space left")
             "crashed.tsx" => (1, "", "Error: Cannot find package 'esbuild'\n")
+            "misused.tsx" => (2, "", "Give exactly one entry file.\n\nUsage: node cli.ts\n")
             "half.tsx" => (0, "{\"ok\":true,", "")
             _ => fail std.sys.io(.NotFound, "node")
         }
@@ -32,7 +33,7 @@ priv layer Answers: std.sys.Process {
 
 /// `ok` or `stopped`, then code and message of each report.
 priv fn answer(entry: str) -> Vec<str> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
-    let (word, list) = match try bundle(.Some(entry.clone()), "a folder", false) { .Ok(b) => ("ok", b.found), .Err(s) => ("stopped", s.list) }
+    let (word, list) = match try bundle(entry, "a folder", false) { .Ok(b) => ("ok", b.found), .Err(s) => ("stopped", s.list) }
     let out = [word.clone()]
     for f in list { out.push("${f.diagnostic.code} ${f.diagnostic.message}") }
     out
@@ -52,6 +53,16 @@ test "what the bundler says is passed on, and a bundler that fails is never sile
         assert answer("half.tsx") == ["stopped", "BV1031 it stopped without a result"]
         let missing = answer("no node.tsx")
         assert missing.len() == 2 && missing[1].starts_with("BV1031 the development bundler cannot be started")
+    }
+}
+
+test "only a package that is missing is a reason to install the packages" {
+    provide { std.sys.MemFs, std.sys.Env.Test, Answers } {
+        std.sys.Env.TestControl.set("BLOOD_VIDEO_BUNDLER", "/repo/packages/dev-bundler/src/cli.ts")
+        for (entry, is_advised) in [("crashed.tsx", true), ("misused.tsx", false), ("late.tsx", false), ("silent.tsx", false)] {
+            let fix = match try bundle(entry, "a folder", false) { .Ok(_) => "no error", .Err(s) => s.list[0].diagnostic.fix.clone() }
+            assert (entry.clone(), fix.contains("npm ci")) == (entry.clone(), is_advised) && (is_advised || fix.is_empty())
+        }
     }
 }
 

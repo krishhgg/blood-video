@@ -7,6 +7,9 @@ priv const SCRIPT_NAME: str = "bundle.js"
 /// What one JavaScript runtime may use. A first choice, not a measured one.
 priv const ENGINE: bvideo.js.Config = bvideo.js.Config { memory_limit_bytes: 1073741824 }
 
+/// The script of a bundle can be this large. Workers load it compiled, and need no limit of this size for `eval`.
+priv const MAX_SCRIPT: u64 = 16_777_216
+
 priv fn engine_with(time: bvideo.js.Time) -> bvideo.js.Config { bvideo.js.Config { time, ..ENGINE } }
 
 /// An opened bundle. End it with [[Project.close]].
@@ -124,14 +127,14 @@ pub fn Project.close(move p: Project) needs { bvideo.js.Engine } {
 }
 
 priv fn compile(script: str) -> bvideo.js.Cache needs { bvideo.js.Engine } fails { bvideo.js.Error } {
-    let rt = bvideo.js.Runtime.open(ENGINE)?
+    let rt = bvideo.js.Runtime.open(bvideo.js.Config { max_source_bytes: MAX_SCRIPT, ..ENGINE })?
     defer bvideo.js.Runtime.close(move rt)
     rt.compile(SCRIPT_NAME, script)?
 }
 
 /// A runtime in which the project has been loaded. Code of the project can ask for `props` while it loads, so every
-/// request to this runtime must have the same ones. `asks_time` becomes true if the project has asked for the time while it
-/// loaded, also if it cannot be loaded.
+/// request to this runtime must have the same ones. `asks_time` becomes true if the project has asked for the time while
+/// it loaded, also if it cannot be loaded.
 fn Content.open_runtime(p: Content, engine: bvideo.js.Config, props: str, mut asks_time: bool) -> bvideo.js.Runtime needs { bvideo.js.Engine } fails { bvideo.js.Error } {
     let rt = bvideo.js.Runtime.open(engine)?
     let loaded: Result<(), bvideo.js.Error> = try { rt.set_input_props(props)?; rt.load_key(p.script)? }

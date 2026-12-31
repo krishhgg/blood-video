@@ -130,6 +130,18 @@ test "a project opens, and its script runs with the props" {
     }
 }
 
+test "a script of up to 16 MiB opens and runs" {
+    provide { std.sys.MemFs, bvideo.js.Engine } {
+        let script = project_with(r#"[{ id: "A", width: 8, height: 6, fps: 30, durationInFrames: 5, diagnostics: [] }]"#)
+        write_bundle("/b", std.bytes.of_str("$script${" ".repeat(MAX_SCRIPT - script.len())}"), [])?
+        let p = open_project("/b")?
+        defer Project.close(move p)
+        assert p.composition("{}", .Some("A"))?.width == 8
+        write_bundle("/c", std.bytes.of_str("$script${" ".repeat(MAX_SCRIPT + 1 - script.len())}"), [])?
+        assert opened("/c").contains("16777217 bytes, more than the limit of 16777216")
+    }
+}
+
 test "a project reads the props of the render while it loads" {
     provide { std.sys.MemFs, bvideo.js.Engine } {
         let script = project_with(r#"[{ id: "A", width, height: 6, fps: 30, durationInFrames: 5, diagnostics: [] }]"#)
@@ -201,4 +213,15 @@ test "errors of the script are reports, with their stack" {
             if script.contains("deep") { assert list[0].diagnostic.fix == "Correct the project's code: components are nested too deep, or one calls itself without end." }
         }
     }
+}
+
+test "without a name, the only composition is taken, and none or several are an error with a way on" {
+    let one: fn(str) -> str = { id => "{\"id\":\"$id\",\"width\":8,\"height\":6,\"fps\":30,\"durationInFrames\":5,\"defaultProps\":{},\"diagnostics\":[]}" }
+    let said: fn(str) -> str = { list => match try choose(list, .None) {
+        .Ok(c) => c.id.clone(),
+        .Err(s) => "${s.list[0].diagnostic.message} | ${s.list[0].diagnostic.fix}",
+    } }
+    assert said("[]") == "the project has no composition | Add a <Composition>."
+    assert said("[${one("A")}]") == "A"
+    assert said("[${one("A")},${one("B-2")}]") == "none is given, and the project has more than one | Give one of: A, B-2."
 }

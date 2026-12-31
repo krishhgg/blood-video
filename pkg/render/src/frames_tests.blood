@@ -77,6 +77,44 @@ test "the frames before an error come, and of several errors the first one count
     }
 }
 
+test "after an error nothing comes any more, neither a later frame nor another error" {
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        // The frames after it are good, and with several workers they are drawn already.
+        let p = red_project(dir.path(), "if (frame === 1) throw new Error('only this one')")?
+        defer Project.close(move p)
+        for workers in [1u64, 2, 4] {
+            let stop = Stop.new()
+            defer stop.close()
+            let frames = p.start_frames(small_film(20)?, "{}", 0, 19, workers, stop)?
+            defer frames.close()
+            assert taken(mut frames) == ([0], ["BV3030 1"])
+            for _ in 0u64..5 { assert taken(mut frames) == ([], []) }
+            // A stop is told once too.
+            let stopped_ones = p.start_frames(small_film(20)?, "{}", 2, 19, workers, stop)?
+            defer stopped_ones.close()
+            stop.ask()
+            assert taken(mut stopped_ones) == ([], ["BV6021 -"]) && taken(mut stopped_ones) == ([], [])
+        }
+    }
+}
+
+test "without a frame no worker starts" {
+    // A thread would be an error here.
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Denied } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let p = red_project(dir.path(), "")?
+        defer Project.close(move p)
+        let stop = Stop.new()
+        defer stop.close()
+        let frames = p.start_frames(small_film(9)?, "{}", 5, 4, 3, stop)?
+        defer frames.close()
+        assert taken(mut frames) == ([], [])
+    }
+}
+
 test "frames can be left before the last one, and a stop ends them" {
     provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
