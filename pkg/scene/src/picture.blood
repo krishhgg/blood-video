@@ -1,0 +1,121 @@
+/// The box of the picture that a browser makes of an element which it draws for itself.
+///
+/// Where that picture begins decides how its pixels are mixed when the element is turned or scaled. Recorded in Chromium,
+/// Linux x86-64.
+namespace bvideo.scene
+
+/// A box, what brings its place to the element, and what cuts it off there. `clips` are the boxes with `overflow: hidden`
+/// around it that are in the same space.
+priv struct Inner { at: u64, map: [f64; 6], cut: Extent, clips: Vec<(u64, Extent)> }
+
+priv fn around_both(a: Extent, b: Extent) -> Extent { Extent { left: std.f64.min(a.left, b.left), top: std.f64.min(a.top, b.top), right: std.f64.max(a.right, b.right), bottom: std.f64.max(a.bottom, b.bottom) } }
+
+/// A place in layout units as whole pixels.
+priv fn in_pixels(x: i64, y: i64, width: i64, height: i64) -> Extent { Extent { left: snap(x).to_f64(), top: snap(y).to_f64(), right: snap(x + width).to_f64(), bottom: snap(y + height).to_f64() } }
+
+priv fn whole_box(p: Painter, at: u64) -> Extent {
+    let (x, y, w, h) = p.edges(at)
+    Extent { left: x, top: y, right: x + w, bottom: y + h }
+}
+
+/// The box around all that is in the element `at`, in its own space: every box and every text, also what is empty, clear or has
+/// an opacity of 0. What `overflow: hidden` cuts off does not count. The drawing adds shadows and blurs.
+///
+/// In Chromium, a child that is a picture of its own does not count. Here it is drawn into this one, with a warning, so it has to count.
+fn Painter.picture_box(p: Painter, faces: Vec<Face>, at: u64) -> bvideo.contract.Rect {
+    let own = whole_box(p, at)
+    let all = own
+    let next: Vec<Inner> = [Inner { at, map: UNMOVED, cut: EVERYWHERE, clips: [] }]
+    while (try next.pop()).ok() is .Some(one) {
+        let i = one.at
+        let area = one.cut
+        for place in p.sites[i].clips { for (clip, shown) in one.clips { if clip == place { area = both(area, shown) } } }
+        let found: Vec<Extent> = [both(mapped(one.map, whole_box(p, i)), area)]
+        let clips = one.clips.clone()
+        if p.boxes[i].style.clips {
+            let (x, y, w, h) = p.padding_box(i)
+            let shown = mapped(one.map, Extent { left: x.to_f64(), top: y.to_f64(), right: (x + w).to_f64(), bottom: (y + h).to_f64() })
+            clips.push((i, shown))
+            area = both(area, shown)
+        }
+        let (x, y) = (p.sites[i].x, p.sites[i].y)
+        for piece in p.lines[i].pieces {
+            let baseline = snap(y + piece.baseline) * PX
+            let (up, down) = (snap(piece.ascent) * PX, snap(piece.descent) * PX)
+            // Up and down it is the box of the font, and sideways the advance. Ink that sticks out of these counts too. Recorded to
+            // the left and upwards. On the other sides it only makes the picture longer.
+            let place = in_pixels(0, baseline - up, 0, up + down)
+            let start = (x + piece.x).to_f64() / 64.0
+            let ink = ink_of(piece, faces)
+            let row = baseline.to_f64() / 64.0
+            let reach = Extent { left: start + ink.left, top: row + ink.top, right: start + std.f64.max(ink.right, piece.width.to_f64() / 64.0), bottom: row + ink.bottom }
+            found.push(both(mapped(one.map, outward(around_both(Extent { left: start, right: start, ..place }, reach))), area))
+        }
+        for part in p.lines[i].fragments { found.push(both(mapped(one.map, in_pixels(x + part.x, y + part.y, part.width, part.height)), area)) }
+        // An empty box counts too, but not one that is cut off completely.
+        for v in found { if v.left <= v.right && v.top <= v.bottom { all = around_both(all, v) } }
+        for child in p.boxes[i].children {
+            if p.boxes[child].style.transform.is_empty() {
+                next.push(Inner { at: child, map: one.map, cut: one.cut, clips: clips.clone() })
+                continue
+            }
+            let cut = one.cut
+            for place in p.sites[child].clips { for (clip, shown) in clips { if clip == place { cut = both(cut, shown) } } }
+            let m = p.matrix(child)
+            next.push(Inner { at: child, map: times(one.map, [m.a.to_f64(), m.b.to_f64(), m.c.to_f64(), m.d.to_f64(), m.e.to_f64(), m.f.to_f64()]), cut, clips: [] })
+        }
+    }
+    // A child with a transform can end between two pixels. The own box does not.
+    all = outward(all)
+    bvideo.contract.Rect { x: f(all.left), y: f(all.top), width: f(all.right - all.left), height: f(all.bottom - all.top) }
+}
+
+priv const UNMOVED: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
+
+/// How far the ink of a text goes from its start and its baseline, in px. A letter that cannot be read is reported where it is drawn.
+priv fn ink_of(piece: Piece, faces: Vec<Face>) -> Extent {
+    let all = Extent { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }
+    let file = faces[piece.face].font
+    let scale = piece.size.to_f64() / 65536.0 / file.units_per_em().to_f64() / font.UNIT.to_f64()
+    for g in piece.glyphs {
+        let outline = file.outline(g.id) catch { font.Malformed { .. } => continue }
+        if outline.points.is_empty() { continue }
+        let (left, right) = ends_of(outline, [q.x.to_f64() for q in outline.points])
+        // In a font, y points up.
+        let (bottom, top) = ends_of(outline, [q.y.to_f64() for q in outline.points])
+        let (x, y) = (g.x.to_f64() / 65536.0, g.y.to_f64() / 65536.0)
+        // Each letter is rounded to whole pixels by itself, before the place of the text counts. Recorded for a `j` that begins
+        // between two pixels, and for one behind an `H`.
+        let one = outward(Extent { left: left * scale, top: -top * scale, right: right * scale, bottom: -bottom * scale })
+        all = around_both(all, Extent { left: x + one.left, top: y + one.top, right: x + one.right, bottom: y + one.bottom })
+    }
+    all
+}
+
+/// The least and the greatest value on an outline along one axis. `values` are those of its points. A curve can turn back between them.
+priv fn ends_of(outline: font.Outline, values: Vec<f64>) -> (f64, f64) {
+    let (least, most) = (1e12f64, -1e12f64)
+    let start = 0u64
+    for end in outline.ends {
+        let count = end - start
+        for i in 0..count {
+            let x = values[start + i]
+            let found: Vec<f64> = []
+            if outline.points[start + i].on_curve { found.push(x) } else {
+                // Between two control points, the curve goes through the middle.
+                let (before, after) = (start + (i + count - 1) % count, start + (i + 1) % count)
+                let a = if outline.points[before].on_curve { values[before] } else { (values[before] + x) / 2.0 }
+                let b = if outline.points[after].on_curve { values[after] } else { (values[after] + x) / 2.0 }
+                found.push(a)
+                found.push(b)
+                if (x > a && x > b) || (x < a && x < b) { found.push(a + (x - a) * (a - x) / (a - 2.0 * x + b)) }
+            }
+            for v in found {
+                least = std.f64.min(least, v)
+                most = std.f64.max(most, v)
+            }
+        }
+        start = end
+    }
+    (least, most)
+}

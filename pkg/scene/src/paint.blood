@@ -23,10 +23,14 @@ priv struct Site {
     is_turned: bool
 }
 
+fn painter_of(move laid: Laid, width: u32, height: u32) -> Painter {
+    let Laid { boxes, placed, lines, found, .. } = move laid
+    Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, height: height.to_f64(), sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], numbers: Map.new(), shown: [], is_shown: Set.new(), pictures_told: Set.new(), cut_by: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
+}
+
 /// Paints a page in a frame of this size, in pixels. `images` and `faces` are those of `lay_out`.
 pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Painted {
-    let Laid { boxes, placed, lines, found, .. } = move laid
-    let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, height: height.to_f64(), sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], numbers: Map.new(), shown: [], is_shown: Set.new(), cut_by: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
+    let p = painter_of(move laid, width, height)
     p.context(images, faces, 0)
     if !fits_a_message(p.commands, p.resources.len()) { p.refuse(0, "page", "there is too much on it for one frame", "Draw fewer elements or less text at the same time.") }
     let Painter { commands, resources, shown, cut_by, found, .. } = move p
@@ -82,9 +86,11 @@ struct Painter {
     glasses: Vec<(Option<Extent>, bool)> = []
     /// The open elements that a browser draws for themselves, from the outside in.
     apart: Vec<Apart> = []
-    /// Whether the warning about turned text in one of them is there.
-    is_turn_told: bool = false
-    /// The same for a line of text between two rows of pixels.
+    /// Those that are drawn as pictures of their own, from the outside in.
+    pictures: Vec<OpenPicture> = []
+    /// What was said about them.
+    pictures_told: Set<str>
+    /// Whether the warning about a line of text between two rows of pixels in one of them is there.
     is_tie_told: bool = false
     /// How often something was painted that can be seen.
     seen: u64 = 0
@@ -197,7 +203,7 @@ fn Painter.raised(p: Painter, at: u64, mut out: Vec<(i64, u64)>) {
 fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
     // Nothing of it can be seen.
     if p.boxes[at].style.opacity == 0.0 { return }
-    let outer = p.enter(at)
+    let outer = p.enter(faces, at)
     p.decorate(images, at)
     let raised: Vec<(i64, u64)> = []
     p.raised(at, mut raised)
@@ -206,7 +212,7 @@ fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
     p.blocks(images, at)
     p.contents(images, faces, at)
     for (z, child) in raised { if z >= 0 { p.raise(images, faces, child) } }
-    p.leave(at, outer)
+    p.leave(images, at, outer)
 }
 
 fn Painter.raise(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
@@ -251,7 +257,7 @@ fn Painter.contents(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, a
 }
 
 /// Opens the group of a box. Returns the clips that were open and what `base` was.
-fn Painter.enter(mut p: Painter, at: u64) -> u64 {
+fn Painter.enter(mut p: Painter, faces: Vec<Face>, at: u64) -> u64 {
     let s = p.boxes[at].style
     let before = p.base
     p.set_apart(at)
@@ -273,6 +279,7 @@ fn Painter.enter(mut p: Painter, at: u64) -> u64 {
         p.commands.push(.PushLayer { opacity: f(s.opacity) })
         p.layers += 1
     }
+    p.open_picture(faces, at)
     if s.mask is .Some(g) {
         // It fills the border box. Chromium also cuts each drawing there, so an edge between two pixels counts twice.
         let (x, y, w, h) = p.edges(at)
@@ -390,13 +397,13 @@ priv fn is_lone_image(commands: Vec<bvideo.contract.Command>, first: u64) -> boo
     images == 1 && scaled
 }
 
-fn Painter.leave(mut p: Painter, at: u64, before: u64) {
+fn Painter.leave(mut p: Painter, images: Vec<ImageFacts>, at: u64, before: u64) {
     let s = p.boxes[at].style
     if !is_group(s) {
         if at == 0 { p.clip_to([], at) }
         return
     }
-    if is_kept_apart(s) { p.look_at_turn(at) }
+    if is_kept_apart(s) { p.look_at_rows(at) }
     while p.open.len() > p.base { p.close_clip() }
     if !s.filters.is_empty() {
         p.commands.push(.PopFilter)
@@ -408,6 +415,7 @@ fn Painter.leave(mut p: Painter, at: u64, before: u64) {
         p.commands.push(.PopMask)
         p.layers -= 2
     }
+    p.close_picture(images, at)
     if !s.backdrop.is_empty() {
         if s.opacity > 0.0 && begin_of_group(p.commands) is .Some(first) && is_lone_image(p.commands, first) { p.warn_of_lone_image(at, "in this element") }
         p.commands.push(.PopBackdrop)

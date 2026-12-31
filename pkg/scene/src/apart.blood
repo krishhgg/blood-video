@@ -1,41 +1,22 @@
-/// What can look different in an element that an animation of a style sheet moves.
+/// Lines of text in an element that Chromium draws for itself, because an animation of a style sheet moves it.
 ///
-/// Chromium draws the element for itself, and then moves that picture. Where the element is turned, letters and images in it
-/// come out softer or harder, so far that a comparison fails. A move by part of a pixel or a scale changes only single
-/// pixels at edges.
-///
-/// The recordings are described in docs/css.md, "Elements with an animation".
+/// The recordings are described in docs/css.md, "Elements with an animation". What else is different is in `own_picture.blood`.
 namespace bvideo.scene
 
 /// An element that a browser draws for itself.
 @derive(Copy)
 priv struct Apart {
-    /// Its first drawing command.
-    from: u64
-    /// Whether its sides are still upright on the page. It can be moved and scaled.
-    is_upright: bool
     /// Whether a line of its text lies between two rows of pixels.
     has_tie: bool = false
 }
 
-/// Whether a running animation of its transform or its opacity keeps it apart. `will-change`, `translateZ()` and an animation of its
-/// filter do the same in Chromium. They are not read, and whoever adds one has to add it here. Inline elements have no box, so they
-/// do not get here.
+/// Whether a running animation of its transform, its opacity or its filter keeps it apart. Inline elements have no box, so they do not get
+/// here.
 priv fn is_kept_apart(s: Style) -> bool { s.is_drawn_apart }
-
-/// `rotate(360deg)` does not give an exact 0.
-priv fn is_upright(m: [f64; 6]) -> bool { m[1].abs() < 0.000001 && m[2].abs() < 0.000001 && m[0] > 0.0 && m[3] > 0.0 }
 
 /// Notes an element that is kept apart. In the order of painting, before its own transform is open.
 fn Painter.set_apart(mut p: Painter, at: u64) {
-    let s = p.boxes[at].style
-    if !is_kept_apart(s) { return }
-    let map = p.map()
-    if !s.transform.is_empty() {
-        let m = p.matrix(at)
-        map = times(map, [m.a.to_f64(), m.b.to_f64(), m.c.to_f64(), m.d.to_f64(), m.e.to_f64(), m.f.to_f64()])
-    }
-    p.apart.push(Apart { from: p.commands.len(), is_upright: is_upright(map) })
+    if is_kept_apart(p.boxes[at].style) { p.apart.push(Apart {}) }
 }
 
 /// How near to the middle between two rows of pixels a baseline can go to the other side: 0.0001 px on a page up to 1024 px
@@ -52,8 +33,8 @@ priv fn tie_width(height: f64) -> f64 {
 /// Looks at a line of text before it is drawn. `baseline` is as it is sent, before the open transforms.
 ///
 /// Letters stand on a whole row. If the baseline lies exactly between two, the last digit of the number decides, and Chromium
-/// computes that number in another way for an element that it draws for itself. That is so with an animation of the transform and of
-/// the opacity, and not with one of a colour. Without a scale no line was off.
+/// computes that number in another way for an element that it draws for itself. That is so with an animation of the transform, of
+/// the opacity and of a filter, and not with one of a colour. Without a scale no line was off.
 fn Painter.look_at_row(mut p: Painter, baseline: f64) {
     if p.is_tie_told || p.apart.is_empty() { return }
     let m = p.map()
@@ -62,17 +43,12 @@ fn Painter.look_at_row(mut p: Painter, baseline: f64) {
     if (y - std.f64.floor(y) - 0.5).abs() < tie_width(p.height) { p.apart[p.apart.len() - 1].has_tie = true }
 }
 
-/// After the last command of an element that `is_kept_apart`. Warns if text or an image in it is turned, or a line of text
-/// lies between two rows.
-fn Painter.look_at_turn(mut p: Painter, at: u64) {
+/// After the last command of an element that `is_kept_apart`. Warns if a line of text lies between two rows.
+fn Painter.look_at_rows(mut p: Painter, at: u64) {
     let apart = p.apart.pop() ?? return
     let s = p.boxes[at].style
     if apart.has_tie && s.opacity > 0.0 {
         p.is_tie_told = true
-        p.found.warning("BV5013", "animation", "a line of scaled text in an element with an animation of its transform or opacity lies exactly between two rows of pixels, so the picture may differ. The line can be one row higher or lower than in a browser", p.boxes[at].source.clone(), "Compare this frame with a browser. If you see a difference, move the text by a tenth of a pixel.")
+        p.found.warning("BV5013", "animation", "a line of scaled text in an element with an animation of its transform, opacity or filter lies exactly between two rows of pixels, so the picture may differ. The line can be one row higher or lower than in a browser", p.boxes[at].source.clone(), "Compare this frame with a browser. If you see a difference, move the text by a tenth of a pixel.")
     }
-    if apart.is_upright || p.is_turn_told || s.opacity <= 0.0 { return }
-    if !p.commands[apart.from..p.commands.len()].any({ c => c is .DrawGlyphs { .. } || c is .DrawImage { .. } }) { return }
-    p.is_turn_told = true
-    p.found.warning("BV5013", "animation", "text or an image is turned in an element with an animation of its transform or opacity, so the picture may differ. Look at the letters and at edges: they can be a little softer or harder than in a browser", p.boxes[at].source.clone(), "Compare this frame with a browser. If you see a difference, turn or fade the element with useCurrentFrame().")
 }

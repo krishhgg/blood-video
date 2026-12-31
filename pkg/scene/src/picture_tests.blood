@@ -1,0 +1,78 @@
+namespace bvideo.scene
+
+/// The box of a picture of 40 x 30 px with `inside`: left, top, right and bottom.
+/// `ascent` in px takes the place of the font's, as `ascent-override` does.
+priv fn edges_of_picture(inside: str, own: str = "", ascent: Option<i64> = .None) -> str needs { std.sys.Fs } fails { BadScene, std.sys.IoError, font.Malformed, font.Unsupported } {
+    let t = Tree.new()
+    let sheets = Sheets.read([("1.css", "@keyframes fade { from { opacity: 1 } to { opacity: 1 } } @keyframes move { from { transform: translate(0, 0) } to { transform: translate(0, 0) } }")], false, 90, 80)
+    t.apply(operations("<div style=\"position: absolute; left: 20px; top: 18px; width: 40px; height: 30px; transform: rotate(20deg) scale(1.13); font-family: Poppins; $own\">$inside</div>"))?
+    let fonts = faces()?
+    let p = painter_of(lay_out(t, [], fonts, 90, 80, sheets, false, .Some(500.0)), 90, 80)
+    let at = p.boxes.find_index({ b => !b.style.transform.is_empty() }) ?? 0
+    if ascent is .Some(up) { for l in mut p.lines { for piece in mut l.pieces { piece.ascent = up * 64 } } }
+    let r = p.picture_box(fonts, at)
+    std.text.join(["${v.to_f64().round().to_i64()}" for v in [r.x, r.y, r.x + r.width, r.y + r.height]], " ")
+}
+
+priv fn placed_at(left: str, top: str, width: str, height: str, more: str = "", inside: str = "") -> str { "<div style=\"position: absolute; left: $left; top: $top; width: $width; height: $height; $more\">$inside</div>" }
+
+test "the picture of an element begins where Chromium's does" {
+    provide { std.sys.Host } {
+        let out = placed_at("14px", "-9px", "9px", "9px")
+        // Recorded on Linux x86-64: the upper edge.
+        for (inside, own, wanted) in [
+            ("", "", "0 0 40 30"), (out.clone(), "", "0 -9 40 30"), (out.clone(), "overflow: hidden", "0 0 40 30")
+            (placed_at("0", "0", "40px", "30px", "overflow: hidden", out), "", "0 0 40 30"), (placed_at("12px", "-4px", "20px", "30px", "overflow: hidden", out), "", "0 -4 40 30")
+            (placed_at("14px", "-8.4px", "9px", "9px"), "", "0 -8 40 30"), (placed_at("14px", "1px", "9px", "9px", "transform: translateY(-10px)"), "", "0 -9 40 30")
+            (placed_at("4px", "-9px", "9px", "9px", "background: transparent"), "", "0 -9 40 30"), (placed_at("4px", "-9px", "9px", "9px", "background: #fff; opacity: 0"), "", "0 -9 40 30")
+            // Placed against the element further out.
+            ("<div>${out.clone()}</div>", "", "0 -9 40 30")
+            // Pictures of their own. In Chromium these do not count, but here they are drawn into this one.
+            (placed_at("14px", "-9px", "9px", "9px", "background: #fff; animation: fade 2s infinite"), "", "0 -9 40 30"), (placed_at("14px", "-9px", "9px", "9px", "animation: fade 2s infinite"), "", "0 -9 40 30"), (placed_at("14px", "-9px", "9px", "9px", "background: #fff; animation: move 2s infinite"), "", "0 -9 40 30")
+            // The drawing adds the shadow, and the blur.
+            (placed_at("14px", "0", "9px", "9px", "box-shadow: 0 -3px 4px 1px #fff"), "", "0 0 40 30"), (placed_at("14px", "0", "9px", "9px", "background: #fff; filter: blur(2px)"), "", "0 0 40 30")
+        ] {
+            let found = edges_of_picture(inside, own)?
+            assert "$inside $own: $found" == "$inside $own: $wanted"
+        }
+    }
+}
+
+test "the box of the font counts for a text, however low its line is" {
+    provide { std.sys.Host } {
+        let top: fn(str) -> str = { found => std.text.split(found, " ")[1].clone() }
+        // Recorded as before, with the baseline of the text at the same place: size, top and height of the line.
+        for (size, from, line, wanted) in [("20px", "-7px", "28px", "-7"), ("20px", "2px", "10px", "-7"), ("20px", "-13px", "40px", "-13"), ("20px", "3px", "28px", "0"), ("20px", "-11px", "28px", "-11"), ("14px", "-9px", "20px", "-9")] {
+            for colour in ["#fff", "transparent"] {
+                let found = edges_of_picture("<div style=\"position: absolute; left: 4px; top: $from; font-size: $size; line-height: $line; color: $colour\">Ha</div>")?
+                assert "$size $from $line $colour ${top(found)}" == "$size $from $line $colour $wanted"
+            }
+        }
+    }
+}
+
+test "a text begins at its advance, or at its ink if that is further out" {
+    provide { std.sys.Host } {
+        // Recorded as before: the left edge.
+        for (text, size, from, wanted) in [("H", "40", "-9", "-9"), ("J", "40", "-9", "-9"), (" H", "40", "-9", "-9"), ("j", "40", "-9", "-11"), ("j", "34", "-9", "-10"), ("j", "40", "-7.6", "-10"), ("j", "23", "-8", "-9")] {
+            let found = edges_of_picture("<div style=\"position: absolute; left: ${from}px; top: 0; font: ${size}px/30px Poppins; white-space: pre\">$text</div>")?
+            assert "$text $size $from ${std.text.split(found, " ")[0]}" == "$text $size $from $wanted"
+        }
+        // Upwards, with an ascent of 40%, so that ink sticks out. Such a text of 40 px in a line of 30 px has its baseline 16 px below
+        // the top of the line. Here it is 19 px below the top of a line of 10 px, so that the box of the element is below the ink.
+        for (text, from, wanted) in [("O", 4.0f64, "-9"), ("O", 5.3, "-8"), ("t", 1.0, "-11")] {
+            let found = edges_of_picture("<div style=\"position: absolute; left: 16px; top: ${from - 3.0}px; font: 40px/10px Poppins\">$text</div>", "", .Some(16))?
+            assert "$text $from ${std.text.split(found, " ")[1]} ($found)" == "$text $from $wanted ($found)"
+        }
+    }
+}
+
+test "the box of the line does not count for the picture" {
+    provide { std.sys.Host } {
+        // Recorded as before: the upper edge.
+        for (style, wanted) in [("8px/40px", "0"), ("30px/10px", "-15")] {
+            let found = edges_of_picture("<div style=\"position: absolute; left: 14px; top: 2px; width: 20px; height: 10px; font: $style Poppins\">Ha</div>")?
+            assert "$style ${std.text.split(found, " ")[1]}" == "$style $wanted"
+        }
+    }
+}

@@ -151,7 +151,10 @@ priv fn Mover.move_to(o: Mover, now: Progress, values: Vec<Vec<Option<str>>>, m:
             let moves = name == "transform" || name == "filter"
             if name == "opacity" || moves {
                 s.is_lifted = true
-                if now.is_drawn_apart { s.is_drawn_apart = true }
+                if now.is_drawn_apart {
+                    s.is_drawn_apart = true
+                    s.own_picture.add(name)
+                }
             }
             if moves { s.holds_children = true }
         }

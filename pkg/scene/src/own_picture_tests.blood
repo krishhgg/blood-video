@@ -1,0 +1,82 @@
+/// The commands and warnings of elements that are pictures of their own.
+namespace bvideo.scene
+
+/// What painting one element of 40 x 30 px at 20, 18 gives, which has an animation of `opacity` and is scaled by 1.1: the box of its picture, and
+/// the first words of each report. `$photo` is 40 x 30 px without a way to store transparency, and `$clear` has one.
+priv fn picture_words(inside: str, own: str = "") -> str needs { std.sys.Fs } fails { BadScene, std.sys.IoError, font.Malformed, font.Unsupported } {
+    let sheets = Sheets.read([("1.css", "@keyframes fade { from { opacity: 0.5 } to { opacity: 0.5 } } @keyframes dim { from { filter: grayscale(1) } to { filter: grayscale(1) } }")], false, 90, 80)
+    let t = Tree.new()
+    t.apply(operations("<div style=\"position: absolute; left: 20px; top: 18px; width: 40px; height: 30px; transform: scale(1.1); font: 20px/24px Poppins; animation: fade 2s infinite; $own\">$inside</div>"))?
+    let (fonts, one, two): (Vec<Face>, [u8; 32], [u8; 32]) = (faces()?, [1; 32], [2; 32])
+    let images: Vec<ImageFacts> = [ImageFacts { url: "photo", width: 40, height: 30, opaque: true, sha256: one }, ImageFacts { url: "clear", width: 40, height: 30, sha256: two }]
+    let painted = paint(lay_out(t, images, fonts, 90, 80, sheets, false, .Some(500.0)), images, fonts, 90, 80)
+    // What the drawing reads has to be valid.
+    let _ = bvideo.contract.DisplayList.decode(painted.list.encode() catch { e => return "not written: $e" }) catch { e => return "not read: $e" }
+    let out: Vec<str> = []
+    for command in painted.list.commands { if command is .PushPicture { box, .. } { out.push("${box.x} ${box.y} ${box.width} ${box.height}".replace(".0", "")) } }
+    for d in painted.found.list { out.push("${d.code} ${std.text.join([w.clone() for w in std.text.split(d.message, " ")[0..3]], " ")}") }
+    std.text.join(out, ", ")
+}
+
+priv fn image(name: str, left: i64, top: i64, width: i64, height: i64, more: str = "") -> str { "<img src=\"$name\" style=\"position: absolute; left: ${left}px; top: ${top}px; width: ${width}px; height: ${height}px; $more\"/>" }
+
+test "an image alone in a picture is warned about if it is cut or loses its shape" {
+    provide { std.sys.Host } {
+        let warned = "0 0 40 30, BV5013 all that can"
+        for (inside, own, wanted) in [
+            (image("photo", 0, 0, 40, 30), "", "0 0 40 30"), (image("clear", 4, 3, 20, 15), "", "0 0 40 30")
+            (image("photo", 0, 0, 40, 20), "", warned.clone()), (image("clear", 0, 0, 20, 30), "", warned.clone())
+            (image("photo", 0, 0, 40, 30, "border-radius: 5px"), "", warned.clone()), (image("photo", 10, 0, 40, 30), "overflow: hidden", warned.clone())
+            // Something else is drawn too, which can be seen or not.
+            (image("clear", 0, 0, 40, 20), "background: #f00", "0 0 40 30"), (image("clear", 0, 0, 40, 20), "background: rgba(0, 0, 0, 0)", warned.clone())
+            (image("clear", 0, 0, 40, 20), "background: #f00; animation: none", "")
+        ] { assert "$inside $own: ${picture_words(inside, own)?}" == "$inside $own: $wanted" }
+    }
+}
+
+test "images without transparency that cover a picture are warned about" {
+    provide { std.sys.Host } {
+        let warned = "0 0 40 30, BV5013 an image without"
+        let photo = image("photo", 0, 0, 40, 30)
+        let half = "<div style=\"position: absolute; left: 20px; top: 0; width: 20px; height: 30px; background: #0f0\"></div>"
+        for (inside, own, wanted) in [
+            (photo.clone(), "background: rgba(255, 0, 0, 0.75)", warned.clone()), (photo.clone(), "background: #f00; border-radius: 7px", warned.clone()), ("${photo}<div style=\"position: absolute; left: 9px; top: 5px; font-size: 10px; line-height: 20px\">Hi</div>", "", warned.clone())
+            ("${image("photo", 0, 0, 20, 30)}$half", "", warned.clone())
+            // Its file has an alpha channel, it is 1 px too short, faint, or in a round clip.
+            (image("clear", 0, 0, 40, 30), "background: rgba(255, 0, 0, 0.75)", "0 0 40 30"), (image("photo", 0, 0, 39, 30), "background: rgba(255, 0, 0, 0.75)", "0 0 40 30")
+            (image("photo", 0, 0, 40, 30, "opacity: 0.9"), "background: rgba(255, 0, 0, 0.75)", "0 0 40 30"), (image("photo", 0, 0, 40, 30, "border-radius: 6px"), "background: rgba(255, 0, 0, 0.75)", "0 0 40 30")
+            // The box alone covers the picture already.
+            (photo.clone(), "background: #f00", "0 0 40 30")
+        ] { assert "$inside $own: ${picture_words(inside, own)?}" == "$inside $own: $wanted" }
+    }
+}
+
+test "the box of a picture has room for all that is drawn in it" {
+    provide { std.sys.Host } {
+        // A shadow and a blur are added by the drawing.
+        assert picture_words("<div style=\"position: absolute; left: 30px; top: 20px; width: 20px; height: 9px; background: #00f; box-shadow: 0 0 9px #000\"></div>")? == "0 0 50 30"
+        // A line under a text that lies below every box.
+        let words = picture_words("<div style=\"position: absolute; left: 0; top: 0; text-decoration: underline; text-underline-offset: 30px\">Hi</div>")?
+        assert !words.starts_with("0 0 40 30") && !words.contains("BV5013")
+    }
+}
+
+test "why an element is a picture decides its kind" {
+    let own: fn(Vec<str>) -> OwnPicture = { names => { let o = OwnPicture {}; for name in names { o.add(name) }; o } }
+    for (names, css, wanted) in [
+        (["opacity"].to_vec(), "", "Layer"), (["filter"].to_vec(), "", "Filter"), (["filter", "opacity", "transform"].to_vec(), "", "Filter"), (["transform"].to_vec(), "", "Layer"), (["color"].to_vec(), "", "none")
+        // Its own transform alone does not make it one, and does not change the kind of the others.
+        (["color"].to_vec(), "transform: scale(2)", "none"), (["opacity"].to_vec(), "transform: scale(2)", "Layer")
+        // What the element's own transform does at this moment.
+        (["transform"].to_vec(), "transform: rotate(9deg) scale(2)", "Still"), (["transform"].to_vec(), "transform: rotate(9deg)", "Still")
+        (["transform"].to_vec(), "transform: translate(3px, 0) rotate(9deg)", "Layer"), (["transform"].to_vec(), "transform: scale(2) scale(0.5)", "Layer"), (["transform"].to_vec(), "transform: translate(0)", "Layer")
+        (["transform"].to_vec(), "transform: translate(3px, 2px) translate(-3px, -2px) scale(2)", "Still"), (["transform"].to_vec(), "transform: scale(2); opacity: 0.5; transform-origin: 0 0", "Still")
+        // Together with another reason.
+        (["transform", "opacity"].to_vec(), "transform: scale(2)", "Layer"), (["transform", "filter"].to_vec(), "transform: scale(2)", "Filter")
+    ] {
+        let s = styled(css)
+        s.own_picture = own(names)
+        let kind = if kind_of_picture(s, 40.0, 30.0) is .Some(k) { "$k".replace("PictureKind.", "") } else { "none" }
+        assert "$names $css $kind" == "$names $css $wanted"
+    }
+}

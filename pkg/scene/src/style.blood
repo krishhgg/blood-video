@@ -218,6 +218,8 @@ pub struct Style {
     is_lifted: bool = false
     /// The same, but only until the end of the animation.
     is_drawn_apart: bool = false
+    /// Why.
+    own_picture: OwnPicture = OwnPicture {}
     holds_children: bool = false
 }
 
