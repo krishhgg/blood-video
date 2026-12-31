@@ -136,6 +136,25 @@ priv fn drawn_width(data: Vec<u8>) -> str {
     }
 }
 
+test "moves that end with the head of a set that always applies are reported" {
+    // The moves of glyph 1 have 8 bytes: one set, whose peak is the first shared one, at 0.
+    let gvar = words([1, 0, 1, 1, 0, 44, 5, 1, 0, 46, 0, 0, 0, 0, 0, 8, 0, 8, 0, 8, 0, 8, 0, 1, 8, 0, 0])
+    assert variable_font(gvar) == "Feature.VariableFont"
+    // The same with a peak at the end of the axis.
+    gvar[45] = 1
+    assert variable_font(gvar) == "read"
+}
+
+priv fn variable_font(gvar: Vec<u8>) -> str {
+    try {
+        parse(assemble(replace(replace(sample_parts(), "fvar", fvar(["wght"])), "gvar", gvar.clone())))?
+        "read"
+    } catch {
+        Malformed { problem, .. } => "$problem",
+        Unsupported { feature, .. } => "$feature",
+    }
+}
+
 test "an origin that moves too far fails" {
     // Glyph 1 is a box of 4 points, and the next one is its origin. It moves by 100 units, then 4,000
     // times by 32,767.

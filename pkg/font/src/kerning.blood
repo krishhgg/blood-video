@@ -1,15 +1,18 @@
 namespace font
 
-/// How far glyph `i` is drawn from its pen position, and what is added to its advance.
-/// All in font units.
+/// How far a glyph is drawn from its pen position, and what is added to its advance.
 @derive(Copy)
 priv struct Shift {
+    /// In font units.
     x: i64
     y: i64
     advance: i64
+    /// What the weight adds, in 1/65536 px. Chromium scales and rounds each of these by itself.
+    x_change: i64
+    y_change: i64
+    advance_change: i64
 }
 
-@derive(Copy)
 priv struct Pair {
     first: Shift
     second: Shift
@@ -19,15 +22,15 @@ priv struct Pair {
 
 /// Applies GPOS rules and adds the results to `shifts`, which has an entry for each glyph of the
 /// text. Returns the first glyph that needs a rule other than pair kerning, if any.
-priv fn position(d: [u8], t: Table, gdef: Option<Table>, rules: [Rule], line: Runs, mut starters: Starters, mut shifts: Vec<Shift>, mut work: u64) -> Option<Hit> fails { Malformed } {
+priv fn position(d: [u8], t: Table, gdef: Option<Table>, drift: Drift, rules: [Rule], line: Runs, mut starters: Starters, mut shifts: Vec<Shift>, mut work: u64) -> Option<Hit> fails { Malformed } {
     for r in rules {
         let l = read_lookup(d, t, r.lookup, mut work)?
         find_starters(mut starters, d, t, l, 9, 7, mut work)?
         if starters.list.is_empty() { continue }
         let found = if l.flags & 6 == 0 {
-            kern(d, t, l, line, starters, mut shifts, mut work)?
+            kern(d, t, l, drift, line, starters, mut shifts, mut work)?
         } else {
-            kern(d, t, l, seen_by(d, t, gdef, l.flags, line, mut work)?, starters, mut shifts, mut work)?
+            kern(d, t, l, drift, seen_by(d, t, gdef, l.flags, line, mut work)?, starters, mut shifts, mut work)?
         }
         if found is .Some(place) { return .Some(Hit { glyph: place, feature: r.feature }) }
     }
@@ -35,7 +38,7 @@ priv fn position(d: [u8], t: Table, gdef: Option<Table>, rules: [Rule], line: Ru
 }
 
 /// Applies the pairs of one lookup. Returns the first place where another kind of rule applies.
-priv fn kern(d: [u8], t: Table, l: Lookup, line: Runs, starters: Starters, mut shifts: Vec<Shift>, mut work: u64) -> Option<u64> fails { Malformed } {
+priv fn kern(d: [u8], t: Table, l: Lookup, drift: Drift, line: Runs, starters: Starters, mut shifts: Vec<Shift>, mut work: u64) -> Option<u64> fails { Malformed } {
     for (start, end) in line.spans {
         let ids = line.ids.view_of()[start..end]
         spend(mut work, 1 + end - start, t, l.at)?
@@ -56,7 +59,7 @@ priv fn kern(d: [u8], t: Table, l: Lookup, line: Runs, starters: Starters, mut s
                     }
                 }
                 if i + 1 == end { break }
-                if pair_rule(d, t, sub.at, line.ids[i], line.ids[i + 1], mut work)? is .Some(p) {
+                if pair_rule(d, t, sub.at, drift, line.ids[i], line.ids[i + 1], mut work)? is .Some(p) {
                     add_shift(mut shifts[line.places[i]], p.first)
                     add_shift(mut shifts[line.places[i + 1]], p.second)
                     if p.uses_second { step = 2 }
@@ -103,15 +106,20 @@ priv fn add_shift(mut to: Shift, by: Shift) {
     to.x += by.x
     to.y += by.y
     to.advance += by.advance
+    to.x_change += by.x_change
+    to.y_change += by.y_change
+    to.advance_change += by.advance_change
 }
 
-priv fn pair_rule(d: [u8], t: Table, at: u64, a: u64, b: u64, mut work: u64) -> Option<Pair> fails { Malformed } {
+priv fn pair_rule(d: [u8], t: Table, at: u64, drift: Drift, a: u64, b: u64, mut work: u64) -> Option<Pair> fails { Malformed } {
     let .Some(index) = coverage(d, t, follow(d, t, at, at + 2)?, a, mut work)? else { return .None }
     let one = u16_at(d, t, at + 4)?
     let two = u16_at(d, t, at + 6)?
     let size_one = value_size(one)
     let size = size_one + value_size(two)
     let value = 0u64
+    // Offsets of what changes with the weight count from here.
+    let base = at
     match u16_at(d, t, at)? {
         1 => {
             // Pairs listed by glyph.
@@ -124,6 +132,7 @@ priv fn pair_rule(d: [u8], t: Table, at: u64, a: u64, b: u64, mut work: u64) -> 
             let record = set + 2 + row * (2 + size)
             if u16_at(d, t, record)? != b { return .None }
             value = record + 2
+            base = set
         }
         2 => {
             // A grid of glyph classes. A covered first glyph always matches, even with value 0.
@@ -136,8 +145,8 @@ priv fn pair_rule(d: [u8], t: Table, at: u64, a: u64, b: u64, mut work: u64) -> 
         _ => { fail malformed(t, at, .BadValue) }
     }
     .Some(Pair {
-        first: read_value(d, t, value, one)?
-        second: read_value(d, t, value + size_one, two)?
+        first: read_value(d, t, value, one, base, drift, mut work)?
+        second: read_value(d, t, value + size_one, two, base, drift, mut work)?
         uses_second: two != 0
     })
 }
@@ -153,21 +162,54 @@ priv fn value_size(format: u64) -> u64 {
     bits * 2
 }
 
-/// Reads placement and horizontal advance. Device tables only adjust hinted sizes, so unhinted
-/// text ignores them, and vertical advance has no meaning here.
-priv fn read_value(d: [u8], t: Table, start: u64, format: u64) -> Shift fails { Malformed } {
+/// Reads placement and horizontal advance, and how they change with the weight. Vertical advance has no
+/// meaning here.
+priv fn read_value(d: [u8], t: Table, start: u64, format: u64, base: u64, drift: Drift, mut work: u64) -> Shift fails { Malformed } {
     let at = start
-    let v = Shift { x: 0, y: 0, advance: 0 }
-    if format & 1 != 0 {
-        v.x = i16_at(d, t, at)?
+    let found = [0i64; 3]
+    let changes = [0i64; 3]
+    for bit in 0u32..8 {
+        if format & (1u64 << bit) == 0 { continue }
+        let slot = (bit & 3).to_u64()
+        if slot < 3 {
+            if bit < 4 { found[slot] = i16_at(d, t, at)? } else { changes[slot] = drifted(d, t, base, at, drift, mut work)? }
+        }
         at += 2
     }
-    if format & 2 != 0 {
-        v.y = i16_at(d, t, at)?
-        at += 2
-    }
-    if format & 4 != 0 { v.advance = i16_at(d, t, at)? }
-    v
+    Shift { x: found[0], y: found[1], advance: found[2], x_change: changes[0], y_change: changes[1], advance_change: changes[2] }
+}
+
+/// Where kerning changes with the weight, the weight, and the pixels in a font unit.
+@derive(Copy)
+priv struct Drift {
+    store: Option<Store>
+    weight: Weight
+    unit: f32
+}
+
+/// Reads the changes from `GDEF`. Chromium ignores the whole table if one of its parts is damaged.
+priv fn read_drift(d: [u8], t: Table) -> Option<Store> fails { Malformed } {
+    let minor = u16_at(d, t, 2)?
+    if u16_at(d, t, 0)? != 1 { fail malformed(t, 0, .BadValue) }
+    let head: u64 = if minor >= 3 { 18 } else if minor == 2 { 14 } else { 12 }
+    need(t, 0, head)?
+    check_definitions(d, t, minor)?
+    if minor < 3 { return .None }
+    let store = u32_at(d, t, 14)?
+    if store == 0 { .None } else { Option.Some(check_store(d, t, store)?) }
+}
+
+/// The change that the offset at `field` leads to, in 1/65536 px. Chromium does not round it before it
+/// scales it, in 32 bits. It takes one that it cannot read as 0. Recorded in `testdata/repeats.tsv`.
+priv fn drifted(d: [u8], t: Table, base: u64, field: u64, drift: Drift, mut work: u64) -> i64 fails { Malformed } {
+    let .Some(store) = drift.store else { return 0 }
+    let at = follow(d, t, base, field)?
+    // The other formats only adjust hinted sizes, and text is not hinted.
+    if drift.weight.place == 0 || at == 0 || at + 6 > t.len || u16_at(d, t, at + 4)? != 0x8000 { return 0 }
+    let change = stored_change(d, store, u16_at(d, t, at)?, u16_at(d, t, at + 2)?, drift.weight, mut work)?.exact * drift.unit
+    // Chromium's numbers overflow here.
+    if change.abs() >= 32768.0 { fail malformed(t, at, .BadValue) }
+    (change.to_f64() * 65536.0 + 0.5).floor().to_i64()
 }
 
 /// Adds pairs from the old kern table. Returns false if it holds a kind this package cannot apply.

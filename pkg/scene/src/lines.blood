@@ -519,7 +519,8 @@ priv fn write_pieces(p: Paragraph, faces: Vec<Face>, s: Shaped, k: Look, node: u
 /// With `line-height: normal`, every file that a line uses makes room for itself.
 priv fn reach_file(face: Face, k: Look, mut row: Row) {
     // The size is good, as the first file of the element has it.
-    let .Ok(m) = (try face.font.line_metrics(font.page_size(k.style.text.size))) else { return }
+    let measures: Option<font.LineMetrics> = try face.font.line_metrics(font.page_size(k.style.text.size), font.Weight.fixed())
+    let .Some(m) = measures else { return }
     let (up, down) = split_height(m.normal_height() / UNIT, m.ascent / UNIT, m.descent / UNIT)
     row.up = std.num.max(row.up, up)
     row.down = std.num.max(row.down, down)

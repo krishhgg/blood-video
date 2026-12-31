@@ -52,7 +52,8 @@ priv fn stamp(f: font.Font, number: u32, mut masks: font.MaskCache, mut ink: Ink
     let shared = turn.shared_tone(tone)
     // A huge move has no digits left for a part of a pixel, and what is left of it after the sum is all that counts.
     let level = small && m.b == 0.0 && m.c == 0.0 && m.f.abs() < FAR
-    let metrics = f.line_metrics(if level { std.num.min(font.px(em), font.MAX_SIZE) } else { 0 })?
+    // The weight is that of the masks below.
+    let metrics = f.line_metrics(if level { std.num.min(font.px(em), font.MAX_SIZE) } else { 0 }, font.Weight.fixed())?
     // From the baseline to the edge of the text that is the upper one on the surface.
     let edge = (if m.d < 0.0 { metrics.descent } else { -metrics.ascent }).to_f64() / ONE.to_f64()
     let step_x = if m.a.abs() < LEVEL { ONE } else { ONE / 4 }

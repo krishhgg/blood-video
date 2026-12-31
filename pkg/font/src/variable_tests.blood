@@ -101,9 +101,16 @@ test "equal weights are equal values" {
     }
 }
 
-test "variable fonts are still refused" {
+test "a font whose outlines move at every weight is refused" {
     provide { std.sys.Host } {
-        assert verdict(std.sys.Fs.read("pkg/font/testdata/variable.ttf")?) == "Feature.VariableFont"
+        // The first of the peaks that glyphs share. In the middle of the axis it applies always.
+        let data = testdata("moves.ttf")?
+        let gvar = place_of(data, "gvar")
+        let peak = gvar + u32_be(data, gvar + 8)
+        assert verdict(data.clone()) == "ok 18"
+        data[peak] = 0
+        data[peak + 1] = 0
+        assert verdict(move data) == "Feature.VariableFont"
     }
 }
 
@@ -177,8 +184,8 @@ test "a list of changes that is not there changes nothing" {
     assert variable_verdict(fvar(["wght"]), .None, join([move head, move gap, move regions])) == "850"
 }
 
-test "absurd changes of a width fail" {
-    // 5,000 times the same region, each with a change of 2,000,000,000.
+/// An HVAR table with 5,000 times the same region, each with a change of 2,000,000,000.
+priv fn absurd() -> Vec<u8> {
     let many = 5000u64
     let table: [i64] = [1, 0, 0, 20, 0, 0, 0, 0, 0, 0, 1, 0, 12, 1, 0, 22, 1, 1, 0, 16384, 16384, 5, 0x8000 + 5000, 5000]
     let changes: Vec<i64> = []
@@ -186,9 +193,10 @@ test "absurd changes of a width fail" {
         changes.push(0x7735)
         changes.push(0x9400)
     }
-    let table = join([words(table), words(Vec.filled(many, 0i64)), words(changes)])
-    assert variable_verdict(fvar(["wght"]), .None, table) == "out of range"
+    join([words(table), words(Vec.filled(many, 0i64)), words(changes)])
 }
+
+test "absurd changes of a width fail" { assert variable_verdict(fvar(["wght"]), .None, absurd()) == "out of range" }
 
 test "the range of weights has whole numbers from 1 to 1000" {
     let cases: [([i64], (u32, u32)); 6] = [

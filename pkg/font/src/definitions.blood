@@ -1,0 +1,79 @@
+namespace font
+
+// The parts of GDEF besides the store. Chromium ignores the whole table if one of them reaches past its end,
+// and with it all kerning that changes with the weight. It accepts parts in an unknown format, glyphs that
+// are not in the font and lists in a wrong order. Recorded in testdata/parts_damage.tsv.
+
+/// Fails unless Chromium can read every part. `minor` is the table's version.
+priv fn check_definitions(d: [u8], t: Table, minor: u64) fails { Malformed } {
+    let work = LINE_WORK
+    check_classes(d, t, follow(d, t, 0, 4)?)?
+    let (points, count) = check_listed(d, t, follow(d, t, 0, 6)?, mut work)?
+    for i in 0..count {
+        let at = follow(d, t, points, points + 4 + 2 * i)?
+        if at != 0 { need(t, at + 2, 2 * u16_at(d, t, at)?)? }
+    }
+    let (ligatures, ligature_count) = check_listed(d, t, follow(d, t, 0, 8)?, mut work)?
+    for i in 0..ligature_count {
+        let at = follow(d, t, ligatures, ligatures + 4 + 2 * i)?
+        if at == 0 { continue }
+        let carets = u16_at(d, t, at)?
+        spend(mut work, carets, t, at)?
+        for k in 0..carets { check_caret(d, t, follow(d, t, at, at + 2 + 2 * k)?)? }
+    }
+    check_classes(d, t, follow(d, t, 0, 10)?)?
+    let sets = if minor >= 2 { follow(d, t, 0, 12)? } else { 0 }
+    if sets == 0 || u16_at(d, t, sets)? != 1 { return }
+    let set_count = u16_at(d, t, sets + 2)?
+    spend(mut work, set_count, t, sets)?
+    for i in 0..set_count {
+        let offset = u32_at(d, t, sets + 4 + 4 * i)?
+        if offset != 0 { check_coverage(d, t, sets + offset)? }
+    }
+}
+
+/// Checks a coverage table and a list of offsets with a count before it. Returns the place and the count.
+priv fn check_listed(d: [u8], t: Table, at: u64, mut work: u64) -> (u64, u64) fails { Malformed } {
+    if at == 0 { return (0, 0) }
+    let count = u16_at(d, t, at + 2)?
+    spend(mut work, count, t, at)?
+    let covered = follow(d, t, at, at)?
+    if covered != 0 { check_coverage(d, t, covered)? }
+    (at, count)
+}
+
+priv fn check_coverage(d: [u8], t: Table, at: u64) fails { Malformed } {
+    match u16_at(d, t, at)? {
+        1 => need(t, at + 4, 2 * u16_at(d, t, at + 2)?)?,
+        2 => need(t, at + 4, 6 * u16_at(d, t, at + 2)?)?,
+        _ => {},
+    }
+}
+
+priv fn check_classes(d: [u8], t: Table, at: u64) fails { Malformed } {
+    if at == 0 { return }
+    match u16_at(d, t, at)? {
+        1 => need(t, at + 6, 2 * u16_at(d, t, at + 4)?)?,
+        2 => need(t, at + 4, 6 * u16_at(d, t, at + 2)?)?,
+        _ => {},
+    }
+}
+
+/// Checks a place for the text cursor inside a ligature.
+priv fn check_caret(d: [u8], t: Table, at: u64) fails { Malformed } {
+    if at == 0 { return }
+    match u16_at(d, t, at)? {
+        1 | 2 => need(t, at, 4)?,
+        3 => {
+            let device = follow(d, t, at, at + 4)?
+            if device == 0 { return }
+            let kind = u16_at(d, t, device + 4)?
+            if kind < 1 || kind > 3 { return }
+            // One adjustment of 2, 4 or 8 bits for each size.
+            let first = u16_at(d, t, device)?
+            let last = u16_at(d, t, device + 2)?
+            if last >= first { need(t, device + 6, 2 * (((last - first) >> (4 - kind)) + 1))? }
+        }
+        _ => {},
+    }
+}

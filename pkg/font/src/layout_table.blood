@@ -83,29 +83,29 @@ priv fn all_systems(d: [u8], t: Table, script: u32, mut work: u64) -> Vec<u32> f
 }
 
 /// The lookups of the wanted features, once each, in the order they apply. A feature that the font
-/// marks as required is always wanted.
-priv fn active_rules(d: [u8], t: Table, script: u32, language: Language, wanted: [u32], mut work: u64) -> Vec<Rule> fails { Malformed } {
+/// marks as required is always wanted. `swap` is from `swap_at`.
+priv fn active_rules(d: [u8], t: Table, script: u32, language: Language, wanted: [u32], swap: u64, mut work: u64) -> Vec<Rule> fails { Malformed } {
     let rules: Vec<Rule> = []
     let system = language_system(d, t, script, language, mut work)?
     if system == 0 { return rules }
     let features = u16_at(d, t, 6)?
     let required = u16_at(d, t, system + 2)?
-    if required != 0xFFFF { add_rules(d, t, features, required, [], mut rules, mut work)? }
+    if required != 0xFFFF { add_rules(d, t, features, required, [], swap, mut rules, mut work)? }
     for i in 0..u16_at(d, t, system + 4)? {
-        add_rules(d, t, features, u16_at(d, t, system + 6 + i * 2)?, wanted, mut rules, mut work)?
+        add_rules(d, t, features, u16_at(d, t, system + 6 + i * 2)?, wanted, swap, mut rules, mut work)?
     }
     rules.sort_by { a, b => a.lookup.cmp(b.lookup) }
     rules
 }
 
 /// Adds the lookups of feature `index` if it is one of `wanted`, or if `wanted` is empty.
-priv fn add_rules(d: [u8], t: Table, features: u64, index: u64, wanted: [u32], mut rules: Vec<Rule>, mut work: u64) fails { Malformed } {
+priv fn add_rules(d: [u8], t: Table, features: u64, index: u64, wanted: [u32], swap: u64, mut rules: Vec<Rule>, mut work: u64) fails { Malformed } {
     spend(mut work, 4, t, features)?
     if index >= u16_at(d, t, features)? { fail malformed(t, features, .BadValue) }
     let at = features + 2 + index * 6
     let tag = u32_at(d, t, at)?.to_u32()
     if !wanted.is_empty() && !lists(wanted, tag) { return }
-    let feature = part_at(d, t, features, at + 4)?
+    let feature = swapped(d, t, swap, index, part_at(d, t, features, at + 4)?, mut work)?
     for j in 0..u16_at(d, t, feature + 2)? {
         let lookup = u16_at(d, t, feature + 4 + j * 2)?
         spend(mut work, rules.len() + 1, t, feature)?

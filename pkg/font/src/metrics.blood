@@ -12,13 +12,48 @@ pub struct LineMetrics {
 /// The height CSS calls `line-height: normal`.
 pub fn LineMetrics.normal_height(m: LineMetrics) -> i64 { m.ascent + m.descent + m.line_gap }
 
-pub fn Font.line_metrics(f: Font, size: i64) -> LineMetrics fails { OutOfRange } {
+pub fn Font.line_metrics(f: Font, size: i64, weight: Weight) -> LineMetrics fails { Malformed, OutOfRange } {
     if size < 0 || size > MAX_SIZE { fail OutOfRange.Size }
-    LineMetrics {
-        ascent: whole(scale(f, f.ascent, size))
-        descent: whole(scale(f, f.descent, size))
-        line_gap: whole(scale(f, f.line_gap, size))
+    let (ascent, descent, gap) = (f.ascent + line_change(f, HASC, weight)?, f.descent - line_change(f, HDSC, weight)?, f.line_gap + line_change(f, HLGP, weight)?)
+    // Chromium drops the sign of such a measure. Only a damaged font can reach this.
+    if f.mvar.is_some() && weight.place != 0 && (ascent < 0 || descent < 0 || ascent + descent + gap < 0) { fail OutOfRange.Position }
+    LineMetrics { ascent: whole(scale(f, ascent, size)), descent: whole(scale(f, descent, size)), line_gap: whole(scale(f, gap, size)) }
+}
+
+priv const HASC: u32 = 0x68617363
+priv const HDSC: u32 = 0x68647363
+priv const HLGP: u32 = 0x686C6770
+
+/// Chromium ignores all of a damaged `MVAR`, and searches the tags as a sorted list.
+priv fn check_line_changes(d: [u8], t: Table) fails { Malformed } {
+    if u16_at(d, t, 6)? != 8 { fail malformed(t, 6, .BadValue) }
+    let count = u16_at(d, t, 8)?
+    need(t, 12, 8 * count)?
+    for i in 1..count {
+        if u32_at(d, t, 12 + 8 * i)? <= u32_at(d, t, 4 + 8 * i)? { fail malformed(t, 12 + 8 * i, .BadValue) }
     }
+    let store = u16_at(d, t, 10)?
+    if store == 0 { return }
+    let _ = check_store(d, t, store)?
+}
+
+/// How much a measure changes with the weight, in whole font units. Chromium applies these to whichever
+/// table the measures come from.
+priv fn line_change(f: Font, tag: u32, weight: Weight) -> i64 fails { Malformed } {
+    let .Some(t) = f.mvar else { return 0 }
+    if weight.place == 0 { return 0 }
+    let d = f.data.view_of()
+    let work = LINE_WORK
+    for i in 0..u16_at(d, t, 8)? {
+        let at = 12 + 8 * i
+        if u32_at(d, t, at)? != tag { continue }
+        let store = u16_at(d, t, 10)?
+        if store == 0 { return 0 }
+        let change = whole_change(stored_change(d, Store { table: t, at: store }, u16_at(d, t, at + 4)?, u16_at(d, t, at + 6)?, weight, mut work)?.whole)
+        if distance(change, 0) > MAX_UNITS / 2 { fail malformed(t, at, .BadValue) }
+        return change
+    }
+    0
 }
 
 /// Rounds to a whole pixel, halves up.
