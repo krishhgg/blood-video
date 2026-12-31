@@ -122,7 +122,7 @@ priv fn check(host: u64, code: i32) needs { Engine } fails { Error } {
     }
 }
 
-pub fn Runtime.open(config: Config) -> Runtime needs { Engine } fails { Error } {
+priv fn checked(config: Config) -> RawConfig needs { Engine } fails { Error } {
     let raw = RawConfig {
         max_stack_bytes: config.max_stack_bytes,
         memory_limit_bytes: config.memory_limit_bytes,
@@ -141,9 +141,25 @@ pub fn Runtime.open(config: Config) -> Runtime needs { Engine } fails { Error } 
         BAD_EPOCH => fail Error.BadInput { reason: "epoch_ms must be within 8e12 of 0" },
         BAD_WAIT_LIMIT => fail Error.BadInput { reason: "wait_limit_ms must be from 0 to 1e11" },
         BAD_RUN_LIMIT => fail Error.BadInput { reason: "run_limit_ms must be from 0 to 1e11" },
-        _ => (),
+        _ => raw,
     }
-    let host = Engine.open(raw)
+}
+
+pub fn Runtime.open(config: Config) -> Runtime needs { Engine } fails { Error } {
+    let host = Engine.open(checked(config)?)
+    if host == 0 { fail Error.OutOfMemory }
+    Runtime { host }
+}
+
+/// Like [[Runtime.open]], and the bundle can ask for the sizes of elements in the middle of a call, at the [[Desk]] with this key. If this
+/// fails, [[Desk.next]] gives `Left` there, so nobody waits.
+pub fn Runtime.open_at(config: Config, desk: DeskKey) -> Runtime needs { Engine } fails { Error } {
+    let raw = checked(config) catch { e => {
+        Engine.desk_leave(desk.id)
+        fail e
+    } }
+    if !Engine.desk_is_open(desk.id) { fail Error.BadInput { reason: "the desk is closed" } }
+    let host = Engine.open_at(raw, desk.id)
     if host == 0 { fail Error.OutOfMemory }
     Runtime { host }
 }

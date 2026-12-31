@@ -91,21 +91,27 @@ priv fn is_flat(a: [u8], i: u64, stride: u64) -> bool {
     true
 }
 
-/// The lines of text of a page, 2 px wider on both sides: x, y, width and height.
+/// The lines of text of a page, 2 px wider on both sides: x, y, width and height. Where a transform changes an element, its
+/// lines stand elsewhere than recorded, so it counts as one area, from its painted box and 2 px around that.
 priv fn crops(page: Reference) -> Vec<(u64, u64, u64, u64)> {
     let out: Vec<(u64, u64, u64, u64)> = []
     for e in page.elements {
-        for t in e.text {
-            for l in t.lines {
-                let (x, y) = (std.f64.max(l.x.floor() - 2.0, 0.0), std.f64.max(l.y.floor(), 0.0))
-                let w = std.f64.min((l.x + l.width).ceil() + 2.0, page.width.to_f64()) - x
-                let h = std.f64.min((l.y + l.height).ceil(), page.height.to_f64()) - y
-                // SSIM needs 11 pixels.
-                if w >= 11.0 && h >= 11.0 { out.push((x.to_u64(), y.to_u64(), w.to_u64(), h.to_u64())) }
-            }
+        if e.text.is_empty() { continue }
+        if e.paintedBounds is .Some(b) {
+            add_crop(mut out, page, Bounds { x: b.x, y: b.y.floor() - 2.0, width: b.width, height: (b.y + b.height).ceil() + 2.0 - (b.y.floor() - 2.0) })
+            continue
         }
+        for t in e.text { for l in t.lines { add_crop(mut out, page, Bounds { x: l.x, y: l.y, width: l.width, height: l.height }) } }
     }
     out
+}
+
+priv fn add_crop(mut out: Vec<(u64, u64, u64, u64)>, page: Reference, b: Bounds) {
+    let (x, y) = (std.f64.max(b.x.floor() - 2.0, 0.0), std.f64.max(b.y.floor(), 0.0))
+    let w = std.f64.min((b.x + b.width).ceil() + 2.0, page.width.to_f64()) - x
+    let h = std.f64.min((b.y + b.height).ceil(), page.height.to_f64()) - y
+    // SSIM needs 11 pixels.
+    if w >= 11.0 && h >= 11.0 { out.push((x.to_u64(), y.to_u64(), w.to_u64(), h.to_u64())) }
 }
 
 /// What is wrong with a picture, by the lines of the project. Empty if nothing is.
@@ -219,6 +225,17 @@ test "the comparison sees a wrong picture" {
     assert wrong.len() == 2 && wrong[0].starts_with("SSIM 0.") && wrong[1] == "110 of 255 in a flat area"
 }
 
+test "text under a transform is compared where it is painted" {
+    let line = TextLine { x: 30.0, y: 20.5, width: 100.0, height: 40.0, baseline: 50.0, text: "a", glyphs: [] }
+    let place = Bounds { x: 30.0, y: 20.0, width: 100.0, height: 40.0 }
+    let plain = Element { path: "root.0", box: place, text: [TextNode { lines: [line] }] }
+    let larger = Element { paintedBounds: .Some(Bounds { x: 30.5, y: 100.25, width: 200.0, height: 80.0 }), ..plain.clone() }
+    // An element without text has no area, and one that is painted outside of the page has none either.
+    let empty = Element { text: [], ..larger.clone() }
+    let away = Element { paintedBounds: .Some(Bounds { x: 700.0, y: 100.0, width: 200.0, height: 80.0 }), ..plain.clone() }
+    assert crops(Reference { width: 640, height: 360, elements: [plain, larger, empty, away] }) == [(28, 20, 104, 41), (28, 98, 205, 85)]
+}
+
 /// What painting a page reports, as code and property.
 priv fn painted_reports(faces: Vec<Face>, html: str) -> Vec<str> fails { BadScene } {
     let t = Tree.new()
@@ -267,6 +284,7 @@ priv fn painted_words(faces: Vec<Face>, html: str) -> str fails { BadScene } {
             .PushTransform { .. } => "move",
             .PopTransform => "back",
             .PushLayer { .. } => "layer",
+            .PushGroup => "group",
             .PopLayer => "end",
             .FillRect { .. } | .FillRoundedRect { .. } => "fill",
             .FillRing { .. } => "border",
@@ -373,7 +391,7 @@ test "what is too large, too far away or too deep is reported" {
             let (open, deepest) = (0u64, 0u64)
             for command in list.commands {
                 match command {
-                    .PushClip { .. } | .PushTransform { .. } | .PushLayer { .. } => { open += 1; deepest = std.num.max(deepest, open) },
+                    .PushClip { .. } | .PushTransform { .. } | .PushLayer { .. } | .PushGroup => { open += 1; deepest = std.num.max(deepest, open) },
                     .PopClip | .PopTransform | .PopLayer => open -= 1,
                     _ => {},
                 }
@@ -527,6 +545,20 @@ test "the opacity of an inline element around an absolute box is reported" {
             let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 8, height: 8 }]
             let painted = paint(lay_out(t, images, [], 640, 360), images, [], 640, 360)
             assert ["${d.code} ${d.feature}" for d in painted.found.list] == ["BV5010 opacity"]
+            // In text that wraps, the element can be in one line, go over two, or be where the line breaks.
+            for (html, is_seen) in [
+                ("hello <span style=\"$faded\">$red</span> wrapping words", true), ("hello wrap<span style=\"$faded\">$red</span>ping words", true)
+                ("hello <span style=\"$faded\">wrapping $red words</span>", true), ("hello<span style=\"$faded\"> $red</span>wrapping", true)
+                ("hello<span style=\"$faded\">$red</span><br />wrapping", true), ("hello <span style=\"$faded\"><span>$red</span></span> wrapping $red", true)
+                ("<span style=\"$faded; color: transparent\">hello wrapping$red</span>", true)
+                ("hello <span style=\"$faded\"><div style=\"$place\"></div></span> wrapping words", false), ("hello <span style=\"$faded\"></span>$red wrapping words", false)
+            ] {
+                let found = in_a_box(fonts, "<div style=\"width: 60px\">$html</div>")?
+                assert "$html: $found" == "$html: ${if is_seen { "BV5010 opacity" } else { "" }}"
+                // The box is not cut off with the text.
+                let cut = in_a_box(fonts, "<div style=\"width: 0px; height: 0px; overflow: hidden\">$html</div>")?
+                assert "$html: $cut" == "$html: ${if is_seen { "BV5010 opacity" } else { "" }}"
+            }
             // A box beside the element, or in a flex item, is not lost.
             assert in_a_box(fonts, "a<span style=\"$faded\"></span>$red")? == ""
             assert in_a_box(fonts, "<div style=\"display: flex\"><span style=\"$faded\">$red</span></div>")? == ""
