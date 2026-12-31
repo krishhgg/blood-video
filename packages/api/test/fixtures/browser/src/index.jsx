@@ -38,6 +38,8 @@ const cases = {
   }),
   // Far down, where the bundle has no line of a package.
   OwnEval: gives(() => (0, eval)(`${"\n".repeat(100_000)}navigator`)),
+  OwnScrolls: () => (useEffect(() => void new ViewTimeline({ axis: "y" }), []), null),
+  LooksForTimelines: () => <p>{[typeof ViewTimeline, typeof ScrollTimeline, "ViewTimeline" in globalThis].join()}</p>,
   OwnMoves: () => (useEffect(() => void requestAnimationFrame(() => {})), null),
   // Listeners for events that never come, and those that may.
   Quiet: () => {
