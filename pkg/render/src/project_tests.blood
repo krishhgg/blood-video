@@ -136,7 +136,7 @@ test "a script of up to 16 MiB opens and runs" {
         write_bundle("/b", std.bytes.of_str("$script${" ".repeat(MAX_SCRIPT - script.len())}"), [])?
         let p = open_project("/b")?
         defer Project.close(move p)
-        assert p.composition("{}", "A")?.width == 8
+        assert p.composition("{}", .Some("A"))?.width == 8
         write_bundle("/c", std.bytes.of_str("$script${" ".repeat(MAX_SCRIPT + 1 - script.len())}"), [])?
         assert opened("/c").contains("16777217 bytes, more than the limit of 16777216")
     }
