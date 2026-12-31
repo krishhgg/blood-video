@@ -37,12 +37,14 @@ The same project gives the same bytes in any folder. Files from this repository 
 
 ### Which package a line comes from
 
-The last statement of `bundle.js` defines `globalThis.__bloodVideoLines` as `[[first, last, name], …]`. The property can be deleted and is not enumerable. If it cannot be defined, for example because the project has frozen `globalThis`, loading fails. The table says which lines of `bundle.js`, counted from 1, come from an installed package, with the name in its `package.json`. The ranges are sorted and do not overlap. The writing API uses it to tell a package's use of a clock or of random numbers from the project's own.
+After all modules, `bundle.js` defines `globalThis.__bloodVideoLines` as `[[first, last, name], …]`. The property can be deleted and is not enumerable. If it cannot be defined, for example because the project has frozen `globalThis`, loading fails. The table says which lines of `bundle.js`, counted from 1, come from an installed package, with the name in its `package.json`. The ranges are sorted and do not overlap. The writing API uses it to tell a package's use of a clock or of random numbers from the project's own.
 
 - **A line that is not listed is the project's own.** So a gap can only be too strict. A few lines that esbuild adds around a file are not listed.
 - The name is `null` for our API, `react`, `react-reconciler` and `scheduler`, wherever they are installed, and for esbuild's helpers. They run functions of others.
 - For a caller in `eval` or `new Function`, some engines give no line of `bundle.js`. QuickJS is one. Such a caller counts as the project's own, and so does a stack in which every line has the name `null`.
 - The real place of the file decides. A workspace package that is only linked into `node_modules` is the project's own. A file in `node_modules` belongs to its package, also through an alias.
+
+If a module throws, the table is still set. Then `bundle.js` calls `globalThis.__bloodVideoLoadFailed(error)`, if the writing API has defined it, and throws the same error again. So loading still fails. The API may write a better message into the error.
 
 ## Packages without side effects
 
@@ -69,6 +71,7 @@ The API package, `packages/api` by default, describes itself in its `package.jso
     "reactDomClient": "./src/react-dom-client.ts",
     "needsPage": { "react-dom": ["createPortal"], "react-dom/client": ["createRoot"] },
     "googleFont": "./src/google-fonts.ts",
+    "window": { "file": "./src/window.ts", "names": ["addEventListener", "removeEventListener"] },
     "provides": { "remotion": "./src/index.ts" }
   }
 }
@@ -79,13 +82,14 @@ The API package, `packages/api` by default, describes itself in its `package.jso
 - `reactDom` and `reactDomClient` are what code gets that imports `react-dom` and `react-dom/client`. Their default export has the same parts, as in the npm packages.
 - `needsPage` names the exports of the two that need a page and whose absence could change a picture. The bundler warns if one of them is still in the bundle.
 - `googleFont` exports `googleFont(name, family, files)`. For `@remotion/google-fonts/Inter` the bundler makes a module that calls it with the Latin files that the [font lock file](../../docs/contracts/font-lock.md) of the project lists for Inter. This entry is optional. Without it, such an import is an error.
+- `window.file` exports `pageWindow`. For each X in `window.names`, the bundler turns `window.X`, `globalThis.X`, `self.X` and `globalThis.window.X` into `pageWindow.X`, in the project and in packages. It also does so with writing to them, so `pageWindow` has to refuse that. Everything else stays as it is without a window: `typeof window`, `window` alone, `X` alone, `"X" in window`, `const { X } = window`, and a `window` that the code declares itself.
 - `provides` maps each exact import name to a file. Any other `remotion` or `@remotion/*` import is an error. It never falls through to the npm package.
 
 `react` always comes from the API package, for all code, because react-reconciler only works with the React version it was released with. The command prints the version that the project has installed.
 
 The API connects to the host, through `bloodVideo.connect`, when the project calls `registerRoot()`. The bundler adds no code for that.
 
-A package can have several builds, listed under `exports` in its `package.json`. The bundler accepts the ones for `worker`, `browser`, `module`, `import` or `require`, and `default`, and takes the first in the package's own order. Most packages with a `worker` build list it before the one for browsers. A worker has no `document`, as here.
+A package can have several builds, listed under `exports` in its `package.json`. The bundler accepts the ones for `browser`, `module`, `import` or `require`, and `default`, and takes the first in the package's own order. It does not take the one for `worker`, although a worker has no `document`, as here: in a package that makes styles, this is often the build for servers, which gives each rule only once, so that later frames could lose it without an error. A build for browsers that calls a part of the page that is missing stops with an error instead. One package is an exception by name: `decode-named-character-reference`, which `react-markdown` needs, gets its `default` build, because the one for browsers reads `&amp;` and the like through an element of the page.
 
 `react-dom` and `react-dom/client` also come from the API package. They can be imported in every way, because many packages import more than they use, and a part that needs a page is BV1006 only when it is called, or for `createPortal` when its result is in the tree. At bundle time these are BV1006, in dependencies too: a name that this version of React does not have, such as `findDOMNode`, any other entry point, such as `react-dom/server`, and the npm package behind an alias or a file path.
 
@@ -107,13 +111,51 @@ If every file is strict, the whole bundle is in one strict function. Otherwise t
 - Video and audio: `.webm`, `.mov`, `.mp4`, `.mp3`, `.wav`, `.aac`, `.m4a`
 - Fonts: `.woff`, `.woff2`, `.otf`, `.ttf`, `.eot`
 
+## Tailwind
+
+A stylesheet for Tailwind 4 is compiled, so a project needs no step before. It is one if it, or a sheet that it imports, has `@import "tailwindcss"` or a directive such as `@theme` or `@apply`. All sheets that it imports become one, as with Tailwind's own command.
+
+- **Which version:** always ours, 4.3.5. No code of the project runs, so `@plugin` and `@config` are an error, BV1013. The command prints our version and the one that the project has.
+- **If the project has another version,** some rules can differ. For 4.3.3 and 4.3.4 none do. For any other version there is a warning, BV1025, also for version 3 if the sheet imports version 4. This is what differs between the released versions and 4.3.5:
+
+  | The project has | Differs from 4.3.5 |
+  | --- | --- |
+  | up to 4.3.2 | The default list of fonts, for text that has no font of its own: it starts with `ui-sans-serif, system-ui` instead of `-apple-system`. The grays of `neutral` and `zinc-50` have a hue of 0 instead of none, which shows only where colours are mixed in `oklch` |
+  | up to 4.2.4 | Also no rule for `zoom-*`, `scrollbar-*` and `tab-*` |
+  | up to 4.1.18 | Also no rule for `inset-s-*`, `pbs-*`, `block-*`, `inline-*` and others of their kind, and for the colours mauve, olive, mist and taupe |
+  | up to 4.1.12 | `sr-only` hides with `clip: rect(0, 0, 0, 0)` instead of `clip-path: inset(50%)` |
+  | 4.1.5 to 4.1.12 | `transition` covers `visibility` too |
+  | up to 4.1.4 | `transition` leaves out `display`, `content-visibility`, `overlay` and `pointer-events`. No rule for `h-lh`, `min-h-lh` and `max-h-lh` |
+  | up to 4.1.3 | `transform` alone makes an element the frame for `absolute` children |
+  | 4.0 | Also no rule for `mask-*`, `text-shadow-*`, `wrap-break-word` and `bg-size-[…]` |
+
+  Compared were the computed values in Chrome: for the classes of 80 components, one by one and as they stand together, and for all classes without a variant or a value in brackets that 4.0.0 or 4.3.5 lists, most colours left out. The colours were compared as text. In which release a rule appears or changes comes from compiling all those classes with each of the 48 releases.
+
+- **`--project-tailwind`** uses the copy that the project has installed, if it is a finished version 4. Then its code runs in the bundler, **with all rights of the process**, so use it only for a project that you trust.
+- **Only that one package is used.** Tailwind finds classes with a native program, and this bundler with its own code. It may find words that are no classes, and then a rule is in `styles.css` that nothing uses. It has found every word that Tailwind 4.3.5 finds, in 609 source files and 160,000 random texts.
+- **Rules that nothing can read are left out.** For a word such as `[state=open]:flex` Tailwind writes a rule whose selector is no CSS. A browser ignores it, so it is no error here. Such a mistake in a stylesheet of the project is still BV1017.
+- **Errors name the line of the project's own stylesheet.** Tailwind 4.0 does not say where a rule comes from, so there it is the line that imports Tailwind.
+
+These files are searched for classes, as Tailwind does:
+
+| Files | Why |
+| --- | --- |
+| All files below the project root | Tailwind starts in the folder where its command runs. With `source("../src")` it is that folder, and with `source(none)` none |
+| Those that `@source` names, also in `node_modules` | A folder outside the project needs `--also-read` |
+
+These are left out, unless a line of `@source` says otherwise: `node_modules` and `.git`, what `@source not` names, and what the `.gitignore` of the project names by a plain name, a path or an ending such as `*.log`. Other lines of `.gitignore`, and such files in folders below, are not followed. So more files can be searched than by Tailwind, but not fewer. Stylesheets, lock files, `.env` files, pictures, fonts, sound and video are not searched.
+
+**A file of the bundle is not searched because it is in the bundle.** A package in `node_modules` has no rules in Tailwind either unless `@source` names it, and with them the picture would be another one. A class that is put together while the video runs, such as `` `p-[${size}px]` ``, has no rule either, as in Tailwind. It stays on the element.
+
+A remote `@import` moves to the start of the sheet, because it counts only there. Stylesheets for Tailwind 3 are BV1013.
+
 ## Diagnostics
 
-The bundler reports BV1001 to BV1023, BV4009 and BV4010 for the font lock file, and BV9003 for a fault of its own, listed in the [Diagnostics contract](../../docs/contracts/diagnostics.md#codes). `--ignore-bundler-settings` accepts BV1016 and bundles without those settings, and the output may then differ.
+The bundler reports BV1001 to BV1023, BV1025, BV4009 and BV4010 for the font lock file, and BV9003 for a fault of its own, listed in the [Diagnostics contract](../../docs/contracts/diagnostics.md#codes). `--ignore-bundler-settings` accepts BV1016 and bundles without those settings, and the output may then differ.
 
 Settings files of PostCSS are not reported: Remotion's own bundler does not read them either, unless an override asks for it. The bundler also looks for the override in the files of the project that `remotion.config.ts` imports, without running them. If the config takes in a package, or something that cannot be followed, and there is such a settings file, that is a warning. Code that the config makes while it runs, such as with `eval` or from a file that it reads itself, is not seen.
 
-The public folder is always `public/`. If the config sets another one with `setPublicDir`, that is BV1016 too: Remotion's documentation does not say what a relative path there starts at. If it cannot be told which folder the config sets, because the path is computed or `Config` is passed on, that is a warning. To use the folder, make `public/` a link to it. With `--ignore-bundler-settings` the message stays as a warning. Nothing is said about a folder that is set by an installed package, by code in a text for `eval`, through `Config` from `createRequire`, on the result of another call of `Config`, or by a call that can never run. In a config that does not parse, only the word `setPublicDir` is looked for.
+The public folder is `public/`, or the one that the config sets with `setPublicDir`. Wherever this page says `public/`, it means that folder. A relative path starts at the project's folder, wherever the config file is, and an empty text means `public/`: both recorded from the output of Remotion 4.0.550. The bundler does not run the config, so it uses a folder only if there is one call, with a plain text, and nothing can skip it: not in a condition, a function or a block. Any other folder is BV1016, and with `--ignore-bundler-settings` a warning. If it cannot be told which folder the config sets, because the path is computed or `Config` is passed on, that is a warning too, and `public/` is used. Then make `public/` a link to the folder. A folder outside the project needs `--also-read`, one that does not exist is a warning, and one that has the whole project in it is an error. Nothing is said about a folder that is set by an installed package, by code in a text for `eval`, through `Config` from `createRequire`, on the result of another call of `Config`, or by a call that can never run. In a config that does not parse, only the word `setPublicDir` is looked for.
 
 ## Limits
 
@@ -122,9 +164,8 @@ The public folder is always `public/`. If the config sets another one with `setP
 - A file of the npm package is recognised by its folder, its manifests and links. A dependency that has copied the code into its own files, with neither, is not recognised.
 - The npm package `react-dom` is recognised by the name in its `package.json`. A copy of its code without that file is not recognised.
 - If a package is turned off for browsers by one importer and used by another, a source map in it is still followed. Its lines then can have the name of another package, or count as the project's own. What the map names is not in `bundle.js.map` unless it is a file of the bundle with its real text: such a source is `null`, and errors in its code have no place. That is about scripts. A source map in a stylesheet is never followed.
-- `typeof window` and `typeof globalThis.window` in the project's own files give a warning, because the code behind them is left out in silence. Other ways to ask, such as `"window" in globalThis` or `globalThis.window?.innerWidth`, are not detected, and dependencies are not checked. Any other use of `document` or `window` fails when the code runs.
+- If the project's own files ask for something that only a browser has, there is a warning, one for each file and name, because the code behind it is left out in silence. It finds `typeof navigator`, `"fetch" in globalThis` and `globalThis.matchMedia`, for the names in `packages/api/src/browser-names.ts` that are not here, unless one of the project's own files gives the name a value on `globalThis`. That counts for all files, also if the value comes later than the question or only under a condition. It does not find a name that is in a variable, `const { fetch } = globalThis`, `Object.assign(globalThis, …)` or `try { localStorage } catch {}`, and it does not know what a package puts on `globalThis`. Dependencies are not checked. Any other use of such a name fails when the code runs.
 - An import for its effect alone, such as `import "./setup"`, follows `sideEffects` in the `package.json` that the file belongs to, as in other bundlers. esbuild can drop it.
-- Every `@import` of a path in `tailwindcss` except `preflight` counts as Tailwind source, also one of a stylesheet that is already compiled.
 - A remote `@import` in CSS stays in `styles.css`. The renderer has to load or refuse it.
 - `.env` files are not read. `process.env` holds what the API's setup puts there.
 - Sass and Less are not supported.

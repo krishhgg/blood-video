@@ -163,6 +163,8 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
         "transform" => c.style.transform = read_transforms(mut v, em)?,
         "transform-origin" => {
             let (x, y) = read_origin(mut v, em)?
+            // CSS Transforms 1, section 4: the third one is a depth and never a share. One of 0 changes nothing, see `testdata/origins.tsv`.
+            if !v.is_empty() && read_px(mut v, em)? != 0.0 { fail BadValue {} }
             c.style.origin_x = x
             c.style.origin_y = y
         },

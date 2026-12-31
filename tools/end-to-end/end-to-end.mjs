@@ -8,11 +8,12 @@
 //  - The title card stops with exactly the problems in its unsupported.json, or renders all of its frames if that
 //    list is empty, without a warning. --update writes the list.
 //  - Ctrl-C while frames are written leaves the older frames as they were, and a whole render replaces them. A name that is in use by something else than frames is refused.
+//  - With a remotion.config.ts, older frames are replaced only with --overwrite.
 //  - The name of a video stops before any work, and so does a wrong argument.
 //
 // Exit code: 0 passed, 1 failed.
 import { execFile, spawn } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { isDeepStrictEqual, parseArgs } from "node:util";
@@ -58,7 +59,7 @@ const run = (file, args) =>
     });
   });
 
-const render = (entry, composition, output, ...more) => run(program, ["render", join(root, "fixtures", entry), composition, output, ...more]);
+const render = (entry, composition, output, ...more) => run(program, ["render", resolve(root, "fixtures", entry), composition, output, ...more]);
 
 /** The first frame of each problem in the text form. It is not printed for a problem that belongs to no frame. */
 const firstFrames = (text) => {
@@ -178,6 +179,28 @@ async function inUse() {
   return problems;
 }
 
+/** A config could say that older frames have to stay, and the bundler does not read that. */
+async function withConfig() {
+  const at = join(folder, "config");
+  const project = join(at, "project");
+  cpSync(join(root, "fixtures/title-card"), project, { recursive: true });
+  writeFileSync(join(project, "remotion.config.ts"), 'import { Config } from "@remotion/cli/config";\nConfig.setOverwriteOutput(false);\n');
+  const out = join(at, "frames");
+  const old = join(out, "000150.png");
+  mkdirSync(out);
+  writeFileSync(old, "from before");
+  const problems = [];
+  const kept = await render(join(project, "src/index.ts"), "TitleCard", `${out}/`, "--frames=0");
+  if (kept.status !== 1 || !kept.stderr.includes("BV6020") || !kept.stderr.includes("--overwrite")) problems.push(`the exit code is ${kept.status}, with this text: ${kept.stderr}`);
+  if (!isDeepStrictEqual(readdirSync(out), ["000150.png"]) || readFileSync(old, "utf8") !== "from before") problems.push("the older frames did not stay as they were");
+  if (JSON.parse(readFileSync(UNSUPPORTED, "utf8")).length > 0) return problems;
+  for (const [name, ...more] of [["frames", "--overwrite"], ["new"]]) {
+    const { status, stderr } = await render(join(project, "src/index.ts"), "TitleCard", `${join(at, name)}/`, "--frames=0", ...more);
+    if (status !== 0 || !isDeepStrictEqual(readdirSync(join(at, name)), ["000000.png"])) problems.push(`${name}: the exit code is ${status}, with this text: ${stderr}`);
+  }
+  return problems;
+}
+
 /** Arguments that stop the command before any work. */
 async function early() {
   const at = join(folder, "early");
@@ -193,12 +216,14 @@ async function early() {
     const { status, stderr } = await render(entry, "TitleCard", join(at, output.replace("/", "")) + (output.endsWith("/") ? "/" : ""), ...more);
     if (status !== code || !stderr.includes(text)) problems.push(`${output} ${more.join(" ")}: the exit code is ${status}, with this text: ${stderr}`);
   }
+  const { status, stderr } = await run(program, ["render", "TitleCard", `${join(at, "a")}/`]);
+  if (status !== 2 || !stderr.includes("error[BV6023]: entry") || stderr.includes("npm ci")) problems.push(`without an entry file the exit code is ${status}, with this text: ${stderr}`);
   if (readdirSync(at).length > 0) problems.push(`files appeared: ${readdirSync(at).join(", ")}`);
   return problems;
 }
 
 try {
-  await Promise.all([part("a name that is in use", inUse), part("arguments", early), ...readdirSync(join(root, "fixtures/refusals")).map((project) => part(`refusal of ${project}`, () => refusal(project))), part("title card", titleCard)]);
+  await Promise.all([part("a name that is in use", inUse), part("a config", withConfig), part("arguments", early), ...readdirSync(join(root, "fixtures/refusals")).map((project) => part(`refusal of ${project}`, () => refusal(project))), part("title card", titleCard)]);
   if (JSON.parse(readFileSync(UNSUPPORTED, "utf8")).length > 0) skipped("Ctrl-C", "the title card cannot be rendered yet.");
   else await part("Ctrl-C", interrupted);
 } finally {

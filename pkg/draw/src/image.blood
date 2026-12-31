@@ -22,8 +22,8 @@ priv struct CopyKey { picture: u64, cut: Cut, level: u64 }
 priv struct Smaller { key: CopyKey, raster: Raster, used: u64 }
 
 /// The pictures of a drawer, and smaller copies of them. `numbers` finds a picture by its digest. `limit` is for what is kept between frames,
-/// and `most` for the copies of one frame, which have `in_use` bytes so far.
-priv struct Album { pictures: Vec<Loaded>, numbers: Map<bvideo.contract.DigestKey, u64>, copies: Vec<Smaller>, places: Map<CopyKey, u64>, limit: u64, most: u64, in_use: u64, frame: u64 }
+/// and `most` for the copies of one frame, which have `in_use` bytes so far. Pictures of glyphs count like copies.
+priv struct Album { glyphs: GlyphCopies, pictures: Vec<Loaded>, numbers: Map<bvideo.contract.DigestKey, u64>, copies: Vec<Smaller>, places: Map<CopyKey, u64>, limit: u64, most: u64, in_use: u64, frame: u64 }
 
 /// The copies for one frame take more than `most`.
 @derive(Copy)
@@ -48,7 +48,7 @@ priv const SEAM: f64 = 0.001
 /// A place in a repeated picture this near below a sixteenth is on it, in sixteenths. Our own choice.
 priv const STEP_SLACK: f64 = 0.0001
 
-priv fn new_album(limit: u64) -> Album { Album { pictures: [], numbers: Map.new(), copies: [], places: Map.new(), limit, most: MAX_COPY_BYTES, in_use: 0, frame: 0 } }
+priv fn new_album(limit: u64) -> Album { Album { glyphs: GlyphCopies { copies: [], places: Map.new() }, pictures: [], numbers: Map.new(), copies: [], places: Map.new(), limit, most: MAX_COPY_BYTES, in_use: 0, frame: 0 } }
 
 priv fn put_picture(mut a: Album, sha256: [u8; 32], move picture: bvideo.picture.Picture) {
     let (width, height) = (picture.info.width.to_u64(), picture.info.height.to_u64())
@@ -71,10 +71,18 @@ priv fn bytes_of(a: Album) -> u64 {
     let bytes = 0u64
     for p in a.pictures { bytes += p.raster.pixels.len() }
     for c in a.copies { bytes += c.raster.pixels.len() }
+    for c in a.glyphs.copies { bytes += c.raster.pixels.len() }
     bytes
 }
 
-/// Starts a frame with these resources, and returns how many bytes their pictures have.
+/// `bytes` and those of a picture of this size, or the largest number if they are more. The sides come from `u32`, so their
+/// product fits.
+priv fn with_picture(bytes: u64, width: u64, height: u64) -> u64 {
+    let pixels = width * height
+    if pixels > (std.u64.MAX - bytes) / 4 { std.u64.MAX } else { bytes + pixels * 4 }
+}
+
+/// Starts a frame with these resources, and returns how many bytes their pictures have, as [[with_picture]] counts.
 priv fn start(mut a: Album, resources: Vec<bvideo.contract.Resource>) -> u64 {
     a.frame += 1
     a.in_use = 0
@@ -85,7 +93,7 @@ priv fn start(mut a: Album, resources: Vec<bvideo.contract.Resource>) -> u64 {
         // The same picture can be there twice.
         if a.pictures[i].used == a.frame { continue }
         a.pictures[i].used = a.frame
-        bytes += a.pictures[i].raster.width * a.pictures[i].raster.height * 4
+        bytes = with_picture(bytes, a.pictures[i].raster.width, a.pictures[i].raster.height)
     }
     trim(mut a)
     bytes
@@ -95,17 +103,21 @@ priv fn start(mut a: Album, resources: Vec<bvideo.contract.Resource>) -> u64 {
 /// longest time goes first. Then come copies before pictures, because a copy needs no file, and then the smaller number.
 priv fn trim(mut a: Album) {
     let bytes = bytes_of(a)
-    let old: Vec<(u64, bool, u64)> = []
+    let old: Vec<(u64, u64, u64)> = []
     if bytes > a.limit {
-        for i in 0..a.copies.len() { old.push((a.copies[i].used, false, i)) }
-        for i in 0..a.pictures.len() { if a.pictures[i].used != a.frame && !is_dropped(a.pictures[i]) { old.push((a.pictures[i].used, true, i)) } }
+        for i in 0..a.copies.len() { old.push((a.copies[i].used, 0, i)) }
+        for i in 0..a.glyphs.copies.len() { old.push((a.glyphs.copies[i].used, 1, i)) }
+        for i in 0..a.pictures.len() { if a.pictures[i].used != a.frame && !is_dropped(a.pictures[i]) { old.push((a.pictures[i].used, 2, i)) } }
         old.sort()
     }
-    for (_, is_picture, i) in old {
+    for (_, kind, i) in old {
         if bytes <= a.limit { break }
-        if is_picture {
+        if kind == 2 {
             bytes -= a.pictures[i].raster.pixels.len()
             a.pictures[i].raster.pixels = []
+        } else if kind == 1 {
+            bytes -= a.glyphs.copies[i].raster.pixels.len()
+            a.glyphs.copies[i].raster.pixels = []
         } else {
             bytes -= a.copies[i].raster.pixels.len()
             a.copies[i].raster.pixels = []
@@ -113,13 +125,19 @@ priv fn trim(mut a: Album) {
     }
     // Those without pixels are of no use to a later frame. `check` makes only such ones.
     let at = 0u64
-    let had = a.copies.len()
+    let had = a.copies.len() + a.glyphs.copies.len()
     while at < a.copies.len() {
         if a.copies[at].raster.pixels.is_empty() { let _ = a.copies.swap_remove(at) catch { std.NotFound { .. } => break } } else { at += 1 }
     }
-    if a.copies.len() == had { return }
+    at = 0
+    while at < a.glyphs.copies.len() {
+        if a.glyphs.copies[at].raster.pixels.is_empty() { let _ = a.glyphs.copies.swap_remove(at) catch { std.NotFound { .. } => break } } else { at += 1 }
+    }
+    if a.copies.len() + a.glyphs.copies.len() == had { return }
     a.places = Map.new()
     for i in 0..a.copies.len() { a.places.insert(a.copies[i].key, i) }
+    a.glyphs.places = Map.new()
+    for i in 0..a.glyphs.copies.len() { a.glyphs.places.insert(a.glyphs.copies[i].key, i) }
 }
 
 /// Whether `from` lies in the picture. Less than 1/64 px outside is only rounding.

@@ -46,19 +46,23 @@ export interface SequenceProps extends TimingProps {
   ref?: Ref<unknown>;
 }
 
-export function Sequence(props: SequenceProps): ReactNode {
-  const { timing, rest, problems } = splitProps("Sequence", props, sourceOf(props));
-  const { children, layout = "absolute-fill", style, className, width, height, ref } = rest as SequenceProps;
+export const Sequence = (props: SequenceProps): ReactNode => container("Sequence", props);
+
+/** What all components have in common that can bring an element of their own. `over` wins against the timing in the props. */
+export function container(component: string, props: object, over: TimingProps = {}, usual = "absolute-fill", times?: number, inside?: ReactNode): ReactNode {
+  const { timing, rest, problems } = splitProps(component, props, sourceOf(props));
+  const { children: given, layout = usual, style, className, width, height, ref } = rest as SequenceProps;
+  const children = inside ?? given;
   let content: ReactNode;
   if (layout === "none") {
-    if (style !== undefined) throw new Error('A <Sequence layout="none"> has no element of its own, so it cannot have a style.');
+    if (style !== undefined) throw new Error(`A <${component} layout="none"> has no element of its own, so it cannot have a style.`);
     content = children;
   } else if (layout === "absolute-fill") {
     // Recorded, development: unlike AbsoluteFill, this one has no flex-direction.
     const base = { ...FILL, width: width ?? FILL.width, height: height ?? FILL.height };
     content = host("div", { style: fillStyle(base, className, style), className, ref, children }, props);
-  } else throw new Error(`The layout of a <Sequence> is "absolute-fill" or "none", but got ${String(layout)}`);
-  return [createElement(Timed, { key: "timed", timing: timing ?? {}, width, height }, content), ...problems];
+  } else throw new Error(`The layout of a <${component}> is "absolute-fill" or "none", but got ${String(layout)}`);
+  return [createElement(Timed, { key: "timed", component, source: sourceOf(props), timing: { ...timing, ...over }, width, height, ...(times === undefined ? {} : { times }) }, content), ...problems];
 }
 
 export interface AbsoluteFillProps extends TimingProps {
@@ -72,12 +76,12 @@ export interface AbsoluteFillProps extends TimingProps {
 export function AbsoluteFill(props: AbsoluteFillProps): ReactNode {
   const { timing, rest, problems } = splitProps("AbsoluteFill", props, sourceOf(props));
   const element = host("div", { ...rest, style: fillStyle({ ...FILL, flexDirection: "column" }, rest["className"], rest["style"] as CSSProperties) }, props);
-  return timedElement(element, timing, problems);
+  return timedElement("AbsoluteFill", props, element, timing, problems);
 }
 
-function timedElement(element: ReactNode, timing: TimingProps | null, problems: ReactNode[]): ReactNode {
+function timedElement(component: string, props: object, element: ReactNode, timing: TimingProps | null, problems: ReactNode[]): ReactNode {
   if (timing === null && problems.length === 0) return element;
-  return [createElement(Timed, { key: "timed", timing: timing ?? {} }, element), ...problems];
+  return [createElement(Timed, { key: "timed", component, source: sourceOf(props), timing: timing ?? {} }, element), ...problems];
 }
 
 // Docs, img: these props. How a browser loads the picture. The renderer reads the file itself and reports one that it cannot read.
@@ -97,5 +101,5 @@ export function Img(props: ImgProps): ReactNode {
   const { effects, ...attributes } = rest;
   for (const name of IMAGE_LOADING) delete attributes[name];
   if (effects != null && !(Array.isArray(effects) && effects.length === 0)) problems.push(report(problem("componentProp", "<Img effects>", "effects are not supported", "Remove them, or apply them to the image file.", source), "effects"));
-  return timedElement(host("img", attributes, props), timing, problems);
+  return timedElement("Img", props, host("img", attributes, props), timing, problems);
 }

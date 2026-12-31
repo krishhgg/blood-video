@@ -6,12 +6,12 @@ priv const TOOL: str = "packages/dev-bundler/src/cli.ts"
 @derive(std.Json)
 priv struct Said { ok: bool, diagnostics: bvideo.contract.Report, command: Option<ForCommand> = .None }
 
-/// What remotion.config.ts sets for this command.
+/// What remotion.config.ts sets for this command: https://www.remotion.dev/docs/config#setoverwriteoutput.
 @derive(Copy, std.Json)
 priv struct ForCommand { overwrite: Option<bool> = .None }
 
-/// The warnings, and whether the config lets an old output be replaced, if it says so.
-priv struct Bundled { found: Vec<Found> = [], overwrite: Option<bool> = .None }
+/// The warnings, and what the config sets for this command. Without `command`, nobody has read that.
+priv struct Bundled { found: Vec<Found> = [], command: Option<ForCommand> = .None }
 
 /// The folder above this one that has the bundler.
 priv fn find_tool(folder: str) -> Option<str> needs { std.sys.Fs } {
@@ -28,11 +28,13 @@ priv fn find_tool(folder: str) -> Option<str> needs { std.sys.Fs } {
 
 priv fn no_result(stderr: str) -> Stopped {
     let why = if stderr.trim().is_empty() { "" } else { ": ${stderr.trim()}" }
-    stopped(problem("BV1031", "bundler", "it stopped without a result$why", .Some("Run `npm ci --ignore-scripts` in the checkout.")))
+    // Node says this if a package is not installed. Any other reason has nothing to do with the packages.
+    let fix = if stderr.contains("Cannot find package") || stderr.contains("Cannot find module") { Option<str>.Some("Run `npm ci --ignore-scripts` in the checkout.") } else { Option<str>.None }
+    stopped(problem("BV1031", "bundler", "it stopped without a result$why", fix))
 }
 
-/// Bundles `entry` into `folder`. Without an entry, the bundler looks for it.
-priv fn bundle(entry: Option<str>, folder: str, ignore_settings: bool) -> Bundled needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { Stopped } {
+/// Bundles `entry` into `folder`.
+priv fn bundle(entry: str, folder: str, ignore_settings: bool) -> Bundled needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { Stopped } {
     let given = std.sys.Env.var("BLOOD_VIDEO_BUNDLER")
     let here = std.sys.Fs.resolve(".") catch { std.sys.IoError { .. } => "." }
     let .Some(tool) = (if given.is_some() { given } else { find_tool(here) }) else {
@@ -42,15 +44,13 @@ priv fn bundle(entry: Option<str>, folder: str, ignore_settings: bool) -> Bundle
     command.args = [tool, "--out", folder.clone(), "--json"]
     if ignore_settings { command.args.push("--ignore-bundler-settings") }
     // After this, a name with a dash in front is no option.
-    if entry is .Some(path) {
-        command.args.push("--")
-        command.args.push(path.clone())
-    }
+    command.args.push("--")
+    command.args.push(entry.clone())
     let out = std.sys.Process.run_status(command) catch { std.sys.IoError { kind, .. } => fail stopped(problem("BV1031", "node", "the development bundler cannot be started: ${kind.message()}", .Some("Install Node 22.18 or newer."))) }
     let said = std.json.decode<Said>(out.stdout) catch { std.json.Bad { .. } => fail no_result(out.stderr) }
     let list = [Found { frame: .None, diagnostic: d.clone() } for d in said.diagnostics.diagnostics]
     if !said.ok && errors_in(list) > 0 { fail Stopped { list } }
     // An answer that names no error, or that does not fit to how the program ended, is no answer.
     if !said.ok || out.status != (.Code { code: 0 }) { fail no_result(out.stderr) }
-    Bundled { found: list, overwrite: if said.command is .Some(c) { c.overwrite } else { .None } }
+    Bundled { found: list, command: said.command }
 }

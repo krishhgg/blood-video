@@ -259,6 +259,21 @@ test("of two equal sounds one is heard", async () => {
   assert.deepEqual(await volumes(H({ volume: 0.1 }), M({ volume: 0.2 })), [0.1, 0.2], "one of each");
 });
 
+test("the sounds of a loop, and the name in what a loop reports", async () => {
+  const looped = (sound: ReactNode) => h(Sequence, { loop: true, durationInFrames: 10 }, sound);
+  for (const [, A] of both) {
+    const at = async (n: number) => (await heard(() => looped(h(Sequence, { from: 4, durationInFrames: 3 }, A())), n)).sounds.map(({ localFrame }) => localFrame);
+    assert.deepEqual([await at(3), await at(4), await at(6), await at(7), await at(14), await at(26)], [[], [0], [2], [], [0], [2]]);
+  }
+  assert.deepEqual((await heard(() => looped(M({ from: 4 })), 25)).sounds.map(({ localFrame }) => localFrame), [1]);
+  // As a sum of fractions can give it. A function for its volume then gets a frame that is not whole.
+  round++;
+  shown = () => looped(M({ from: 0.9999999999999999 }));
+  const { bytes, diagnostics } = await frame(host, "Film", 1, { round });
+  replayer.apply(bytes);
+  assert.deepEqual(diagnostics.map(({ code, severity, feature }) => [code, severity, feature]), [["BV3003", "warning", "<Audio> in a loop with a fraction"]]);
+});
+
 test("an address that has the file in it is not in the message", async () => {
   const { sounds } = await heard(() => h(Fragment, null, H({ src: "data:audio/wav;base64,AAAA" }), H({ src: "DATA:audio/wav;base64,BBBB" })));
   assert.deepEqual(sounds.map(({ asset }) => asset), ["data:", "data:"]);

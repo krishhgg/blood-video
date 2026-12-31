@@ -122,5 +122,5 @@ export function MediaAudio(props: object): ReactNode {
   const { from, freeze, hidden } = props as TimingProps;
   const sound = createElement(Sound, { given: props as Given, isHtml5: false });
   if (from === undefined && freeze == null && !hidden) return sound;
-  return createElement(Timed, { timing: { ...(from !== undefined && { from }), ...(freeze != null && { freeze }), ...(hidden && { hidden }) } }, sound);
+  return createElement(Timed, { component: "Audio", source: sourceOf(props as Given), timing: { ...(from !== undefined && { from }), ...(freeze != null && { freeze }), ...(hidden && { hidden }) } }, sound);
 }

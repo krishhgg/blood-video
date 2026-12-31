@@ -21,6 +21,12 @@ const at = (type: ComponentType<never> | string, props: object, line: number) =>
 /** What a component is like that only fails while it renders. */
 const using = (run: () => unknown) => () => h("p", null, String(run()));
 
+/** What a library does that makes its style sheet while the page runs. Without a document it would leave its rules out in silence. */
+const madeClass = (rule: string) => {
+  if (typeof document !== "undefined") document.head.appendChild(document.createElement("style")).sheet!.insertRule(`.made { ${rule} }`);
+  return "made";
+};
+
 const Waits = ({ finish }: { finish: (handle: number) => void }) => {
   const [handle] = useState(() => delayRender("my data"));
   useEffect(() => finish(handle), [finish, handle]);
@@ -120,7 +126,8 @@ const cases: Record<string, { show: ComponentType; status?: "frame"; text?: stri
   AudioMuted: { show: () => h(Fragment, null, at(Audio, { src: "/public/a.wav", muted: true }, 5), at(Audio, { src: "/public/a.wav", muted: false }, 6)), status: "frame", text: "", expected: [] },
   AudioNoSource: { show: () => at(Audio, { src: "" }, 5), status: "frame", expected: [["BV7001", "error", "Audio", 5]] },
   AudioLate: { show: () => h(Sequence, { from: 1 }, at(Audio, {}, 5)), status: "frame", expected: [] },
-  Loop: { show: () => at(Sequence as never, { loop: true, children: "x" }, 3), status: "frame", text: "x", expected: [["BV3004", "error", "<Sequence loop>", 3]] },
+  Speed: { show: () => at(Sequence as never, { loop: true, durationInFrames: 2, playbackRate: 2, children: "x" }, 3), status: "frame", text: "x", expected: [["BV3004", "error", "<Sequence playbackRate>", 3]] },
+  LoopNoEnd: { show: () => h(Sequence, { loop: true, children: "x" }), expected: [["BV3001", "error", "component"]] },
   LoopOff: { show: () => at(Sequence as never, { loop: false, playbackRate: 1, children: "x" }, 3), status: "frame", text: "x", expected: [] },
   Effects: { show: () => at(Img as never, { src: "/public/a.png", effects: [{}], playbackRate: 2 }, 4), status: "frame", expected: [["BV3004", "error", "<Img playbackRate>", 4], ["BV3004", "error", "<Img effects>", 4]] },
   EffectsText: { show: () => at(Img as never, { src: "/public/a.png", effects: "blur" }, 4), status: "frame", expected: [["BV3004", "error", "<Img effects>", 4]] },
@@ -137,6 +144,7 @@ const cases: Record<string, { show: ComponentType; status?: "frame"; text?: stri
   FixedDate: { show: using(() => new Date(Date.UTC(2020, 1, 3)).toISOString()), status: "frame", text: "2020-02-03T00:00:00.000Z", expected: [] },
   Performance: { show: using(() => performance.now()), expected: [["BV3008", "error", "performance.now()"]] },
   Document: { show: using(() => document.createElement("canvas")), expected: [["BV3007", "error", "document.createElement"]] },
+  StyleSheet: { show: () => h("p", { className: madeClass("color: red") }, "text"), expected: [["BV3007", "error", "document.head"]] },
   Title: { show: using(() => (document.title = "x")), expected: [["BV3007", "error", "document.title"]] },
   Throws: { show: using(() => { throw new TypeError("half \ud83d pair"); }), expected: [["BV3001", "error", "component"]] },
   Cancels: { show: using(() => cancelRender("no data")), expected: [["BV3002", "error", "cancelRender()"]] },
@@ -149,7 +157,7 @@ const cases: Record<string, { show: ComponentType; status?: "frame"; text?: stri
   TicksForever: { show: () => h(Ticks, { every: 1000 }), expected: [["BV3009", "error", "never"]] },
   TicksFast: { show: () => h(Ticks, { every: 0 }), expected: [["BV3009", "error", "never"]] },
   // Every other report that names a line, also through components of ours and of the project.
-  FillLoop: { show: () => at(AbsoluteFill as never, { loop: true, children: "x" }, 11), status: "frame", text: "x", expected: [["BV3004", "error", "<AbsoluteFill loop>", 11]] },
+  FillCrop: { show: () => at(AbsoluteFill as never, { cropLeft: 0.5, children: "x" }, 11), status: "frame", text: "x", expected: [["BV3004", "error", "<AbsoluteFill cropLeft>", 11]] },
   FillStyle: { show: () => at(AbsoluteFill as never, { style: { width: NaN }, onLoad: () => {} }, 12), status: "frame", expected: [["BV3011", "error", "width: NaN", 12], ["BV3005", "error", "onLoad", 12]] },
   SequenceStyle: { show: () => at(Sequence as never, { style: { color: "red !important" } }, 13), status: "frame", expected: [["BV3011", "warning", "color: red !important", 13]] },
   ImgEvent: { show: () => at(Img as never, { src: "/public/a.png", onLoad: () => {} }, 14), status: "frame", expected: [["BV3005", "error", "onLoad", 14]] },
@@ -234,11 +242,11 @@ test("a timer that is left never fires in a later frame", async () => {
     const { bytes, diagnostics } = await frame(host, "Leaves", at, props);
     return [textOf(replayer.apply(bytes).tree()), brief(diagnostics)];
   };
-  assert.deepEqual(await seen(0), ["on time", [["BV3014", "warning", "setTimeout()"]]]);
+  assert.deepEqual(await seen(0), ["on time", [["BV3014", "error", "setTimeout()"]]]);
   // In this frame a timer of its own fires, as it does without frame 0.
   assert.deepEqual(await seen(1), ["late", []]);
   assert.deepEqual(await seen(1, { alone: true }), ["late", []]);
-  assert.deepEqual(await seen(0), ["on time", [["BV3014", "warning", "setTimeout()"]]]);
+  assert.deepEqual(await seen(0), ["on time", [["BV3014", "error", "setTimeout()"]]]);
 });
 
 test("an unfinished frame names what it waits for", async () => {
