@@ -116,14 +116,13 @@ fn Images.frame(m: Images, look: u64) -> Frame { if m.frames.is_empty() { Frame 
 
 /// The size with margins, and the margins at the left and the top. `raise` is the distance that
 /// `vertical-align` has, if it has one, less what an inline block has below its own baseline.
-@derive(Copy)
 priv struct ImageSize { width: i64, height: i64 = 0, left: i64 = 0, top: i64 = 0, align: Alignment = .Baseline, raise: i64 = 0 }
 
 /// How far an image reaches up from the baseline, or none if it depends on the rest of the line. `k` is the
 /// element around it. Measured at 1,560 sizes and fonts, some of them in `testdata/inline.txt`.
 fn ImageSize.up(m: ImageSize, k: Look) -> Option<i64> {
-    // To the nearest unit, unlike most lengths.
-    let size = units(rounded(k.style.text.size))
+    // To the nearest unit, unlike most lengths. Very small text counts as large as its letters are: recorded.
+    let size = units(rounded(k.style.text.letter_size()))
     .Some(match m.align {
         .Baseline | .Raised(_) => m.height + m.raise,
         .Super => m.height + m.raise + size / 3 + PX,
@@ -141,7 +140,7 @@ priv fn raise_of(s: Style) -> i64 {
     resolve(length, match s.text.line_height {
         // `paragraph` reports a share of it.
         .Normal => 0,
-        .Times(n) => times_size(n, s.text.size),
+        .Times(n) => times_size(n, s.text.letter_size()),
         .Px(px) => units(rounded(px)),
     })
 }
@@ -1095,7 +1094,7 @@ priv fn write_pieces(p: Paragraph, images: Images, faces: Vec<Face>, s: Shaped, 
 /// With `line-height: normal`, every file that a line uses makes room for itself.
 priv fn reach_file(face: Face, k: Look, mut row: Row) {
     // The size is good, as the first file of the element has it.
-    let .Ok(m) = (try face.font.line_metrics(font.page_size(k.style.text.size))) else { return }
+    let .Ok(m) = (try face.font.line_metrics(k.size)) else { return }
     let (up, down) = split_height(m.normal_height() / UNIT, m.ascent / UNIT, m.descent / UNIT)
     row.up = std.num.max(row.up, up)
     row.down = std.num.max(row.down, down)

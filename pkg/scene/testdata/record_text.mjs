@@ -6,6 +6,7 @@
 //   node pkg/scene/testdata/record_text.mjs spacing 5 260 > pkg/scene/testdata/spacing.txt
 //   node pkg/scene/testdata/record_text.mjs tags 9 360 > pkg/scene/testdata/tags.txt
 //   node pkg/scene/testdata/record_text.mjs lists 6 400 > pkg/scene/testdata/lists.txt
+//   node pkg/scene/testdata/record_text.mjs isolates 901 400 > new.txt
 //   node pkg/scene/testdata/record_text.mjs again pkg/scene/testdata/lines.txt > new.txt
 //
 // The last one records the layouts of a file again. The others take the seed and the number of
@@ -16,7 +17,9 @@
 // paragraphs and other tags with styles of the browser's own, first some chosen layouts and then random ones.
 // "lists" has lists without markers, links, and italic and small text. Its italic Poppins is PT Serif, so that a wrong
 // choice shows. "ranges" is "random" with several files of one family. Files whose names start with "ranges" are
-// recorded with those fonts, too.
+// recorded with those fonts, too. "isolates" has the layouts of "random" and of "edges" in turn, in which some of the
+// <span> are an element with `unicode-bidi: isolate`: a block element with `display: inline`, or one with `dir`.
+// isolates.txt has 124 layouts from its seeds 901 and 902, among them all that differ, and 12 chosen ones.
 //
 // Each layout takes three lines, all with lengths in 1/64 px: the HTML, then x,y,width,height of the
 // border box of every element as in record_boxes.mjs, and then the pieces of text. A piece is a part
@@ -99,6 +102,20 @@ function block(depth) {
 const edgeWords = ["AV", "V", "P.", "To", "T", "ab", "x", "-", "x-y", "\u201cA\u201d", "\u2026", "a\u2014b", "W,", "Ty", "F.", "11", "the", "A-V", "Yo", "ab V"];
 const space = () => pick(["", " ", " "]);
 
+const isIsolates = process.argv[2] === "isolates";
+
+/** Makes some of the <span> elements that isolate their text. */
+function isolate(html) {
+  const open = [];
+  return html.replace(/<span style="|<\/span>/g, (found) => {
+    if (found === "</span>") return `</${open.pop()}>`;
+    open.push(some(0.4) ? "span" : pick(["div", "div", "section", "article", "footer", "ltr"]));
+    const tag = open[open.length - 1];
+    if (tag === "ltr") open[open.length - 1] = "span";
+    return tag === "span" ? found : tag === "ltr" ? '<span dir="ltr" style="' : `<${tag} style="display: inline; `;
+  });
+}
+
 function edgeText(most) {
   let out = "";
   for (let n = 1 + Math.floor(next() * most); n > 0; n--) out += pick(edgeWords) + (n > 1 ? pick([" ", " ", " ", ""]) : "");
@@ -130,6 +147,10 @@ function edgeBlock() {
   add(0.4, "text-align", ["center", "right"]);
   let inner = "";
   for (let n = 2 + Math.floor(next() * 3); n > 0; n--) inner += some(0.55) ? edgeSpan(0) : space() + edgeText(2) + space();
+  if (isIsolates) {
+    inner = isolate(inner);
+    add(0.2, "text-transform", ["capitalize"]);
+  }
   return (width) => `<div style="${out.join("; ")}${width}">${inner}</div>`;
 }
 
@@ -286,6 +307,7 @@ if (process.argv[2] === "again") layouts.push(...readFileSync(process.argv[3], "
 else if (process.argv[2] === "spacing") layouts.push(...spacingLayouts());
 else if (process.argv[2] === "tags") layouts.push(...tagLayouts());
 else if (process.argv[2] === "lists") layouts.push(...listLayouts());
+else if (isIsolates) for (let n = Number(process.argv[4] ?? 400) / 2; n > 0; n--) layouts.push(`<div style="position: relative; width: 640px; height: 360px">${isolate(block(0))}</div>`.replaceAll("\n", "&#10;"));
 else if (process.argv[2] !== "edges") for (let n = Number(process.argv[4] ?? 400); n > 0; n--) layouts.push(`<div style="position: relative; width: 640px; height: 360px">${block(0)}</div>`.replaceAll("\n", "&#10;"));
 
 const browser = await launch();
@@ -299,9 +321,9 @@ async function open() {
   return page;
 }
 
-if (process.argv[2] === "edges") {
+if (process.argv[2] === "edges" || isIsolates) {
   const page = await open();
-  for (let n = Number(process.argv[4] ?? 150); n > 0; n--) {
+  for (let n = isIsolates ? Number(process.argv[4] ?? 400) / 2 : Number(process.argv[4] ?? 150); n > 0; n--) {
     const block = edgeBlock();
     const ends = await page.evaluate((html) => {
       document.body.innerHTML = html;

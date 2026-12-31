@@ -1,0 +1,131 @@
+/// What the style sheets of a project say about each element of a frame. `pkg/css` finds the declarations that
+/// win, and `declaration.blood` reads them.
+namespace bvideo.scene
+
+/// What wins for the elements of a tree.
+priv struct Matches {
+    /// For each place in the tree.
+    elements: Vec<bvideo.css.Winners>
+    /// Of these places, the lists that are in another list.
+    inner_lists: Vec<u64> = []
+    /// The declarations of style sheets among them.
+    texts: Map<u64, bvideo.css.SheetText>
+    /// The style of the element around the video.
+    page: Style
+    /// What `rem` and `vw` count from.
+    units: Units
+    /// While the style of `html` is worked out. Its own `rem` count from its new size, but in `font-size` from the
+    /// initial one: CSS Values and Units Level 4, section 6.1.1.
+    is_root: bool = false
+}
+
+priv fn no_winners() -> bvideo.css.Winners { bvideo.css.Winners { wins: [], doubts: [] } }
+
+/// Adds the elements of the video below `around`. Gives pairs of places in the tree and in the page, and whether they are an
+/// `<svg>` or in one, parents first.
+priv fn add_elements(t: Tree, around: u64, mut page: bvideo.css.Page) -> Vec<(u64, u64, bool)> {
+    let pairs: Vec<(u64, u64, bool)> = []
+    let open: Vec<(u64, u64, bool)> = [(ROOT, around, false)]
+    while open.try_pop() is .Some((place, at, is_in_svg)) {
+        // Only the order of the children of one parent counts.
+        for child in t.children(place) {
+            let n = t.node(child)
+            if n.kind == .Text {
+                page.add_text(at, n.text)
+                continue
+            }
+            let is_svg = is_in_svg || n.text == "svg"
+            let new = page.add(.Some(at), n.text, !is_svg, attributes_of(n))
+            pairs.push((child, new, is_svg))
+            open.push((child, new, is_svg))
+        }
+    }
+    pairs
+}
+
+/// `width` and `height` are those of the video.
+priv fn match_all(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, mut found: Findings) -> Matches {
+    let m = Matches { elements: [no_winners() for _ in 0..t.nodes.len() + 1], inner_lists: inner_lists(t), texts: Map.new(), page: page_style(), units: Units { width: width.to_f64(), height: height.to_f64() } }
+    let page = bvideo.css.Page.new()
+    let outside = add_page(mut page)
+    let pairs = add_elements(t, outside.around[PAGE.len() - 1], mut page)
+    let c = bvideo.css.Cascader.new()
+    let done = try {
+        read_page(styles, page, outside, width, height, mut c, mut m, mut found)?
+        for (place, at, is_svg) in pairs {
+            let winners = look_at(t.node(place), m.inner_lists.contains(place), is_svg, at, styles, page, mut c)?
+            keep_texts(styles, winners, mut m.texts)
+            m.elements[place] = winners
+        }
+        true
+    } catch {
+        bvideo.css.TooMuchWork { .. } => false,
+    }
+    if !done { found.error("BV2009", "style sheets", "it takes too long to find the rules for the elements of this frame", .None, "Use shorter selectors, or fewer elements.") }
+    m
+}
+
+priv fn look_at(n: Node, in_list: bool, is_svg: bool, at: u64, styles: bvideo.css.Styles, page: bvideo.css.Page, mut c: bvideo.css.Cascader) -> bvideo.css.Winners fails { bvideo.css.TooMuchWork } {
+    // An element in an `<svg>` is another one than that of HTML with the same name.
+    let own: Vec<(str, str)> = if is_svg && n.text != "svg" { [] } else { own_styles(n, in_list) ?? [] }
+    c.look(styles, page, at, owns(own), [bvideo.css.Own.of(d.name, d.value) for d in n.style], variables_of(n), owns(if is_svg { all_hints(n) } else { [] }))?
+}
+
+/// The inline style, if it has anything to do with custom properties.
+priv fn variables_of(n: Node) -> Vec<(str, str)> {
+    if n.style.any({ d => bvideo.css.has_variables(d.name, d.value) }) { [(d.name.clone(), d.value.clone()) for d in n.style] } else { [] }
+}
+
+priv fn owns(list: Vec<(str, str)>) -> Vec<Option<bvideo.css.Own>> { [bvideo.css.Own.of(name, value) for (name, value) in list] }
+
+priv fn attributes_of(n: Node) -> Vec<bvideo.css.Attribute> {
+    let out: Vec<bvideo.css.Attribute> = []
+    if !n.class.is_empty() { out.push(bvideo.css.Attribute { name: "class", value: n.class.clone() }) }
+    for a in n.attributes { out.push(bvideo.css.Attribute { name: a.name.clone(), value: a.value.clone() }) }
+    out
+}
+
+priv fn keep_texts(styles: bvideo.css.Styles, w: bvideo.css.Winners, mut texts: Map<u64, bvideo.css.SheetText>) {
+    for win in w.wins { if win.from is .Sheet(i) && !texts.contains(i) { texts.insert(i, styles.text(i)) } }
+    for doubt in w.doubts { if !texts.contains(doubt.declaration) { texts.insert(doubt.declaration, styles.text(doubt.declaration)) } }
+}
+
+priv fn on_one_line(text: str) -> str { std.text.join([w.clone() for w in text.split_whitespace()], " ") }
+
+/// Such as `.card { filter: none } (styles.css:12)`.
+priv fn rule_text(d: bvideo.css.SheetText) -> str { "${shortened(on_one_line(d.selector))} { ${d.name}: ${shortened(d.value)} } (${d.sheet}:${d.line})" }
+
+/// Reports the rules that might change this element, once for each rule.
+priv fn report_doubts(w: bvideo.css.Winners, m: Matches, source: Option<bvideo.contract.SourcePos>, mut found: Findings) {
+    let last = ""
+    for doubt in w.doubts {
+        let .Some(text) = m.texts.lookup(doubt.declaration) else { continue }
+        if doubt.why != .PseudoElement && is_unseen(text.name) { continue }
+        let rule = "${text.sheet}:${text.line}"
+        if rule == last { continue }
+        last = rule
+        match doubt.why {
+            .Condition => found.error("BV2012", "${shortened(text.condition ?? "")} (${text.sheet}:${text.line})", "it is not known whether this holds in a video, and `${shortened(on_one_line(text.selector))}` in it might change this element", source, "Move the rule out of it, or remove it."),
+            .Selector => found.error("BV2011", rule_text(text), "it is not known whether this selector matches this element", source, "Use a simpler selector, such as a class."),
+            .PseudoElement => found.error("BV2011", rule_text(text), "`::before`, `::after`, `::first-letter` and `::first-line` are not supported", source, "Use an element of its own instead."),
+        }
+    }
+}
+
+/// Reports what is wrong with whole style sheets.
+priv fn report_notes(styles: bvideo.css.Styles, mut found: Findings) {
+    for n in styles.notes {
+        let feature = "${shortened(n.text)} (${n.sheet}:${n.line})"
+        match n.kind {
+            .FontFace => {},
+            .Limit => found.error("BV2009", feature, "this is more than a style sheet may have", .None, "Split the style sheet, or remove what is not needed."),
+            .Import => found.error("BV2008", feature, "a style sheet on another server is not loaded", .None, "Copy the style sheet into the project."),
+            .Unread => found.error("BV2012", feature, "this at-rule is not supported", .None, "Remove it."),
+            .LayerOrder => found.error("BV2012", feature, "the place of this layer in the order depends on a condition that is not known", .None, "Name all layers in one `@layer` rule at the start."),
+            .Dropped => if !is_foreign(n.text) { found.warning("BV2010", feature, "a browser does not know this name and ignores it", .None, "Check the spelling, or remove it.") },
+        }
+    }
+}
+
+/// Whether it is meant for another browser. Reset sheets are full of these.
+priv fn is_foreign(text: str) -> bool { ["-moz-", "-ms-", "-o-", "-webkit-", "-khtml-"].any({ mark => text.contains(mark) }) }
