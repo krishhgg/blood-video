@@ -9,7 +9,10 @@ import { SceneWriter } from "./wire.ts";
 
 export type Props = Record<string, unknown>;
 
-/** Host elements that only our own components create. They never reach a message. */
+/**
+ * Host elements that only our own components create. They never reach a message. A PROBLEM has a `problem`, or a `check` that looks at
+ * the nodes beside it once the frame is complete.
+ */
 export const STAGE = "blood-video:stage";
 export const PROBLEM = "blood-video:problem";
 export const LISTED = "blood-video:composition";
@@ -186,8 +189,11 @@ export class Scene {
     }
     const wanted: HostNode[] = [];
     for (const child of rendered) {
-      if (child instanceof HostElement && child.tag === PROBLEM) this.#problems.push(child.props["problem"] as Diagnostic);
-      else wanted.push(child);
+      if (child instanceof HostElement && child.tag === PROBLEM) {
+        const { problem, check } = child.props as { problem?: Diagnostic; check?: (nodes: readonly HostNode[]) => Diagnostic | null };
+        const found = check ? check(rendered) : problem!;
+        if (found !== null) this.#problems.push(found);
+      } else wanted.push(child);
     }
     const isWanted = new Set(wanted);
     const left = sent.filter((child) => {

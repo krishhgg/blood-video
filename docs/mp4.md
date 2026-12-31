@@ -6,7 +6,7 @@
 
 | Part | How |
 |---|---|
-| Tracks | Any number of H.264 (`avc1`) and AAC (`mp4a`) tracks |
+| Tracks | Any number of H.264 (`avc1`) and AAC (`mp4a`) tracks. Others are refused |
 | B-frames | `ctts` holds the time from decoding to showing. Left out when it is always zero. |
 | Start times | An edit list, when a track starts late, starts before zero, or decodes before it shows. What lies before zero is decoded and not shown, such as the start-up samples of AAC. |
 | Colour | `colr` says BT.709 primaries, transfer and matrix, in limited range |

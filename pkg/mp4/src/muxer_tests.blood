@@ -429,6 +429,17 @@ test "each configuration rule has a configuration that breaks only it" {
     assert (move added).err() == why("AAC decoder configuration is damaged")
 }
 
+test "tracks that this muxer cannot write are refused by name" {
+    for format in [
+        bvideo.contract.TrackFormat.Vp9 { width: 16, height: 16, color: .Bt709Limited, config: [1, 1, 0] },
+        bvideo.contract.TrackFormat.Opus { channels: 2, config: [1, 1, 0] },
+    ] {
+        let m = Muxer.new()
+        let added = try m.add_track(bvideo.contract.Track { timescale: 48000, format: format.clone() })
+        assert (move added).err() == limit("this MP4 writer takes only H.264 and AAC")
+    }
+}
+
 test "after an error the muxer refuses everything, and after the end too" {
     let m = Muxer.new()
     let media = std.bytes.Bytes.new()
