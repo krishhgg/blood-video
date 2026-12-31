@@ -178,11 +178,46 @@ test "texts for each rule are as in Chromium" {
 test "a word that overflow-wrap would break is refused, and nothing else changes" {
     // Without it, Chromium lays out 28 of them in another way: the same ones.
     provide { std.sys.Host } { assert "${compare_texts("wraps.txt")?}" == "(400, 28, 0)" }
-    for (own, is_read) in [("overflow-wrap: normal", true), ("overflow-wrap: break-word", true), ("word-wrap: break-word", true), ("overflow-wrap: anywhere", false), ("word-break: break-word", false), ("word-break: normal", true)] {
+    for (own, is_read) in [("overflow-wrap: normal", true), ("overflow-wrap: break-word", true), ("word-wrap: break-word", true), ("overflow-wrap: anywhere", true), ("word-break: break-word", true), ("word-break: break-all", false), ("word-break: normal", true)] {
         assert "$own ${refusals(own).is_empty()}" == "$own $is_read"
     }
     let found = Findings { list: [] }
-    assert child_of("overflow-wrap: break-word", "color: red", mut found).text.breaks_words && !child_of("overflow-wrap: break-word", "word-wrap: initial", mut found).text.breaks_words
+    assert child_of("overflow-wrap: break-word", "color: red", mut found).text.long_words == .Break && child_of("overflow-wrap: break-word", "word-wrap: initial", mut found).text.long_words == .Stay
+    assert child_of("word-break: break-word", "overflow-wrap: normal", mut found).text.breaks_words && !child_of("word-break: break-word", "word-break: initial", mut found).text.breaks_words
+}
+
+/// How many of the blocks and flex items in a file are not as wide as in Chromium or not at the same x, of how many. Unlike
+/// `compare_texts` it also counts the layouts with a report: a flex item gets its width before its words break.
+priv fn compare_widths(file: str) -> (u64, u64) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, BadScene, font.Malformed, font.Unsupported } {
+    let lines = [l.clone() for l in std.sys.Fs.read_text("pkg/scene/testdata/$file")?.lines()]
+    let fonts = faces()?
+    let (wrong, all) = (0u64, 0u64)
+    for i in 0..lines.len() / 3 {
+        let (t, laid) = lay_out_page(fonts, lines[3 * i], 640, 360)?
+        let got = boxes_of(t, laid)
+        let wanted = [w.clone() for w in lines[3 * i + 1].split(" ")]
+        let element = 0u64
+        for place in in_order(t) {
+            if !is_element(t, place) { continue }
+            element += 1
+            if t.node(place).text != "div" { continue }
+            let parts = [w.clone() for w in wanted[element - 1].split(",")]
+            let (x, width) = (std.num.parse_f64(parts[0])?, std.num.parse_f64(parts[2])?)
+            all += 1
+            // As in `compare_texts`, 1/32 px is allowed.
+            let is_near = if got[element - 1] is .Some((a, _, b, _)) { (a.to_f64() - x).abs() <= 2.0 && (b.to_f64() - width).abs() <= 2.0 } else { false }
+            if !is_near { wrong += 1 }
+        }
+    }
+    (wrong, all)
+}
+
+test "a flex item gets as narrow as the widest letter of a text that may break anywhere, as in Chromium" {
+    provide { std.sys.Host } {
+        // The 177 have a word that would break.
+        assert compare_texts("anywhere.txt")? == (544, 177, 11)
+        assert compare_widths("anywhere.txt")? == (0, 2180)
+    }
 }
 
 test "lines fit a box to 1/64 px as in Chromium" {

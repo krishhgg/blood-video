@@ -8,6 +8,7 @@
 //   node pkg/scene/testdata/record_text.mjs lists 6 400 > pkg/scene/testdata/lists.txt
 //   node pkg/scene/testdata/record_text.mjs buttons 4 300 > pkg/scene/testdata/labels.txt
 //   node pkg/scene/testdata/record_text.mjs wraps 3 400 > pkg/scene/testdata/wraps.txt
+//   node pkg/scene/testdata/record_text.mjs anywhere 913 400 > pkg/scene/testdata/anywhere.txt
 //   node pkg/scene/testdata/record_text.mjs again pkg/scene/testdata/lines.txt > new.txt
 //
 // The last one records the layouts of a file again. The others take the seed and the number of
@@ -20,6 +21,7 @@
 // choice shows. "ranges" is "random" with several files of one family. Files whose names start with "ranges" are
 // recorded with those fonts, too.
 // "wraps" is "random" with `overflow-wrap: break-word` on many elements.
+// "anywhere" has flex items that get as narrow as their text lets them, where words may break anywhere, or only do not count.
 // "buttons" is "random" where many boxes are a <button>, without the browser's own border and background.
 //
 // Each layout takes three lines, all with lengths in 1/64 px: the HTML, then x,y,width,height of the
@@ -295,8 +297,39 @@ function listLayouts() {
   return out;
 }
 
+/** Rows of flex items, most with less room than their texts. Some words may break anywhere, with one property or the other. */
+function anywhereLayouts() {
+  const out = [];
+  const kinds = ["overflow-wrap: anywhere", "word-wrap: anywhere", "word-break: break-word", "word-break: break-word; overflow-wrap: break-word", "word-break: break-word; overflow-wrap: normal", "overflow-wrap: break-word", "overflow-wrap: normal", ""];
+  const row = (css, items) => `<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; ${css}">${items}</div></div>`.replaceAll("\n", "&#10;");
+  const usual = "font-family: 'PT Serif'; font-size: 20px";
+  for (const kind of kinds) for (const inner of ["town", "AVA", "Ada town", `Ada <span style="${kind}">town</span>`, `A<span style="${kind}">da</span>To`, `<span style="${kind}">Ada</span>`]) {
+    const own = inner.includes("<span") ? "" : `; ${kind}`;
+    // One letter at a time, enough room for all of it, and beside an item that has room to give.
+    for (const width of [0, 200]) out.push(row(`${usual}; width: ${width}px`, `<div style="flex: 1${own}">${inner}</div><div style="flex: 3">WAVE</div>`));
+    out.push(row(`${usual}; width: 90px`, `<div style="flex: 0 1 0px${own}">${inner}</div><div style="flex: 1 0 70px">x</div>`));
+  }
+  const count = out.length + Number(process.argv[4] ?? 400);
+  const text = (most) => Array.from({ length: 1 + Math.floor(next() * most) }, () => pick(words)).join(pick([" ", " ", "  ", "\n"]));
+  while (out.length < count) {
+    const css = [`font-family: ${pick(["'Poppins'", "'PT Serif'"])}`, `font-size: ${pick(["20px", "16px", "13.3px", "27px", "33.7px"])}`, `width: ${40 + Math.floor(next() * 500)}${pick(["", ".5", ".25"])}px`];
+    if (some(0.2)) css.push(pick(kinds.slice(0, -1)));
+    if (some(0.15)) css.push(`letter-spacing: ${pick(["1px", "-0.4px", "0.07em"])}`);
+    if (some(0.15)) css.push(`gap: ${pick(["5px", "0.5em"])}`);
+    let items = "";
+    for (let n = 1 + Math.floor(next() * 3); n > 0; n--) {
+      let inner = some(0.8) ? text(4) : "";
+      if (some(0.4) || !inner) inner += `${gap()}<span style="${pick(kinds)}${some(0.3) ? "; font-weight: 700" : ""}${some(0.2) ? "; font-size: 1.2em" : ""}">${text(3)}</span>${some(0.5) ? gap() + text(2) : ""}`;
+      items += `<div style="flex: ${pick(["1", "1", "0 1 auto", "2 1 0px", "0 1 50%", "none"])}; ${pick(kinds)}${some(0.1) ? "; min-width: 0" : ""}${some(0.1) ? "; padding: 0 5px" : ""}">${inner}</div>`;
+    }
+    out.push(row(css.join("; "), items));
+  }
+  return out;
+}
+
 const layouts = [];
 if (process.argv[2] === "again") layouts.push(...readFileSync(process.argv[3], "utf8").split("\n").filter((line) => line.startsWith("<")));
+else if (process.argv[2] === "anywhere") layouts.push(...anywhereLayouts());
 else if (process.argv[2] === "spacing") layouts.push(...spacingLayouts());
 else if (process.argv[2] === "tags") layouts.push(...tagLayouts());
 else if (process.argv[2] === "lists") layouts.push(...listLayouts());

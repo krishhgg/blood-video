@@ -183,6 +183,24 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
     p.parts.push(.Close { at: p.text.len() })
 }
 
+/// Adds the breaks that count only for the narrowest width: after every letter of a text that may break anywhere. After its
+/// last one too, but not before its first one: there the element around it decides. Recorded in `testdata/anywhere.txt`.
+priv fn allow_anywhere(mut p: Paragraph) {
+    for part in p.parts {
+        let .Text { look, from, to, .. } = part else { continue }
+        if from == to { continue }
+        let s = p.looks[look].style.text
+        if !s.breaks_words && s.long_words != .BreakAnywhere { continue }
+        // A combining mark would have to stay with its letter, but a text with one is refused.
+        let at = char_end(p.text, from)
+        while at < to {
+            p.node_breaks[at] = true
+            at = char_end(p.text, at)
+        }
+        p.node_breaks[to] = true
+    }
+}
+
 /// Finds the fonts and the possible breaks. False if something is reported.
 priv fn prepare(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut found: Findings) -> bool {
     let is_good = true
@@ -197,6 +215,7 @@ priv fn prepare(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut fo
         if part is .Text { from, .. } { starts.push(from) }
     }
     p.node_breaks = breaks_of(p.text, starts).0
+    allow_anywhere(mut p)
     p.pen = [0]
     find_scripts(mut p)
     let n = p.text.len()

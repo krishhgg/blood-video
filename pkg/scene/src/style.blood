@@ -100,6 +100,11 @@ pub enum Transform {
     Matrix(bvideo.contract.Transform),
 }
 
+/// What a word does that is too wide for its line. CSS Text 3, section 5.5: the breaks of `BreakAnywhere` count for the
+/// narrowest width of a box, and those of `Break` do not.
+@derive(Eq, Show, Copy)
+pub enum LongWords { Stay, Break, BreakAnywhere }
+
 /// What children take over from their parent.
 @derive(Eq, Show)
 pub struct TextStyle {
@@ -122,7 +127,9 @@ pub struct TextStyle {
     pub stroke: Option<bvideo.contract.Color> = .None
     pub align: TextAlign = .Left
     pub wraps: bool = true
-    /// `overflow-wrap: break-word`. Such a word is reported if it is too wide for its line.
+    /// `overflow-wrap`. A word that would break is reported if it is too wide for its line.
+    pub long_words: LongWords = .Stay
+    /// `word-break: break-word`. It does the same as `LongWords.BreakAnywhere`, whatever `long_words` says. CSS Text 3, section 5.2.
     pub breaks_words: bool = false
     /// `font-kerning`: none for `auto`. A browser kerns then too, but not together with `normal`.
     pub kerning: Option<bool> = .None
