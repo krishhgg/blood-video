@@ -74,7 +74,7 @@ It follows the W3C documents [WOFF 2.0](https://www.w3.org/TR/WOFF2/) and [WOFF 
 - Tables: head, hhea, maxp, hmtx, OS/2, name, cmap formats 4 and 12, loca, and glyf with simple and composite glyphs.
 - Family and style come from names 16 and 17 if present, else 1 and 2.
 - Text in Latin, Greek and Cyrillic, with punctuation, currency signs, arrows, mathematical operators and geometric shapes.
-- 36 other signs that we found in films, such as ✓, ✔, ★, ❤, ⚠, ⚙ and ⌘. Chromium sets each of them like an arrow: 20 texts around each sign, with letters of the same font and of another one, and with letter spacing, are as wide as with → (`capture_signs.mjs`). Others are added when they are recorded. Before U+FE0E or U+FE0F they are not supported.
+- 36 other signs that we found in films, such as ✓, ✔, ★, ❤, ⚠, ⚙ and ⌘. Chromium sets each of them like an arrow: 20 texts around each sign, with letters of the same font and of another one, and with letter spacing, are as wide as with → (`capture_signs.mjs`). Others are added when they are recorded. For 18 of them see also [U+FE0F and U+FE0E](#ufe0f-and-ufe0e).
 - Pair kerning from GPOS (by glyph and by class, also through extension lookups), or from the kern table if GPOS does not list kerning for the script. `kerning: false` turns it off.
 - [Tabular numbers](#tabular-numbers), with `tabular_numbers: true`.
 - [Emoji](#emoji) of one code point, as outlines or pictures in `CBDT`, and [the box for a missing one](#the-box-for-a-missing-emoji), with `boxes: true`.
@@ -115,9 +115,26 @@ The 1,204 emoji of one code point that Chromium sets apart from letters are set 
 - **The rules of the text around them** are those for [the box](#the-box-for-a-missing-emoji): no kerning between an emoji and a letter, and the kerning of the font between two emoji.
 - **A line can end between two emoji.** The first one stays on it only if it fits both with the kerning to the next one and without it. We recorded 349 such breaks, on arm64.
 - **`font-family` decides which font sets one,** in its order, as for letters. An outline in the first family wins over a picture in the second. We recorded 1,120 cases with outlines and pictures, `unicode-range` and fonts of the computer.
-- **Reported, not drawn:** an emoji whose glyph is empty, and all that needs more than one code point: skin tones, flags, joined emoji, and an emoji before U+FE0E or U+FE0F. In our recording those two make the browser look for a font with the right kind of glyph, whatever the order of `font-family`.
+- **Reported, not drawn:** an emoji whose glyph is empty, and skin tones, flags and joined emoji.
 
 `emoji_fonts.py` makes two fonts for this, with emoji as outlines and as pictures. `pkg/scene/testdata/record_emoji.mjs` records 800 texts with them, alone, together and after Poppins, and `emoji_tests.blood` compares every place and baseline with ours, to 1/32 px across and 1/64 px down.
+
+### U+FE0F and U+FE0E
+
+Behind an emoji or a sign, U+FE0F asks for a picture in colour and U+FE0E for a glyph like text ([UTS #51](https://www.unicode.org/reports/tr51/#Emoji_Presentation_Sequences)). So "❤️" is ❤ and U+FE0F. They work behind the 1,204 emoji and behind 36 other characters, such as ❤, ✔, ⚠, ▶ and ™.
+
+- **Which characters:** we recorded every code point in seven ranges (`selectors.tsv`). A selector either changes a character or does nothing, the same for both. Behind the characters that Chromium does not change, and behind digits, © and ®, a selector is an error here.
+- **Setting the text:** the selector has no width. The character with it is set like an emoji, and there is no kerning between characters with U+FE0F, with U+FE0E and without either.
+- **Line breaks** are those of the same text without the selector: 2,500 texts, no exception.
+- **The kind of glyph goes before the order of `font-family`.** The first font of the list with the right kind sets it, then a font of the computer with it, then the first font of the list that has the character at all. We recorded 3,840 cases with ❤ and 👋, on arm64.
+- **`font.wanted_with`** says which kind is wanted. `shape` does not choose fonts, so it sets the glyph that the font has.
+- **Reported, not drawn:**
+  - A character that no font of the project has in the wanted kind. Then a browser asks the computer, and we do not know yet which font it takes there.
+  - A font of the computer with the other kind that stands in the list before a file with the right one. In 39 of 73 cases Chromium took the first.
+  - A font with pictures that has only an outline for this character.
+  - A font with the other kind that lists the pair in its `cmap` of format 14. Chromium takes it before the next font of the list (`selector-fonts.tsv`).
+  - A font that has another glyph for the pair, or a rule with the glyph for U+FE0F. Chromium uses both (`selector-fonts.tsv`).
+  - The box for a missing character with a selector, and a selector at the start of an element's text.
 
 ### The box for a missing emoji
 

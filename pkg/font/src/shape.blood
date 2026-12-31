@@ -92,6 +92,11 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
     let at = 0u64
     for c in text.chars() {
         work.left += CHAR_WORK
+        if is_selector(c) {
+            add_selector(f, mut chars, c, at)?
+            at += utf8_len(c)
+            continue
+        }
         chars.push(read_char(f, c, at, options.boxes, mut work.left)?)
         at += utf8_len(c)
     }
@@ -103,7 +108,7 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
         }
     }
     for c in mut chars {
-        if is_emoji(c.code) { c.script |= APART }
+        c.script |= if c.kind == 0 && is_emoji(c.code) { EMOJI_KIND } else { c.kind }
     }
     for c in chars {
         if !fits(c.code, c.script) { fail Unsupported { feature: .Script, at: c.at, codepoint: c.code } }
@@ -140,6 +145,17 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
                 }
             } else { find_substitution(f.data, t, f.gdef, [r], line, mut starters, mut work.left)? }
             if hit is .Some(h) { fail refuse(chars[h.glyph], .Substitution, h.feature) }
+        }
+        // Chromium lets a rule of the font see U+FE0F, but not U+FE0E: a ligature of an emoji and the selector is used. It leaves out kerning
+        // beside the selector. Recorded in `testdata/selector-fonts.tsv`.
+        let seen = with_selectors(f, chars)?
+        if seen.len() > chars.len() {
+            let (whole, whole_starters) = line_of(seen, script)
+            for r in plan.substitutions {
+                let .Some(t) = f.gsub else { break }
+                if r.feature == TABULAR { continue }
+                if find_substitution(f.data, t, f.gdef, [r], whole, mut whole_starters, mut work.left)? is .Some(h) { fail refuse(seen[h.glyph], .Substitution, h.feature) }
+            }
         }
         let moved = apply_positions(f, line, mut starters, plan, mut shifts, mut work.left)?
         if moved is .Some(h) { fail refuse(chars[h.glyph], .Positioning, h.feature) }
@@ -211,6 +227,8 @@ priv struct Char {
     at: u64
     glyph: u64
     script: u32
+    /// `PICTURE_KIND` or `OUTLINE_KIND` if a selector follows, else 0.
+    kind: u32 = 0
 }
 
 priv fn refuse(c: Char, feature: Feature, tag: u32) -> Unsupported {
@@ -230,6 +248,32 @@ priv fn read_char(f: Font, code: u32, at: u64, boxes: bool, mut work: u64) -> Ch
     } else if glyph == 0 { fail Unsupported { feature: .MissingGlyph, at, codepoint: code } }
     if glyph_kind(f.data, f.gdef, glyph, mut work)? == 3 { fail Unsupported { feature: .CombiningMark, at, codepoint: code } }
     Char { code, at, glyph, script }
+}
+
+/// Reads U+FE0F or U+FE0E, which belongs to the character before it. It has no glyph of its own, and so no width.
+priv fn add_selector(f: Font, mut chars: Vec<Char>, code: u32, at: u64) fails { Malformed, Unsupported } {
+    let bad = Unsupported { feature: .InvisibleCharacter, at, codepoint: code }
+    if chars.is_empty() { fail bad }
+    let last = chars.len() - 1
+    let c = chars[last]
+    if c.kind != 0 || !takes_selector(c.code) { fail bad }
+    // The box of such a pair is not recorded.
+    if c.glyph == 0 { fail Unsupported { feature: .MissingGlyph, at: c.at, codepoint: c.code } }
+    if f.variants is .Some(t) { if pair_in(f.data, t, c.code.to_u64(), code.to_u64())? == .OtherGlyph { fail bad } }
+    chars[last].kind = if code == AS_PICTURE { PICTURE_KIND } else { OUTLINE_KIND }
+}
+
+/// The characters with the glyphs that the font has for U+FE0F. The same ones if it has none.
+priv fn with_selectors(f: Font, chars: Vec<Char>) -> Vec<Char> fails { Malformed } {
+    if !chars.any({ c => c.kind == PICTURE_KIND }) { return chars.clone() }
+    let glyph = f.glyph_id(AS_PICTURE)?.to_u64()
+    if glyph == 0 { return chars.clone() }
+    let out: Vec<Char> = []
+    for c in chars {
+        out.push(c)
+        if c.kind == PICTURE_KIND { out.push(Char { code: AS_PICTURE, at: c.at + utf8_len(c.code), glyph, ..c }) }
+    }
+    out
 }
 
 /// Whether the font has a picture or an outline for a glyph.
@@ -252,6 +296,12 @@ pub fn scripts_of(text: str) -> Vec<Script> fails { Unsupported } {
     let chars: Vec<Char> = []
     let at = 0u64
     for code in text.chars() {
+        if is_selector(code) {
+            // It takes no part, and has the script of the character before it.
+            if chars.is_empty() || !takes_selector(chars[chars.len() - 1].code) { fail Unsupported { feature: .InvisibleCharacter, at, codepoint: code } }
+            at += utf8_len(code)
+            continue
+        }
         let script = match script_of(code) {
             .Ok(s) => s,
             .Err(feature) => {
@@ -264,8 +314,9 @@ pub fn scripts_of(text: str) -> Vec<Script> fails { Unsupported } {
     }
     resolve_scripts(mut chars)
     let out = Vec.with_capacity<Script>(text.len())
-    for c in chars {
-        for _ in 0..utf8_len(c.code) { out.push(Script { tag: c.script }) }
+    for i in 0..chars.len() {
+        let end = if i + 1 < chars.len() { chars[i + 1].at } else { text.len() }
+        for _ in chars[i].at..end { out.push(Script { tag: chars[i].script }) }
     }
     out
 }

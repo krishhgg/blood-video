@@ -421,7 +421,7 @@ test "a character that stands for others never comes from another file than in C
                 let look = Look { place: 0, parent: 0, source: .None, style: Style { text: TextStyle { families: ["Same"], ..TextStyle {} }, ..Style {} }, is_decorated: false }
                 let _ = add_files(files[at].1, [], mut look)
                 let choices = Choices { lists: Map.new(), files: Map.new(), searches: 0 }
-                match file_for(files[at].1, look, c, mut choices) {
+                match file_for(files[at].1, look, c, .Any, mut choices) {
                     .Ok(file) => {
                         // The file with the range has to set it with the glyph of the character itself.
                         if w[column] == (if file == 0 { "all" } else { w[0] }) { same += 1 } else { wrong.push("$line: $file") }

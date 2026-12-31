@@ -204,13 +204,24 @@ priv fn line_end(p: Paragraph, faces: Vec<Face>, line: Cursor, room: Option<i64>
     ends[i]
 }
 
-/// Whether an emoji ends at this break and another one follows without a space.
+/// Whether an emoji ends at this break and another one follows without a space. A character with U+FE0F or U+FE0E counts as one.
 priv fn is_between_emoji(text: str, end: End) -> bool {
     if end.is_last || end.seen != end.next { return false }
-    let before = end.seen - 1
-    while before > 0 && (text.byte(before) & 0xC0) == 0x80 { before -= 1 }
-    for c in text[before..char_end(text, end.next)].chars() { if !font.has_box(code(c)) { return false } }
-    true
+    let before = code_start(text, end.seen)
+    if is_selector_at(text, before) { before = code_start(text, before) }
+    is_emoji_at(text, before) && is_emoji_at(text, end.next)
+}
+
+priv fn is_emoji_at(text: str, at: u64) -> bool {
+    for c in text[at..code_end(text, at)].chars() { return font.has_box(code(c)) || font.wanted_with(code(c), selector_at(text, at)).is_some() }
+    false
+}
+
+/// Where the code point starts that ends at `end`.
+priv fn code_start(text: str, end: u64) -> u64 {
+    let at = std.num.max(end, 1) - 1
+    while at > 0 && (text.byte(at) & 0xC0) == 0x80 { at -= 1 }
+    at
 }
 
 /// Whether a space at the end of a line keeps its effect on the text around it, which is in this part.

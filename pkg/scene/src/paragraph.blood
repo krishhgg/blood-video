@@ -13,12 +13,14 @@ pub struct FontWish { pub families: Vec<str>, pub weight: u32, pub italic: bool 
 pub struct Answer {
     pub wish: FontWish
     pub nth: u64
+    /// Which glyph it was asked for, if it is only for characters that none of the list has. Then it is for no other wish.
+    pub wanted: font.Wanted = .Any
     /// Entries whose font cannot be used, and why, for each font of the list alike.
     pub gaps: Vec<(u64, str)> = []
     /// Families of the list that the style sheets have. Nothing after one of them counts before its files are loaded.
     pub sheets: Vec<str> = []
-    /// Characters that no font of the list has and no other font of the computer can set, and why.
-    pub lacks: Vec<(u32, Lack)> = []
+    /// Characters that no font of the list has as it is wanted and no other font of the computer can set, and why.
+    pub lacks: Vec<(u32, font.Wanted, Lack)> = []
 }
 
 /// Why no font of the computer sets a character.
@@ -30,9 +32,9 @@ pub enum Lack {
     Unknown { why: str }
 }
 
-/// A character that no font of a list has, although the fonts of the computer are known for it.
+/// A character that no font of a list has, or not in the way that it is wanted, although the fonts of the computer are known for it.
 @derive(Eq)
-pub struct Missing { pub wish: FontWish, pub character: u32 }
+pub struct Missing { pub wish: FontWish, pub character: u32, pub wanted: font.Wanted = .Any }
 
 /// A font file that text may use.
 pub struct Face {
@@ -496,6 +498,8 @@ priv fn find_safe(faces: Vec<Face>, mut p: Paragraph) {
     let at = 0u64
     for char in p.text.chars() {
         let c = code(char).to_u64()
+        // Measured with the character before it.
+        if font.is_selector(code(char)) { continue }
         let from = at
         at = char_end(p.text, from)
         if c == 0x0A {
@@ -505,6 +509,8 @@ priv fn find_safe(faces: Vec<Face>, mut p: Paragraph) {
         let look = p.owners[from]
         let k = p.looks[look.to_u64()]
         let key = look * 2 + if p.is_joined[from] { 1 } else { 0 }
+        // The same character with a selector counts as another one.
+        c |= selector_at(p.text, from).to_u64() << 32
         let place = c % widths.len()
         if widths[place].0 != c || widths[place].1 != key {
             // -1 is never the width: alone the font cannot set it, so the text around it matters.
@@ -525,10 +531,30 @@ priv fn is_alone(p: Paragraph, from: u64, to: u64) -> bool {
     true
 }
 
+/// Where the next character starts. U+FE0F and U+FE0E belong to the character before them.
 priv fn char_end(text: str, at: u64) -> u64 {
+    let end = code_end(text, at)
+    while end < text.len() && text.byte(end) == 0xEF && is_selector_at(text, end) { end = code_end(text, end) }
+    end
+}
+
+priv fn code_end(text: str, at: u64) -> u64 {
     let end = at + 1
     while end < text.len() && (text.byte(end) & 0xC0) == 0x80 { end += 1 }
     end
+}
+
+priv fn is_selector_at(text: str, at: u64) -> bool {
+    for c in text[at..code_end(text, at)].chars() { return font.is_selector(code(c)) }
+    false
+}
+
+/// The selector of the character at a place, or 0.
+priv fn selector_at(text: str, at: u64) -> u32 {
+    let next = code_end(text, at)
+    if next >= text.len() || !is_selector_at(text, next) { return 0 }
+    for c in text[next..code_end(text, next)].chars() { return code(c) }
+    0
 }
 
 /// Spaces and punctuation have the script of the text around them, also if that is in another element or line.
