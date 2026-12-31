@@ -4,10 +4,12 @@ namespace bvideo.scene
 /// Diagnostics of one frame, each of them once.
 pub struct Findings { pub list: Vec<bvideo.contract.Diagnostic> }
 
-/// Most diagnostics that one frame reports. The first ones are enough to know that it cannot be drawn.
+/// Most diagnostics that one frame reports. If there are more, the last one says so.
 pub const MAX_FINDINGS: u64 = 256
 /// Longest text of the project in a diagnostic, in bytes.
 priv const MAX_QUOTE: u64 = 200
+
+priv fn shortened(text: str) -> str { if text.len() > MAX_QUOTE { "${text[0..text.floor_char_boundary(MAX_QUOTE)]}…" } else { text.clone() } }
 
 fn Findings.error(mut f: Findings, code: str, feature: str, message: str, source: Option<bvideo.contract.SourcePos>, fix: str) { f.add(.Error, code, feature, message, source, fix) }
 
@@ -15,20 +17,31 @@ fn Findings.error(mut f: Findings, code: str, feature: str, message: str, source
 fn Findings.warning(mut f: Findings, code: str, feature: str, message: str, source: Option<bvideo.contract.SourcePos>, fix: str) { f.add(.Warning, code, feature, message, source, fix) }
 
 priv fn Findings.add(mut f: Findings, severity: bvideo.contract.Severity, code: str, feature: str, message: str, source: Option<bvideo.contract.SourcePos>, fix: str) {
-    let quoted = if feature.len() > MAX_QUOTE { "${feature[0..feature.floor_char_boundary(MAX_QUOTE)]}…" } else { feature.clone() }
+    let quoted = shortened(feature)
     let new = bvideo.contract.Diagnostic {
         code: code.clone(), severity, feature: quoted, message: message.clone(), source: source.clone(), fix: fix.clone()
     }
     if f.list.contains(new) { return }
-    if f.list.len() == MAX_FINDINGS {
-        // An error stops the rendering, so it takes the place of a warning.
-        let .Some(at) = f.list.find_index { d => d.severity == .Warning } else { return }
-        if severity == .Warning { return }
-        let last = f.list.len() - 1
-        for i in at..last { f.list[i] = f.list[i + 1].clone() }
-        f.list.truncate(last)
+    let last = MAX_FINDINGS - 1
+    if f.list.len() < last {
+        f.list.push(move new)
+        return
     }
-    f.list.push(move new)
+    if f.list.len() == last { f.list.push(incomplete(.Warning)) }
+    if severity == .Warning { return }
+    // An error stops the rendering, so it takes the place of a warning.
+    let at = f.list.find_index({ d => d.severity == .Warning }) ?? last
+    if at == last {
+        f.list[last] = incomplete(.Error)
+        return
+    }
+    for i in at..last - 1 { f.list[i] = f.list[i + 1].clone() }
+    f.list[last - 1] = move new
+}
+
+/// Says that a report is missing. An error if one of the missing ones is an error.
+priv fn incomplete(severity: bvideo.contract.Severity) -> bvideo.contract.Diagnostic {
+    bvideo.contract.Diagnostic { code: "BV3032", severity, feature: "frame", message: "one frame has more than ${MAX_FINDINGS - 1} different problems, and the others are not in this list", source: .None, fix: "Correct some of them, and start again." }
 }
 
 /// Whether an address is empty for a browser. The URL standard, section 4.4, drops control characters and spaces at both
@@ -66,7 +79,7 @@ priv fn instead_of(tag: str) -> str {
 priv fn is_plain_mono(s: TextStyle) -> bool { !s.has_size && s.families.len() == 1 && s.families[0].lower() == "monospace" }
 
 /// The style of an element, given the text style of its parent.
-priv fn style_of(n: Node, parent: TextStyle, mut found: Findings) -> Style {
+priv fn style_of(n: Node, parent: TextStyle, allows_classes: bool, mut found: Findings) -> Style {
     let start = Style { text: parent.clone() }
     let own = own_styles(n, parent.in_list)
     if own is .None { found.error("BV3020", "<${n.text}>", "this element is not supported", n.source, instead_of(n.text)) }
@@ -74,7 +87,7 @@ priv fn style_of(n: Node, parent: TextStyle, mut found: Findings) -> Style {
         if a.name == "lang" { start.text.language = .Some(a.value.clone()) }
         if !is_known(n.text, a) { found.error("BV3021", "${a.name}=\"${a.value}\"", "this attribute is not supported", n.source, "Remove it, or use a style that does the same.") }
     }
-    if !n.class.trim_view().is_empty() {
+    if !allows_classes && !n.class.trim_view().is_empty() {
         found.error("BV2003", "className=\"${n.class}\"", "style sheets are not applied, so the class of this <${n.text}> has no effect", n.source, "For now, write its styles in the inline `style` prop.")
     }
     let s = read_style(own ?? [], n.style, move start, mut found, n.source)
