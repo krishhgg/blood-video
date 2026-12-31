@@ -7,7 +7,9 @@
 // Each line has the kind of the page, its HTML, and how it differs from the same page with `absolute` in place of `fixed`: the
 // largest difference of a channel, the number of pixels that differ by more than 2, and if there are any,
 // the lowest SSIM of a block of 32 by 32 pixels. The kinds go around. With `shapes` for `kinds` it takes only the second list:
-// boxes of many looks that are moved by parts of a pixel, mirrored, or turned by a quarter.
+// boxes of many looks that are moved by parts of a pixel, mirrored, or turned by a quarter. With `nested` it makes random pages
+// that have a fixed box in another one, and boxes with and without a transform before, in and after the two. With `pairs` a text is
+// in two boxes with a transform, beside a fixed box. For both, `moved` says whether a text is about the same if it is moved by a pixel.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { launch } from "../../../tools/reference/lib/browser.mjs";
@@ -103,7 +105,33 @@ for (const [name, look] of Object.entries(LOOKS)) {
     };
   }
 }
-const names = Object.keys(only === "shapes" ? SHAPES : KINDS);
+// The outer box starts at the corner of the frame or has a transform, so with `absolute` every box is at the same place.
+const layer = () => pick(["", "", "", "; z-index: -1", "; z-index: 1", "; z-index: 5"]);
+const turn = () => pick(["", "", "; transform: translate(3px, 4px)", `; transform: ${level()}`, `; transform: ${change()}`, `; transform: ${change()}`]);
+const thing = (position, contents = "") => {
+  const [style, more] = LOOKS[pick(Object.keys(LOOKS))]();
+  return box(position, below(130) + part(), below(80) + part(), 20 + below(60), 12 + below(40), `${pick([color(), color(), "color: #123"])}${style}${layer()}${turn()}`, pick([more, more, "River gy", ""]) + contents);
+};
+const things = () => Array.from({ length: below(3) }, () => pick([
+  () => thing("absolute"),
+  () => thing("fixed"),
+  () => thing("absolute", thing("absolute")),
+  () => `<div style="width: ${30 + below(40)}px; margin: ${below(20)}px 0 0 ${below(90)}px; ${color()}${turn()}; opacity: ${pick([1, 0.8])}">one two</div>`,
+])()).join("");
+const pair = () => {
+  const inner = () => things() + thing("fixed", pick(["", things()])) + things();
+  const [style, w, h] = pick([[color(), 200, 120], ["", 200, 120], [color(), 90, 70], ["", 0, 0], [`${color()}; overflow: hidden`, 150, 90]]);
+  if (below(3) > 0) return box("fixed", 0, 0, w, h, `${style}${layer()}`, pick([(t) => t, (t) => box("absolute", 0, 0, 190, 110, "", t)])(inner()));
+  return box("fixed", below(40), below(30), 90 + below(60), 50 + below(50), `${color()}${layer()}; transform: ${pick([change, level])()}`, inner());
+};
+const onlyMoved = (html) => html.replace(/transform: [^;"]+/g, "transform: translate(3px, 4px)");
+const NESTED = { nested: () => things() + pair() + things(), "nested, moved by whole pixels": () => onlyMoved(things() + pair() + things()), "nested, in a frame": () => frame("", things() + pair()) + things(), "nested, apart": () => pair() + frame(turn().slice(2), things() + thing("absolute")) };
+// Two boxes with a transform, one in the other, and a text in the inner one.
+const HOWS = ["translate(3px, 4px)", "scale(1.2) rotate(90deg)", "rotate(90deg) translate(0.5px, 0.25px)", "scaleX(-1) translate(0.4px, 0.5px)", "scale(1.5)", "rotate(20deg)", "translate(0.37px, 0px)", "rotate(90deg)", "rotate(180deg)", "rotate(270deg)", "scaleX(-1)", "scaleY(-1)", "scaleX(1.2)", "scale(0.8)", "translate(0.5px, 0.5px)"];
+const two = (outer, inner) => box(outer, 30, 10, 140, 100, `${outer === "fixed" ? color() : ""}; transform: ${pick(HOWS)}`, box(inner, 40 + part(), 30 + part(), 60, 40, `background-color: #8cf; transform: ${pick(HOWS)}`, pick(["River gy", "one two", "Video"])));
+const PAIRS = { "pair over a fixed box": () => box("fixed", 5, 5, 170, 100, color()) + two("absolute", "absolute"), "pair, outer one fixed": () => two("fixed", "absolute"), "pair, both fixed": () => two("fixed", "fixed") };
+const kinds = { shapes: SHAPES, nested: NESTED, pairs: PAIRS }[only] ?? KINDS;
+const names = Object.keys(kinds);
 
 // The lowest SSIM of a block of 32 by 32 pixels, at every 8th pixel.
 const worstBlock = (a, b) => {
@@ -112,19 +140,57 @@ const worstBlock = (a, b) => {
   return Math.round(worst * 10000) / 10000;
 };
 
+// Whether a picture around a text is at least twice as near to the other one if that is moved by one or two pixels.
+const isMoved = (a, b, [x0, y0, x1, y1]) => {
+  if (x1 - x0 < 6 || y1 - y0 < 6) return false;
+  const off = (dx, dy) => {
+    let sum = 0;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) for (let c = 0; c < 3; c++) sum += Math.abs(a.data[(y * a.width + x) * 4 + c] - b.data[((y + dy) * a.width + x + dx) * 4 + c]);
+    return sum / ((x1 - x0) * (y1 - y0) * 3);
+  };
+  const still = off(0, 0);
+  if (still <= 2) return false;
+  for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) if (off(dx, dy) < still / 2) return true;
+  return false;
+};
+
 const font = readFileSync(new URL("../../../fixtures/fonts/poppins/Poppins-Regular.ttf", import.meta.url)).toString("base64");
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 200, height: 120 } });
 const draw = async (html) => {
   await page.setContent(`<!doctype html><html lang="en"><style>@font-face { font-family: Poppins; src: url(data:font/ttf;base64,${font}) } body { margin: 0; font: 12px Poppins }</style><body>${html}</body></html>`);
   await page.evaluate(() => document.fonts.ready);
+  places = JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("body *")].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })));
+  texts = await page.evaluate(() => {
+    const [walk, range, out] = [document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), document.createRange(), []];
+    while (walk.nextNode()) {
+      range.selectNode(walk.currentNode);
+      for (const r of range.getClientRects()) out.push([Math.max(3, Math.floor(r.left)), Math.max(3, Math.floor(r.top)), Math.min(197, Math.ceil(r.right)), Math.min(117, Math.ceil(r.bottom))]);
+    }
+    return out;
+  });
+  // A fixed box leaves the clips of the boxes that it does not refer to, an absolute one does not.
+  leaves = await page.evaluate(() => [...document.querySelectorAll("body *")].some((e) => {
+    if (e.style.position !== "fixed") return false;
+    for (let up = e.parentElement; up && !up.style.transform; up = up.parentElement) if (up.style.overflow === "hidden") return true;
+    return false;
+  }));
   return PNG.sync.read(await page.screenshot());
 };
+let [places, leaves, texts] = ["", false, []];
 const lines = [];
 for (let i = 0; i < Number(count); i++) {
   const kind = names[Math.floor(i / 2) % names.length];
-  const html = (KINDS[kind] ?? SHAPES[kind])(i % 2 === 1);
-  const [one, two] = [await draw(html), await draw(html.replaceAll("position: fixed", "position: absolute"))];
+  const html = kinds[kind](i % 2 === 1);
+  const one = await draw(html);
+  const [before, isCut] = [places, leaves];
+  // A fixed box is always a stacking context, so in the random pages the absolute one is made one too.
+  const two = await draw(html.replaceAll("position: fixed", kinds === NESTED ? "position: absolute; z-index: 0" : "position: absolute"));
+  if (kinds === NESTED && (isCut || before !== places)) {
+    // Not the same page with `absolute`. Takes another one.
+    i--;
+    continue;
+  }
   const [a, b] = [one.data, two.data];
   let [most, clear] = [0, 0];
   for (let k = 0; k < a.length; k += 4) {
@@ -132,7 +198,7 @@ for (let i = 0; i < Number(count); i++) {
     most = Math.max(most, off);
     if (off > 2) clear++;
   }
-  lines.push(JSON.stringify({ kind: i % 2 === 1 && kind in KINDS ? `${kind}, text` : kind, html, most, clear, block: most > 2 ? worstBlock(one, two) : 1 }));
+  lines.push(JSON.stringify({ kind: i % 2 === 1 && kinds === KINDS ? `${kind}, text` : kind, html, most, clear, block: most > 2 ? worstBlock(one, two) : 1, ...(kinds === NESTED || kinds === PAIRS ? { moved: texts.some((t) => isMoved(one, two, t)) } : {}) }));
 }
 console.log(lines.join("\n"));
 await browser.close();
