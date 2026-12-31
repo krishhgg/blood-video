@@ -94,6 +94,13 @@ priv fn from_hex(digits: str) -> u32 {
     n
 }
 
+test "a skin tone needs an emoji before it" {
+    // The first two are from a longer run of `record_all_cases.mjs` with the seed 502: there Chromium leaves the letter small.
+    for (text, is_known) in [("_\u{fe0f}\u{1f3fd}a", false), ("\u{202f}\u{fe0f}\u{1f3fd}\u{202f}c", false), ("a\u{1f3fd}", false), ("\u{1f44b}\u{1f3fd} hi", true), ("\u{261d}\u{fe0f}\u{1f3fd} hi", true)] {
+        assert "$text ${with_case(text, .Capital, 0) is .Ok(_)}" == "$text $is_known"
+    }
+}
+
 /// The text with one space in place of several, and none at its ends.
 priv fn without_spaces(text: str) -> str { std.text.join([word.clone() for word in text.split(" ") if !word.is_empty()], " ") }
 
@@ -140,6 +147,6 @@ test "every character changes as in Chromium or is refused" {
         }
         wrong.truncate(12)
         assert std.text.join(wrong, "\n") == ""
-        assert "$same same, $refused refused, $letters letters, $texts texts, $stopped refused" == "591824 same, 187137 refused, 1300 letters, 3760 texts, 617 refused"
+        assert "$same same, $refused refused, $letters letters, $texts texts, $stopped refused" == "591824 same, 187137 refused, 1300 letters, 3760 texts, 619 refused"
     }
 }

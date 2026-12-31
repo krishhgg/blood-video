@@ -123,7 +123,8 @@ priv fn misplaced_mark(text: str, before: u32) -> Option<u32> {
     for c in text.chars() {
         if c >= 0x1F3FB && c <= 0x1F3FF && last < 0x2190 { return .Some(c) }
         if is_first && role_of(c) == .Mark && ((before >= 0x2E80 && before < 0x10000) || before >= 0x20000) { return .Some(c) }
-        last = code(c)
+        // Other marks between the two change nothing.
+        if role_of(c) != .Mark { last = code(c) }
         is_first = false
     }
     .None
