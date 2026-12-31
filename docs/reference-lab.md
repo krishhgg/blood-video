@@ -9,7 +9,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
 | `fixtures/harbour-notes/` | Wrapped text, an image, a shadow, opacity, movement and a late `Sequence`, in three sizes and rates. `Wide`, `Tall` and `Small` leave out what is listed as a [known difference](drawing.md#known-differences) of more than 2 of 255. `WideRich`, `TallRich` and `SmallRich` have round corners, a gradient, scales and turns too. 60 frames each |
-| `fixtures/layout/*.html` | 70 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/*.html` | 71 pages with inline styles, most of them small, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
@@ -98,6 +98,8 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 `scaled-clips.html` has 200 boxes with a border and four transforms, under five kinds of `overflow: hidden`, on whole pixels and between them. No pixel may differ by more than 1 of 255. It was 62 when each layer of a scaled box was cut on its own.
 
 `dashed-borders.html` has 60 boxes with dashed borders: all four sides, single ones, opposite ones, translucent, short, scaled, and moved by a part of a pixel. No pixel may differ by more than 4 steps, and by 8 in the last column.
+
+`dashed-long.html` has 20 more on a page of 1920 by 1080 px, with sides of 100 to 1,888 px and lines of 1 to 12 px: 12 single sides, and eight borders inside of each other. No pixel may differ by more than 5 steps.
 
 `border-widths.html` and `border-widths-2.html` have 60 boxes each with a border of one colour, whose sides have several widths or are missing. They are scaled, moved by a part of a pixel, or turned. No pixel may differ by more than 2 steps, and by 15 in the two columns with turned ones.
 

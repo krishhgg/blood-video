@@ -191,6 +191,8 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
                 if name.starts_with("border-widths") && (different_in(pixels, wanted, page.width, 0, 320, 2) > 0 || different_in(pixels, wanted, page.width, 320, 448, 15) > 0 || different_in(pixels, wanted, page.width, 448, 640, 2) > 0) { wrong.push("$name: a border lies in another place\n") }
                 // Lines of 1 px are up to 4 off. The last column has boxes that a transform moves by a part of a pixel.
                 if name == "dashed-borders" && (different_in(pixels, wanted, page.width, 0, 576, 4) > 0 || different_in(pixels, wanted, page.width, 576, 640, 8) > 0) { wrong.push("$name: a dash lies in another place\n") }
+                // Lines of 1 px are up to 5 off, and all others 1.
+                if name == "dashed-long" && different(pixels, wanted, 5) > 0 { wrong.push("$name: a dash lies in another place\n") }
                 if name == "scaled-clips" && different(pixels, wanted, 1) > 0 { wrong.push("$name: a scaled box is not cut as a whole\n") }
                 if (name.starts_with("one-way-") || name == "near-one-scales") && different(pixels, wanted, 2) > 0 { wrong.push("$name: a box that is scaled in one direction has a wrong edge\n") }
                 // The last two columns have turned and skewed boxes, whose edges are up to 43 off.

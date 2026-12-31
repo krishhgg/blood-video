@@ -138,6 +138,8 @@ An element with a transform has coordinates of its own, from the whole pixel on 
 
 `dashed-borders.html` has 60 boxes with such borders, recorded on Linux x86-64. We expected them to stay within 2 steps of 255, and lines of 1 px within 5. 56 are within 2. Two with lines of 1 px are 4 steps off. **Two miss it with 7 and 8 steps,** on 1 and 12 pixels: they have a transform that moves them by a part of a pixel down. Chromium draws the long edges of a level dash at their exact place there, and we round them to a quarter of a pixel, as in every other path.
 
+Those boxes are at most 64 by 60 px. `dashed-long.html` has 20 more with sides of 100 to 1,888 px and lines of 1 to 12 px, without a transform, recorded once on Linux x86-64 after the rule and the same bounds were written down. All hold them: the 18 with wider lines are within 1 step, and the two with lines of 1 px within 4 and 5.
+
 **Known miss.** Near half a pixel, a scaled line can still be 1 px off for a frame, see "Lines between two rows" in [drawing.md](drawing.md#known-differences).
 
 Clips, corners and scales still differ from Chromium in single pixels at edges. What the drawing itself does in another way is in [drawing.md](drawing.md#known-differences). Each number is the largest that we saw, of 255, on Linux arm64:
@@ -218,7 +220,7 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `pkg/scene/testdata/record_css.mjs` puts values together from pieces, with a fixed seed, and records what Chrome Headless Shell 161.0.8219.4 does with them: whether it takes the value, and the computed colour. The tests compare all of them. Whatever we read, Chromium must take, and each value that Chromium takes and we refuse belongs to a gap named on this page.
 
-`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 70 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
+`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 71 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
 
 `record_breaks.mjs` records where the browser breaks lines in 9,732 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, signs before brackets and low quotes, and random ones. In 4,436 of them the first characters fit on the line, because a hyphen at the start of a line keeps what follows it. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them. `edges.txt` has 150 with elements that start and end with spaces, in boxes that are as wide as a part of their text or a few 1/64 px more or less. `spacing.txt` has 296 with letter spacing on texts such as "1 000" with a narrow space, over line breaks and elements. `fits.txt` has layouts where 1/64 px decides whether a line fits. `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
 
