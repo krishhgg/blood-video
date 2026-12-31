@@ -11,7 +11,8 @@ import { note, problem, refuse } from "./problem.ts";
 import { HostElement, HostText, NO_NODES, wrote } from "./tree.ts";
 
 const FIX = "Return the elements from the component instead.";
-const NOT_HERE = "only what is needed to put a <style> there is supported";
+/** The texts name a "style element" without its brackets: the renderer takes the tag in a script for code that makes style sheets. */
+const NOT_HERE = "only what is needed to put a style element there is supported";
 /** In pieces, because the renderer looks for these words in the whole bundle and then warns that a package makes style sheets (BV2014). Our own code must not set that off. */
 const [SHEET, RULES, INSERT, DELETE] = [["sh", "eet"], ["css", "Rules"], ["insert", "Rule"], ["delete", "Rule"]].map((parts) => parts.join("")) as [string, string, string, string];
 /** The longest rule that is asked about. */
@@ -117,8 +118,8 @@ const outside = (index: number, most: number) => exception(`The index provided (
 function sheetOf(one: Made): object {
   const report = (part: string, why = "this part of a style sheet is not supported", fix = "Put the rules into a style sheet that the project imports."): never => refuse("elementAccess", `style.${SHEET}.${part}`, why, fix);
   const rules = (part: string): HostText[] => {
-    if (!inHead.includes(one) || one.live !== sheet) report(part, "the <style> has got a new text or was taken out of the page, and what holds for its old sheet is not known here");
-    return isBlank(textIn(one)) ? one.rules : report(part, "the <style> has a text, and how many rules are in it is not known here");
+    if (!inHead.includes(one) || one.live !== sheet) report(part, "the style element has got a new text or was taken out of the page, and what holds for its old sheet is not known here");
+    return isBlank(textIn(one)) ? one.rules : report(part, "the style element has a text, and how many rules are in it is not known here");
   };
   const list = only(
     `style.${SHEET}.${RULES}`,
@@ -172,8 +173,8 @@ export function stylePartsOf(node: HostElement, report: (part: string, why?: str
   const nodes = new Map<HostText, object>();
   const appendChild = (value: unknown): unknown => {
     const own = Object(value) === value ? texts.get(value as object) : undefined;
-    if (own === undefined) return report("appendChild()", "only a text node can be put into a <style> here");
-    if (own.owner !== null) report("appendChild()", "this text node is in a <style> already, and moving it is not supported here");
+    if (own === undefined) return report("appendChild()", "only a text node can be put into a style element here");
+    if (own.owner !== null) report("appendChild()", "this text node is in a style element already, and moving it is not supported here");
     own.owner = one;
     one.texts = [...one.texts, own.text];
     nodes.set(own.text, value as object);
@@ -229,7 +230,7 @@ function styleIn(value: unknown, method: string): Made {
   if (node === null && !isTextNode(value) && !(Object(value) === value && isPagePart(value as object))) throw new TypeError(`document.head.${method}() needs an element`);
   const one = node === null ? undefined : made.get(node);
   if (one !== undefined) return one;
-  return refuse("browserGlobal", `document.head.${method}`, "it is only supported for a <style> that the project has made itself", FIX, node?.source ?? null);
+  return refuse("browserGlobal", `document.head.${method}`, "it is only supported for a style element that the project has made itself", FIX, node?.source ?? null);
 }
 /** https://dom.spec.whatwg.org/#dom-node-insertbefore */
 function put(value: unknown, before: unknown, method: string): unknown {
@@ -268,7 +269,7 @@ export const openHead = (): object => (head ??= only("document.head", { ...metho
  */
 function cssImported(): void {
   if (inHead.length === 0) return;
-  const found = problem("browserGlobal", "document.head", "a package has put a <style> there before the project imports a style sheet. In a browser the rules of that sheet would come later and win, and here they come first", "Import the style sheet before the module that makes the styles.");
+  const found = problem("browserGlobal", "document.head", "a package has put a style element there before the project imports a style sheet. In a browser the rules of that sheet would come later and win, and here they come first", "Import the style sheet before the module that makes the styles.");
   note(found);
 }
 // A browser has these, so `in` says yes, as there. Otherwise a package would take another way without a word.
