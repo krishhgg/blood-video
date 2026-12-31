@@ -338,7 +338,7 @@ priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move
 priv fn refuse_together(s: Style, content: Content, was_inline: bool, is_in_grid: bool, n: Node, mut found: Findings) {
     let name = if s.ratio.is_some() { "aspect-ratio" } else { "container-type" }
     let is_image = natural_size(content).is_some()
-    if content == .Grid || (is_in_grid && s.position != .Absolute) {
+    if s.ratio.is_some() && (content == .Grid || (is_in_grid && s.position != .Absolute)) {
         found.error("BV5001", name, "it is not supported on a grid or on one of its items", n.source, "Put it on an element inside of the item, or give the item a height.")
     } else if was_inline && s.position != .Absolute && !is_image {
         found.error("BV5001", name, "it is not supported on an element in a line of text", n.source, "Set `display: block` or `display: flex` on it.")

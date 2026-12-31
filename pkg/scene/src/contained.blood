@@ -33,6 +33,9 @@ priv fn refuse_container(s: Style, content: Content, n: Node, mut found: Finding
         found.error("BV5001", "container-type", "it is not supported on ${shown_name(n)}", n.source, "Put it on an element around this one.")
     } else if content is .Image { .. } || (s.is_button && s.contained == .Size) {
         found.error("BV5001", "container-type", "it is not supported on an image, and `size` not on a button", n.source, "Put it on an element around this one.")
+    } else if s.contained == .Size && content == .Grid {
+        // Recorded: 128 of 1,500 grids differed, because their rows are then computed in another way.
+        found.error("BV5001", "container-type", "`size` is not supported on a grid", n.source, "Use `inline-size`, or put it on an element around the grid or on its items.")
     } else if s.contained == .Size && s.ratio.is_some() {
         found.error("BV5001", "container-type", "`size` together with `aspect-ratio` is not supported", n.source, "Use `inline-size`, or give the box a height instead of the ratio.")
     }

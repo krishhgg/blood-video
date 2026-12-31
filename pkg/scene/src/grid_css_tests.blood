@@ -64,8 +64,10 @@ test "a grid, isolation and will-change are inherited and stand in keyframes" {
 
 test "aspect-ratio and container-type are reported where nothing is recorded" {
     for (name, css) in [("aspect-ratio", "aspect-ratio: 2"), ("container-type", "container-type: inline-size")] {
-        assert named_reports("<div style=\"display: grid; $css\"></div>")? == "BV5001 $name"
-        assert named_reports("<div style=\"display: grid\"><div style=\"$css\"></div></div>")? == "BV5001 $name"
+        // `containers.txt` has no grid, and `grid-contained.txt` has no `aspect-ratio`.
+        let on_grid = if name == "aspect-ratio" { "BV5001 $name" } else { "" }
+        assert named_reports("<div style=\"display: grid; $css\"></div>")? == on_grid
+        assert named_reports("<div style=\"display: grid\"><div style=\"$css\"></div></div>")? == on_grid
         assert named_reports("<div style=\"width: fit-content; $css\"></div>")? == "BV5001 $name"
         assert named_reports("<div style=\"height: min-content; $css\"></div>")? == "BV5001 $name"
         // The line around it needs a font.
