@@ -29,7 +29,12 @@ pub struct ElementSize {
 /// The sizes of the elements of one layout.
 pub struct Sizes { priv known: Map<u32, Known> }
 
-priv enum Known { Size(ElementSize), Not(str) }
+/// `visible` is None if we cannot tell it.
+priv enum Known { Size { size: ElementSize, visible: Option<Visible> }, Not(str) }
+
+/// The part of an element that the boxes around it leave over, as in the `intersectionRect` of an `IntersectionObserver`.
+@derive(Copy, Eq, Show)
+pub enum Visible { Nothing, Part(SizeRect) }
 
 /// Why there are no sizes: the layout has an error, so they could be wrong.
 pub struct Unsure { pub found: Findings }
@@ -47,7 +52,19 @@ pub fn sizes_of(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, 
 pub fn Sizes.of(s: Sizes, id: u32) -> Option<ElementSize> fails { NoSize } {
     let known = try { s.known.get(id)? } catch { std.NotFound { .. } => return .None }
     match known {
-        .Size(size) => .Some(size.clone()),
+        .Size { size, .. } => .Some(size.clone()),
+        .Not(reason) => fail NoSize { reason: reason.clone() },
+    }
+}
+
+/// The part of the border box, on the page after transforms, that no `overflow` around it cuts off. The edge of the page
+/// does not cut, and round corners do not count. A part without a width or height is one that touches. None if the tree
+/// has no element with this id.
+pub fn Sizes.visible(s: Sizes, id: u32) -> Option<Visible> fails { NoSize } {
+    let known = try { s.known.get(id)? } catch { std.NotFound { .. } => return .None }
+    match known {
+        .Size { visible: .Some(visible), .. } => .Some(visible),
+        .Size { visible: .None, .. } => fail NoSize { reason: "after a transform, it may or may not touch the edge of a box with `overflow: hidden`" },
         .Not(reason) => fail NoSize { reason: reason.clone() },
     }
 }
@@ -55,11 +72,15 @@ pub fn Sizes.of(s: Sizes, id: u32) -> Option<ElementSize> fails { NoSize } {
 /// An element that `offsetLeft` and `offsetTop` count from, and where they start on the page before transforms. That is not
 /// `known` in an inline element with blocks in it.
 @derive(Copy)
-priv struct Origin { id: Option<u32>, x: i64, y: i64, known: bool = true }
+priv struct SizeOrigin { id: Option<u32>, x: i64, y: i64, known: bool = true }
 
 /// A box that is still to be looked at: where the box around it is on the page before transforms, the transforms there
-/// as one, and the origins for it.
-priv struct Visit { at: u64, x: i64, y: i64, map: Option<[f64; 6]>, origin: Origin }
+/// as one, the origins for it, and what clips it.
+priv struct Visit { at: u64, x: i64, y: i64, map: Option<[f64; 6]>, origin: SizeOrigin, view: View }
+
+/// How the elements in a box are cut. `map` goes from the coordinates of its `Site` to the page. `cut` is what is left on
+/// the page, and `around` the same for the absolute boxes in it.
+priv struct View { map: Option<[f64; 6]>, cut: Extent, around: Extent, is_unsure: bool = false }
 
 /// A part of an inline element on one line, before transforms. The first part has the lowest `baseline`, then the lowest `left`.
 priv struct Span { left: i64, top: i64, right: i64, bottom: i64, start: i64, baseline: i64, seen: Extent }
@@ -70,36 +91,85 @@ priv fn sizes_in(t: Tree, laid: Laid) -> Sizes fails { Unsure } {
     for e in t.ids {
         if e.place == NONE { continue }
         let n = t.nodes[e.place]
-        if n.kind == .Element { let _ = known.insert(n.id, if n.text == "br" { Known.Not("we do not know the size of a <br>") } else { Known.Size(ElementSize {}) }) }
+        if n.kind == .Element { let _ = known.insert(n.id, if n.text == "br" { Known.Not("we do not know the size of a <br>") } else { Known.Size { size: ElementSize {}, visible: .Some(.Nothing) } }) }
     }
-    let next: Vec<Visit> = [Visit { at: 0, x: 0, y: 0, map: .None, origin: Origin { id: .None, x: 0, y: 0 } }]
+    let next: Vec<Visit> = [Visit { at: 0, x: 0, y: 0, map: .None, origin: SizeOrigin { id: .None, x: 0, y: 0 }, view: View { map: .None, cut: EVERYWHERE, around: EVERYWHERE } }]
+    let sites = sites_of(laid.boxes, laid.placed)
     while (try next.pop()).ok() is .Some(v) {
         let b = laid.boxes[v.at]
         let p = laid.placed[v.at]
         let (x, y) = (v.x + p.x, v.y + p.y)
-        let map: Option<[f64; 6]> = if b.style.transform.is_empty() { v.map } else { .Some(turned(v.map ?? NO_TRANSFORM, b.style, x, y, p)) }
+        let (map, view) = (v.map, v.view)
+        let (left, top) = (sites[v.at].x, sites[v.at].y)
+        if !b.style.transform.is_empty() {
+            map = .Some(times(v.map ?? NO_TRANSFORM, turn_of(b.style, px_of(x), px_of(y), p)))
+            // On the way to the page, a box with a transform starts where it is painted.
+            let start: [f64; 6] = [1.0, 0.0, 0.0, 1.0, sites[v.at].start_x.to_f64(), sites[v.at].start_y.to_f64()]
+            view.map = .Some(times(times(view.map ?? NO_TRANSFORM, start), turn_of(b.style, px_of(left), px_of(top), p)))
+        }
         let origin = v.origin
         if !b.is_anonymous && v.at != 0 {
             let id = t.nodes[b.place].id
-            let _ = known.insert(id, if b.holds_blocks { Known.Not(MIXED) } else if !v.origin.known { Known.Not(IN_MIXED) } else { Known.Size(size_of_box(x, y, p, map, v.origin)) })
-            if holds_absolutes(b.style) { origin = Origin { id: .Some(id), x: x + p.border.left, y: y + p.border.top, known: !b.holds_blocks } }
+            let _ = known.insert(id, if b.holds_blocks { Known.Not(MIXED) } else if !v.origin.known { Known.Not(IN_MIXED) } else { Known.Size { size: size_of_box(x, y, p, map, v.origin), visible: visible_in(view, left, top, left + p.width, top + p.height) } })
+            if holds_absolutes(b.style) { origin = SizeOrigin { id: .Some(id), x: x + p.border.left, y: y + p.border.top, known: !b.holds_blocks } }
         }
-        let origins = add_inline(t, laid, v.at, x, y, map, origin, mut known)
-        for child in b.children { next.push(Visit { at: child, x, y, map, origin: if laid.boxes[child].holder < origins.len() { origins[laid.boxes[child].holder] } else { origin } }) }
+        if b.style.clips {
+            let clip = seen_at(view.map, left + p.border.left, top + p.border.top, left + p.width - p.border.right, top + p.height - p.border.bottom)
+            if may_touch(clip, view.cut) { view.is_unsure = true }
+            view.cut = both(view.cut, clip)
+            // In Chromium, two clips that do not even touch leave the point at 0,0 of the page. So an element that covers
+            // that point counts as touching it.
+            if lies_apart(view.cut) { view.cut = Extent { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 } }
+        }
+        if v.at == 0 || holds_absolutes(b.style) { view.around = view.cut }
+        let origins = add_inline(t, laid, v.at, x, y, map, origin, view, (left - x, top - y), mut known)
+        for child in b.children {
+            let c = laid.boxes[child]
+            // An absolute box leaves the clips that are inside of the box it refers to.
+            let around = if c.holder == 0 { view.around } else { view.cut }
+            next.push(Visit {
+                at: child, x, y, map
+                origin: if c.holder < origins.len() { origins[c.holder] } else { origin }
+                view: View { map: view.map, is_unsure: view.is_unsure, cut: if c.style.position == .Absolute { around } else { view.cut }, around }
+            })
+        }
     }
     Sizes { known: move known }
 }
+
+/// The box around these edges on the page, cut by the boxes around each clip there. So a turned clip leaves more than it
+/// shows. The specification cuts before each transform, but Chromium does not.
+priv fn visible_in(v: View, left: i64, top: i64, right: i64, bottom: i64) -> Option<Visible> {
+    let area = seen_at(v.map, left, top, right, bottom)
+    if v.is_unsure || may_touch(area, v.cut) { return .None }
+    let e = both(area, v.cut)
+    .Some(if lies_apart(e) { .Nothing } else { .Part(rect_of(e, v.map.is_some())) })
+}
+
+priv fn lies_apart(e: Extent) -> bool { e.left > e.right || e.top > e.bottom }
+
+/// Whether the rounding of Chromium to 32 bits decides if two areas touch or lie apart.
+priv fn may_touch(a: Extent, b: Extent) -> bool {
+    let is_close: fn(f64, f64) -> bool = { m, n => (m - n).abs() <= std.f64.max(std.f64.max(m.abs(), n.abs()), 1.0) * 0.000001 && !(is_exact(m) && is_exact(n)) }
+    // If they lie apart in the other direction, nothing depends on it.
+    let (across, down) = (a.right < b.left || b.right < a.left, a.bottom < b.top || b.bottom < a.top)
+    let (near_across, near_down) = (is_close(a.right, b.left) || is_close(b.right, a.left), is_close(a.bottom, b.top) || is_close(b.bottom, a.top))
+    (near_across && (near_down || !down)) || (near_down && !across)
+}
+
+/// Whether a number has few enough digits that it is the same in 32 bits.
+priv fn is_exact(v: f64) -> bool { v.abs() < 8192.0 && (v * 1024.0).floor() == v * 1024.0 }
 
 priv const MIXED: str = "we do not know the size of an inline element with a block in it"
 priv const IN_MIXED: str = "its offsetParent is an inline element with a block in it, and we do not know where that starts"
 
 priv const NO_TRANSFORM: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
 
-/// The transforms around a box at this place, and its own.
-priv fn turned(around: [f64; 6], s: Style, x: i64, y: i64, p: Placed) -> [f64; 6] {
+/// The transform of a box at this place.
+priv fn turn_of(s: Style, x: f64, y: f64, p: Placed) -> [f64; 6] {
     let (w, h) = (px_of(p.width), px_of(p.height))
-    let (left, top) = (px_of(x) + part_of(s.origin_x, w), px_of(y) + part_of(s.origin_y, h))
-    times(product(times(around, [1.0, 0.0, 0.0, 1.0, left, top]), s.transform, w, h), [1.0, 0.0, 0.0, 1.0, -left, -top])
+    let (left, top) = (x + part_of(s.origin_x, w), y + part_of(s.origin_y, h))
+    times(product([1.0, 0.0, 0.0, 1.0, left, top], s.transform, w, h), [1.0, 0.0, 0.0, 1.0, -left, -top])
 }
 
 priv fn px_of(units: i64) -> f64 { units.to_f64() / 64.0 }
@@ -117,7 +187,7 @@ priv fn rect_of(e: Extent, is_turned: bool) -> SizeRect {
     SizeRect { x: left, y: top, width: single(single(e.right) - left), height: single(single(e.bottom) - top) }
 }
 
-priv fn size_of_box(x: i64, y: i64, p: Placed, map: Option<[f64; 6]>, origin: Origin) -> ElementSize {
+priv fn size_of_box(x: i64, y: i64, p: Placed, map: Option<[f64; 6]>, origin: SizeOrigin) -> ElementSize {
     let (wide, high) = (p.width - p.border.across(), p.height - p.border.down())
     ElementSize {
         rect: rect_of(seen_at(map, x, y, x + p.width, y + p.height), map.is_some())
@@ -135,7 +205,7 @@ priv fn span_at(map: Option<[f64; 6]>, left: i64, top: i64, width: i64, height: 
 }
 
 /// Adds the inline elements in the lines of a box. Returns what `offsetLeft` counts from in each look.
-priv fn add_inline(t: Tree, laid: Laid, at: u64, x: i64, y: i64, map: Option<[f64; 6]>, around: Origin, mut known: Map<u32, Known>) -> Vec<Origin> {
+priv fn add_inline(t: Tree, laid: Laid, at: u64, x: i64, y: i64, map: Option<[f64; 6]>, around: SizeOrigin, view: View, shift: (i64, i64), mut known: Map<u32, Known>) -> Vec<SizeOrigin> {
     let looks = laid.boxes[at].paragraph.looks
     let spans: Vec<Option<Span>> = Vec.filled(looks.len(), .None)
     for f in laid.lines[at].fragments { if looks[f.look].has_box { spans[f.look] = with_part(spans[f.look], span_at(map, x + f.x, y + f.y, f.width, f.height, f.baseline)) } }
@@ -155,9 +225,9 @@ priv fn add_inline(t: Tree, laid: Laid, at: u64, x: i64, y: i64, map: Option<[f6
         let from = origins[k.parent]
         let offset = WholeRect { x: snap(s.start - from.x), y: snap(s.top - from.y), width: snap(s.right - s.left), height: snap(s.bottom - s.top) }
         let id = t.nodes[k.place].id
-        let _ = known.insert(id, if from.known { Known.Size(ElementSize { rect: rect_of(s.seen, map.is_some()), offset, offset_parent: from.id }) } else { Known.Not(IN_MIXED) })
+        let _ = known.insert(id, if from.known { Known.Size { size: ElementSize { rect: rect_of(s.seen, map.is_some()), offset, offset_parent: from.id }, visible: visible_in(view, s.left + shift.0, s.top + shift.1, s.right + shift.0, s.bottom + shift.1) } } else { Known.Not(IN_MIXED) })
         // Without the border, unlike a box.
-        if k.is_moved { origins[look] = Origin { id: .Some(id), x: s.start, y: s.top } }
+        if k.is_moved { origins[look] = SizeOrigin { id: .Some(id), x: s.start, y: s.top } }
     }
     origins
 }
