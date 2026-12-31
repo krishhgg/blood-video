@@ -129,6 +129,23 @@ We had expected that no such layer counts, and 5 do. In 63 pages for a check the
 
 **In a page that is running, Chromium can show something else.** It does not always decide again whether an element is only scaled. If a script changes only `transform`, from `scale(1)` to `scale(1.2)`, the element stays without a group. From `scale(0)` up to 0.95 it keeps the group, loses it at `scale(1)`, and does not get it back at 0.9. If `left`, `opacity` or the children change in the same step, it decides again, but not for a new background colour alone. So its picture depends on the frames before. Our frames must not, so we always draw what a page shows that is loaded at that frame. The difference only matters where a clip ends inside of a pixel, and there it was up to 62 steps of 255. Expect it in comparisons with frames that were recorded in a running page.
 
+**Letters under a scale depend on the frames before too.** A browser render of a title that grows can differ from ours, and from itself, depending on how the frames are split between pages. Ours is the picture of a page that is opened at that frame.
+
+We recorded the same frames in Chrome Headless Shell 161.0.8219.4 on Linux arm64, once each in a new page and once in order in one page. There were ten ways to scale and place the text, at 16, 40 and 90 px, with eight frames of each. The two pictures differed if both of these were true:
+
+- The element had `scale(1)` in an earlier frame of the same page. It could come from there to 1.2, to 1.5 or down to 0.3, or grow from 0, rest at 1 and then go on.
+- Its box started between two pixels, for example at 60.3 px, or because a flex box centred it.
+
+They were equal while the text grew from 0 to 1 and rested there, also with a spring that goes above 1 first. They were equal again when a scale came back to 1, and always for boxes on whole pixels. A page that began in the middle of the film gave the picture of a new page, unless `scale(1)` came after its first frame.
+
+| In order against a new page | Lowest SSIM | Our line |
+| --- | --- | --- |
+| Whole page | 0.983 | 0.985 |
+| Box around the text | 0.80 | 0.95 |
+| Worst block of 32 x 32 px | 0.68 | 0.97 |
+
+Single pixels were up to 185 of 255 apart. The page missed its line only at 90 px and scales of 1.41 and 1.5. The other two missed theirs at all three sizes. Two things were not as we expected before the recording. We thought that mostly small text would miss the lines. And we thought that `transform: none` in the first frame would do the same as `scale(1)`, but it changed nothing. Other fonts than Poppins, Linux x86-64 and scales from a CSS animation were not recorded. There is no warning for this.
+
 ### Paths
 
 `capture_paths.mjs` records 295 cells with paths on Linux x86-64, and `path_tests.blood` compares them. The same pictures from Linux arm64 are equal in every byte. Points, curves and clips follow the rules for outlines above, with these additions:
