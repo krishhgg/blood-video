@@ -3,7 +3,7 @@ namespace bvideo.render
 /// A project whose `evaluate` runs `body`, and what the first frame of each runtime builds with `writer`.
 /// `body` can add to `diagnostics` and `fonts`.
 priv fn scripted(build: str, body: str) -> str {
-    "let built = false; bloodVideo.connect({ compositions: () => [], waitingFor: () => [], evaluate({ frame }) { const diagnostics = [], fonts = [], writer = new bloodVideo.SceneWriter(frame); if (!built) { built = true; $build } $body; return { made: true, ops: writer.finish(), diagnostics, fonts, stack: null }; } })"
+    "let built = false; bloodVideo.connect({ compositions: () => [], waitingFor: () => [], evaluate({ frame, compares }) { const diagnostics = [], fonts = [], writer = new bloodVideo.SceneWriter(frame); if (!built) { built = true; $build } $body; return { made: true, ops: writer.finish(), diagnostics, fonts, stack: null }; } })"
 }
 
 /// An element with these styles in the root.
@@ -481,5 +481,37 @@ test "the warning about style sheets of a package knows the rules of a <style>" 
         let found = looked(p, film(2)?, 0, 1, 1)?
         assert short(found) == ["BV2014 style sheets -/0"]
         assert found[0].diagnostic.message.ends_with("for the classes unknown")
+    }
+}
+
+test "a listener that does not do the same each time is found in its first frame, with any number of workers" {
+    // As in the real runtime: it is only looked for if the request says so, and what was found is told in all later frames.
+    let body = "if (typeof compares !== 'boolean') throw new Error('nobody says whether to compare'); globalThis.found ??= []; if (compares && FAULTS) found.push(frame); if (found.length > 0) diagnostics.push({ code: 'BV3008', severity: 'error', feature: 'a listener for \"resize\"', message: 'it changed something', source: null, fix: '' });"
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        for (faults, first, last, wanted) in [
+            ("frame === 0", 0u32, 19u32, ["BV3008 a listener for \"resize\" 0/0"].to_vec())
+            ("frame === 7", 0, 19, ["BV3008 a listener for \"resize\" 7/0"].to_vec())
+            ("frame === 19", 0, 19, ["BV3008 a listener for \"resize\" 19/0"].to_vec())
+            ("frame >= 4", 0, 19, ["BV3008 a listener for \"resize\" 4/0"].to_vec())
+            // Before the frames that are wanted. It is in the picture of the first one too.
+            ("frame === 3", 10, 19, ["BV3008 a listener for \"resize\" 10/0"].to_vec())
+            ("false", 0, 19, [])
+        ] {
+            let dir = std.test.TempDir.new()?
+            defer dir.close_quiet()
+            write_bundle(dir.path(), std.bytes.of_str(scripted("", body.replace("FAULTS", faults))), [])?
+            let p = open_project(dir.path())?
+            defer Project.close(move p)
+            let one = looked(p, Composition { time: .FollowsVideo, ..film(20)? }, first, last, 1)?
+            assert short(one) == wanted
+            for workers in [2u64, 4, 8] { assert looked(p, Composition { time: .FollowsVideo, ..film(20)? }, first, last, workers)? == one }
+        }
+        // If the frames can come in any order, each is looked at by the worker that has it.
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        write_bundle(dir.path(), std.bytes.of_str(scripted("", "if (!compares) throw new Error('not looked at')")), [])?
+        let p = open_project(dir.path())?
+        defer Project.close(move p)
+        for workers in [1u64, 4, 8] { assert looked(p, Composition { time: .Stops, ..film(20)? }, 5, 19, workers)? == [] }
     }
 }

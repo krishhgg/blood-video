@@ -255,7 +255,7 @@ static bool run_bundle(const char *source, uint64_t memory_limit, long failing, 
         }
         /* Its own runtime would have to be opened to look at evaluate() after a failure. */
         if (rc == BVJS_OK) {
-            rc = bvjs_evaluate(host, bytes("name"), 4, props, props_len, 3, 100);
+            rc = bvjs_evaluate(host, bytes("name"), 4, props, props_len, 3, 100, 1);
             record(run, host, rc);
         }
     }

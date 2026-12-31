@@ -207,3 +207,23 @@ test("1, 4 and 8 workers give the same frames in any order", async () => {
     }
   }
 });
+
+test("without the comparison, listeners are called as often and the frames have the same bytes", async () => {
+  for (const scene of [...Object.keys(SAME), "CountsState", "CountsMemo", "Large", "Toggles"]) {
+    const [looks, trusts] = [await load(bareRealm(), script), await load(bareRealm(), script)];
+    for (const frame of [2, 0, 1]) {
+      const request = { kind: "frame", composition: scene, props: "{}", frame } as const;
+      const [one, other] = [await ask(looks, request), await ask(trusts, { ...request, compares: false })];
+      assert.ok(one.status === "frame" && other.status === "frame", scene);
+      assert.deepEqual([...other.bytes], [...one.bytes], `${scene} ${frame}`);
+      // What a warning says of the load is no part of it.
+      assert.deepEqual(other.diagnostics.filter(({ severity }) => severity === "error"), [], `${scene} ${frame}`);
+    }
+  }
+  const realm = bareRealm();
+  const host = await load(realm, `globalThis.withoutTop = true; globalThis.calls = []; ${script}`);
+  for (const [composition, calls] of [["CallsSame", "BRRMBRRM"], ["CallsOnce", "BRMBRMBB"]] as const) {
+    await ask(host, { kind: "frame", composition, props: "{}", frame: 1, compares: false });
+    assert.equal(realm.run('calls.splice(0).join("")'), calls, composition);
+  }
+});

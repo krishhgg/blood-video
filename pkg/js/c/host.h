@@ -100,9 +100,10 @@ int32_t bvjs_render(uint64_t host, uint32_t frame, double time_ms);
 /* JSON list of compositions in the output. The request has a composition and overrides, which are JSON, if their lengths are not 0. */
 int32_t bvjs_compositions(uint64_t host, const uint8_t *composition, size_t composition_len,
                           const uint8_t *overrides_json, size_t overrides_len, const uint8_t *props_json, size_t props_len);
-/* SceneOps bytes in the output, a JSON list in the diagnostics, and { made, fonts, stack } as JSON in the details. */
+/* SceneOps bytes in the output, a JSON list in the diagnostics, and { made, fonts, stack } as JSON in the details. `compares` is 0 if the
+ * same frame has been checked before: the request has it as false or true. */
 int32_t bvjs_evaluate(uint64_t host, const uint8_t *composition, size_t composition_len,
-                      const uint8_t *props_json, size_t props_len, uint32_t frame, double time_ms);
+                      const uint8_t *props_json, size_t props_len, uint32_t frame, double time_ms, uint64_t compares);
 uint64_t bvjs_diagnostics_len(uint64_t host);
 uint64_t bvjs_diagnostics_read(uint64_t host, uint8_t *out, size_t out_len);
 uint64_t bvjs_details_len(uint64_t host);

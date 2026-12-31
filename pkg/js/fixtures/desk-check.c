@@ -39,7 +39,7 @@ static void *ask(void *opaque) {
     }
     pair->last = bvjs_load_source(host, (const uint8_t *)"b.js", 4, (const uint8_t *)BUNDLE, strlen(BUNDLE));
     for (uint32_t frame = 0; frame < FRAMES && pair->last == BVJS_OK; frame++) {
-        pair->last = bvjs_evaluate(host, (const uint8_t *)"A", 1, (const uint8_t *)"{}", 2, frame, 0);
+        pair->last = bvjs_evaluate(host, (const uint8_t *)"A", 1, (const uint8_t *)"{}", 2, frame, 0, 1);
         uint8_t got[2] = {0};
         if (pair->last == BVJS_OK && bvjs_output_len(host) == 2) {
             bvjs_output_read(host, got, 2);
@@ -133,8 +133,8 @@ static void *fetch_slowly(void *opaque) {
     uint64_t host = bvjs_open_at(&config, pair->desk);
     if (host != 0) {
         pair->good = bvjs_load_source(host, (const uint8_t *)"b.js", 4, (const uint8_t *)SLOW, strlen(SLOW)) == BVJS_OK
-                     && bvjs_evaluate(host, (const uint8_t *)"A", 1, (const uint8_t *)"{}", 2, 0, 0) == BVJS_OK;
-        pair->last = bvjs_evaluate(host, (const uint8_t *)"A", 1, (const uint8_t *)"{}", 2, 1, 0);
+                     && bvjs_evaluate(host, (const uint8_t *)"A", 1, (const uint8_t *)"{}", 2, 0, 0, 1) == BVJS_OK;
+        pair->last = bvjs_evaluate(host, (const uint8_t *)"A", 1, (const uint8_t *)"{}", 2, 1, 0, 1);
         bvjs_close(host);
     }
     return NULL;

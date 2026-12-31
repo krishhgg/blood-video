@@ -18,7 +18,18 @@ import { MOST_FRAMES_IN_ORDER } from "./video-time.ts";
 
 /** `props` is a JSON object. */
 /** With `composition`, the calculateMetadata() of that one runs too. `overrides` is a JSON object with numbers that win over it. */
-export type Request = { kind: "list"; props?: string; composition?: string; overrides?: string } | { kind: "frame"; composition: string; props: string; frame: number };
+export type Request = { kind: "list"; props?: string; composition?: string; overrides?: string } | {
+  kind: "frame";
+  composition: string;
+  props: string;
+  frame: number;
+  /**
+   * False if it is known already that the second call of the listeners for events of the page changes nothing, because a check has made this
+   * frame before. They are called as often and everything is rendered as often, but nothing is compared.
+   * With 2,400 components of the package motion on the page, comparing took 0.4 seconds for each frame (Linux arm64).
+   */
+  compares?: boolean;
+};
 
 export type Result =
   /** Run the engine's promise jobs, settle the fonts, and call poll() again. */
@@ -68,6 +79,8 @@ let remembered: unknown[] | null = null;
 /** Only if the time follows the video: the picture after the first call, and whether everything has been rendered again since the last one. */
 let pictured: unknown[] | null = null;
 let isRenderedAgain = false;
+/** In place of a picture or of what the components remember, if nothing is compared. */
+const NOT_LOOKED_AT: unknown[] = [];
 /** The events of that call. */
 let heardAgain: string[] = [];
 /** The events of all calls. A listener that is gone after the first one, such as one with `once`, can have written to a module too. */
@@ -78,9 +91,9 @@ let done: { result: Extract<Result, { status: "frame" }>; picture: unknown[]; na
 /**
  * Calls the listeners for `resize`, as Remotion does once in every frame. Then it calls all of them again, which must not change anything:
  * a component in Remotion hears the event as often as its tab has rendered frames, and only one that does the same each time gives the same
- * picture. Returns false when there is nothing left to do.
+ * picture. Returns false when there is nothing left to do. Without `compares` it does all the same, and only looks at none of it.
  */
-function sendPageEvents(mount: Mount, stage: HostElement): boolean {
+function sendPageEvents(mount: Mount, stage: HostElement, compares: boolean): boolean {
   if (done !== null && done.more.length > 0) return false;
   if (calls === 0 && hasPageListeners(true)) {
     calls = 1;
@@ -94,7 +107,7 @@ function sendPageEvents(mount: Mount, stage: HostElement): boolean {
     }
     if (order !== null) {
       if (!isRenderedAgain) return renderEverything(order.frame);
-      pictured = pictureOf(stage.children);
+      pictured = compares ? pictureOf(stage.children) : NOT_LOOKED_AT;
       isRenderedAgain = false;
     }
     calls = 2;
@@ -103,13 +116,13 @@ function sendPageEvents(mount: Mount, stage: HostElement): boolean {
       callPageListeners(false);
       return true;
     }
-    remembered = mount.snapshot();
+    remembered = compares ? mount.snapshot() : NOT_LOOKED_AT;
     heardAgain = callPageListeners(false);
     for (const name of heardAgain) heard.add(name);
     return true;
   }
   // Not after everything was rendered again: a component may remember how often that was.
-  if (heardAgain.length > 0 && !isRenderedAgain && !isSameSnapshot(remembered, mount.snapshot())) {
+  if (compares && heardAgain.length > 0 && !isRenderedAgain && !isSameSnapshot(remembered, mount.snapshot())) {
     const name = listenerFor(heardAgain);
     heardAgain = [];
     heard.clear(); // One report is enough.
@@ -120,7 +133,7 @@ function sendPageEvents(mount: Mount, stage: HostElement): boolean {
     if (order !== null) addNew(order.soFar, found);
   } else if (pictured !== null && heardAgain.length > 0) {
     if (!isRenderedAgain) return renderEverything(order!.frame);
-    if (!isSameSnapshot(pictured, pictureOf(stage.children))) {
+    if (compares && !isSameSnapshot(pictured, pictureOf(stage.children))) {
       const found = problem("notRepeatable", listenerFor(heardAgain), "it was called again, and then the same frame gave another picture, so the picture depends on how often the event came. In Remotion that differs with the number of tabs", "Let it write the same each time, such as size = window.innerWidth, or use width and height from useVideoConfig().");
       addNew(diagnostics, found);
       addNew(order!.soFar, found);
@@ -258,8 +271,8 @@ function copyOf(given: Request): Request {
     if (composition !== undefined && typeof composition !== "string") throw new TypeError("The composition of a list must be a text");
     return { kind: "list", ...(props !== undefined && { props }), ...(composition !== undefined && { composition }), ...(overrides !== undefined && { overrides: objectText(overrides, "The overrides of a list") }) };
   }
-  const { composition, props, frame } = given;
-  return { kind: "frame", composition, props, frame };
+  const { composition, props, frame, compares } = given;
+  return { kind: "frame", composition, props, frame, compares: compares !== false };
 }
 // Not as JSON. With a toJSON on Array.prototype, every composition would have the same key, and one would be shown for another.
 const keyOf = (one: Request) => (one.kind === "list" ? listKey([one.props ?? "{}"]) : listKey([one.composition, one.props]));
@@ -469,7 +482,7 @@ function poll(): Result {
 
   try {
     // Before the clock goes on, so that every frame hears them, whichever frames are asked for.
-    if (sendPageEvents(mounted.mount, stage)) return waiting([], []);
+    if (sendPageEvents(mounted.mount, stage, request.compares!)) return waiting([], []);
   } catch (error) {
     thrown = { error };
     return poll();

@@ -35,7 +35,8 @@ export interface Project {
    * have only warnings, about something that no frame would tell again.
    */
   compositions(request: { props: object; composition?: string; overrides?: object }): Promise<(ProjectProblems | CompositionInfo)[]>;
-  evaluate(request: { composition: string; frame: number; props: object }): Promise<Evaluation>;
+  /** `compares: false` says that this frame has been checked already: see Request in engine.ts. */
+  evaluate(request: { composition: string; frame: number; props: object; compares?: boolean }): Promise<Evaluation>;
   waitingFor(): string[];
 }
 
@@ -90,8 +91,8 @@ export function projectFor(afterJobs: (run: () => void) => void): Project {
       defineProperty(list, "then", { __proto__: null, value: undefined } as PropertyDescriptor);
       return list;
     },
-    async evaluate({ composition, frame, props }) {
-      await settle({ kind: "frame", composition, frame, props: jsonOf(props) });
+    async evaluate({ composition, frame, props, compares }) {
+      await settle({ kind: "frame", composition, frame, props: jsonOf(props), compares: compares !== false });
       const result = takeAnswer();
       if (result.status === "frame") return { __proto__: null, made: true, ops: result.bytes, diagnostics: result.diagnostics, fonts: result.fonts, stack: null };
       return { __proto__: null, made: false, ops: new SceneWriter(frame).finish()!, diagnostics: result.diagnostics, fonts: [], stack: result.status === "failed" ? result.stack : null };

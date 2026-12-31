@@ -2147,11 +2147,12 @@ int32_t bvjs_compositions(uint64_t handle, const uint8_t *composition, size_t co
 
 /* { composition, frame, props } */
 static JSValue new_frame_request(Host *h, const uint8_t *composition, size_t composition_len,
-                                 const uint8_t *props, size_t props_len, uint32_t frame) {
+                                 const uint8_t *props, size_t props_len, uint32_t frame, bool compares) {
     JSContext *ctx = h->ctx;
     JSValue request = new_request(h, props, props_len);
     if (!JS_IsException(request) &&
         (set_property(ctx, request, "frame", JS_NewUint32(ctx, frame)) < 0 ||
+         set_property(ctx, request, "compares", JS_NewBool(ctx, compares)) < 0 ||
          set_property(ctx, request, "composition",
                       JS_NewStringLen(ctx, composition_len > 0 ? (const char *)composition : "", composition_len)) < 0)) {
         JS_FreeValue(ctx, request);
@@ -2293,7 +2294,7 @@ static int32_t evaluate(Host *h, JSValue request) {
 }
 
 static int32_t call_evaluate(Host *h, const uint8_t *composition, size_t composition_len,
-                      const uint8_t *props, size_t props_len, uint32_t frame, double time_ms) {
+                      const uint8_t *props, size_t props_len, uint32_t frame, double time_ms, bool compares) {
     int32_t rc = begin_call(h);
     if (rc == BVJS_OK) {
         rc = check_time(h, time_ms);
@@ -2305,13 +2306,13 @@ static int32_t call_evaluate(Host *h, const uint8_t *composition, size_t composi
         return set_error(h, BVJS_NOT_CONNECTED, "the bundle never called bloodVideo.connect");
     }
     begin_turn(h, FRAME_TURN(frame), time_ms);
-    return end_turn(h, evaluate(h, new_frame_request(h, composition, composition_len, props, props_len, frame)));
+    return end_turn(h, evaluate(h, new_frame_request(h, composition, composition_len, props, props_len, frame, compares)));
 }
 
 int32_t bvjs_evaluate(uint64_t handle, const uint8_t *composition, size_t composition_len,
-                      const uint8_t *props, size_t props_len, uint32_t frame, double time_ms) {
+                      const uint8_t *props, size_t props_len, uint32_t frame, double time_ms, uint64_t compares) {
     Host *h = host_of(handle);
-    return tell_desk(h, call_evaluate(h, composition, composition_len, props, props_len, frame, time_ms));
+    return tell_desk(h, call_evaluate(h, composition, composition_len, props, props_len, frame, time_ms, compares != 0));
 }
 
 uint64_t bvjs_diagnostics_len(uint64_t handle) {
