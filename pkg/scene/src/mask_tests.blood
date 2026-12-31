@@ -76,3 +76,34 @@ priv fn far_rings(page: Reference, pixels: [u8], wanted: [u8]) -> str {
     }
     if most[0] > 3 || most[1] > 48 || most[2] > 100 { "ring-masks-round: ${most[1]} steps off at the corners of rings, ${most[2]} at those of borders, and ${most[0]} in other places\n" } else { "" }
 }
+
+test "a ring in style sheets, keywords, keyframes and an inline element" {
+    let ring = "mask: $SOLID content-box, $SOLID; mask-composite: exclude"
+    let layers = styled(ring).mask_layers
+    let found = Findings { list: [] }
+    // Each part is copied by itself, and `mask` copies all.
+    assert child_of(ring, "mask: inherit; mask-composite: inherit", mut found).mask_layers == layers
+    assert child_of(ring, "mask-image: inherit", mut found).mask_layers == MaskLayers { second: layers.second.clone() }
+    assert child_of(ring, "mask-clip: inherit; mask-origin: inherit; mask-composite: inherit", mut found).mask_layers == MaskLayers { second: .None, ..layers.clone() }
+    // It is not inherited by itself.
+    for own in ["", "$ring; mask: initial", "$ring; mask: unset", "$ring; mask: revert", "$ring; all: initial"] { assert child_of(ring, own, mut found).mask_layers == MaskLayers {} }
+    assert child_of("", "$ring; mask-composite: initial", mut found).mask_layers.operators == []
+    assert found.list == []
+    // A colour in the second layer can be `currentcolor` too.
+    let _ = child_of("color: red; mask: $SOLID, linear-gradient(red, red)", "color: lime; mask: inherit", mut found)
+    assert found.list.len() == 1
+
+    // The old property has words of its own, also in a style sheet.
+    assert sheet_reports("p { mask: $SOLID content-box, $SOLID; -webkit-mask-composite: xor; mask-composite: exclude }")? == ""
+    assert innermost([""], "div { mask: $SOLID content-box, $SOLID; -webkit-mask-composite: xor }")?.0.mask_layers == layers
+    assert innermost([""], "div { mask: $SOLID content-box, $SOLID; mask-composite: xor }")?.1 == "BV2002"
+
+    // A keyframe may say what the element has all the time. Between two rings there is no value.
+    let keyframes: fn(str, str) -> str = { a, b => "@keyframes a { from { mask: $SOLID, linear-gradient(#000, #000); -webkit-mask-composite: xor; $a } to { mask: $SOLID, linear-gradient(#000, #000); mask-composite: exclude; $b } }" }
+    assert codes_with(keyframes("", ""))? == ""
+    for other in ["mask-clip: content-box", "mask-origin: content-box", "mask-composite: subtract", "mask-image: $SOLID, linear-gradient(red, red)", "mask-image: $SOLID"] { assert "$other: ${codes_with(keyframes("", other))?}" == "$other: BV2006" }
+    // The colour of the second layer would move with the text.
+    assert codes_with("@keyframes a { from { color: red; mask: $SOLID, linear-gradient(currentcolor, currentcolor) } to { color: blue; mask: $SOLID, linear-gradient(currentcolor, currentcolor) } }")? == "BV2006"
+
+    assert first_box("<div>x<span style=\"$ring\"></span></div>")?.contains("BV5010")
+}
