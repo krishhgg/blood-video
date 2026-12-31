@@ -10,7 +10,7 @@ pub struct Piece {
     pub color: bvideo.contract.Color
     /// Place in the list of faces.
     pub face: u64
-    /// In 1/65536 px, like the glyphs.
+    /// `font.page_size` in 1/65536 px, like the glyphs. The drawing cuts it to 1/64 px for letters, and not for pictures.
     pub size: i64
     /// Where the text of the node starts on this line, also if other files set the first part of it.
     pub x: i64

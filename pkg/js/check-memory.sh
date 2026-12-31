@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs fixtures/host-check.c under the address, leak and undefined behaviour sanitizers, and fixtures/cache-check.c under
-# these and the thread sanitizer. For Linux: Apple's Clang has no leak sanitizer. Needs Clang's runtime libraries.
+# Runs fixtures/host-check.c under the address, leak and undefined behaviour sanitizers, and fixtures/cache-check.c and
+# fixtures/desk-check.c under these and the thread sanitizer. For Linux: Apple's Clang has no leak sanitizer. Needs Clang's runtime libraries.
 set -euo pipefail
 cd "$(dirname "$0")"
 export CC=${BLOOD_CC:-clang}
@@ -29,6 +29,8 @@ fi
 "$out/host-check"
 "$CC" $sanitize -o "$out/cache-check" fixtures/cache-check.c "$out"/*.o -lm -pthread
 "$out/cache-check"
+"$CC" $sanitize -o "$out/desk-check" fixtures/desk-check.c "$out"/*.o -lm -pthread
+"$out/desk-check"
 bundles=$(sed -n '/BUNDLES\[\] = {/,/^};/p' fixtures/host-check.c | grep -c '^    "')
 seq 0 $((bundles - 1)) | xargs -n1 -P4 "$out/host-check"
 
@@ -48,3 +50,5 @@ fi
 compile_all # over the objects from before
 "$CC" -fsanitize=thread -g -o "$out/cache-check" fixtures/cache-check.c "$out"/*.o -lm -pthread
 "$out/cache-check"
+"$CC" -fsanitize=thread -g -o "$out/desk-check" fixtures/desk-check.c "$out"/*.o -lm -pthread
+"$out/desk-check"

@@ -695,7 +695,7 @@ fn Painter.fill(mut p: Painter, x: f64, y: f64, w: f64, h: f64, color: bvideo.co
 fn Painter.is_covered(p: Painter, images: Vec<ImageFacts>, at: u64) -> bool {
     let s = p.boxes[at].style
     let is_solid = has_solid_border(s)
-    if p.boxes[at].content is .Image { image, .. } { return is_solid && image < images.len() && images[image].opaque && p.content_box(at) == p.padding_box(at) }
+    if p.boxes[at].content is .Image { image, .. } { return is_solid && image < images.len() && images[image].opaque && p.content_box(at) == p.padding_box(at) && p.is_filled(images, at, image) }
     s.shadows.is_empty() && p.is_hidden(images, at, p.raw(at, if is_solid { p.placed[at].border } else { Edges {} }, Edges {}), COVER_DEPTH)
 }
 
@@ -712,7 +712,7 @@ fn Painter.is_hidden(p: Painter, images: Vec<ImageFacts>, at: u64, area: Extent,
         if s.corners == SQUARE {
             let is_filled = is_opaque(s.background) || (if s.gradient is .Some(g) { is_opaque_gradient(g) } else { false })
             if is_filled && encloses(p.raw(child, Edges {}, Edges {}), area) { return true }
-            if p.boxes[child].content is .Image { image, .. } { if image < images.len() && images[image].opaque && encloses(p.raw(child, p.placed[child].border, p.placed[child].padding), area) { return true } }
+            if p.boxes[child].content is .Image { image, .. } { if image < images.len() && images[image].opaque && p.is_filled(images, child, image) && encloses(p.raw(child, p.placed[child].border, p.placed[child].padding), area) { return true } }
         }
         if p.is_hidden(images, child, area, depth - 1) { return true }
     }
@@ -836,6 +836,37 @@ fn Painter.is_decoration_seen(mut p: Painter, at: u64, has_background: bool) -> 
     p.is_seen(at, outward(p.reach(at)))
 }
 
+/// Where the whole picture goes, before any rounding to pixels. CSS Images 3, 5.5 and 5.6,
+/// https://www.w3.org/TR/css-images-3/#sizing
+fn Painter.fitted(p: Painter, images: Vec<ImageFacts>, at: u64, image: u64) -> Extent {
+    let s = p.boxes[at].style
+    let raw = p.raw(at, p.placed[at].border, p.placed[at].padding)
+    let (left, top) = ((raw.left * 64.0).to_i64(), (raw.top * 64.0).to_i64())
+    let (w, h) = ((raw.right * 64.0).to_i64() - left, (raw.bottom * 64.0).to_i64() - top)
+    let (own_w, own_h) = (images[image].width.to_i64() * PX, images[image].height.to_i64() * PX)
+    // The size that touches the box on both sides in one direction.
+    let by_width = (w, (w.to_f64() * own_h.to_f64() / own_w.to_f64()).to_i64())
+    let by_height = ((h.to_f64() * own_w.to_f64() / own_h.to_f64()).to_i64(), h)
+    let is_wide = own_w.to_f64() * h.to_f64() >= own_h.to_f64() * w.to_f64()
+    let contained = if is_wide { by_width } else { by_height }
+    let (width, height) = match s.fit {
+        .Fill => (w, h),
+        .Contain => contained,
+        .Cover => if is_wide { by_height } else { by_width },
+        .None => (own_w, own_h),
+        .ScaleDown => if own_w <= w && own_h <= h { (own_w, own_h) } else { contained },
+    }
+    let (x, y) = (left + (part_of(s.fit_x, (w - width).to_f64() / 64.0) * 64.0).to_i64(), top + (part_of(s.fit_y, (h - height).to_f64() / 64.0) * 64.0).to_i64())
+    Extent { left: x.to_f64() / 64.0, top: y.to_f64() / 64.0, right: (x + width).to_f64() / 64.0, bottom: (y + height).to_f64() / 64.0 }
+}
+
+/// Whether a picture counts as one that fills its box, see docs/pictures.md. With any `object-position` but the one that
+/// an image has by itself, Chromium does not take it as filled, also if it is.
+fn Painter.is_filled(p: Painter, images: Vec<ImageFacts>, at: u64, image: u64) -> bool {
+    let s = p.boxes[at].style
+    (s.fit == .Fill || s.fit == .Cover) && s.fit_x == HALF && s.fit_y == HALF
+}
+
 fn Painter.image(mut p: Painter, images: Vec<ImageFacts>, at: u64, image: u64) {
     let (x, y, w, h) = p.content_box(at)
     // Without a file there is an error already.
@@ -843,26 +874,56 @@ fn Painter.image(mut p: Painter, images: Vec<ImageFacts>, at: u64, image: u64) {
     let (width, height) = (images[image].width, images[image].height)
     if w == 0 || h == 0 || width == 0 || height == 0 { return }
     p.clip_to(p.sites[at].clips.clone(), at)
+    let whole = p.fitted(images, at, image)
+    let content = p.raw(at, p.placed[at].border, p.placed[at].padding)
+    // What does not fit is cut off, and all of it is shown with `overflow: visible`. Then round corners do not count.
+    let shows = p.boxes[at].style.shows_overflow
+    let room = if shows { whole } else { content }
+    let raw = both(whole, room)
+    let .Some((left, right, from_x, from_w)) = part_of_side((whole.left, whole.right), (room.left, room.right), width) else { return }
+    let .Some((top, bottom, from_y, from_h)) = part_of_side((whole.top, whole.bottom), (room.top, room.bottom), height) else { return }
     let shape = p.shape(at)
-    let is_round = shape.radii != SQUARE_RADII
-    let whole = Extent { left: x.to_f64(), top: y.to_f64(), right: (x + w).to_f64(), bottom: (y + h).to_f64() }
-    let raw = p.raw(at, p.placed[at].border, p.placed[at].padding)
-    if !p.is_seen(at, if is_round { both(whole, raw) } else { outward(raw) }) { return }
+    let is_round = shape.radii != SQUARE_RADII && !shows
+    if !p.is_seen(at, if is_round { both(Extent { left, top, right, bottom }, raw) } else { outward(raw) }) { return }
     if is_round {
-        let (left, top, across, down) = p.edges(at)
-        let (l, t) = (x.to_f64() - left, y.to_f64() - top)
+        let (outer_x, outer_y, across, down) = p.edges(at)
+        let (l, t) = (x.to_f64() - outer_x, y.to_f64() - outer_y)
         // Only a thin box with padding has no room here for its one pixel. Chromium shows nothing then.
         if across - l < w.to_f64() || down - t < h.to_f64() { return }
-        p.push_clip(at, "<img>", less(shape, t, across - l - w.to_f64(), down - t - h.to_f64(), l))
+        let (b, d) = (p.placed[at].border, p.placed[at].padding)
+        let inset: fn(i64) -> f64 = { v => v.to_f64() / 64.0 }
+        p.push_clip(at, "<img>", less(shape, inset(b.top + d.top), inset(b.right + d.right), inset(b.bottom + d.bottom), inset(b.left + d.left)))
     }
     let number = p.resource(.Image, images[image].sha256)
     if p.is_shown.insert(image) { p.shown.push(ShownImage { image, source: p.boxes[at].source.clone() }) }
     p.commands.push(.DrawImage {
         image: number
-        from: bvideo.contract.Rect { x: 0.0, y: 0.0, width: width.to_f32(), height: height.to_f32() }
-        to: bvideo.contract.Rect { x: x.to_f32(), y: y.to_f32(), width: w.to_f32(), height: h.to_f32() }
+        from: bvideo.contract.Rect { x: from_x, y: from_y, width: from_w, height: from_h }
+        to: bvideo.contract.Rect { x: f(left), y: f(top), width: f(right - left), height: f(bottom - top) }
     })
     if is_round { p.commands.push(.PopClip) }
+}
+
+/// One direction of a picture that is `side` pixels long. `whole` is where all of it would lie, and `room` where it is shown.
+/// Gives both ends of what is seen in whole pixels, and where that begins in the picture and how long it is. None if
+/// nothing is left. The whole picture goes to whole pixels before it is cut, and the part is a share of that. The rule is
+/// from recordings, see docs/drawing.md.
+priv fn part_of_side(whole: (f64, f64), room: (f64, f64), side: u32) -> Option<(f64, f64, f32, f32)> {
+    let snapped: fn(f64, f64) -> (i64, i64) = { start, end =>
+        let (a, b) = ((start * 64.0).to_i64(), (end * 64.0).to_i64())
+        (snap(a), snap(a) + extent(a, b - a))
+    }
+    let (from, to) = (std.f64.max(whole.0, room.0), std.f64.min(whole.1, room.1))
+    if from >= to { return .None }
+    let ((a, end), (first_there, last_there), (first_shown, last_shown)) = (snapped(whole.0, whole.1), snapped(room.0, room.1), snapped(from, to))
+    let l = std.num.max(std.num.max(first_shown, a), first_there)
+    let r = std.num.min(std.num.min(last_shown, end), last_there)
+    if l >= r { return .None }
+    let n = end - a
+    // In f32, because a place exactly between two weights of the filter depends on the last digit.
+    let scale = f(side.to_f64() / n.to_f64()).to_f64()
+    let (first, last) = (f((l - a).to_f64() * scale), f((r - a).to_f64() * scale))
+    .Some((l.to_f64(), r.to_f64(), first, if l == a && r == end { side.to_f32() } else { f(last.to_f64() - first.to_f64()) }))
 }
 
 /// The number of a font or an image in the list of what this picture uses.
@@ -916,7 +977,18 @@ fn Painter.text(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u
         let baseline = if p.is_in_boxed(at, item.part) { snap(y + piece.baseline).to_f64() } else { snap(y + piece.line).to_f64() + (piece.baseline - piece.line).to_f64() / 64.0 }
         let left = (x + piece.x).to_f64() / 64.0
         let glyphs = [bvideo.contract.Glyph { id: g.id, x: f(left + g.x.to_f64() / 65536.0), y: f(baseline + g.y.to_f64() / 65536.0) } for g in piece.glyphs]
-        p.commands.push(.DrawGlyphs { font, size: f(piece.size.to_f64() / 65536.0), color: item.color, glyphs })
+        for run in runs_of(faces[piece.face].font, piece) {
+            let r = run.reach
+            let is_there = run.has_pictures && item.color.a > 0.0 && p.is_on_page(Extent { left: left + r.left, top: baseline + r.top, right: left + r.right, bottom: baseline + r.bottom })
+            if is_there {
+                match picture_fit(p.map()) {
+                    .Same => {},
+                    .Close => p.found.warning("BV5013", "font-family", "a character is a picture in colour, and it is turned or changed in height, so the picture may differ. Look at its edge: single pixels can be missing or too many", p.boxes[at].source.clone(), "Do not turn the element, and scale it by the same factor in both directions."),
+                    .Refused => p.refuse(at, "transform", "a character is a picture in colour, and it is mirrored, stretched or skewed, which is not supported", "Use an image instead of the character, or scale it by the same factor in both directions."),
+                }
+            }
+            p.commands.push(.DrawGlyphs { font, size: f(piece.size.to_f64() / 65536.0), color: item.color, glyphs: glyphs[run.from..run.to].to_vec() })
+        }
     }
 }
 
