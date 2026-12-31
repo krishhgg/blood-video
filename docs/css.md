@@ -5,6 +5,16 @@
 - **BV2001:** the property is not supported.
 - **BV2002:** the property is, but not with this value. Values that a browser would ignore are reported too.
 - **BV2003:** an element has a class. Style sheets are not applied.
+- **BV2004:** a warning, once for a whole video. It has classes, but nothing that could have a rule for them, so BV2003 is not reported.
+
+The caller decides between the last two with `Sheets.of`. A class stays BV2003 in three cases:
+
+- A style sheet of the project has a rule. Comments and `@font-face` are none.
+- The script has something with which a package in it can make or change style sheets. Some packages leave their rules out without an error when they find no browser.
+  - **Found:** the names of the [CSS Object Model](https://www.w3.org/TR/cssom-1/) that lead to a rule, such as `styleSheets`, `.sheet`, `insertRule`, `addRule`, `cssRules`, `replaceSync` and `adoptedStyleSheets`. HTML in a text: `<style`, `<link`, `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` and the like. A search such as `querySelector("style")`. And each `createElement` that is not of React, also with a tag from a variable, as in `createElement(tag)`, and code that hands the function on. Only `createElement("div")` and the like do not count, with another tag than `style` and `link` written out in the call. A name counts as React only if the bundler gave it to React and nothing else in the script has it or sets it.
+  - **Does not count:** `replace`, `rules`, `CSSStyleSheet` and `cssText`. The first three do nothing to a page without one of the names above, and a `cssText` without them is that of an element.
+  - **Not found:** names and tags that are put together from pieces, and a `<style>` of the page that is found without its name, as in `document.head.firstChild` or `querySelector(name)`. A text that has all of the bundler's code around React, in a script without React, would give its name to something else.
+- The frame has a `<style>` or a `<link>`.
 
 There is one exception. These have no effect, so they are allowed: custom properties such as `--accent`, and properties such as `filter: none` or `visibility: visible`, where the value is what every element has anyway. `WITHOUT_EFFECT` in `declaration.blood` lists them.
 
@@ -44,7 +54,7 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 | `box-shadow` | any number of outer shadows |
 | `opacity` | number, `%` |
 | `transform` | `none`, `translate`, `scale`, `rotate`, `skew` with their X, Y and `rotateZ` forms, `matrix` |
-| `transform-origin` | one or two values |
+| `transform-origin` | one or two values, and a third one that is 0, such as `50% 50% 0`. Another depth is reported. |
 | `color` | colour |
 | `font-family` | list of names. `inherit`, `initial`, `unset`, `revert` and the like need quotes to be a name. |
 | `font-size` | length, `%`, `smaller`, `larger` |
@@ -83,7 +93,9 @@ Two results differ from what one may expect, and follow Chromium:
 - An absolute image between `top` and `bottom` keeps its shape with `align-self: normal`, and `stretch` stretches it. For all other boxes the two words are the same.
 - `flex: 1 1 0px` does not always give equal widths. With `border-box`, an item with 40 px of padding and one without get 120 and 80 px of 200. By the specification each would get 100.
 
-In random layouts all others are at most 1/32 px off, except for a few flex layouts that are 3/64 px off, because Chromium rounds a share of the free space another way. We have not found the rule. The recorded layouts have none of these.
+Items of a flex box that share too much or too little space get whole units. The specification leaves the rounding open. In Chromium the last item takes its part first, rounded to 1/64 px with halves away from zero, then the one before it takes its part of what is left, and so on. The factors are numbers of 32 bits. This was found from recordings only: with it, all of 3,000 random rows and columns are exact, 900 shares on half a unit among them.
+
+In random layouts all others are at most 1/64 px off. We have not found the reason for these. In 6,013 layouts up to 4 levels deep it was 133, and 863 were refused.
 
 ## Text
 
@@ -230,7 +242,7 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `pkg/scene/testdata/record_css.mjs` puts values together from pieces, with a fixed seed, and records what Chrome Headless Shell 161.0.8219.4 does with them: whether it takes the value, and the computed colour. The tests compare all of them. Whatever we read, Chromium must take, and each value that Chromium takes and we refuse belongs to a gap named on this page.
 
-`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 74 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
+`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/64 px in a few of them, because Chromium rounds some places the other way. `flex-rounding.txt` has 300 rows and columns whose items share space, and all must be exact. All 74 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
 
 `record_breaks.mjs` records where the browser breaks lines in 9,732 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, signs before brackets and low quotes, and random ones. In 4,436 of them the first characters fit on the line, because a hyphen at the start of a line keeps what follows it. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them. `edges.txt` has 150 with elements that start and end with spaces, in boxes that are as wide as a part of their text or a few 1/64 px more or less. `spacing.txt` has 296 with letter spacing on texts such as "1 000" with a narrow space, over line breaks and elements. `fits.txt` has layouts where 1/64 px decides whether a line fits. `inside.txt` has absolute boxes among text that wraps. `inline.txt` has 620 with images in the lines: every `vertical-align` we read, also on a `<br>`, where it changes nothing, and breaks around images, in boxes from the narrowest to the widest width that changes something. `boxes-in-text.txt` has 296 with margins, paddings, borders and `position: relative` on inline elements. `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
 
@@ -254,4 +266,4 @@ blood test -k "random flex"
 git checkout pkg/scene/testdata/flex.txt
 ```
 
-The test stops at the first layout that is off by more than 1/32 px, and shows its HTML. If there is none, only the expected numbers of refused and rounded layouts differ.
+The test stops at the first layout that is off by more than 1/64 px, and shows its HTML. If there is none, only the expected numbers of refused and rounded layouts differ.

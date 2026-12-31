@@ -51,7 +51,8 @@ priv struct LayoutBox {
     paragraph: Paragraph
 }
 
-priv struct Builder { boxes: Vec<LayoutBox>, found: Findings, choices: Choices }
+/// `allows_classes` means that no class can have an effect.
+priv struct Builder { boxes: Vec<LayoutBox>, allows_classes: bool, found: Findings, choices: Choices }
 
 /// The element around a composition. The outermost elements of a project are items of this column. Recorded from the
 /// output of an installed copy, version 4.0.550, on Linux x64 with Chromium 158.
@@ -60,8 +61,8 @@ priv fn page_style() -> Style {
 }
 
 /// The box at 0 has the style `host`, and is as large as the frame.
-priv fn build(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, move host: Style, move found: Findings) -> Builder {
-    let b = Builder { boxes: [], found: move found, choices: Choices { lists: Map.new(), files: Map.new(), searches: 0 } }
+priv fn build(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, allows_classes: bool, move host: Style, move found: Findings) -> Builder {
+    let b = Builder { boxes: [], allows_classes, found: move found, choices: Choices { lists: Map.new(), files: Map.new(), searches: 0 } }
     let root = LayoutBox {
         place: ROOT, is_anonymous: false, was_inline: false, source: .None, content: if host.display == .Flex { Content.Flex } else { Content.Blocks }, style: host, isolated: true, children: [], inline: [], paragraph: Paragraph {}
     }
@@ -94,7 +95,7 @@ priv fn fill(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut b:
             made.push((place, Style { display: .Inline }))
             continue
         }
-        let style = style_of(n, b.boxes[at].style.text, mut b.found)
+        let style = style_of(n, b.boxes[at].style.text, b.allows_classes, mut b.found)
         if style.display == .None { continue }
         if is_flex && n.text != "br" && style.position != .Absolute && style.display == .Inline { style.display = .Block }
         if style.position != .Absolute {
@@ -167,6 +168,9 @@ priv fn add(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, parent: u64, pla
     fill(t, images, faces, at, mut b)
 }
 
+/// For an element whose file is missing. It keeps its box, and nothing is painted. The number is that of no file.
+priv const NO_IMAGE: Content = Content.Image { width: 0, height: 0, image: std.u64.MAX }
+
 priv fn image_content(n: Node, images: Vec<ImageFacts>, mut found: Findings) -> Content {
     for a in n.attributes {
         if a.name != "src" { continue }
@@ -175,10 +179,10 @@ priv fn image_content(n: Node, images: Vec<ImageFacts>, mut found: Findings) -> 
             if image.url == a.value { return .Image { width: limited(image.width.to_i64() * PX), height: limited(image.height.to_i64() * PX), image: place } }
         }
         found.error("BV5003", "<img src=\"${a.value}\">", "the image is not among the loaded files", n.source, "Check the path, and that the file is in the public folder.")
-        return .Image { width: 0, height: 0, image: 0 }
+        return NO_IMAGE
     }
     found.error("BV5003", "<img>", "the image has no src", n.source, "Add a src.")
-    .Image { width: 0, height: 0, image: 0 }
+    NO_IMAGE
 }
 
 /// Finds the boxes whose width Chromium knows before it looks at their contents for the first time,

@@ -1,0 +1,577 @@
+/// Whether the style sheets of a project can have an effect on a class.
+namespace bvideo.scene
+
+/// What the caller of [[lay_out]] knows about the style sheets of the project.
+@derive(Copy, Eq, Show)
+pub enum Sheets {
+    MayHaveRules
+    /// [[has_rules]] is false for each of them, or there are none.
+    WithoutRules
+}
+
+/// Whether a style sheet has anything but comments, `@charset` and `@font-face`. True if in doubt:
+/// after an escape, a damaged string or a block that does not end.
+pub fn has_rules(css: str) -> bool {
+    let b = std.bytes.of_str(css)
+    let i = if css.starts_with("\u{FEFF}") { 3u64 } else { 0u64 }
+    // Only these very characters are the rule, and only at the start.
+    if css[i..].starts_with("@charset \"") {
+        i = string_end(b, i + 9) ?? return true
+        if peek_byte(b, i) != ';' { return true }
+        i += 1
+    }
+    while true {
+        i = blank_end(b, i) ?? return true
+        if i == b.len() { return false }
+        i = font_face_end(b, i) ?? return true
+    }
+    true
+}
+
+/// After white space and comments, or none if a comment does not end.
+priv fn blank_end(b: [u8], from: u64) -> Option<u64> {
+    let i = from
+    while i < b.len() {
+        if is_space(b[i]) { i += 1 } else if b[i] == '/' && peek_byte(b, i + 1) == '*' { i = comment_end(b, i)? } else { break }
+    }
+    .Some(i)
+}
+
+priv fn comment_end(b: [u8], from: u64) -> Option<u64> {
+    let i = from + 2
+    while i + 1 < b.len() {
+        if b[i] == '*' && b[i + 1] == '/' { return .Some(i + 2) }
+        i += 1
+    }
+    .None
+}
+
+/// After the string that starts at `from`. None if it does not end on its line or has an escape.
+priv fn string_end(b: [u8], from: u64) -> Option<u64> {
+    for i in from + 1..b.len() {
+        if b[i] == b[from] { return .Some(i + 1) }
+        if b[i] == '\\' || b[i] == '\n' || b[i] == '\r' || b[i] == 12 { return .None }
+    }
+    .None
+}
+
+priv fn has_word(b: [u8], at: u64, word: str) -> bool {
+    at + word.len() <= b.len() && lower(b[at..at + word.len()]) == word
+}
+
+/// After the `@font-face` rule that starts at `from`, or none if there is no simple one.
+priv fn font_face_end(b: [u8], from: u64) -> Option<u64> {
+    if !has_word(b, from, "@font-face") { return .None }
+    let i = blank_end(b, from + 10)?
+    if peek_byte(b, i) != '{' { return .None }
+    i += 1
+    while i < b.len() {
+        if b[i] == '}' { return .Some(i + 1) }
+        if b[i] == '{' || b[i] == '\\' { return .None }
+        if b[i] == '"' || b[i] == '\'' {
+            i = string_end(b, i)?
+        } else if b[i] == '/' && peek_byte(b, i + 1) == '*' {
+            i = comment_end(b, i)?
+        } else if is_name(b[i]) {
+            i = word_end(b, i)?
+        } else {
+            i += 1
+        }
+    }
+    .None
+}
+
+/// After the name that starts at `from`, or after the whole address if it is `url(`. None for `xurl(`, `#url(` and the
+/// like, which are something else.
+priv fn word_end(b: [u8], from: u64) -> Option<u64> {
+    let end = name_end(b, from)
+    if peek_byte(b, end) != '(' || end < from + 3 || !has_word(b, end - 3, "url") { return .Some(end) }
+    if end > from + 3 || (from > 0 && (b[from - 1] == '#' || b[from - 1] == '@')) { return .None }
+    url_end(b, end + 1)
+}
+
+/// After an address and its closing bracket. In one without quotes, `/*` starts no comment.
+priv fn url_end(b: [u8], from: u64) -> Option<u64> {
+    let i = from
+    while i < b.len() && is_space(b[i]) { i += 1 }
+    if peek_byte(b, i) == '"' || peek_byte(b, i) == '\'' { return .Some(i) }
+    while i < b.len() {
+        if b[i] == ')' { return .Some(i + 1) }
+        if b[i] == '\\' || b[i] == '"' || b[i] == '\'' || b[i] == '(' { return .None }
+        i += 1
+    }
+    .None
+}
+
+/// Whether an `@font-face` of this style sheet has the family, in any case of letters. True if in
+/// doubt. It says nothing about a style sheet that [[has_rules]].
+pub fn has_font_face(css: str, family: str) -> bool {
+    let b = std.bytes.of_str(css)
+    let i = 0u64
+    while i < b.len() {
+        if b[i] == '\\' { return true }
+        if b[i] == '"' || b[i] == '\'' {
+            i = string_end(b, i) ?? return true
+        } else if b[i] == '/' && peek_byte(b, i + 1) == '*' {
+            i = comment_end(b, i) ?? return true
+        } else if is_name(b[i]) && !(has_word(b, i, "font-family") && !is_name(peek_byte(b, i + 11))) {
+            i = word_end(b, i) ?? return true
+        } else if is_name(b[i]) {
+            i = blank_end(b, i + 11) ?? return true
+            if peek_byte(b, i) != ':' { return true }
+            let start = i + 1
+            while i < b.len() && b[i] != ';' && b[i] != '}' {
+                if b[i] == '/' || b[i] == '\\' { return true }
+                i = if b[i] == '"' || b[i] == '\'' { string_end(b, i) ?? return true } else { i + 1 }
+            }
+            let names = try {
+                let v = Values.read(css[start..i])?
+                let list = read_families(mut v)?
+                v.finish()?
+                list
+            } catch { BadValue { .. } => return true }
+            if names.any({ name => name.lower() == family.lower() }) { return true }
+        } else {
+            i += 1
+        }
+    }
+    false
+}
+
+/// Whether a script has code that might make a style sheet while the page runs. Some packages leave
+/// their rules out without an error when they find no browser, and only give a class.
+///
+/// It looks for the names that a browser has for this, so it also finds code that never runs. An element of a
+/// document may be a `<style>` or a `<link>` unless its name is written out in the call. What React makes does not
+/// count, because a `<style>` of its own is in the tree. It misses code that puts one of these names or tags together,
+/// tags in a text from elsewhere, and code that finds a `<style>` of the page without its name.
+pub fn makes_sheets(script: str) -> bool {
+    if MAKERS.any({ name => script.contains(name) }) { return true }
+    let b = std.bytes.of_str(script)
+    if has_sheet_tag(b) || has_sheet_name(b) || finds_sheet(script) { return true }
+    let names = names_of_react(script)
+    let at = 0u64
+    while true {
+        at += (script[at..].find("createElement") ?? return false) + 13
+        if may_make_sheet(b, at - 13, names) { return true }
+    }
+    false
+}
+
+/// Names that only code for style sheets or for HTML in a text has. From CSS Object Model 1, sections 6.1 to 6.4, which
+/// also has the old `addRule`, CSS Animations 1, section 5.4 (`appendRule`), and the HTML standard, "Dynamic markup
+/// insertion". The others need no place here: a `new CSSStyleSheet` and its `replace` do nothing without
+/// `adoptedStyleSheets`, and `rules` and the `cssText` of a rule need a style sheet first. An element has a `cssText` too.
+priv const MAKERS: [str; 18] = [
+    "styleSheets", "StyleSheets", "insertRule", "addRule", "appendRule", "deleteRule", "replaceSync", "cssRules", "selectorText", "outerHTML", "insertAdjacentHTML", "createContextualFragment", "parseFromString", "parseHTMLUnsafe", "setHTML"
+    "insertHTML", "document.write", "transformToFragment"
+]
+
+/// Whether something reads the `sheet` of an element or gives it an `innerHTML`. In a text with other words, both mean nothing.
+priv fn has_sheet_name(b: [u8]) -> bool {
+    for i in 0..b.len() {
+        if b[i] == 's' && has_whole(b, i, "sheet") {
+            let (before, after) = (blank_start(b, i), space_end(b, i + 5))
+            let is_part = before > 0 && (b[before - 1] == '{' || b[before - 1] == ',') && (peek_byte(b, after) == '}' || peek_byte(b, after) == ',' || peek_byte(b, after) == ':' || peek_byte(b, after) == '=')
+            let is_quoted = i > 1 && (b[i - 1] == '"' || b[i - 1] == '\'' || b[i - 1] == '`') && b[i - 2] == '['
+            if (i > 0 && b[i - 1] == '.') || is_part || is_quoted { return true }
+        }
+        if b[i] == 'i' && has_whole(b, i, "innerhtml") && b[i + 5] == 'H' {
+            let is_word = i > 0 && b[i - 1] == ' ' && peek_byte(b, i + 9) == ' ' && is_name_start(peek_byte(b, i + 10))
+            if !is_word { return true }
+        }
+    }
+    false
+}
+
+priv fn has_whole(b: [u8], at: u64, name: str) -> bool {
+    !(at > 0 && is_js_name(b[at - 1])) && !is_js_name(peek_byte(b, at + name.len())) && has_word(b, at, name)
+}
+
+/// Whether a search for elements names `style` or `link`, as in `querySelector("head > style")`. Their text can be set.
+priv fn finds_sheet(script: str) -> bool {
+    let b = std.bytes.of_str(script)
+    for search in ["getElementsByTagName", "querySelector"] {
+        let at = 0u64
+        while true {
+            at += (script[at..].find(search) ?? break) + search.len()
+            // `getElementsByTagNameNS` has the name at the end.
+            let i = at
+            while i < b.len() && b[i] != ')' && i - at < LONGEST_QUESTION {
+                if (b[i] == 's' || b[i] == 'S') && has_whole(b, i, "style") || (b[i] == 'l' || b[i] == 'L') && has_whole(b, i, "link") {
+                    let c = if i > 0 { b[i - 1] } else { 0u8 }
+                    if c != '.' && c != '#' && c != '[' && c != '-' { return true }
+                }
+                i += 1
+            }
+        }
+    }
+    false
+}
+
+/// Where the blanks before `at` start.
+priv fn blank_start(b: [u8], at: u64) -> u64 {
+    let i = at
+    while i > 0 && is_space(b[i - 1]) { i -= 1 }
+    i
+}
+
+/// Whether there is a `<style` or `<link`, in any case of letters, as in a text for `innerHTML`.
+priv fn has_sheet_tag(b: [u8]) -> bool {
+    for i in 0..b.len() {
+        if b[i] == '<' && (has_word(b, i, "<style") && !is_name(peek_byte(b, i + 6)) || has_word(b, i, "<link") && !is_name(peek_byte(b, i + 5))) { return true }
+    }
+    false
+}
+
+/// The names that the bundler has given to React in the files of a project, such as `import_react5`. The function that
+/// loads React is found by its file, because another package can have a `react.js`, and then either of them is
+/// `require_react2`. No name is React's if the line with the file is missing, as in a script made smaller, or there
+/// twice, as in a text of the project.
+priv fn names_of_react(script: str) -> Set<str> {
+    let b = std.bytes.of_str(script)
+    let out: Set<str> = Set.new()
+    let file = script.find(REACT_FILE) ?? return out
+    if script[file + 1..].contains(REACT_FILE) { return out }
+    while file > 0 && is_space(b[file - 1]) { file -= 1 }
+    let start = text_of(b[0..file]).strip_suffix(" = __commonJS({") ?? return out
+    let load = name_before(b, start.len())
+    if load.is_empty() { return out }
+    let sign = " = __toESM($load()"
+    // How often each name is set.
+    let sets: Map<str, u64> = Map.new()
+    let sizes = Vec.filled(LONGEST_NAME + 1, false)
+    let at = 0u64
+    while true {
+        let next = at + (script[at..].find(sign) ?? break)
+        at = next + sign.len()
+        let name = name_before(b, next)
+        if name.is_empty() || name.len() > LONGEST_NAME { continue }
+        sizes[name.len()] = true
+        let _ = sets.insert(name, 0)
+    }
+    let i = 0u64
+    while i < b.len() {
+        if !is_js_name(b[i]) { i += 1; continue }
+        let from = i
+        while i < b.len() && is_js_name(b[i]) { i += 1 }
+        if i - from > LONGEST_NAME || !sizes[i - from] { continue }
+        let name = text_of(b[from..i])
+        let count = sets.lookup(name) ?? continue
+        // A property of something else, and one of React.
+        if from > 0 && b[from - 1] == '.' && !(from > 1 && b[from - 2] == '.') { continue }
+        if peek_byte(b, space_end(b, i)) == '.' || is_declared(b, from, i) { continue }
+        let rest = script[i..].strip_prefix(sign) ?? ""
+        let is_whole = rest.starts_with(");") || rest.starts_with(", 1);")
+        let _ = sets.insert(name, count + if is_whole { 1u64 } else { 2 })
+    }
+    for (name, count) in sets.entries() { if count == 1 { let _ = out.insert(name.clone()) } }
+    out
+}
+
+/// How the function that loads React starts in a bundle, after its name.
+priv const REACT_FILE: str = "\"blood-video:npm/react/index.js\"("
+
+/// Longest name that can be React's, in bytes.
+priv const LONGEST_NAME: u64 = 100
+
+/// Whether the name is in a line such as `var a, b;`, which gives it no value.
+priv fn is_declared(b: [u8], from: u64, end: u64) -> bool {
+    if peek_byte(b, end) != ',' && peek_byte(b, end) != ';' { return false }
+    let start = from
+    while start > 0 && (is_js_name(b[start - 1]) || b[start - 1] == ',' || b[start - 1] == ' ') { start -= 1 }
+    let first = space_end(b, start)
+    (start == 0 || b[start - 1] == '\n') && first + 4 <= from && text_of(b[first..first + 4]) == "var "
+}
+
+/// The JavaScript name that ends at `end`, or nothing.
+priv fn name_before(b: [u8], end: u64) -> str {
+    let from = end
+    while from > 0 && is_js_name(b[from - 1]) { from -= 1 }
+    text_of(b[from..end])
+}
+
+/// Whether the `createElement` at `at` might give a `<style>` or a `<link>`.
+priv fn may_make_sheet(b: [u8], at: u64, react: Set<str>) -> bool {
+    let has_namespace = has_word(b, at + 13, "ns")
+    let end = if has_namespace { at + 15 } else { at + 13 }
+    // Another name, such as `createElements`.
+    if is_js_name(peek_byte(b, end)) || (at > 0 && is_js_name(b[at - 1])) { return false }
+    let from = at
+    while from > 0 && (is_js_name(b[from - 1]) || b[from - 1] == '.') { from -= 1 }
+    let owner = text_of(b[from..at])
+    let name = owner.strip_suffix(".") ?? ""
+    if react.contains(name.strip_suffix(".default") ?? name) { return false }
+    let next = space_end(b, end)
+    if peek_byte(b, next) == '(' { return !has_other_tag(b, next + 1, has_namespace) }
+    // Something that gives it a value, and lists of names in a pattern.
+    if !owner.is_empty() && peek_byte(b, next) == '=' && peek_byte(b, next + 1) != '=' { return false }
+    // A word in a regular expression.
+    if at > 1 && b[at - 1] == '|' && b[at - 2] != '|' && peek_byte(b, end) == '|' && peek_byte(b, end + 1) != '|' { return false }
+    // Whether there is one at all. The line before could be a comment.
+    let before = from
+    while before > 0 && b[before - 1] == ' ' { before -= 1 }
+    if before < from && before >= 6 && text_of(b[before - 6..before]) == "typeof" { return false }
+    let is_last = before >= 2 && b[before - 1] == '&' && b[before - 2] == '&'
+    let is_question = if peek_byte(b, next) == ')' { is_negated(b, before) } else { peek_byte(b, next) == '?' && peek_byte(b, next + 1) != '.' && peek_byte(b, next + 1) != '?' }
+    !(is_last && is_question)
+}
+
+/// Whether a `!` is before the bracket that is still open at `at`, as in `!!(typeof window !== "undefined" && …)`.
+/// Only what such a question has may be in between, so the bracket cannot be in a text, a comment or another bracket.
+priv fn is_negated(b: [u8], at: u64) -> bool {
+    let i = at
+    while i > 1 && at - i < LONGEST_QUESTION {
+        let c = b[i - 1]
+        if c == '(' { return b[i - 2] == '!' }
+        if c == ' ' {
+            let end = i
+            while i > 0 && b[i - 1] == ' ' { i -= 1 }
+            // Two words, such as `yield a`.
+            if i > 0 && is_js_name(b[i - 1]) && is_js_name(peek_byte(b, end)) && !(name_before(b, i) is "typeof" | "void") { return false }
+        } else if c == '.' || (is_js_name(c) && c < 0x80) {
+            i -= 1
+        } else if c == '&' && b[i - 2] == '&' {
+            i -= 2
+        } else if c == '=' && b[i - 2] == '!' {
+            i -= 2
+        } else if c == '=' && b[i - 2] == '=' && i > 2 && b[i - 3] == '!' {
+            i -= 3
+        } else if (c == '"' || c == '\'') && i >= 11 && b[i - 11] == c && text_of(b[i - 10..i - 1]) == "undefined" {
+            i -= 11
+        } else {
+            return false
+        }
+    }
+    false
+}
+
+/// How far that bracket may be away, in bytes. After that the answer is no.
+priv const LONGEST_QUESTION: u64 = 400
+
+/// Whether the first argument is a string in quotes that is neither `style` nor `link`. With a namespace it is the second one.
+priv fn has_other_tag(b: [u8], from: u64, has_namespace: bool) -> bool {
+    let i = space_end(b, from)
+    if has_namespace {
+        let end = if peek_byte(b, i) == '"' || peek_byte(b, i) == '\'' { string_end(b, i) ?? return false } else { i }
+        while is_js_name(peek_byte(b, end)) || peek_byte(b, end) == '.' { end += 1 }
+        end = space_end(b, end)
+        if peek_byte(b, end) != ',' { return false }
+        i = space_end(b, end + 1)
+    }
+    if peek_byte(b, i) != '"' && peek_byte(b, i) != '\'' { return false }
+    let end = string_end(b, i) ?? return false
+    let next = peek_byte(b, space_end(b, end))
+    // With a namespace, the tag of `svg:style` is `style`.
+    let tag = lower(b[i + 1..end - 1])
+    (next == ',' || next == ')') && !(tag is "style" | "link") && !tag.ends_with(":style") && !tag.ends_with(":link")
+}
+
+priv fn is_js_name(c: u8) -> bool { c == '$' || (is_name(c) && c != '-') }
+
+priv fn text_of(b: [u8]) -> str {
+    let out = std.bytes.Bytes.with_capacity(b.len())
+    out.push_bytes(b)
+    out.into_str_lossy()
+}
+
+priv fn space_end(b: [u8], from: u64) -> u64 {
+    let i = from
+    while is_space(peek_byte(b, i)) { i += 1 }
+    i
+}
+
+/// What to give to [[lay_out]] for a project with these style sheets and this script.
+pub fn Sheets.of(sheets: Vec<str>, script: str) -> Sheets {
+    if sheets.any({ css => has_rules(css) }) || makes_sheets(script) { .MayHaveRules } else { .WithoutRules }
+}
+
+/// Most class names that the warning about them has.
+priv const MOST_NAMES: u64 = 3
+
+/// The first classes of a video, for one warning about all of them. The result is the same for every
+/// order of the frames, and if several workers each look at some of them.
+pub struct Classes { priv first: Vec<FirstClass> }
+
+@derive(Eq)
+priv struct FirstClass { frame: u32, at: u64, name: str, source: Option<bvideo.contract.SourcePos> }
+
+pub fn Classes.new() -> Classes { Classes { first: [] } }
+
+/// Notes the classes of a frame.
+pub fn Classes.look(mut c: Classes, t: Tree, frame: u32) {
+    if c.first.len() == MOST_NAMES && c.first[MOST_NAMES - 1].frame < frame { return }
+    let at = 0u64
+    let open = [ROOT].to_vec()
+    while open.try_pop() is .Some(place) {
+        let n = t.node(place)
+        for name in n.class.split_whitespace() {
+            c.add(FirstClass { frame, at, name: name.clone(), source: n.source.clone() })
+            at += 1
+        }
+        let children = t.children(place)
+        for i in 0..children.len() { open.push(children[children.len() - 1 - i]) }
+    }
+}
+
+/// Adds what another worker has found.
+pub fn Classes.join(mut c: Classes, other: Classes) {
+    for found in other.first { c.add(found.clone()) }
+}
+
+/// Keeps the first place of each name, and only the first names.
+fn Classes.add(mut c: Classes, move new: FirstClass) {
+    if c.first.find_index({ f => f.name == new.name }) is .Some(i) {
+        if (c.first[i].frame, c.first[i].at) <= (new.frame, new.at) { return }
+        let _ = c.first.remove(i) ?? return
+    }
+    let place = c.first.find_index({ f => (f.frame, f.at) > (new.frame, new.at) }) ?? c.first.len()
+    c.first.insert(place, move new) catch { std.NotFound { .. } => return }
+    c.first.truncate(MOST_NAMES)
+}
+
+/// The warning for a project that is [[Sheets]] `WithoutRules`, or none if it has no classes.
+pub fn Classes.to_diagnostic(c: Classes) -> Option<bvideo.contract.Diagnostic> {
+    if c.first.is_empty() { return .None }
+    let names = [shortened(f.name) for f in c.first]
+    .Some(bvideo.contract.Diagnostic {
+        code: "BV2004"
+        severity: .Warning
+        feature: "className ${std.text.join(names, ", ")}"
+        message: "no style sheet has a rule for the classes of this project, so they have no effect"
+        source: c.first[0].source.clone()
+        fix: "If a package should have styled them, it needs a browser. Write the styles in the inline `style` prop."
+    })
+}
+
+test "a style sheet without rules" {
+    let sheets: Vec<str> = [
+        "", " \t\r\n", "/* a { color: red } */", "/**/ /***/\n", "\u{FEFF}/* a */", "@charset \"UTF-8\";\n/* a */"
+        "@font-face { font-family: \"A }\"; src: url(/imported/a/b.woff2) format(\"woff2\") }", "/* a */ @FONT-FACE/* b */{ src: url( 'a}.ttf' ) } @font-face{}"
+        "@font-face { src: url(//a/*b.ttf) } /* c */", "@font-face { src: url(data:font/woff2;base64,AA//*=) }"
+        "@font-face { src: my-url url(a) format(url); unicode-range: U+26, U+1F??; ascent-override: 1.5% }",
+    ]
+    assert [css.clone() for css in sheets if has_rules(css)] == []
+}
+
+test "a style sheet with a rule, or one that is not certain" {
+    let sheets: Vec<str> = [
+        ".a { color: red }", "a{}", "/* a */ .a {}", "/* a", "/*/", "<!-- -->", ";", "}", "\0"
+        "@import \"a.css\";", "@media print {}", "@layer a;", "@font-face-x {}", "@font-face", "@font-face;", "@font-face {", "@font-face { src: url(a", "@font-face { src: \"a"
+        "@font-face {} .a {}", "@font-face { src: url(//a/*b.ttf) } .a {} /* c */", "@font-face { src: 'a\n} .a {} /*'*/", "@font-face { src: url(a\"b) } .a {} /*\"*/"
+        "@font-face { font-family: \\} } .a {}", "@font-face { a { b: c } }", "@font-face { } } .a {}"
+        // The browser sees another function than `url(`, and in it a comment.
+        "@font-face {src:xurl(/* ) \" */) } .a{color:red} /* \" */ }", "@font-face { src: #url(/* ) \" */) } .a {} /* \" */ }", "@font-face { src: 1url(/* ) \" */) } .a {} /* \" */ }"
+        "@font-face { src: é-URL(/* ) \" */) } .a {} /* \" */ }", "@font-face { @url(/* ) \" */) } .a {} /* \" */ }", "@font-face { src: <!--url(/* ) \" */) } .a {} /* \" */ }"
+        "@charset \"a\" .a {}", " @charset \"UTF-8\";", "@charset 'UTF-8';", "@charset \"a\nb\";", "@CHARSET \"UTF-8\";",
+    ]
+    assert [css.clone() for css in sheets if !has_rules(css)] == []
+}
+
+test "the families of @font-face" {
+    let css = "@font-face { font-family: \"My Font\"; src: url(//a/*b.ttf) } @font-face{src:url(b);FONT-FAMILY : other  one}"
+    for name in ["My Font", "my font", "Other One"] { assert has_font_face(css, name) }
+    for name in ["My", "Font", "b", ""] { assert !has_font_face(css, name) }
+    assert !has_font_face("/* font-family: a */ @font-face { src: url(font-family:a) format(\"font-family:a\"); x-font-family: a }", "a")
+    // In doubt.
+    let odd: Vec<str> = ["@font-face { font-family: \\61 }", "@font-face { font-family: b/**/ }", "@font-face { font-family }", "@font-face { font-family: 1px }", "@font-face { font-family: \"b", "/* a", "@font-face { src: xurl(/* ) \" */); font-family: b; x: \" */ }"]
+    assert [one.clone() for one in odd if !has_font_face(one, "zz")] == []
+}
+
+/// How a bundle starts if a package has a `react.js` and is loaded before React.
+priv const REACT: str = "var require_react = __commonJS({\n  \"node_modules/other/react.js\"(exports) {}\n});\nvar require_react2 = __commonJS({\n  \"blood-video:npm/react/index.js\"(exports, module) {}\n});\n"
+
+test "scripts that can make a style sheet" {
+    let signs: Vec<str> = [
+        "s.sheet.insertRule(r, 0)", "document.adoptedStyleSheets = [s]", "s.replaceSync(css)", "document.createElement(\"style\")"
+        "d.createElement('style')", "d.createElement(\"link\")", "e.innerHTML = \"<style>a{}</style>\"", "e.innerHTML = \"<STYLE>.a{color:red}</STYLE>\"", "'<Link rel=stylesheet href=data:text/css,a>'", "'<style' + a"
+        "document.createElementNS(\"http://www.w3.org/2000/svg\", \"svg:style\")", "d.createElementNS(a, 'x:LINK')", "d.createElement(`STYLE`)", "createElementNS(\"http://www.w3.org/2000/svg\", \"style\")", "createElement(); createElement( a ? \"b\" : \"style\" )"
+        // The word is somewhere else, or there is no word.
+        "const tag = \"style\"; const s = document.createElement(tag); s.textContent = \".a{color:red}\"; document.head.append(s)", "createElement((\"style\"))", "d.createElement(\"st\" + \"yle\")"
+        "d.createElement(\"st\\x79le\")", "d.createElement(`div`)", "d.createElement(...a)", "d.createElement(", "d.createElement(\"div", "d.createElement /* a */ (\"div\")", "d?.createElement(a)"
+        "d.createElementNS(a, b)", "d.createElementNS(\"div\")", "d.createElementNS(a.b, \"style\")", "d.createElementNS(a(), \"div\")"
+        "const make = document.createElement.bind(document)", "const { createElement } = document", "const { createElement: make } = document", "document[\"createElement\"](\"style\")"
+        "make(document.createElement)", "d.createElement?.(a)", "(a && d.createElement)(b)", "(a && d.createElement).call(d, b)", "a && d.createElement?.(b)", "x = d.createElement == null", "React.createElement(b)", "import_react.createElement(b)", "${REACT}var import_react = __toESM(require_react2()); a.import_react.createElement(b)"
+        "Reactor.createElement(b)", "${REACT}var import_react = __toESM(require_react2()); import_react2.createElement(b)", "${REACT}var import_a = __toESM(require_react()); import_a.createElement(b)", "${REACT}var import_a = __toESM(require_react23()); import_a.createElement(b)", "var import_react = __toESM(require_react()); import_react.createElement(b)", "${REACT}var a = __toESM(require_react_dom()); a.createElement(b)", "make(a && d.createElement)", "(a && d.createElement); c", "a|createElement", "a|createElementNS",
+    ]
+    assert [one.clone() for one in signs if !makes_sheets(one)] == []
+    // The names of the CSS Object Model, and HTML in a text.
+    for one in [
+        "document.styleSheets[0].addRule(a, b)", "document[\"styleSheets\"]", "a.insertRule(b)", "a.addRule(b, c)", "a.appendRule(b)", "a.cssRules[0].style.color = b", "a.deleteRule(0)", "a.selectorText = b", "document.adoptedStyleSheets.push(a)"
+        "a.sheet.rules[0].style.cssText = b", "a?.sheet", "a[\"sheet\"]", "const { sheet } = a", "const { b, sheet: c } = a", "a.outerHTML = b", "a.insertAdjacentHTML(b, c)", "a.innerHTML = b", "a.innerHTML += b", "a[\"innerHTML\"] = b", "f(a, { innerHTML: b })"
+        "a.createContextualFragment(b)", "new DOMParser().parseFromString(a, b)", "Document.parseHTMLUnsafe(a)", "a.setHTMLUnsafe(b)", "document.execCommand(\"insertHTML\", false, a)", "document.write(a)", "document.writeln(a)", "a.transformToFragment(b, c)"
+        "document.querySelector(\"style\").textContent = a", "a.querySelectorAll('head > STYLE')", "a.getElementsByTagName(`link`)", "a.getElementsByTagNameNS(b, \"style\")", "a.querySelector(\"a, link[rel]\")"
+    ] { assert "$one: ${makes_sheets(one)}" == "$one: true" }
+    for one in [
+        "a.replace(b, c)", "a.rules", "a.style.cssText = b", "\"DOMParser CSSStyleSheet innerHTML ref\"", "\"the style sheet or the script\"", "a.sheets", "a.spreadsheet", "sheet(a)", "dangerouslySetInnerHTML", "a.write(b)"
+        "a.querySelector(\".link, #style, [style], .a-link\")", "a.querySelector(b); c(\"style\")", "a.querySelectorAll(\"links\")"
+    ] { assert "$one: ${makes_sheets(one)}" == "$one: false" }
+    // Something that only looks like a question gives the function away.
+    for before in [
+        "prefix === \"!(\"", "a /*! !( */", "// !(\n a", "a && /[!(]/", "a && `!(`", "!(a || b)", "!(a = b", "!(yield b", "!(a, b", "!(a ? b : c", "!((a)", "!(a(b)", "!(\"a\"", "!('undefined\"", "!(a\n", "a !== (b"
+    ] { assert makes_sheets("make($before && d.createElement)") }
+    for before in ["typeof a !== \"undefined\" && a.b != void 0", "typeof  a.b !== 'undefined'", "a", "a && $$b"] { assert !makes_sheets("make(!($before && d.createElement))") }
+    for one in ["make(a||createElement||b)", "make(// typeof\n d.createElement)", "make(a && d.createElement ?? b)"] { assert makes_sheets(one) }
+    // A name of React that something else has too.
+    let real = "${REACT}var import_a = __toESM(require_react2());\n"
+    let call = "import_a.createElement(b);"
+    assert !makes_sheets("$real$call") && !makes_sheets("${REACT}  var x, import_a, y;\n  import_a = __toESM(require_react2(), 1);\na.import_a = b; import_a .b(c); $call")
+    for other in [
+        "import_a = d;", "import_a=d;", "import_a ||= d;", "({ import_a } = d);", "({ a: import_a } = d);", "[import_a] = [d];", "[b, import_a, c] = d;", "[...import_a] = d;", "for (import_a of d) {}", "for (var import_a, b;;) {}"
+        "function f(import_a) {}", "function f(import_a, c) {}", "function f(c, import_a = d) {}", "import_a => c;", "let import_a = d;", "function import_a() {}", "class import_a {}", "try {} catch (import_a) {}", "import_a = __toESM(require_react());"
+        "import_a = __toESM(require_react2());", "f(import_a);",
+    ] {
+        assert makes_sheets("$real$other$call")
+        assert makes_sheets("$other\n$real$call")
+    }
+    assert makes_sheets("${REACT}var import_a = __toESM(require_react2()) && d; $call")
+    // The line with the file of React also in a text or a comment.
+    for text in ["// \"blood-video:npm/react/index.js\"(", "a = `\"blood-video:npm/react/index.js\"(`;", "a = `\nvar require_react = __commonJS({\n  \"blood-video:npm/react/index.js\"(exports) {}`;"] {
+        for script in ["$text\n$REACT", "$REACT$text\n"] {
+            for load in ["require_react", "require_react2"] { assert makes_sheets("${script}var import_a = __toESM($load()); import_a.createElement(b)") }
+        }
+    }
+    // Only there.
+    assert makes_sheets("// \"blood-video:npm/react/index.js\"(\nvar import_react = __toESM(require_react()); import_react.createElement(b)")
+    // Made smaller, with and without the names.
+    assert makes_sheets("var r=c((e,t)=>{t.exports=n()});var a=o(r());a.createElement(b)")
+    assert makes_sheets("var require_react=__commonJS({\"blood-video:npm/react/index.js\"(e,t){}});var import_react=__toESM(require_react());import_react.createElement(b)")
+    let none: Vec<str> = [
+        "", "d.createElement(\"div\", { style: \"style\" })", "createElement( 'div' ), \"style\"", "d.createElementNS(\"http://www.w3.org/2000/svg\", \"path\")", "d.createElementNS( a.b , 'svg' )"
+        "createElement(\"styles\")", "d.createElements(a)", "d.recreateElement(a)", "$$createElement(a)", "jsx(\"style\", {})", "${REACT}var import_react = __toESM(require_react2(), 1); (0, import_react.createElement)(\"style\")", "${REACT}var import_react12 = __toESM(require_react2()); import_react12.default.createElement(a)", "d.createElementNS(a, \"svg:path\")", "<styles> a <linked <links", "<"
+        "exports.createElement = function(type) {}", "!!(typeof window !== \"undefined\" && window.document && window.document.createElement);", "a && d.createElement ? b : c", "typeof window.document.createElement"
+        "/^(a|createElement|createElementNS|b)$/",
+    ]
+    assert [one.clone() for one in none if makes_sheets(one)] == []
+    assert Sheets.of([], "") == .WithoutRules && Sheets.of(["/* a */", ""], "jsx()") == .WithoutRules
+    assert Sheets.of(["", "a{}"], "") == .MayHaveRules && Sheets.of([], "insertRule") == .MayHaveRules
+}
+
+test "one warning names the first classes, in every order of the frames" {
+    let trees: Vec<Tree> = []
+    for texts in [["", ""], ["b  a", "c b"], ["z", "a"], ["d", ""]] {
+        let t = Tree.new()
+        let source = bvideo.contract.SourcePos { file: "a.tsx", line: trees.len().to_u32() + 1, column: 1 }
+        t.apply([
+            .Create { id: 1, tag: "div", source: .Some(source) }, .SetClass { id: 1, class: texts[0].clone() }, .Insert { parent: 0, id: 1, before: 0 }
+            .Create { id: 2, tag: "p", source: .None }, .SetClass { id: 2, class: texts[1].clone() }, .Insert { parent: 0, id: 2, before: 0 }
+        ])?
+        trees.push(move t)
+    }
+    let none = Classes.new()
+    none.look(trees[0], 0)
+    assert none.to_diagnostic() == .None
+    let orders: Vec<Vec<u64>> = [[0, 1, 2, 3], [3, 2, 1, 0], [2, 0, 3, 1], [1, 3, 0, 2]]
+    for order in orders {
+        for split in 0..5 {
+            let one = Classes.new()
+            let two = Classes.new()
+            for i in 0..4 { if i < split { one.look(trees[order[i]], order[i].to_u32()) } else { two.look(trees[order[i]], order[i].to_u32()) } }
+            one.join(two)
+            let .Some(d) = one.to_diagnostic() else { assert false; return }
+            assert d.feature == "className b, a, c"
+            assert d.severity == .Warning && d.is_valid()
+            assert d.source.map({ move s => s.line }) == .Some(2)
+        }
+    }
+}

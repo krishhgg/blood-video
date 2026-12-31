@@ -240,9 +240,9 @@ priv fn compare(file: str, faces: Vec<Face> = [], in_video: bool = false) -> (u6
                 let n = [std.num.parse_f64(v)? for v in boxes[k].split(",")]
                 wanted = .Some((n[0], n[1], n[2], n[3]))
             }
-            // Chromium rounds some shares the other way, so 1/32 px is allowed.
+            // Chromium rounds some places the other way, so 1/64 px is allowed.
             let off = miss(got[k], wanted) ?? 1000000.0
-            if off > 2.0 { assert "${lines[2 * i]} box $k: ${boxes[k]}" == "${got[k]}" }
+            if off > 1.0 { assert "${lines[2 * i]} box $k: ${boxes[k]}" == "${got[k]}" }
             worst = std.f64.max(worst, off)
         }
         if worst > 0.0 { inexact += 1 }
@@ -258,7 +258,7 @@ test "random blocks are as in Chromium" {
 test "what is outermost in a composition is in a column as in Chromium" {
     // Refused are `align-content` 13 times, `align-self` 6, `flex-wrap` in a column 5, a margin in % and an image next
     // to text, all as docs/css.md lists them. In 10 layouts a box is 1/64 px off.
-    provide { std.sys.Host } { assert compare("page.txt", faces()?, true)? == (26, 10) }
+    provide { std.sys.Host } { assert compare("page.txt", faces()?, true)? == (26, 7) }
     // A component can also return nothing. Text needs a font, which nothing around it gives.
     assert page("", 640, 360, [], true)? == ([], []) && page("The river", 640, 360, [], true)? == ([], ["BV4004"])
 }
@@ -325,8 +325,12 @@ test "shares of a height in lines are as in Chromium, also beside a block" {
     }
 }
 
+test "flex items share what is left in the whole units of Chromium" {
+    provide { std.sys.Host } { assert compare("flex-rounding.txt")? == (0, 0) }
+}
+
 test "layouts with every other word are as in Chromium" {
-    provide { std.sys.Host } { assert compare("words.txt")? == (51, 6) }
+    provide { std.sys.Host } { assert compare("words.txt")? == (51, 5) }
 }
 
 test "layouts that once differed are as in Chromium or refused" {
@@ -500,6 +504,22 @@ test "images that are missing are reported" {
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
 }
 
+test "nothing is painted in the box of a missing image" {
+    // In every place that asks for the file: the image, its own background, and that of a box which it covers.
+    let sized = "position: absolute; width: 16px; height: 9px; background-color: red"
+    for html in ["<img src=\"none.png\" style=\"$sized\"/>", "<img style=\"$sized\"/>", "<div style=\"$sized; overflow: hidden\"><img src=\"none.png\" style=\"display: block; width: 16px; height: 9px\"/></div>"] {
+        for images in [Vec.new<ImageFacts>(), [ImageFacts { url: "a.png", width: 5, height: 5, opaque: true }].to_vec()] {
+            let t = Tree.new()
+            t.apply(operations(html))?
+            let p = paint(lay_out(t, images, [], 64, 36), images, [], 64, 36)
+            assert [d.code.clone() for d in p.found.list] == ["BV5003"]
+            assert p.shown.is_empty() && p.list.resources.is_empty()
+            // The red box is there, as it is with a file that does not cover it.
+            assert p.list.commands.len() > 0
+        }
+    }
+}
+
 priv const PAGES: [str; 74] = [
     "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins",
     "block-min-max", "border-widths", "border-widths-2", "box-sizing", "boxes-in-moved-text", "boxes-in-text", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
@@ -589,4 +609,34 @@ test "huge and strange texts are laid out or refused" {
             }
         }
     }
+}
+
+test "a class is an error only if a style sheet could have a rule for it" {
+    let t = Tree.new()
+    // A block, a span in its line and a span in that. They are read in different places.
+    t.apply([
+        .Create { id: 1, tag: "div", source: .None }, .SetClass { id: 1, class: "card" }, .Insert { parent: 0, id: 1, before: 0 }
+        .Create { id: 2, tag: "span", source: .None }, .SetClass { id: 2, class: "word" }, .Insert { parent: 1, id: 2, before: 0 }
+        .Create { id: 3, tag: "span", source: .None }, .SetClass { id: 3, class: "letter" }, .Insert { parent: 2, id: 3, before: 0 }
+    ])?
+    assert codes_of(lay_out(t, [], [], 640, 360)) == ["BV2003", "BV2003", "BV2003"]
+    assert codes_of(lay_out(t, [], [], 640, 360, .MayHaveRules)) == ["BV2003", "BV2003", "BV2003"]
+    assert codes_of(lay_out(t, [], [], 640, 360, .WithoutRules)) == []
+
+    // A later frame brings a style sheet, where nothing is displayed.
+    let base = 10u32
+    for tag in ["style", "link", "STYLE"] {
+        t.apply([
+            .Create { id: base, tag: "div", source: .None }, .SetStyle { id: base, name: "display", value: "none" }, .Insert { parent: 0, id: base, before: 0 }
+            .Create { id: base + 1, tag: tag.clone(), source: .None }, .Insert { parent: base, id: base + 1, before: 0 }
+        ])?
+        assert codes_of(lay_out(t, [], [], 640, 360, .WithoutRules)) == ["BV2003", "BV2003", "BV2003"]
+        // And the frame after that is without it again.
+        t.apply([.Remove { id: base }])?
+        assert codes_of(lay_out(t, [], [], 640, 360, .WithoutRules)) == []
+        base += 10
+    }
+    // A text that is only the word is no style sheet.
+    t.apply([.CreateText { id: 90, text: "style" }, .Insert { parent: 1, id: 90, before: 0 }])?
+    assert !codes_of(lay_out(t, [], [], 640, 360, .WithoutRules)).contains("BV2003")
 }
