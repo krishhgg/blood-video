@@ -163,15 +163,27 @@ fn Content.open_runtime(p: Content, engine: bvideo.js.Config, props: str, metada
 
 /// The composition with this id, or the only one that the project has. `props` is JSON. Its `calculateMetadata()` runs
 /// here, once for the whole render, and never in a runtime that makes frames, because it can leave something behind.
-/// With `.Asks` the `time` of the video is `.FollowsVideo` if the project has asked for the time already.
+/// With `.Asks` the `time` of the video is `.FollowsVideo` if the project has asked for the time already, or if it can make style sheets and
+/// fails without the page that it only finds then.
 pub fn Project.composition(p: Project, props: str, id: Option<str>, time: bvideo.js.Time = .Stops) -> Chosen needs { bvideo.js.Engine } fails { Stopped } {
     let asks_time = false
     let read = try p.content.read_composition(props, id, time, mut asks_time)
-    if time == .Asks && asks_time { return p.composition(props, id, .FollowsVideo)? }
-    let chosen = read?
-    chosen.video.time = time
-    chosen
+    if time == .Asks && (asks_time || (p.content.makes_sheets && read.is_err())) { return p.composition(props, id, .FollowsVideo)? }
+    match move read {
+        .Ok(chosen) => {
+            chosen.video.time = time
+            chosen
+        }
+        .Err(s) => {
+            let Stopped { list } = move s
+            if time == .Stops && p.content.makes_sheets && has_thrown(list) { list.push(Found { frame: .None, diagnostic: bvideo.scene.Classes.new().unseen_sheets(.TimeStops, true) }) }
+            fail Stopped { list }
+        }
+    }
 }
+
+/// Whether the project has thrown something, and not one of the errors that say themselves what is missing.
+fn has_thrown(found: Vec<Found>) -> bool { found.any({ f => f.diagnostic.severity == .Error && (f.diagnostic.code == "BV3001" || f.diagnostic.code == "BV3030") }) }
 
 priv fn Content.read_composition(p: Content, props: str, id: Option<str>, time: bvideo.js.Time, mut asks_time: bool) -> Chosen needs { bvideo.js.Engine } fails { Stopped } {
     let rt = p.open_runtime(engine_with(time), props, .None, mut asks_time) catch { e => fail Stopped { list: [explain(e)] } }

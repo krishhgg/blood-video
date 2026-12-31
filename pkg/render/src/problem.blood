@@ -48,7 +48,10 @@ priv fn by_stack(a: Found, b: Found) -> std.Ordering {
 
 /// Warnings about the whole video. JavaScript gives them from the first frame that has the cause, and then in every
 /// frame of the same runtime. The text can name that first cause, which is another one in each worker.
-priv fn is_for_the_video(d: bvideo.contract.Diagnostic) -> bool { d.severity == .Warning && match d.code { "BV3008" | "BV3017" | "BV3033" | "BV3034" => true, _ => false } }
+priv fn is_for_the_video(d: bvideo.contract.Diagnostic) -> bool { d.severity == .Warning && (d.code == "BV3008" || d.code == "BV3017" || d.code == "BV3033" || d.code == "BV3034" || is_growing(d)) }
+
+/// Its text lists names, more in later frames and never fewer. So the longest one has all of them.
+priv fn is_growing(d: bvideo.contract.Diagnostic) -> bool { d.severity == .Warning && d.code == "BV3018" && d.feature == "navigator" }
 
 /// Two reports with the same key become one.
 priv fn key_of(d: bvideo.contract.Diagnostic) -> str {
@@ -72,10 +75,16 @@ pub fn collect(mut all: Vec<Found>, move more: Vec<Found>) {
             continue
         }
         all[i].frames += new.frames
+        let longest = ""
+        if is_growing(new.diagnostic) {
+            let (a, b) = (new.diagnostic.message.len(), all[i].diagnostic.message.len())
+            longest = if a > b { new.diagnostic.message.clone() } else { all[i].diagnostic.message.clone() }
+        }
         if order(new, all[i]) == .Less {
             let frames = all[i].frames
             all[i] = Found { frames, ..new }
         }
+        if longest != "" { all[i].diagnostic.message = move longest }
     }
 }
 
@@ -286,6 +295,12 @@ test "reports do not depend on the number of workers" {
         if n >= 5 { out.push(warning(n, "BV3008", "stays")) }
         // The text names another frame in each worker.
         if n >= 6 { out.push(warning(n, "BV3017", "since ${std.num.min(n, 12)}")) }
+        // The text gets longer, and the last frame has all of it.
+        if n >= 3 {
+            let f = warning(n, "BV3018", "asked for gpu${if n >= 20 { ", usb" } else { "" }}${if n >= 38 { ", hid" } else { "" }}")
+            f.diagnostic.feature = "navigator"
+            out.push(move f)
+        }
         out
     }
     let one = shared_out(40, 1, few)
@@ -294,6 +309,7 @@ test "reports do not depend on the number of workers" {
     assert text.contains("in twelve\n  in 12 frames, first in frame 7\n")
     assert text.contains("a, in one\n  in frame 11\n")
     assert text.contains("stays\n  first in frame 5\n    stack of 5\n")
+    assert text.contains("asked for gpu, usb, hid\n  first in frame 3\n") && !text.contains("gpu\n") && !text.contains("usb\n")
     assert text.contains("since 6\n  first in frame 6\n") && !text.contains("since 7")
     // The first 200 of 250 different warnings, which come in another order than their text.
     let many: fn(u32) -> Vec<Found> = { n => [warning(n, "BV3001", "warning ${n * 7 % 250}"), warning(n, "BV3001", "again ${n % 100}")].to_vec() }

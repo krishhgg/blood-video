@@ -7,6 +7,11 @@ export function structuredClone(value?: unknown, options?: unknown): unknown {
   // A browser takes the listed objects away from the caller, and throws if there is something else in the list.
   const transfer = Object(options) === options ? (options as { transfer?: unknown }).transfer : (options ?? undefined);
   if (transfer !== undefined && !(Array.isArray(transfer) && transfer.length === 0)) refuse("browserGlobal", "structuredClone() with options", "nothing can be transferred here", "Leave the options out.");
+  return copyOf(value, "structuredClone()");
+}
+/** `name` is the function that copies, for the report. */
+export function copyOf(value: unknown, name: string): unknown {
+  const refuseClone = (what: string) => refuse("browserGlobal", `${name} of ${what}`, "only plain objects, lists and simple values can be copied here", "Copy it yourself.");
   const copies = new Map<object, object>();
   const copy = (one: unknown): unknown => {
     if (typeof one === "function" || typeof one === "symbol") return refuseClone(`a ${typeof one}`);
@@ -26,7 +31,6 @@ export function structuredClone(value?: unknown, options?: unknown): unknown {
   };
   return copy(value);
 }
-const refuseClone = (what: string) => refuse("browserGlobal", `structuredClone() of ${what}`, "only plain objects, lists and simple values can be copied here", "Copy it yourself.");
 
 /** Codes that have a newer form, from Unicode's CLDR 48 as Node 26.15.1 has it. Which form is right can depend on the rest of the code. */
 const RENAMED = {

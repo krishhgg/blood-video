@@ -424,14 +424,16 @@ priv const MOST_NAMES: u64 = 3
 /// order of the frames, and if several workers each look at some of them.
 pub struct Classes {
     priv first: Vec<FirstClass>
-    /// All of them, if they are counted.
-    priv names: Set<str>
+    /// All of them, if they are counted, each with its first place.
+    priv names: Map<str, FirstClass>
+    /// Those that a `<style>` has a rule for. A script can add the rule later than the class, or while another worker looks.
+    priv known: Set<str>
 }
 
 @derive(Eq)
 priv struct FirstClass { frame: u32, at: u64, name: str, source: Option<bvideo.contract.SourcePos> }
 
-pub fn Classes.new() -> Classes { Classes { first: [], names: Set.new() } }
+pub fn Classes.new() -> Classes { Classes { first: [], names: Map.new(), known: Set.new() } }
 
 /// Notes the classes of a frame on which the style sheets have no say. With `SomeRules` these are the ones that no
 /// selector names, and they are counted. In a frame with a `<style>` its rules count too: `own` is what [[Laid]] has as
@@ -446,9 +448,14 @@ pub fn Classes.look(mut c: Classes, t: Tree, frame: u32, sheets: Sheets, own: Op
     while open.try_pop() is .Some(place) {
         let n = t.node(place)
         for name in n.class.split_whitespace() {
-            if own is .Some(styles) { if styles.names_class(name) { continue } } else if sheets is .SomeRules(styles) && styles.names_class(name) { continue }
-            if counts { let _ = c.names.insert(name.clone()) }
-            c.add(FirstClass { frame, at, name: name.clone(), source: n.source.clone() })
+            if own is .Some(styles) {
+                if styles.names_class(name) {
+                    if !c.known.contains(name) { let _ = c.known.insert(name.clone()) }
+                    continue
+                }
+            } else if sheets is .SomeRules(styles) && styles.names_class(name) { continue }
+            let found = FirstClass { frame, at, name: name.clone(), source: n.source.clone() }
+            if counts { c.count(move found) } else { c.add(move found) }
             at += 1
         }
         let children = t.children(place)
@@ -459,8 +466,31 @@ pub fn Classes.look(mut c: Classes, t: Tree, frame: u32, sheets: Sheets, own: Op
 /// Adds what another worker has found.
 pub fn Classes.join(mut c: Classes, other: Classes) {
     for found in other.first { c.add(found.clone()) }
-    for name in other.names.items_view() { let _ = c.names.insert(name.clone()) }
+    for (_, found) in other.names.entries() { c.count(found.clone()) }
+    for name in other.known.items_view() { let _ = c.known.insert(name.clone()) }
 }
+
+/// Keeps the first place of each name.
+fn Classes.count(mut c: Classes, move new: FirstClass) {
+    if c.names.lookup(new.name) is .Some(old) && (old.frame, old.at) <= (new.frame, new.at) { return }
+    let name = new.name.clone()
+    let _ = c.names.insert(move name, move new)
+}
+
+/// Those that are still without a rule at the end: the first ones, and how many there are.
+fn Classes.without_rule(c: Classes) -> (Vec<FirstClass>, u64) {
+    if c.names.is_empty() { return (c.first.clone(), c.first.len()) }
+    let left = Classes.new()
+    let n = 0u64
+    for (name, found) in c.names.entries() {
+        if c.known.contains(name) { continue }
+        left.add(found.clone())
+        n += 1
+    }
+    (left.first, n)
+}
+
+priv fn and_others(n: u64) -> str { if n == 0 { "" } else if n == 1 { " and 1 other" } else { " and $n others" } }
 
 /// Keeps the first place of each name, and only the first names.
 fn Classes.add(mut c: Classes, move new: FirstClass) {
@@ -473,37 +503,53 @@ fn Classes.add(mut c: Classes, move new: FirstClass) {
     c.first.truncate(MOST_NAMES)
 }
 
-/// The warning for a project that is [[Sheets]] `WithoutRules`, or none if it has no classes.
+/// The warning about classes that no style sheet has a rule for, or none if there are none. For a project that is [[Sheets]]
+/// `WithoutRules`, or `SomeRules` if every rule that a script makes is in the tree.
 pub fn Classes.to_diagnostic(c: Classes) -> Option<bvideo.contract.Diagnostic> {
-    if c.first.is_empty() { return .None }
-    let names = [shortened(f.name) for f in c.first]
+    let (first, all) = c.without_rule()
+    if first.is_empty() { return .None }
+    let names = [shortened(f.name) for f in first]
+    let which = if c.names.is_empty() { "the classes of this project" } else { "these classes${and_others(all - first.len())}" }
     .Some(bvideo.contract.Diagnostic {
         code: "BV2004"
         severity: .Warning
         feature: "className ${std.text.join(names, ", ")}"
-        message: "no style sheet has a rule for the classes of this project, so they have no effect"
-        source: c.first[0].source.clone()
-        fix: "If a package should have styled them, it needs a browser. Write the styles in the inline `style` prop."
+        message: "no style sheet has a rule for $which, so they have no effect"
+        source: first[0].source.clone()
+        fix: if c.names.is_empty() { "If a package should have styled them, it needs a browser. Write the styles in the inline `style` prop." } else { "If they are only names, as those with which styled-components marks its elements, nothing is wrong. If they should have a style, look whether its rule is written and imported." }
     })
 }
 
-/// The warning for a project that is [[Sheets]] `SomeRules`.
-pub fn Classes.unseen_sheets(c: Classes) -> bvideo.contract.Diagnostic {
+/// Why the rules that a script makes are not seen.
+pub enum Unseen {
+    /// The time stands still.
+    TimeStops
+    /// The video has more frames than this, so its time cannot be followed.
+    TooLong(u32)
+}
+
+/// What to say about a project that is [[Sheets]] `SomeRules` if the rules of its scripts are not seen. An error if the project `has_failed`:
+/// a package that needs a page and finds none can throw something that does not say so.
+pub fn Classes.unseen_sheets(c: Classes, why: Unseen, has_failed: bool) -> bvideo.contract.Diagnostic {
     let message = "a package in the project can make style sheets while the video runs. Their rules are not seen, so the picture may differ"
+    if has_failed { message = "a package in the project can make style sheets while the video runs, and finds no page for them. The project has thrown an error, which can come from that" }
+    let fix = match why {
+        .TimeStops => "Let the time follow the video. Then the rules are seen.",
+        .TooLong(most) => "Render the video in parts, each a composition of at most $most frames. Then the rules are seen.",
+    }
     let source: Option<bvideo.contract.SourcePos> = .None
-    if !c.first.is_empty() {
-        let others = c.names.len() - c.first.len()
-        let more = if others == 0 { "" } else if others == 1 { " and 1 other" } else { " and $others others" }
-        message = "$message. No style sheet of the project has a rule for the classes ${std.text.join([shortened(f.name) for f in c.first], ", ")}$more"
-        source = c.first[0].source.clone()
+    let (first, all) = c.without_rule()
+    if !first.is_empty() {
+        message = "$message. No style sheet of the project has a rule for the classes ${std.text.join([shortened(f.name) for f in first], ", ")}${and_others(all - first.len())}"
+        source = first[0].source.clone()
     }
     bvideo.contract.Diagnostic {
         code: "BV2014"
-        severity: .Warning
+        severity: if has_failed { .Error } else { .Warning }
         feature: "style sheets"
         message
         source
-        fix: "Compare a frame with the browser if a package gives this video its look. Style sheets that the project imports are read."
+        fix
     }
 }
 
@@ -673,7 +719,7 @@ test "the warning about unseen style sheets counts the classes without a rule" {
             let two = Classes.new()
             for i in 0..4 { if i < split { one.look(trees[order[i]], order[i].to_u32(), sheets) } else { two.look(trees[order[i]], order[i].to_u32(), sheets) } }
             one.join(two)
-            let d = one.unseen_sheets()
+            let d = one.unseen_sheets(.TimeStops, false)
             assert d.message.ends_with("has a rule for the classes b, a, e and 2 others")
             assert d.code == "BV2014" && d.severity == .Warning && d.is_valid()
             assert d.source.map({ move s => s.line }) == .Some(1)
@@ -681,10 +727,40 @@ test "the warning about unseen style sheets counts the classes without a rule" {
     }
     let known = Classes.new()
     known.look(trees[0], 0, Sheets.read([("a.css", ".known, .b {}")], true, 9, 9))
-    let d = known.unseen_sheets()
+    let d = known.unseen_sheets(.TimeStops, false)
     assert d.message.ends_with("so the picture may differ") && d.source == .None && d.is_valid()
+    // If something has failed, that is an error, and says what to do.
+    let failed = known.unseen_sheets(.TooLong(18), true)
+    assert failed.severity == .Error && failed.is_valid() && failed.fix.contains("at most 18 frames")
+    // If the rules are seen, the same classes are a warning of their own.
+    let one = Classes.new()
+    for i in 0..4 { one.look(trees[i], i.to_u32(), sheets) }
+    let .Some(d) = one.to_diagnostic() else { assert false; return }
+    assert "${d.code} ${d.feature} | ${d.message}" == "BV2004 className b, a, e | no style sheet has a rule for these classes and 2 others, so they have no effect" && d.is_valid() && d.fix.starts_with("If they are only names")
     // All of them are known, so there is nothing to say.
     let rules = Classes.new()
     rules.look(trees[1], 0, Sheets.read([("a.css", ".known {}")], false, 9, 9))
     assert rules.to_diagnostic() == .None
+}
+
+test "a class whose rule comes in a later frame is not reported, in any order of the frames" {
+    let trees: Vec<Tree> = []
+    for text in ["", ".late { width: 1px }"] {
+        let t = Tree.new()
+        t.apply([
+            .Create { id: 1, tag: "style", source: .None }, .CreateText { id: 2, text: text.clone() }, .Insert { parent: 1, id: 2, before: 0 }, .Insert { parent: 0, id: 1, before: 0 }
+            .Create { id: 3, tag: "div", source: .None }, .SetClass { id: 3, class: "late never" }, .Insert { parent: 0, id: 3, before: 0 }
+        ])?
+        trees.push(move t)
+    }
+    let sheets = Sheets.read([], true, 9, 9)
+    for (a, b) in [(0u64, 1u64), (1, 0)] {
+        let (one, two) = (Classes.new(), Classes.new())
+        for (i, c) in [(a, 0u64), (b, 1)] {
+            let laid = lay_out(trees[i], [], [], 9, 9, sheets)
+            if c == 0 { one.look(trees[i], i.to_u32(), sheets, laid.own_sheets) } else { two.look(trees[i], i.to_u32(), sheets, laid.own_sheets) }
+        }
+        one.join(two)
+        assert one.to_diagnostic().map({ move d => d.feature }) == .Some("className never")
+    }
 }

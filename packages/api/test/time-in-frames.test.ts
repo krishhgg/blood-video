@@ -285,6 +285,12 @@ test("motion draws nothing wrong without an error", async () => {
   const listed = await ask(await load(bareRealm(), motion), { kind: "list" });
   assert.equal(listed.status, "compositions");
   const right: string[] = [];
+  // These stand still and would be right. With a window, motion starts its clock for them too, and reading the time in motion is an error.
+  const STANDING = [
+    "late opacity", "late, but shown only then", "late, with equal values", "late, and read anew", "late, and read anew in svg",
+    "late, and read anew in path", "late handlers", "rendered again without a wait", "late, without a prototype", "layoutId",
+  ];
+  const stopped: string[] = [];
   const fast = await load(bareRealm(), motion); // Its frames do not depend on each other.
   const before: string[] = [];
   const replayer = new Replayer();
@@ -297,18 +303,18 @@ test("motion draws nothing wrong without an error", async () => {
     const props = JSON.stringify({ name });
     const [without, withIt] = [await one(name), await viewer(await open(motion), props)(id, 20)];
     if (errors(without.diagnostics).length === 0) before.push(name);
+    if (STANDING.includes(name) && errors(withIt.diagnostics).join() === "BV3008") stopped.push(name);
     if (errors(withIt.diagnostics).length > 0) continue;
     right.push(name);
     assert.deepEqual([withIt.tree, errors(without.diagnostics)], [without.tree, []], name);
   }
   // The other 24 change with the frame. A component that stays may miss that, so they are errors.
-  assert.deepEqual([before.length, right.length], [36, 12]);
+  assert.deepEqual([before.length, stopped, right], [36, STANDING, ["late in isStatic", "animate in isStatic"]]);
 
   const keyed = await viewer(await open(packages))("MotionKeyed", 20);
-  assert.deepEqual([JSON.stringify(keyed.tree).includes("translateX(20px)"), errors(keyed.diagnostics)], [true, []]);
+  assert.deepEqual(errors(keyed.diagnostics), ["BV3008"]); // For the same reason as STANDING. It would be right too.
   const plain = await viewer(await open(packages))("MotionStyle", 20);
-  assert.deepEqual(errors(plain.diagnostics), ["BV3016"]);
-  assert.match(plain.diagnostics.at(-1)!.fix, /key=\{frame\}/);
+  assert.deepEqual(errors(plain.diagnostics), ["BV3008"]); // This one would be wrong without an error.
 });
 
 test("without the host's word, a timer that throws in a waiting frame ends it before any promise job runs", async () => {
@@ -355,4 +361,32 @@ test("every frame hears resize, whichever frames were asked for, and what timers
   }
   const heard = await viewer(await open(script))("Heard", 6);
   assert.deepEqual([heard.text, errors(heard.diagnostics)], ["heard 14", ["BV3008"]]);
+});
+
+test("a listener for resize may put off its work with a timer", async () => {
+  const script = await scriptOf(`
+    const useResize = (run) => useEffect(() => { window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []);
+    const later = (change) => () => {
+      const [n, set] = useState(0);
+      const kept = useRef({ id: 0, count: 0 });
+      useResize(() => change(kept.current, () => set((n) => n + 1)));
+      return h("p", null, useCurrentFrame() + " " + n);
+    };
+    const scenes = {
+      // At 30 frames in a second it is put off before it runs, in every frame.
+      Long: later((kept, run) => { clearTimeout(kept.id); kept.id = setTimeout(run, 200); }),
+      Short: later((kept, run) => { clearTimeout(kept.id); kept.id = setTimeout(run, 10); }),
+      Frame: later((kept, run) => { cancelAnimationFrame(kept.id); kept.id = requestAnimationFrame(run); }),
+      Stacks: later((kept, run) => { kept.id = setTimeout(run, 200); }),
+      Longer: later((kept, run) => { clearTimeout(kept.id); kept.id = setTimeout(run, 200 + ++kept.count); }),
+      Counts: later((kept, run) => { clearTimeout(kept.id); kept.id = setTimeout(run, 200); kept.count++; }),
+      Other: later((kept, run) => { cancelAnimationFrame(kept.id); clearTimeout(kept.id); kept.id = setTimeout(run, 200 * (kept.count = 1 - kept.count)); }),
+    };`);
+  const said: Record<string, unknown> = {};
+  for (const scene of ["Long", "Short", "Frame", "Stacks", "Longer", "Counts", "Other"]) {
+    const { text, diagnostics } = await viewer(await open(script))(scene, 6);
+    said[scene] = [text, errors(diagnostics)];
+  }
+  // After each frame before this one, the short timer has run once. An animation frame is there once more at the time of the frame itself.
+  assert.deepEqual(said, { Long: ["6 0", []], Short: ["6 6", []], Frame: ["6 7", []], ...Object.fromEntries(["Stacks", "Longer", "Counts", "Other"].map((scene) => [scene, [(said[scene] as [string])[0], ["BV3008"]]])) });
 });

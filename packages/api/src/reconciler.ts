@@ -79,6 +79,8 @@ const reconciler = createReconciler({
   createInstance(type: string, props: Props, _root: unknown, isInSvg: boolean, fiber: Fiber) {
     if (type === PORTAL) refusePortal(props, fiber);
     if (type === "") refuse("componentProp", "an element without a name", "a tag cannot be empty", "Check the value that is used as the tag.", sourceOf(props));
+    // The renderer takes this one for `document.head`.
+    if (type === "head") refuse("element", "<head>", "this element is not supported", "Put its style element directly into the component.", sourceOf(props));
     return new HostElement(type, props, isInSvg || type === "svg");
   },
   createTextInstance: (text: string) => new HostText(text),

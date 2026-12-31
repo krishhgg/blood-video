@@ -1,8 +1,9 @@
 /* bloodVideo.SceneWriter: writes SceneOps, version 0, as docs/contracts/scene-ops.md defines it.
- * It has no field for a float, so no NaN can reach the bytes. */
+ * The only floats are those of setDrawing, which refuses a NaN, so its many forms cannot reach the bytes. */
 #include "bv_limits.h"
 #include "scene_writer.h"
 
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
@@ -13,7 +14,7 @@
 #define AUDIO_LIST 4 /* the length of the list at the end, always 0 */
 
 enum { CREATE = 1, CREATE_TEXT = 2, INSERT = 3, REMOVE = 4, SET_TEXT = 32, SET_CLASS = 33, SET_STYLE = 34,
-       REMOVE_STYLE = 35, SET_ATTRIBUTE = 36, REMOVE_ATTRIBUTE = 37, SET_SOURCE = 38 };
+       REMOVE_STYLE = 35, SET_ATTRIBUTE = 36, REMOVE_ATTRIBUTE = 37, SET_SOURCE = 38, SET_DRAWING = 39 };
 
 typedef struct Writer {
     uint8_t *bytes;
@@ -152,8 +153,29 @@ static Writer *writer_of(JSContext *ctx, JSValueConst value) {
     return w;
 }
 
-/* One operation: its number, a node, then up to two texts, or whatever `source` and `ids` add.
- * Everything that can fail or run JavaScript comes before the first byte. */
+/* Makes room for an operation and writes its number and its node. Everything that can fail or run JavaScript comes before the first byte.
+ * If it gives false, `result` is what to return. */
+static bool begin_op(JSContext *ctx, Writer *w, int code, uint32_t id, size_t need, JSValue *result) {
+    *result = JS_UNDEFINED;
+    if (w->ops == MAX_OPS || w->len + need + AUDIO_LIST > MAX_BYTES) {
+        w->too_large = true;
+    }
+    if (w->too_large) {
+        return false;
+    }
+    if (!grow(ctx, w, need)) {
+        *result = JS_EXCEPTION;
+        return false;
+    }
+    w->bytes[w->len] = (uint8_t)code;
+    w->bytes[w->len + 1] = 0;
+    w->len += 2;
+    add_u32(w, id);
+    w->ops++;
+    return true;
+}
+
+/* One operation: its number, a node, then up to two texts, or whatever `source` and `ids` add. */
 static JSValue write_op(JSContext *ctx, JSValueConst this_val, int code, uint32_t id, const uint32_t ids[2],
                         const char *const texts[2], const size_t lens[2], const Source *source) {
     Writer *w = writer_of(ctx, this_val);
@@ -164,19 +186,10 @@ static JSValue write_op(JSContext *ctx, JSValueConst this_val, int code, uint32_
     for (int i = 0; i < 2; i++) {
         need += texts[i] ? 4 + lens[i] : 0;
     }
-    if (w->ops == MAX_OPS || w->len + need + AUDIO_LIST > MAX_BYTES) {
-        w->too_large = true;
+    JSValue result;
+    if (!begin_op(ctx, w, code, id, need, &result)) {
+        return result;
     }
-    if (w->too_large) {
-        return JS_UNDEFINED;
-    }
-    if (!grow(ctx, w, need)) {
-        return JS_EXCEPTION;
-    }
-    w->bytes[w->len] = (uint8_t)code;
-    w->bytes[w->len + 1] = 0;
-    w->len += 2;
-    add_u32(w, id);
     if (ids) {
         add_u32(w, ids[0]);
         add_u32(w, ids[1]);
@@ -194,7 +207,6 @@ static JSValue write_op(JSContext *ctx, JSValueConst this_val, int code, uint32_
             add_u32(w, source->column);
         }
     }
-    w->ops++;
     return JS_UNDEFINED;
 }
 
@@ -295,6 +307,81 @@ static JSValue js_with_source(JSContext *ctx, JSValueConst this_val, int argc, J
         JS_FreeCString(ctx, texts[0]);
     }
     return result;
+}
+
+/* The bytes of a typed array of this type, or NULL with an exception. They stay where they are as long as no JavaScript runs. */
+static const uint8_t *array_bytes(JSContext *ctx, JSValueConst value, int type, const char *what, size_t *len) {
+    if (JS_GetTypedArrayType(value) != type) {
+        JS_ThrowTypeError(ctx, "SceneWriter: %s", what);
+        return NULL;
+    }
+    size_t offset;
+    JSValue buffer = JS_GetTypedArrayBuffer(ctx, value, &offset, len, NULL);
+    if (JS_IsException(buffer)) {
+        return NULL;
+    }
+    size_t whole;
+    const uint8_t *bytes = JS_GetArrayBuffer(ctx, &whole, buffer);
+    JS_FreeValue(ctx, buffer); /* the array still has it */
+    return bytes ? bytes + offset : NULL;
+}
+
+#define SHAPE 40 /* two u32, the place of the colour and the kind, then four f64 */
+_Static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "colours and shapes are copied as they are");
+
+static bool is_shape(const uint8_t *at, size_t colors) {
+    uint32_t start[2];
+    double n[4];
+    memcpy(start, at, sizeof start);
+    memcpy(n, at + sizeof start, sizeof n);
+    for (int i = 0; i < 4; i++) {
+        if (!isfinite(n[i]) || (n[i] == 0 && signbit(n[i]))) {
+            return false;
+        }
+    }
+    return start[0] < colors && n[2] > 0 && (start[1] == 0 ? n[3] > 0 : start[1] == 1 && n[3] == 0);
+}
+
+/* setDrawing(id, width, height, colors, shapes) */
+static JSValue js_set_drawing(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)argc;
+    Writer *w = writer_of(ctx, this_val);
+    uint32_t id, width, height;
+    if (!w || to_u32(ctx, argv[0], 1, "id", &id) < 0 || to_u32(ctx, argv[1], 0, "width", &width) < 0 ||
+        to_u32(ctx, argv[2], 0, "height", &height) < 0) {
+        return JS_EXCEPTION;
+    }
+    size_t colors_len, shapes_len;
+    const uint8_t *colors = array_bytes(ctx, argv[3], JS_TYPED_ARRAY_UINT32, "colors must be a Uint32Array", &colors_len);
+    if (!colors) {
+        return JS_EXCEPTION;
+    }
+    const uint8_t *shapes = array_bytes(ctx, argv[4], JS_TYPED_ARRAY_FLOAT64, "shapes must be a Float64Array", &shapes_len);
+    if (!shapes) {
+        return JS_EXCEPTION;
+    }
+    if (shapes_len % SHAPE != 0) {
+        return JS_ThrowTypeError(ctx, "SceneWriter: shapes must have five numbers for each shape");
+    }
+    for (size_t at = 0; at < shapes_len; at += SHAPE) {
+        if (!is_shape(shapes + at, colors_len / 4)) {
+            return JS_ThrowTypeError(ctx, "SceneWriter: shape %zu breaks the rules of SceneOps", at / SHAPE);
+        }
+    }
+    JSValue result;
+    /* Too long for an operation is also too long for a u32. begin_op refuses it before anything is written. */
+    if (!begin_op(ctx, w, SET_DRAWING, id, 6 + 16 + colors_len + shapes_len, &result)) {
+        return result;
+    }
+    add_u32(w, width);
+    add_u32(w, height);
+    add_u32(w, (uint32_t)(colors_len / 4));
+    memcpy(w->bytes + w->len, colors, colors_len);
+    w->len += colors_len;
+    add_u32(w, (uint32_t)(shapes_len / SHAPE));
+    memcpy(w->bytes + w->len, shapes, shapes_len);
+    w->len += shapes_len;
+    return JS_UNDEFINED;
 }
 
 static void *resize_bytes(JSRuntime *rt, void *opaque, void *bytes, size_t size) {
@@ -403,6 +490,7 @@ int bv_add_scene_writer(JSContext *ctx, JSValueConst api, JSClassID *class_id) {
         JS_CFUNC_MAGIC_DEF("setAttribute", 3, js_two_texts, SET_ATTRIBUTE),
         JS_CFUNC_MAGIC_DEF("removeAttribute", 2, js_one_text, REMOVE_ATTRIBUTE),
         JS_CFUNC_MAGIC_DEF("setSource", 2, js_with_source, SET_SOURCE),
+        JS_CFUNC_DEF("setDrawing", 5, js_set_drawing),
         JS_CFUNC_DEF("finish", 0, js_finish),
     };
     JSRuntime *rt = JS_GetRuntime(ctx);

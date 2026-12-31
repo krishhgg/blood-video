@@ -478,8 +478,69 @@ test "the warning about style sheets of a package knows the rules of a <style>" 
         write_bundle(dir.path(), std.bytes.of_str(scripted(build, "")), [])?
         let p = open_project(dir.path())?
         defer Project.close(move p)
-        let found = looked(p, film(2)?, 0, 1, 1)?
+        // The time stands still, so a rule can be left out without a word.
+        let found = looked(p, Composition { time: .Stops, ..film(2)? }, 0, 1, 1)?
         assert short(found) == ["BV2014 style sheets -/0"]
         assert found[0].diagnostic.message.ends_with("for the classes unknown")
+        // The time follows the video, so every rule arrives. A class that has none is still named.
+        for workers in [1u64, 2] { assert short(looked(p, film(2)?, 0, 1, workers)?) == ["BV2004 className unknown -/0"] }
+    }
+}
+
+/// A project with a package that makes a style sheet if it finds a page, as emotion does: it looks once, while it loads. `uses` says whether
+/// a component needs what it has made then. Without a page, that throws.
+priv fn with_package(uses: bool) -> str {
+    let build = "writer.create(3, 'div', null); writer.setClass(3, 'box'); writer.insert(3, 0, 0);"
+    let use_it = "if (page === null) diagnostics.push({ code: 'BV3001', severity: 'error', feature: 'component', message: \"cannot read property 'registered' of null\", source: null, fix: '' }); else if (frame === 5 || (frame > 5 && !ruled)) { ruled = true; writer.create(1, 'style', null); writer.createText(2, '.box { width: 9px }'); writer.insert(2, 1, 0); writer.insert(1, 0, 3); }"
+    "let page = bloodVideo.time === 'video' ? {} : null, ruled = false; const never = (s) => s.insertRule('a{}'); ${scripted(build, if uses { use_it } else { "" })}"
+}
+
+test "a project with a package that makes style sheets begins with a time that follows the video" {
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let long = MOST_IN_ORDER + 1
+        let none: Vec<str> = []
+        for (uses, time, duration, wanted, after) in [
+            // It never asks for the clock. The class gets its rule in frame 5 and has none before that.
+            (true, bvideo.js.Time.Asks, 20u32, none.clone(), bvideo.js.Time.FollowsVideo)
+            // The code is in the bundle and never runs.
+            (false, .Asks, 20, ["BV2004 className box -/0"].to_vec(), .FollowsVideo)
+            (false, .Stops, 20, ["BV2014 style sheets -/0 Severity.Warning"].to_vec(), .Stops)
+            (true, .Stops, 20, ["BV3001 component 0/20", "BV2014 style sheets -/0 Severity.Error"].to_vec(), .Stops)
+            // A film that is too long for a time that follows the video, and one that is just not.
+            (false, .Asks, long, ["BV2014 style sheets -/0 Severity.Warning"].to_vec(), .Asks)
+            (true, .Asks, long, ["BV3001 component 0/20", "BV2014 style sheets -/0 Severity.Error"].to_vec(), .Asks)
+            (true, .Asks, long - 1, none.clone(), .FollowsVideo)
+        ] {
+            let dir = std.test.TempDir.new()?
+            defer dir.close_quiet()
+            write_bundle(dir.path(), std.bytes.of_str(with_package(uses)), [])?
+            let p = open_project(dir.path())?
+            defer Project.close(move p)
+            for workers in [1u64, 4, 8] {
+                let video = Composition { time, ..film(duration)? }
+                let stop = Stop.new()
+                defer stop.close()
+                let found = p.check(mut video, "{}", 0, 19, workers, stop)?
+                let texts = short(found)
+                for i in 0..found.len() { if found[i].diagnostic.code == "BV2014" { texts[i] = "${texts[i]} ${found[i].diagnostic.severity}" } }
+                assert "$uses $duration $workers $texts" == "$uses $duration $workers $wanted"
+                assert video.time == after
+                for f in found { if f.diagnostic.code == "BV2014" { assert f.diagnostic.fix.contains("at most 18000 frames") == (duration == long) } }
+            }
+        }
+    }
+}
+
+test "a package that fails while the project loads because it finds no page says what to do" {
+    // Neither asks for the clock.
+    let script = "const never = (s) => s.insertRule('a{}'); if (bloodVideo.time !== 'video') null.registered; bloodVideo.connect({ waitingFor: () => [], compositions: () => [{ id: 'A', width: 8, height: 8, fps: 30, durationInFrames: 1, diagnostics: [] }], evaluate() {} })"
+    provide { std.sys.Host, bvideo.js.Engine } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        write_bundle(dir.path(), std.bytes.of_str(script), [])?
+        let p = open_project(dir.path())?
+        defer Project.close(move p)
+        assert p.composition("{}", .Some("A"), .Asks)?.video.time == .FollowsVideo
+        assert match try p.composition("{}", .Some("A"), .Stops) { .Ok(_) => [], .Err(s) => short(s.list) } == ["BV3030 JavaScript -/0", "BV2014 style sheets -/0"]
     }
 }

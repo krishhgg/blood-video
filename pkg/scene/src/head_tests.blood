@@ -160,8 +160,8 @@ priv fn names_without_rule(ops: Vec<bvideo.contract.Op>) -> str fails { BadScene
     // Without the rules of the frame nothing is said about it.
     let without = Classes.new()
     without.look(t, 0, sheets)
-    assert without.first.is_empty() == t.has_style()
-    std.text.join([f.name.clone() for f in c.first], " ")
+    assert without.without_rule().0.is_empty() == t.has_style()
+    std.text.join([f.name.clone() for f in c.without_rule().0], " ")
 }
 
 test "the warning about classes knows the rules of document.head and of a style element" {
