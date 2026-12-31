@@ -91,7 +91,7 @@ Two uses of `inherit` are reported. The outermost element of a video can take ov
 | `text-align` | `left`, `right`, `center`, `start`, `end` |
 | `text-transform` | `none`, `uppercase`, `lowercase`, `capitalize` |
 | `white-space` | `normal`, `nowrap`, `pre`, `pre-wrap`, `pre-line` |
-| `vertical-align` | `baseline`, `middle`, `super`, `sub`, `text-top`, `text-bottom`, `top`, `bottom`, length, `%`. Only for images in a line of text. On a `<br>` it changes nothing. |
+| `vertical-align` | `baseline`, `middle`, `super`, `sub`, `text-top`, `text-bottom`, `top`, `bottom`, length, `%`. Only for images, `inline-block` and `inline-flex` in a line of text. On a `<br>` it changes nothing. |
 
 ## Layout
 
