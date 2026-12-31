@@ -211,14 +211,14 @@ An `<svg>` is laid out like an `<img>`: as a flex item, as a block and as an abs
 
 | | Supported |
 |---|---|
-| Size of the `<svg>` | `width` and `height`, as numbers or in `px`, also from `style`, which wins. `viewBox`, placed in the middle (`xMidYMid meet`). Without both sizes it is reported (BV5001), and so is a `viewBox` with another ratio if a side of the box is left open. |
+| Size of the `<svg>` | `width` and `height`, as numbers or in `px`, also from `style`, which wins. `viewBox`, placed in the middle (`xMidYMid meet`). Without both sizes it is reported (BV5001), and so is a `viewBox` with another ratio if a side of the box is left open. A `viewBox` with a side below 0.000001 is BV3021. |
 | Shapes that are drawn | `<rect>`, `<circle>`, `<ellipse>`, in one colour. A `stroke` only around a `<circle>`, if it is wider than 1 px on the page, narrower than the circle and has no dashes. |
 | Read, but reported as soon as something of it would show (BV5010) | `<path>`, `<line>`, `<polyline>`, `<polygon>`, and all other strokes |
 | Around shapes | `<g>`. What is in `<defs>`, `<title>`, `<desc>` and `<metadata>` draws nothing. |
 | As attribute or in `style`, on all of them | `fill`, `stroke`, `fill-opacity`, `stroke-opacity`, `stroke-width`, `color`, `opacity`, `display`, and what only matters for the shapes that are not drawn yet: `fill-rule`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray`, `stroke-dashoffset` |
 
 - An attribute loses against `style`. `fill` and the like are taken over from every element around the shape, those of HTML included, and `currentcolor` is taken over as the word.
-- Animations (`<animate>`, `<animateTransform>`, `<animateMotion>`, `<set>`) are not played. They are reported with BV3020 inside of shapes and groups, also with `display: none`. In `<defs>` that is so for a `<style>` and for animations that name another element with `href`. Compositions get their movement from the frame number.
+- Animations (`<animate>`, `<animateTransform>`, `<animateMotion>`, `<set>`) are not played. They are reported with BV3020 inside of shapes and groups, also with `display: none`. In `<defs>` that is so for a `<style>` and for animations that name another element with `href`. A `<style>` is also reported in an `<svg>` that is hidden with `display: none`, or is in an element that is, because it counts for the whole page. Compositions get their movement from the frame number.
 - Other elements are reported with BV3020, other attributes and lengths in other units with BV3021, other properties with BV2001. `transform` is one of them, except as a style of the `<svg>` itself.
 - A padding, a border, a background, round corners, a shadow or `overflow: visible` on the `<svg>` itself is reported. An element around it can have them.
 

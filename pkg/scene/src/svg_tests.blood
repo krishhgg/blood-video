@@ -72,7 +72,7 @@ test "what an <svg> cannot have yet is reported" {
         ("<circle r=\"9\" stroke=\"red\" stroke-width=\"4\" stroke-dasharray=\"4 2\"></circle>", "", "BV5010 <circle>")
         ("<text>a</text>", "", "BV3020 <text> in an <svg>"), ("<rect width=\"50%\" height=\"9\"></rect>", "", "BV3021 width=\"50%\""), ("<rect width=\"-1\" height=\"9\"></rect>", "", "BV3021 width=\"-1\"")
         ("<g transform=\"scale(2)\"></g>", "", "BV3021 transform=\"scale(2)\""), ("<g clip-path=\"url(#a)\"></g>", "", "BV3021 clip-path=\"url(#a)\""), ("<rect fill=\"url(#a)\"></rect>", "", "BV2002 fill: url(#a)")
-        ("<g style=\"transform: scale(2)\"></g>", "", "BV2001 transform: scale(2)"), ("", "viewBox=\"0 0 0 9\"", "BV3021 viewBox=\"0 0 0 9\""), ("", "preserveAspectRatio=\"none\"", "BV3021 preserveAspectRatio=\"none\"")
+        ("<g style=\"transform: scale(2)\"></g>", "", "BV2001 transform: scale(2)"), ("", "viewBox=\"0 0 0 9\"", "BV3021 viewBox=\"0 0 0 9\""), ("", "viewBox=\"0 0 1e-40 1e-40\"", "BV3021 viewBox=\"0 0 1e-40 1e-40\""), ("", "preserveAspectRatio=\"none\"", "BV3021 preserveAspectRatio=\"none\"")
         ("", "style=\"overflow: visible\"", "BV5010 <svg> with a box"), ("", "style=\"padding: 3px\"", "BV5010 <svg> with a box"), ("", "style=\"width: 50%\" viewBox=\"0 0 9 5\"", "BV5001 <svg> with two ratios")
     ] {
         let (_, reports) = drawn(inside, attributes)?
@@ -118,4 +118,20 @@ test "an element that could change a drawing is reported wherever it is" {
     // An animation can show again what is hidden.
     assert drawn("<circle r=\"9\" display=\"none\">$animation</circle>")?.1 == wanted && drawn("<g style=\"display: none\"><g>$animation</g></g>")?.1 == wanted
     assert drawn("<g style=\"display: none\"><text>a</text>$circle</g>")?.1 == []
+    // A style sheet counts for the whole page, also in an <svg> that is hidden itself, by what is around it, or in a line of text.
+    let sheet = "<svg><defs><style>rect { fill: red }</style></defs></svg>"
+    let hidden = "<svg style=\"display: none\"><defs><style>rect { fill: red }</style></defs></svg>"
+    for page in [hidden, "<div style=\"display: none\"><p>$sheet</p></div>", "<p>a<span>b$hidden</span></p>", "<p>a<span style=\"display: none\">$sheet</span></p>"] {
+        assert [r.clone() for r in reports_of(page)? if r.contains("svg")] == ["BV3020 <style> in an <svg>"]
+    }
+    // Only an animation in a hidden <svg> can show it again.
+    assert reports_of("<svg style=\"display: none\">$animation</svg>")? == wanted
+    assert reports_of("<div style=\"display: none\"><svg>$animation$circle</svg></div>")? == [] && reports_of("<svg style=\"display: none\">$circle</svg>")? == []
+}
+
+/// What is reported about a whole page.
+priv fn reports_of(page: str) -> Vec<str> fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"display: flex\">$page</div>"))?
+    ["${d.code} ${d.feature}" for d in paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).found.list]
 }
