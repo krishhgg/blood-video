@@ -82,6 +82,7 @@ interface Words {
 function askFor<T, R>(node: HostElement, { code, feature, what, fix: usual }: Words, ask: Ask<R> | null, without: string, answersOf: (now: NonNullable<typeof known>) => Map<HostElement, T>, elsewhere: () => T, read: (given: R) => T | undefined, isAsked = true): T {
   const stop = (why: string, fix = usual) => refuse(code, feature, why, fix, node.source);
   if (ask === null) return stop(`whoever renders this video does not say ${without}`);
+  if (node.isInBody) return stop("a script has put it into document.body, and the layout does not know it there");
   const now = source();
   if (now === null) return stop(`there is ${what} only while a frame of a composition is made`);
   if (now.isChanging) return stop("it is asked for while React changes the elements, so some are new and some are old", "Ask in an effect, and not in the function that cleans it up.");

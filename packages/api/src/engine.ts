@@ -1,5 +1,6 @@
 // The interface between the JavaScript engine's host and a bundle. The README describes how a host uses it.
 import { createElement, type ReactElement } from "react";
+import { emptyBody, seenInBody } from "./body.ts";
 import { missingBrowserPart } from "./browser.ts";
 import { checkInputProps, setInputProps } from "./input-props.ts";
 import { type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
@@ -206,6 +207,7 @@ function forget() {
   videoTime?.endWait();
   forgetObservers();
   forgetViews();
+  emptyBody();
   try {
     undoChanges();
   } catch (error) {
@@ -485,6 +487,8 @@ function poll(): Result {
     }
   }
 
+  const seen = seenInBody();
+  if (seen.length > 0) return fail(...seen);
   const { bytes, problems } = scene.message(frame, stage);
   if (bytes === null) {
     broken = new Error("A message was too large to send, so later ones would build on a tree that the host does not have. Load the bundle again.");
