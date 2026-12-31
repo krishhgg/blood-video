@@ -7,6 +7,7 @@
 //  - The title card stops with exactly the problems in its unsupported.json, or renders all of its frames if that
 //    list is empty, without a warning. --update writes the list.
 //  - Ctrl-C while frames are written leaves the older frames as they were, and a whole render replaces them. A name that is in use by something else than frames is refused.
+//  - A closed terminal stops the render in the same way, but not under nohup.
 //  - With a remotion.config.ts, older frames are replaced only with --overwrite.
 //  - The name of an MP4 file stops before any work, and so does a wrong argument.
 //  - On Linux, a small film in which every frame clearly moves becomes a WebM file. It passes every line of check-video, also the
@@ -273,17 +274,18 @@ async function olderVideo() {
   return problems;
 }
 
-/** Renders the title card with one worker, and sends Ctrl-C as soon as `begun` says so. */
-async function stoppedWhen(begun, output) {
-  const child = spawn(program, ["render", join(root, "fixtures/title-card/src/index.ts"), "TitleCard", output, "--workers", "1"], { cwd: root, stdio: ["ignore", "ignore", "pipe"] });
+/** Renders the title card with one worker, and sends the signal as soon as `begun` says so. `under` is a program that starts ours. */
+async function stoppedWhen(begun, output, { signal = "SIGINT", under = [] } = {}) {
+  const [command, ...before] = [...under, program];
+  const child = spawn(command, [...before, "render", join(root, "fixtures/title-card/src/index.ts"), "TitleCard", output, "--workers", "1"], { cwd: root, stdio: ["ignore", "ignore", "pipe"] });
   let text = "";
   child.stderr.on("data", (more) => (text += more));
-  const ended = new Promise((done, fail) => child.on("error", fail).on("close", (code, signal) => done(code ?? signal)));
+  const ended = new Promise((done, fail) => child.on("error", fail).on("close", (code, by) => done(code ?? by)));
   let status;
   void ended.then((s) => (status = s), () => (status = "none"));
   while (status === undefined && !begun()) await new Promise((next) => setTimeout(next, 20));
   if (status !== undefined) throw new Error(`the render ended with ${status} before anything was stored: ${text}`);
-  child.kill("SIGINT");
+  child.kill(signal);
   return { status: await ended, text };
 }
 
@@ -303,6 +305,22 @@ async function interrupted() {
   const again = await render("title-card/src/index.ts", "TitleCard", `${join(at, "frames")}/`, "--frames=0-1");
   const now = readdirSync(at, { recursive: true }).sort();
   if (again.status !== 0 || !isDeepStrictEqual(now, ["frames", ...["000000.png", "000001.png"].map((name) => join("frames", name))])) problems.push(`after a render over older frames there is: ${now.join(", ")}, with exit code ${again.status}`);
+  return problems;
+}
+
+/** Closes the terminal as soon as the first frames are stored. Under `nohup` that must change nothing. */
+async function closedTerminal() {
+  const problems = [];
+  for (const [name, under, wanted] of [["closed", [], 130], ["nohup", ["nohup"], 0]]) {
+    const at = join(folder, `terminal-${name}`);
+    mkdirSync(at);
+    const stored = () => readdirSync(at).some((file) => file.endsWith(".part") && readdirSync(join(at, file)).length > 1);
+    const { status, text } = await stoppedWhen(stored, `${join(at, "frames")}/`, { signal: "SIGHUP", under });
+    if (status !== wanted || text.includes("BV6021") !== (wanted === 130)) problems.push(`${name}: the exit code is ${status}, not ${wanted}, or the text is wrong: ${text}`);
+    const left = readdirSync(at);
+    if (!isDeepStrictEqual(left, wanted === 130 ? [] : ["frames"])) problems.push(`${name}: there is ${left.join(", ") || "nothing"}`);
+    else if (wanted === 0 && readdirSync(join(at, "frames")).length !== 150) problems.push(`${name}: there are ${readdirSync(join(at, "frames")).length} frames`);
+  }
   return problems;
 }
 
@@ -367,6 +385,7 @@ try {
   if (JSON.parse(readFileSync(UNSUPPORTED, "utf8")).length > 0) skipped("Ctrl-C and videos", "the title card cannot be rendered yet.");
   else {
     await part("Ctrl-C", interrupted);
+    await part("a closed terminal", closedTerminal);
     if (process.platform === "linux") {
       await part("a video where every frame moves", order);
       await part("a video of the title card", video);

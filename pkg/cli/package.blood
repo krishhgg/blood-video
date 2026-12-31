@@ -10,4 +10,8 @@ Package {
         Dep { name: "timeline", source: .Blood }
     ]
     caps: [.Env, .Fs, .Process, .Stdio, .Scheduler]
+    ffi: .Some { value: Ffi {
+        symbols: ["bvcli_*"]
+        common: Link { c_sources: ["c/hangup.c"], c_flags: ["-std=c11", "-D_GNU_SOURCE", "-O2"] }
+    } }
 }

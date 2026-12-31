@@ -37,12 +37,34 @@ test "props are an object, from the argument or from a file" {
 /// Deletes temporary files. If that fails, the user has to know where they are.
 priv fn remove_all(path: str) needs { std.sys.Fs, std.sys.Stdio } {
     std.sys.Fs.remove_tree(path) catch {
-        std.sys.IoError { kind, .. } => if kind != .NotFound { std.sys.Stdio.eprintln("temporary files are left in $path: ${kind.message()}") }
+        std.sys.IoError { kind, .. } => if can_be_left(kind) { std.sys.Stdio.eprintln("temporary files are left in $path: ${kind.message()}") }
     }
 }
 
+/// Whether something can be there after this error. Below a file there is nothing.
+priv fn can_be_left(kind: std.sys.IoKind) -> bool { kind != .NotFound && kind != .NotDir }
+
+test "only files that can be there are called left" {
+    provide { std.sys.Host } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        std.sys.Fs.write(dir.join("file"), std.bytes.of_str("mine"))?
+        let below: Result<(), std.sys.IoError> = try { std.sys.Fs.remove_tree(dir.join("file/video.webm.bundle")?)? }
+        let .Some(e) = (move below).err() else { assert false; return }
+        assert !can_be_left(e.kind)
+        assert !can_be_left(.NotFound) && can_be_left(.Denied) && can_be_left(.NotEmpty)
+    }
+}
+
+extern service Hangup { fn is_ignored() -> i32 = "bvcli_hangup_is_ignored"; }
+
+/// The signals that stop a render. A closed terminal sends `.Hup`. Under `nohup` it is ignored, and a watcher would get it all the same.
+priv fn watched(ignores_hangup: bool) -> Vec<std.sys.Signal> { if ignores_hangup { [.Int, .Term] } else { [.Int, .Term, .Hup] } }
+
+test "a closed terminal stops a render, but not under nohup" { assert watched(false).contains(.Hup) && !watched(true).contains(.Hup) }
+
 priv fn close_signals(move signals: std.sys.SignalWatcher) needs { std.sys.Signals, std.sys.Stdio } {
-    std.sys.Signals.close(move signals) catch { std.sys.IoError { kind, .. } => std.sys.Stdio.eprintln("Ctrl-C is still watched: ${kind.message()}") }
+    std.sys.Signals.close(move signals) catch { std.sys.IoError { kind, .. } => std.sys.Stdio.eprintln("signals are still watched: ${kind.message()}") }
 }
 
 /// How many ticks are between two looks at the progress: a tenth of a second.
@@ -79,8 +101,8 @@ test "the line is written over, only if it changes, and is clear at the end" {
 }
 
 /// Asks for a stop at the first signal, and shows how far the render is. `ready` hears whether signals can be read.
-priv fn watch(stop: bvideo.render.Stop, count: std.sync.Atomic<u64>, shows: bool, over: std.sync.Atomic<bool>, ready: std.sync.Channel<bool>) needs { std.sys.Signals, std.sys.Stdio } {
-    let signals = std.sys.Signals.open([.Int, .Term]) catch { std.sys.IoError { kind, .. } => {
+priv fn watch(stop: bvideo.render.Stop, count: std.sync.Atomic<u64>, shows: bool, over: std.sync.Atomic<bool>, ready: std.sync.Channel<bool>, wanted: Vec<std.sys.Signal>) needs { std.sys.Signals, std.sys.Stdio } {
+    let signals = std.sys.Signals.open(wanted) catch { std.sys.IoError { kind, .. } => {
         std.sys.Stdio.eprintln("Ctrl-C cannot be watched: ${kind.message()}")
         let _ = ready.send(false)
         return
@@ -233,10 +255,12 @@ priv fn save_webm(p: bvideo.render.Project, video: bvideo.render.Composition, pr
     found
 }
 
-priv fn run(o: Options) -> Made needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Signals, std.sys.Stdio, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
+priv fn run(o: Options) -> Made needs { Hangup, bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Signals, std.sys.Stdio, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
     // A signal ends the process if one thread does not hold it back. Threads take that over from the one that starts
     // them, so this comes before the first task. Only the thread that opened a watcher can read it, so `watch` has its own.
-    let held = std.sys.Signals.open([.Int, .Term]) catch { std.sys.IoError { kind, .. } => fail bvideo.render.stopped(bvideo.render.problem("BV9004", "signals", "Ctrl-C cannot be watched: ${kind.message()}", .None)) }
+    // Asked before, because opening a watcher can change the answer.
+    let wanted = watched(Hangup.is_ignored() != 0)
+    let held = std.sys.Signals.open(wanted) catch { std.sys.IoError { kind, .. } => fail bvideo.render.stopped(bvideo.render.problem("BV9004", "signals", "Ctrl-C cannot be watched: ${kind.message()}", .None)) }
     defer close_signals(move held)
     let folder = bvideo.render.beside(o.output, "bundle")
     defer remove_all(folder)
@@ -254,7 +278,7 @@ priv fn run(o: Options) -> Made needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx
         let watching = fork {
             let asked = bvideo.render.Stop.of(flag.share())
             defer asked.close()
-            counter.with({ count => watch(asked, count, shows, over, ready) })
+            counter.with({ count => watch(asked, count, shows, over, ready, wanted) })
         }
         // Without a watcher, Ctrl-C would leave temporary files.
         let is_watched = ready.recv() catch { std.sync.ChannelClosed { .. } => false }
@@ -297,7 +321,7 @@ test "messages name the command that the user can type" {
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, std.tasks.PoolTasks, std.sys.Threads.Live, bvideo.js.Engine, bvideo.codecs.OpusLib, bvideo.codecs.Vpx } {
+    provide { std.sys.Host, Hangup, std.tasks.PoolTasks, std.sys.Threads.Live, bvideo.js.Engine, bvideo.codecs.OpusLib, bvideo.codecs.Vpx } {
         let args = std.os.args()
         let command = typed_command()
         if args.is_empty() { std.sys.Stdio.eprintln(as_typed(USAGE, command)); return 2 }

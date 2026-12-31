@@ -117,13 +117,13 @@ The check ends early after 20 different errors in one worker, after a frame that
 | 0 | The output is complete. There can be warnings. |
 | 1 | The project, the bundle or the system has a problem, and there is no output |
 | 2 | Wrong arguments |
-| 130 | Stopped with Ctrl-C, or with SIGTERM |
+| 130 | Stopped with Ctrl-C, with SIGTERM, or because the terminal was closed |
 
 **After an error, the final name has what it had before.** The command looks at the name before it does any work. A video replaces an older file, and nothing else. An older folder is replaced only if it is empty or has nothing but frames, that is files such as `000000.png`. It is replaced as a whole, so no frame of a longer render is left, and the new folder has the usual permissions. It keeps its name until every new frame is stored. Then it is renamed, the new one gets the name, and the old one is deleted. If the process is killed between the two renames, both are beside the output, with `.old` and `.part` at the end. Anything else with that name, such as a file or a link, is never touched, and is an error (BV6020).
 
 With `--overwrite=false` the command looks at the name of a video before the work. A file that gets this name during the work also stays, and the render ends with an error. Only a disk that cannot give a file two names, such as one with FAT, is different: there a file that another program makes in the last moment, between a look and the rename, is still replaced.
 
-**Ctrl-C** sets a flag that the workers read between frames. Then the temporary files are deleted. A worker inside JavaScript ends at the latest after the runtime's limit of 60 seconds, except in one long built-in call, which can run past it. If the process is killed, temporary files can stay, but never the final name. Their names are the output's name with `.part` or `.bundle` at the end.
+**Ctrl-C** sets a flag that the workers read between frames. Then the temporary files are deleted. A worker inside JavaScript ends at the latest after the runtime's limit of 60 seconds, except in one long built-in call, which can run past it. A closed terminal (SIGHUP) does the same, but not under `nohup`: there the render goes on. If the process is killed, temporary files can stay, but never the final name. Their names are the output's name with `.part` or `.bundle` at the end.
 
 **While it works**, a terminal shows one line that is written over: `checking frame 120 of 900`, and then `frame 120 of 900`. Every frame is checked before the first one is drawn. The line is on standard error and changes at most ten times a second. The workers only count, and never wait for the terminal. It is cleared before anything else is printed, also after Ctrl-C. There is no such line with `--json`, if standard error is not a terminal, if `CI` is set, or with `TERM=dumb`.
 
