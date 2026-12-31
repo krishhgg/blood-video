@@ -116,8 +116,7 @@ priv fn installed_font(nth: u64, doubt: Option<str>, font: bvideo.sysfont.Font) 
     let family = if font.families.is_empty() { font.name.clone() } else { font.families[0].clone() }
     if refusal(doubt, font) is .Some(w) { return .Err("the computer's font \"$family\" (${font.path}) cannot be used: $w") }
     let bytes = std.sys.Fs.read(font.path) catch { std.sys.IoError { kind, .. } => return .Err("the computer's font \"$family\" (${font.path}) cannot be read: ${kind.message()}") }
-    // 180 is what fontconfig calls the weight 600.
-    .Ok(InstalledFont { nth, path: font.path.clone(), sha256: std.crypto.sha256(bytes), family, weight: if font.weight >= 180.0 { 700 } else { 400 }, italic: font.slant > 0 })
+    .Ok(InstalledFont { nth, path: font.path.clone(), sha256: std.crypto.sha256(bytes), family, weight: bvideo.sysfont.css_weight(font.weight), italic: font.slant > 0 })
 }
 
 /// Asks the computer for characters that no font of the list has.
