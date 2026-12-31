@@ -131,8 +131,9 @@ function sheetOf(one: Made): object {
     "only the number of rules is known here",
     "Put the rules into a style sheet that the project imports.",
   );
+  // https://drafts.csswg.org/cssom/#dom-cssstylesheet-insertrule and https://drafts.csswg.org/cssom/#dom-cssstylesheet-deleterule
+  // Not beside the methods: a bundle keeps comments in an object, and nothing of ours may look like code that makes a sheet.
   const methods: Record<string, (...given: unknown[]) => unknown> = {
-    /** https://drafts.csswg.org/cssom/#dom-cssstylesheet-insertrule */
     [INSERT]: (...given) => {
       if (given.length === 0) throw new TypeError(`${INSERT}() needs a rule`);
       const [rule, at] = [String(given[0]), Number(given[1] ?? 0) >>> 0];
@@ -144,7 +145,6 @@ function sheetOf(one: Made): object {
       changed();
       return at;
     },
-    /** https://drafts.csswg.org/cssom/#dom-cssstylesheet-deleterule */
     [DELETE]: (...given) => {
       if (given.length === 0) throw new TypeError(`${DELETE}() needs an index`);
       const at = Number(given[0]) >>> 0;
