@@ -27,6 +27,12 @@ Chrome can draw an installed font differently from the same file as a web font. 
 
 Measured with `testdata/hinting.mjs`: one page with four lines of PT Serif, 13 to 56 px, in Chrome 161 on Linux x86-64 and arm64. With `hintnone` in the settings of fontconfig the installed font gave the same bytes as the web font. With `hintslight`, 2,550 pixels were more than 40 of 255 off, and the largest difference was 255. The widths of the lines were the same in all three. Another font, DejaVu Serif, was so too in one line at 56 px on arm64. `hintmedium` and `hintfull` are not measured.
 
+## Bold letters
+
+Chromium makes the letters of an installed font bolder itself if a text asks for **more than 200 above the weight of the file**. A file of weight 400 is drawn as it is up to 600, one of 600 up to 800, and one of 700 up to 900. For a web font the limits are others. We cannot make letters bolder, so such a text is the error BV4005.
+
+Measured with `testdata/bolder.mjs`: 12 families with files of the weights 400 to 900, 16 weights from 400 to 1000, upright and slanted, in Chromium 161 on Linux arm64 with `hintnone`. Each text was compared with the file that DevTools names, loaded as a web font for all weights. The rule is right in 384 of 384 cases, for text of the page and for text on a canvas. Linux x86-64 is not measured. A file with a weight between two names of fontconfig counts as the lower one, which is our own choice.
+
 ## The rules
 
 `src/choose.blood` has them for the renderer, and `testdata/rules.mjs` for the recorder. The tests of both compare them with the same recording. We ask fontconfig, as Chromium does, and never guess its answer.

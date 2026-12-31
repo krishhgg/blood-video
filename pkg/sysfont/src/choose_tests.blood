@@ -190,6 +190,10 @@ test "CSS weights on fontconfig's scale" {
     assert weight_of(1000.0) == 215
 }
 
+test "the CSS weight of a font file" {
+    for (own, css) in [(-1.0f64, 100u32), (0.0, 100), (50.0, 300), (80.0, 400), (99.0, 400), (100.0, 500), (180.0, 600), (199.5, 600), (200.0, 700), (205.0, 800), (210.0, 900), (300.0, 1000)] { assert css_weight(own) == css }
+}
+
 test "a slanted font says so in its file" {
     provide { std.sys.Host } {
         let upright = std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Regular.ttf")?
