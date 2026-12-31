@@ -17,6 +17,7 @@ interface Listener {
   event: () => object;
   /** For messages: `onResize()`, or `onResize() of a-package`. */
   name: string;
+  wasCalled: boolean;
 }
 /** Who listens, for whoever has to call the same one again. */
 export type Heard = Pick<Listener, "type" | "name">;
@@ -45,7 +46,7 @@ export function addPageListener(target: object, type: string, run: unknown, opti
   if (run === null || run === undefined || findListener(target, type, run, options)) return;
   if (Object(run) !== run) throw new TypeError("addEventListener() needs a function or an object");
   const once = Boolean((Object(options) as { once?: unknown }).once);
-  const added = { target, type, run, capture: captures(options), once, isCertain, event, name: nameOf(run) };
+  const added = { target, type, run, capture: captures(options), once, isCertain, event, name: nameOf(run), wasCalled: false };
   whileNotAborted(
     options,
     () => change([...listeners, added]),
@@ -61,6 +62,8 @@ function call({ run, target, event }: Listener): void {
   if (typeof run === "function") Reflect.apply(run, target, [event()]);
   else (run as { handleEvent?: (event: object) => void }).handleEvent?.(event());
 }
+/** Whether one of those that will hear an event has not heard any yet. */
+export const hasNewListeners = (): boolean => listeners.some(({ isCertain, wasCalled }) => isCertain && !wasCalled);
 export const hasPageListeners = (onlyCertain: boolean): boolean => listeners.some(({ isCertain }) => isCertain || !onlyCertain);
 
 /** False if it is gone. */
@@ -78,6 +81,7 @@ export function callPageListeners(onlyCertain: boolean, around: (one: Heard, run
     if (!listeners.includes(one)) continue; // Taken away by one before it.
     if (one.once) change(listeners.filter((other) => other !== one));
     heard.add(one.type);
+    one.wasCalled = true;
     around(one, () => call(one));
   }
   return [...heard];

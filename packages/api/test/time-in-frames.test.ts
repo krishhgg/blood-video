@@ -516,3 +516,35 @@ test("a warning says that the work of a listener for resize never gets its turn,
   assert.deepEqual([found!.severity, found!.feature], ["warning", 'a listener for "resize"']);
   assert.match(found!.message, /^onResize\(\) stops its timer of 100 ms /);
 });
+
+test("a component that shows something else when it is rendered again is an error beside a listener for resize, and not a wrong picture", async (t) => {
+  const script = await scriptOf(`
+    let size = 0;
+    const listens = (run) => useEffect(() => { window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []);
+    const useLast = (value) => { const last = useRef(null); useEffect(() => { last.current = value; }); return last.current; };
+    const Last = () => { const frame = useCurrentFrame(); return h("p", null, String(useLast(frame))); };
+    const scenes = {
+      Last,
+      LastBesideListener: () => { listens(() => {}); return h(Last); },
+      LastOfTheSame: () => { listens(() => {}); useCurrentFrame(); return h("p", null, String(useLast("same"))); },
+      CountsEffects: () => { const n = useRef(0); listens(() => {}); useEffect(() => { n.current++; }); return h("p", null, useCurrentFrame() + " " + n.current); },
+      LastFromLater: () => { const frame = useCurrentFrame(); listens(() => {}); return h("p", null, frame < 3 ? "-" : h(Last)); },
+      // A listener that writes the same each time is fine, also where the first picture had another value.
+      Module: () => { listens(() => { size = window.innerWidth; }); return h("p", null, useCurrentFrame() + " " + size); },
+      ModuleLater: () => { const frame = useCurrentFrame(); const Late = scenes.Module; return frame < 2 ? h("p", null, "-") : h(Late); },
+    };`);
+  // The first frame with the error, or null.
+  const wanted: Record<string, number | null> = { Last: null, LastBesideListener: 0, LastOfTheSame: 0, CountsEffects: 0, LastFromLater: 3, Module: null, ModuleLater: null };
+  for (const [scene, first] of Object.entries(wanted)) {
+    for (const [engine, realm] of await engines(t)) {
+      const show = viewer(await load(realm, FOLLOWS + script));
+      const texts = [];
+      for (let frame = 0; frame <= 4; frame++) {
+        const { text, diagnostics } = await show(scene, frame);
+        texts.push(text);
+        assert.deepEqual(errors(diagnostics), first !== null && frame >= first ? ["BV3008"] : [], `${scene}, frame ${frame}, ${engine}`);
+      }
+      if (scene === "Last") assert.deepEqual(texts, ["null", "0", "1", "2", "3"], engine);
+    }
+  }
+});

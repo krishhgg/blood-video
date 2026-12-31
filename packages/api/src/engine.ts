@@ -6,7 +6,7 @@ import { type CompositionInfo, Playhead, rootComponent, Selected } from "./compo
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
 import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepForAllFrames, keepNoted, keepRandom, leaveOut, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, setPageSize, settleFont, undoChanges, videoTime } from "./environment.ts";
 import { addNew, type Diagnostic, errorText, problem, refusalOf, stackOf, takeNoted } from "./problem.ts";
-import { callPageListener, callPageListeners, type Heard, hasPageListeners } from "./page-events.ts";
+import { callPageListener, callPageListeners, type Heard, hasNewListeners, hasPageListeners } from "./page-events.ts";
 import { commitCount, finishReactWork, isChanging, Mount } from "./reconciler.ts";
 import { countsByItself, couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE, writeCount } from "./tree.ts";
 import { measureWith } from "./sizes.ts";
@@ -66,6 +66,11 @@ let remembered: unknown[] | null = null;
 /** Only if the time follows the video: the picture after the first call, and whether everything has been rendered again since the last one. */
 let pictured: unknown[] | null = null;
 let isRenderedAgain = false;
+/** The picture before that, and whether a listener is new. If it is, only the render before its first call can tell what it changes. */
+let beforeAgain: unknown[] | null = null;
+let isNewListener = false;
+/** Whether that render has changed the picture by itself. */
+let hasChanged = false;
 /** The events of that call. */
 let heardAgain: string[] = [];
 /** The events of all calls. A listener that is gone after the first one, such as one with `once`, can have written to a module too. */
@@ -81,6 +86,17 @@ let done: { result: Extract<Result, { status: "frame" }>; picture: unknown[]; na
 function sendPageEvents(mount: Mount, stage: HostElement): boolean {
   if (done !== null && done.more.length > 0) return false;
   if (calls === 0 && hasPageListeners(true)) {
+    if (order !== null) {
+      if (!isRenderedAgain) {
+        // A video that has an error already is refused, so nothing in it has to be checked.
+        isNewListener = hasNewListeners() && !order.soFar.some(({ severity }) => severity === "error");
+        if (isNewListener) {
+          beforeAgain = pictureOf(stage.children);
+          return renderEverything(order.frame);
+        }
+      } else if ((hasChanged = !isSameSnapshot(beforeAgain, pictureOf(stage.children)))) reportAgain();
+      isRenderedAgain = false;
+    }
     calls = 1;
     for (const name of callPageListeners(true, listen)) heard.add(name);
     return true;
@@ -91,8 +107,12 @@ function sendPageEvents(mount: Mount, stage: HostElement): boolean {
       return false;
     }
     if (order !== null) {
-      if (!isRenderedAgain) return renderEverything(order.frame);
+      if (!isRenderedAgain) {
+        beforeAgain = pictureOf(stage.children);
+        return renderEverything(order.frame);
+      }
       pictured = pictureOf(stage.children);
+      if (!isNewListener) hasChanged = !isSameSnapshot(beforeAgain, pictured);
       isRenderedAgain = false;
     }
     calls = 2;
@@ -111,18 +131,30 @@ function sendPageEvents(mount: Mount, stage: HostElement): boolean {
     const name = listenerFor(heardAgain);
     heardAgain = [];
     heard.clear(); // One report is enough.
+    hasChanged = false;
     reportChange(name, remembered === null);
   } else if (pictured !== null && heardAgain.length > 0) {
     if (!isRenderedAgain) return renderEverything(order!.frame);
-    if (!isSameSnapshot(pictured, pictureOf(stage.children))) {
+    if (!order!.soFar.some(({ feature }) => feature === BESIDE) && !isSameSnapshot(pictured, pictureOf(stage.children))) {
+      hasChanged = false; // Then it is the listener, which has been called before that render too.
       reportPicture(heardAgain);
     }
   }
+  if (hasChanged && !isNewListener && order !== null) reportAgain();
+  hasChanged = false;
   // Compared once. If the time follows the video, timers run after this. retryPutOff() looks at those that a listener has started.
   heardAgain = [];
   remembered = null;
   pictured = null;
   return false;
+}
+/**
+ * To render everything again must not change the picture by itself. It does if a component shows what an effect has written to a ref, such as
+ * the value of the last render: `useEffect(() => { last.current = frame; })`. From then on another picture says nothing about the listener.
+ */
+const BESIDE = 'a component beside a listener for "resize"';
+function reportAgain(): void {
+  tell(problem("notRepeatable", BESIDE, "it shows something else when the same frame is rendered again, such as a ref that an effect writes. To check the listener, everything is rendered again, so this picture would be wrong", "Calculate the value from useCurrentFrame(), such as frame - 1 for the last frame, or remove the listener and use width and height from useVideoConfig()."));
 }
 function tell(found: Diagnostic): void {
   addNew(diagnostics, found);
@@ -188,10 +220,12 @@ function retryPutOff(mount: Mount): boolean {
 }
 /**
  * What a listener writes to a variable of a module is only seen when a component runs again. So everything that reads the frame or the size of
- * the video does, and all that is not in a memo(), in the tree that stays. The numbers of Math.random() are the same ones both times.
+ * the video does, and all that is not in a memo(), in the tree that stays. Math.random() gives the numbers of the first render of this frame.
  */
+let toFirstRandom = () => {};
 function renderEverything(frame: number): true {
   const back = keepRandom();
+  toFirstRandom();
   selected = { id: selected!.id, props: { ...selected!.props } };
   render(request!, frame);
   back();
@@ -318,6 +352,8 @@ function copyOf(given: Request): Request {
 // Not as JSON. With a toJSON on Array.prototype, every composition would have the same key, and one would be shown for another.
 const keyOf = (one: Request) => (one.kind === "list" ? listKey([one.props ?? "{}"]) : listKey([one.composition, one.props]));
 function callsBegin(): void {
+  isNewListener = false;
+  hasChanged = false;
   retried = [];
   calls = 0;
   heardAgain = [];
@@ -360,7 +396,10 @@ function begin(next: Request): void {
   thrown = null; // Also what a clean-up function has thrown just now.
   settles = true;
   // Of a video that goes on in order, poll() sees that the last frame is at rest, and goes on from there.
-  if (order === null || isNew) render(next, next.kind === "list" ? 0 : (order?.frame ?? next.frame));
+  if (order === null || isNew) {
+    toFirstRandom = keepRandom();
+    render(next, next.kind === "list" ? 0 : (order?.frame ?? next.frame));
+  }
 }
 function render(next: Request, frame: number): void {
   setCurrentFrame(next.kind === "list" ? "the list of compositions" : `frame ${frame} of composition "${next.composition}"`);
@@ -464,6 +503,7 @@ function poll(): Result {
     if (order.isBetween) {
       if (!runs(() => videoTime!.before())) {
         order.isBetween = false;
+        toFirstRandom = keepRandom();
         render(request, order.frame);
       }
       return waiting([], pendingFonts());
