@@ -12,6 +12,19 @@ grep -q 'already built' "$work/again" || { echo "check.sh: a second build did th
 "$CC" -std=c11 -Wall -Wextra -Werror -I "$here/vendor/include" "$here/check.c" -L "$here/vendor/lib" -lvpx -lopus -lpthread -lm -o "$work/check"
 "$work/check" "v$(version VPX)" "libopus $(version OPUS)"
 
+# Fixed packets give the same samples on both kinds of machine, bit by bit, and those samples the same new packets.
+# Each line of the list: the SHA-256 of the samples, the one of the new packets, and the name of the file.
+"$CC" -std=c11 -Wall -Wextra -Werror -I "$here/vendor/include" "$here/check_bits.c" -L "$here/vendor/lib" -lopus -lm -o "$work/bits"
+sum() { sha256sum "$1" | cut -d' ' -f1; }
+while read -r samples packets name; do
+  "$work/bits" decode "$here/testdata/opus/$name.packets" > "$work/samples" 2>> "$work/kinds" || { echo "check.sh: cannot decode $name.packets"; exit 1; }
+  [ "$(sum "$work/samples")" = "$samples" ] || { echo "check.sh: $name.packets gives other samples than the list says"; exit 1; }
+  channels=$(od -An -tu1 -N1 "$here/testdata/opus/$name.packets" | tr -d ' ')
+  "$work/bits" encode "$channels" < "$work/samples" > "$work/packets" || { echo "check.sh: cannot encode the samples of $name.packets"; exit 1; }
+  [ "$(sum "$work/packets")" = "$packets" ] || { echo "check.sh: the samples of $name.packets give other packets than the list says"; exit 1; }
+done < "$here/testdata/opus/expected.txt"
+echo "$(wc -l < "$here/testdata/opus/expected.txt") sounds are decoded and encoded to the expected bits. Kinds of packets: $(sort -nu "$work/kinds" | tr '\n' ' ')"
+
 # Everything below works on copies, with a cache of their own.
 cache=${XDG_CACHE_HOME:-$HOME/.cache}/blood-video/codecs
 built=$cache/$(cat "$here/vendor/stamp")
