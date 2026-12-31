@@ -104,10 +104,10 @@ async function read(root: string, config: string, others: ReadonlyMap<string, st
     const [output = "", map = "{}"] = [".js", ".js.map"].map((ending) => outputFiles.find(({ path }) => path.endsWith(ending))?.text);
     const { found, only } = otherPublicFolders(root, config, files, name, output, JSON.parse(map) as SourceMapPayload);
     publicFolders.push(...found);
-    tailwind = onlyTailwind(name, output);
+    tailwind = onlyTailwind(name, await statementsOf(output));
     for (const { detail, location } of warnings) if (detail === MADE_UP && location) publicFolders.push(uncertainFolder(positionOf(location)));
     for (const { id, location } of warnings) if (/^(unsupported-(dynamic-import|require-call)|indirect-require)$/.test(id)) unknown.add(`loads something in ${location?.file}:${location?.line}, and it cannot be told what`);
-    if (only !== null && publicFolders.length === 1 && (await startsStatement(output, name))) publicFolder = only;
+    if (only !== null && publicFolders.length === 1 && startsStatement(await statementsOf(output), name)) publicFolder = only;
   } catch (error) {
     const { errors } = error as Partial<esbuild.BuildFailure>;
     if (!errors?.length) throw error;
@@ -142,8 +142,9 @@ interface Override {
 }
 
 /**
- * The only override, if that is enableTailwind, given as it is or in a function that does nothing else. `output` is the code of the
- * config as esbuild prints it, with `name` for every use of Config. Recorded with Remotion 4.0.550: the override for version 4 does
+ * The only override, if that is enableTailwind, given as it is or in a function that does nothing else. It has to be a
+ * statement of its own, because nobody knows whether one in a function or behind a condition is called. `output` is from statementsOf(),
+ * with `name` for every use of Config. Recorded with Remotion 4.0.550: the override for version 4 does
  * not read the project's settings for PostCSS, and the one for version 3 does.
  */
 function onlyTailwind(name: string, output: string): Override | null {
@@ -157,7 +158,7 @@ function onlyTailwind(name: string, output: string): Override | null {
       if (is === undefined) continue;
       const own = renamed.replaceAll("$", "\\$");
       const options = version === 3 ? /(?:, \{ configLocation: ("[^"\\\n]*") \})?/.source : "()";
-      rest = rest.replace(new RegExp(`${name}\\.${OVERRIDE.source}\\((?:${own}|\\(([\\w$]+)\\) => ${own}\\(\\2${options}\\))\\);`, "g"), (...[, , , settings]: (string | undefined)[]) => {
+      rest = rest.replace(new RegExp(`^${name}\\.${OVERRIDE.source}\\((?:${own}|\\(([\\w$]+)\\) => ${own}\\(\\2${options}\\))\\);$`, "gm"), (...[, , , settings]: (string | undefined)[]) => {
         found.push({ version, ...(settings && { settings }) });
         return "";
       });
@@ -221,12 +222,17 @@ function otherPublicFolders(root: string, config: string, files: ReadonlyMap<str
   return { found, only: calls === 1 ? (set[0] ?? null) : null };
 }
 
-/** Whether the code begins a statement with a call of setPublicDir on `name`, outside of functions, blocks and conditions. */
-async function startsStatement(output: string, name: string): Promise<boolean> {
+/**
+ * The same code, in which a line at the left edge is the start or the end of a statement outside of functions, blocks and conditions.
+ * esbuild writes it so if there are no comments, and the first pass takes them out.
+ */
+async function statementsOf(output: string): Promise<string> {
   const print = async (code: string, minifyWhitespace: boolean) => (await esbuild.transform(code, { format: "esm", charset: "utf8", logLevel: "silent", minifyWhitespace })).code;
-  // Without comments, esbuild begins a line at the left edge only with a statement or with the end of one. The first pass takes them out.
-  return new RegExp(`^${name}\\??\\.setPublicDir\\b`, "m").test(await print(await print(output, true), false));
+  return print(await print(output, true), false);
 }
+
+/** Whether a statement begins with a call of setPublicDir on `name`. */
+const startsStatement = (statements: string, name: string): boolean => new RegExp(`^${name}\\??\\.setPublicDir\\b`, "m").test(statements);
 
 /** A public folder that the config sets, as it is written there. */
 export interface PublicFolder {
