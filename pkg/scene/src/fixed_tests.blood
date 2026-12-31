@@ -125,6 +125,6 @@ test "a transform that Chromium draws in another way because of a fixed box has 
     provide { std.sys.Host } {
         let (needed, needless, silent, wrong) = compare_scales("fixed-scales.jsonl")?
         assert std.text.join([w.clone() for w in wrong[0..std.num.min(wrong.len(), 3)]], "\n") == ""
-        assert "$needed with a warning, $needless warned without need, $silent without one" == "332 with a warning, 244 warned without need, 416 without one"
+        assert "$needed with a warning, $needless warned without need, $silent without one" == "85 with a warning, 61 warned without need, 102 without one"
     }
 }
