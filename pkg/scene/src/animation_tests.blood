@@ -389,6 +389,40 @@ test "a warning says where a moving box can have other edges in Chromium" {
         assert "$style $inner upright: ${look(side, "$style; animation: a 1s linear", text, 333.0)}" == "$style $inner upright: ${if is_upright { warned } else { "" }}"
         assert look(down, "$style; animation: a 1s linear", text, 500.0) == "" && look("", "$style; transform: translate(0.3px, 0.3px)", text, 333.0) == ""
     }
+    // Something painted in it with a transform of its own. Measured in Chromium with the first two, the scale and the turn.
+    let line = "<div style=\"height: 1px; background: #000; "
+    for (style, inner, is_apart) in [
+        ("", "$line transform: translateY(0.5px)\"></div>", true)
+        ("", "$line translate: 0 0.25px\"></div>", true)
+        ("", "$line transform: translateY(-50%)\"></div>", true)
+        ("", "$line transform: scaleY(1.5)\"></div>", true)
+        ("", "$line transform: rotate(20deg)\"></div>", true)
+        ("", "$line rotate: 180deg\"></div>", true)
+        ("", "<div style=\"transform: translateY(0.5px)\"><div>$line\"></div></div></div>", true)
+        ("", "<div><div style=\"transform: translateY(0.5px)\">$line transform: translateY(1px)\"></div></div></div>", true)
+        ("", "$line\"></div>", false)
+        ("", "$line position: relative; top: 0.5px\"></div>", false)
+        ("", "$line transform: rotate(360deg)\"></div>", false)
+        ("", "$line transform: translateY(1px)\"></div>", false)
+        ("", "$line transform: translateX(-50%)\"></div>", false)
+        ("", "$line transform: none\"></div>", false)
+        ("", "$line transform: scale(0)\"></div>", false)
+        // Nothing is painted there.
+        ("", "<div style=\"height: 1px; transform: translateY(0.5px)\"></div>", false)
+        ("", "$line\"></div><div style=\"height: 1px; transform: translateY(0.5px)\"></div>", false)
+        // Its own transform is the one that moves it.
+        ("background: #000", "", false)
+    ] {
+        let all = "background: none; margin: 40px; $style"
+        for (to, shows) in [("translate(17px, 13px)", is_apart), ("rotate(60deg)", is_apart), ("translate(30px, 20px)", false), ("rotate(180deg)", false), ("translate(0, 0)", false)] {
+            let css = "@keyframes a { from { transform: ${if to.starts_with("rotate") { "rotate(0deg)" } else { "translate(0, 0)" }} } to { transform: $to } }"
+            assert "$to $style $inner: ${look(css, "$all; animation: a 1s linear both", inner, 500.0)}" == "$to $style $inner: ${if shows { warned } else { "" }}"
+            // The same place without an animation, and in a box around the moved one.
+            assert look("", "$all; transform: translate(8.5px, 6.5px)", inner, 500.0) == ""
+        }
+    }
+    let moved = "<div style=\"width: 20px; animation: a 1s linear both\">$line\"></div></div>"
+    assert look("@keyframes a { to { transform: translate(17px, 13px) } }", "background: none; margin: 40px; transform: translateY(0.5px)", moved, 500.0) == ""
 }
 
 test "a warning says where a turning element can have other edges in Chromium" {
@@ -448,7 +482,27 @@ test "a warning says where a turning element can have other edges in Chromium" {
         for (inner, report) in [(part.clone(), "BV5013 transform"), ("", "")] {
             for turn in ["transform: rotate(45deg) scale(0.9)", "rotate: 45deg; scale: 0.9"] { assert look("@keyframes a { from, to { $turn } }", "margin: 40px; animation: a 1s infinite", inner, fonts) == report }
         }
-        assert look("@keyframes a { from, to { transform: scale(0.9) } }", "margin: 40px; animation: a 1s infinite", part, fonts) == ""
+        // Without a turn too, as measured in Chromium with a border, one box and three bars. A plain box is the same there.
+        for (style, inner, warns) in [("", part.clone(), true), ("background: none", part.clone(), true), ("border: 4px solid red", "", true), ("", "", false), ("background: none", "<div style=\"height: 9px\"></div>", false), ("background: none", "<div>${part}</div>", true)] {
+            // The last two end on whole pixels.
+            for (scale, shows) in [("0.9", warns), ("1.4", warns), ("1", false), ("0", false), ("0.5", warns), ("2", warns)] {
+                for grow in ["transform: scale($scale)", "scale: $scale"] {
+                    let all = "margin: 40px; box-sizing: border-box; $style"
+                    assert "$grow $style $inner: ${look("@keyframes a { from, to { $grow } }", "$all; animation: a 1s infinite", inner, fonts)}" == "$grow $style $inner: ${if shows { "BV5013 transform" } else { "" }}"
+                    assert look("", "$all; $grow", inner, fonts) == ""
+                }
+            }
+        }
+        // A gradient with a hard edge differs under a scale and between two pixels too, and a soft one does not. An image is the
+        // same under a scale of its own. Measured in Chromium.
+        let image = "<img src=\"lantern.png\" style=\"display: block; width: 60px; height: 40px; animation: a 1s infinite\" />"
+        for (style, warns) in [("background: linear-gradient(red 50%, blue 50%)", true), ("background: linear-gradient(35deg, red 50%, blue 50%)", true), ("background: linear-gradient(red, blue)", false)] {
+            for (move_, shows) in [("scale(1.1)", warns), ("translate(0.5px, 0.25px)", warns), ("translateX(3px)", false), ("scale(1)", false)] {
+                let css = "@keyframes a { from, to { transform: $move_ } }"
+                assert "$move_ $style: ${look(css, "margin: 40px; $style; animation: a 1s infinite", "", fonts)}" == "$move_ $style: ${if shows { "BV5013 transform" } else { "" }}"
+                assert look(css, "margin: 40px; background: none", image, fonts) == ""
+            }
+        }
         // A ring that is scaled differs at a quarter turn too.
         let scaled = "margin: 40px; box-sizing: border-box; $ring; animation: a 1s infinite"
         assert look("@keyframes a { from, to { transform: rotate(90deg) scale(0.9) } }", scaled, "", fonts) == "BV5013 transform"
