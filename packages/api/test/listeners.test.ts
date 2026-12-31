@@ -40,9 +40,10 @@ test("listeners for what never comes are taken and never called, and there is st
 test("an event that may come is an error that names it, also if the project catches it", () =>
   inBoth(async (show) => {
     const cases: Record<string, [said: string, message: RegExp]> = {
-      Resize: ['BV3007 window.addEventListener("resize")', /comes in every frame.*Remove the listener/],
-      Hidden: ['BV3007 window.addEventListener("resize")', /comes in every frame/],
-      PackageResizes: ['BV3007 window.addEventListener("resize")', /comes in every frame/],
+      Prints: ['BV3007 window.addEventListener("beforeprint")', /may come in a browser.*Remove the listener/],
+      Hidden: ['BV3007 window.addEventListener("beforeprint")', /./],
+      PackagePrints: ['BV3007 window.addEventListener("beforeprint")', /./],
+      DocumentResize: ['BV3007 document.addEventListener("resize")', /./],
       Transition: ['BV3006 img ref: addEventListener("transitionend")', /may come in a browser/],
       ImageLoad: ['BV3006 img ref: addEventListener("load")', /./],
       DocumentUnknown: ['BV3007 document.addEventListener("made-up")', /may come in a browser/],
@@ -54,7 +55,7 @@ test("an event that may come is an error that names it, also if the project catc
       ObservesNull: ["BV3001 component", /TypeError: .*attributes is false/],
       ObservesText: ["BV3001 component", /TypeError: .*characterData is false/],
       HtmlLoad: ['BV3007 document.documentElement.addEventListener("load")', /./],
-      HtmlClass: ["BV3007 document.documentElement.classList", /./],
+      HtmlStyle: ["BV3007 document.documentElement.style", /./],
       ObservesRef: ["BV3007 MutationObserver.observe()", /only document\.documentElement/],
       ObservesTree: ["BV3007 MutationObserver.observe()", /only its attributes/],
       Replaces: ["BV3007 window.addEventListener =", /cannot change the window/],

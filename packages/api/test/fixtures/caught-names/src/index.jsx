@@ -15,7 +15,7 @@ const Storage = () => caught("localStorage", () => localStorage.getItem("a"));
 const Twice = () => [Storage(), Storage(), caught("navigator", () => navigator.userAgent)];
 const Window = () => caught("window", () => window.localStorage);
 const Misspelled = () => caught("navigatr", () => navigatr.userAgent);
-const Typeof = () => typeof navigator + ("matchMedia" in globalThis) + globalThis.matchMedia?.("print");
+const Typeof = () => typeof navigator + ("screen" in globalThis) + globalThis.visualViewport?.width;
 const Uncaught = () => ask("navigator", () => navigator.userAgent);
 const Both = () => [Storage(), h(Uncaught)];
 const h = (Type) => <Type key="uncaught" />;
