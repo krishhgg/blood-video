@@ -9,6 +9,7 @@ import { Script } from "node:vm";
 import * as esbuild from "esbuild";
 import { type ApiPackage, readApiPackage } from "./api-package.ts";
 import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLocation, toPosix, walk } from "./assets.ts";
+import { browserChecks, type Question } from "./browser-checks.ts";
 import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, customJsx, fromEsbuild, locate, problem, type SourcePosition } from "./diagnostics.ts";
 import { readConfig } from "./bundler-settings.ts";
 import { type LockedFamily, missingLicenses, readFontLock } from "./font-lock.ts";
@@ -27,7 +28,6 @@ import { isPartOfReactDom, pageProblems, reactDomText } from "./react-dom.ts";
 import { realPath } from "./real-path.ts";
 import { joinMaps, sourcePath } from "./source-map.ts";
 import { FRAME, isLoose, LOOSE_ENTRY, type Place, Sides } from "./strict-mode.ts";
-import { windowChecks } from "./window-checks.ts";
 
 export type { Asset } from "./assets.ts";
 export type { ApiManifest } from "./api-package.ts";
@@ -454,14 +454,22 @@ async function silentProblems(root: string, inputs: esbuild.Metafile["inputs"]):
 /** A dependency is made for pages without a window too, and mostly does the right thing there. */
 const inDependency = (input: string) => /(^|\/)node_modules\/|^blood-video:/.test(input);
 
-/** The project's own files that are in the output and look for a `window`. */
-async function windowProblems(root: string, inputs: readonly string[], { sizes }: Output): Promise<Diagnostic[]> {
+const ASKED: Record<Question["form"], (name: string) => [feature: string, answer: string]> = {
+  typeof: (name) => [`typeof ${name}`, 'this gives "undefined" and the code for a browser does not run'],
+  in: (name) => [`"${name}" in globalThis`, "this gives false and the code for a browser does not run"],
+  read: (name) => [`globalThis.${name}`, "this gives undefined, and the code for a browser does not run or stops with an error"],
+};
+/** The project's own files that are in the output and ask for something that only a browser has. One warning for each file and name. */
+async function browserProblems(root: string, inputs: readonly string[], { sizes }: Output): Promise<Diagnostic[]> {
   const files = inputs.filter((input) => (sizes.get(input) ?? 0) > 0 && isOnDisk(input) && !inDependency(input) && /\.[cm]?[jt]sx?$/.test(input));
-  const checks = await Promise.all(files.map((input) => windowChecks(input, readable(readFileSync(resolve(root, input), "utf8")))));
-  return checks.flat().map((at) => ({
-    ...problem("windowCheck", "typeof window", "there is no window here, so this gives \"undefined\" and the code for a browser does not run", "Remove the check and keep the code that the video needs. FontFace and document.fonts.add() work without a window.", at),
-    severity: "warning" as const,
-  }));
+  const checks = await Promise.all(files.map((input) => browserChecks(input, readable(readFileSync(resolve(root, input), "utf8")))));
+  // The project may bring its own.
+  const own = new Set(checks.flatMap(({ sets }) => sets));
+  return checks.flatMap(({ asks }) => asks).filter(({ name }) => !own.has(name)).map(({ name, form, at }) => {
+    const [feature, answer] = ASKED[form](name);
+    const fix = `Remove the check and keep the code that the video needs${name === "window" ? ". FontFace and document.fonts.add() work without a window." : ", or pass the value in as a prop."}`;
+    return { ...problem("browserCheck", feature, `there is no ${name} here, so ${answer}`, fix, at), severity: "warning" as const };
+  });
 }
 
 function installedReact(root: string): string | null {
@@ -1043,7 +1051,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
       const apart = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), [plugin, ...always]);
       return { inputs: apart.metafile.inputs, sizes: outputOf(apart).sizes };
     })),
-    ...(await windowProblems(root, inputNames, first)),
+    ...(await browserProblems(root, inputNames, first)),
     ...oldReactIs(root, built.metafile.inputs, first.sizes),
     ...settings,
   ];
