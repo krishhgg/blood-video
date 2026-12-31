@@ -278,6 +278,8 @@ Drawn with the warning BV5013:
 | What | How far it can be off |
 |---|---|
 | A blurred shadow whose element is stretched by more than 4 to 1, with all transforms around it | In 121 shadows with stretches of 4.2 to 50 to 1, single pixels were up to 78 of 255 off, on Linux arm64. That was at 50 to 1, where the shadow ended in another place. |
+| An element with a [depth](#transforms-with-a-depth) or `backface-visibility: hidden` that is turned, scaled or between two pixels | In 455 such elements on Linux x86-64, up to 481 of 19,200 pixels were more than 16 steps of 255 off, half of the elements had at most 46, and single pixels were up to 190 off. The SSIM was at least 0.977. |
+| A depth other than 0 on an element that is not turned out of the screen | In 100 elements on Linux x86-64, up to 16 of 19,200 pixels were more than 16 steps off, and the SSIM was at least 0.9997. |
 | A border with a side that a scale makes thinner than one pixel, with all transforms around it | In 100 boxes with a scale between 0.1 and 0.8, 68 had pixels more than 2 steps of 255 off, and single ones were up to 198 off. That is 40 boxes on Linux arm64 and 60 on Linux x86-64. None of them was turned as well. In the 60 boxes of `one-way-borders.html`, whose sides have one width and all stay at least one pixel wide, the difference is at most 2. |
 
 The tests draw every page of `fixtures/layout` and compare it with the picture of Chromium: SSIM of at least 0.985 for the page and 0.95 for each line of text, and at most 2 of 255 in flat areas.
