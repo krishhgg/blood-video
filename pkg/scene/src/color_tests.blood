@@ -53,7 +53,7 @@ test "every name is a colour, and parts of names are not" {
     assert color_of("CurrentColor") == color_of("rgb(1, 2, 3)")
 }
 
-priv fn named_color_of(name: str) -> Option<bvideo.contract.Color> {
+priv fn named_color_of(name: str) -> Option<Plain> {
     let found = try named_color(name)
     (move found).ok()
 }
@@ -68,6 +68,13 @@ test "colours that are not read" {
 priv fn tokens(text: str) -> Vec<Token> {
     let read = try Values.read(text)
     (move read).ok().map({ move v => v.tokens }).unwrap_or([.Word { name: "", source: "" }])
+}
+
+test "a reference is one token, with its name as written" {
+    for (text, name) in [("url(#aB-c_1)", "aB-c_1"), ("URL( '#a b' )", "a b"), ("url(\"#:r1:\")", ":r1:"), ("url(#«r1»)", "«r1»")] { assert tokens(text) == [.Link(name.clone())] }
+    assert tokens("url(#a) red") == [.Link("a"), .Word { name: "red", source: "red" }]
+    // Not the id of an element, not closed, or with an escape.
+    for text in ["url(#)", "url(#a", "url('#a)", "url(#a\"b)", "url(#a\\62)", "url(#a b)"] { assert !tokens(text).any({ x => x is .Link(_) }) }
 }
 
 test "text is cut into tokens" {

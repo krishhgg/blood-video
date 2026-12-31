@@ -1,0 +1,115 @@
+/// `<image>` in an `<svg>`: which part of the picture is drawn, and where.
+///
+/// "SVG 2" is https://www.w3.org/TR/SVG2/, chapters 8.6 and 12. What it leaves open is recorded in Chromium, see
+/// `testdata/capture_svg_images.mjs`.
+namespace bvideo.scene
+
+/// A picture in units of the drawing. `from` is in pixels of the image.
+priv struct Picture { image: u64, sha256: [u8; 32], from: bvideo.contract.Rect, to: bvideo.contract.Rect, matrix: [f64; 6], source: Option<bvideo.contract.SourcePos> }
+
+/// How a picture fills its place: `preserveAspectRatio`.
+@derive(Copy, Eq, Show)
+priv enum Fit {
+    /// Stretched in both directions.
+    Stretch,
+    /// Where it lies, as parts of the space that is left, and whether it covers its place.
+    Keep { x: f64, y: f64, covers: bool },
+}
+
+/// SVG 2, 8.6. None if it is written wrong.
+priv fn fit_of(text: str) -> Option<Fit> {
+    let words = [w.trim().clone() for w in text.split(" ") if !w.trim().is_empty()]
+    if words.is_empty() || words.len() > 2 { return .None }
+    let covers = false
+    if words.len() == 2 { match words[1] { "meet" => {}, "slice" => covers = true, _ => return .None } }
+    if words[0] == "none" { return .Some(.Stretch) }
+    let (x, y) = match words[0] {
+        "xMinYMin" => (0.0f64, 0.0f64), "xMidYMin" => (0.5f64, 0.0f64), "xMaxYMin" => (1.0f64, 0.0f64)
+        "xMinYMid" => (0.0f64, 0.5f64), "xMidYMid" => (0.5f64, 0.5f64), "xMaxYMid" => (1.0f64, 0.5f64)
+        "xMinYMax" => (0.0f64, 1.0f64), "xMidYMax" => (0.5f64, 1.0f64), "xMaxYMax" => (1.0f64, 1.0f64)
+        _ => return .None,
+    }
+    .Some(.Keep { x, y, covers })
+}
+
+/// The place of an `<image>`, x, y, width and height, for a file of this size. A side that is not written, or below 0, follows from the
+/// other one, or is that of the file. SVG 2, 12.3 and 7.2, and recorded.
+priv fn place_of_image(n: Node, width: f64, height: f64) -> [f64; 4] {
+    let written: fn(Option<f64>) -> Option<f64> = { v => if v is .Some(px) && px >= 0.0 { .Some(px) } else { .None } }
+    let (w, h) = (written(number_in(n, "width")), written(number_in(n, "height")))
+    let across = w ?? (if h is .Some(px) { px * width / height } else { width })
+    let down = h ?? (if w is .Some(px) { px * height / width } else { height })
+    [number_in(n, "x") ?? 0.0, number_in(n, "y") ?? 0.0, across, down]
+}
+
+/// The part of a file of this size that is drawn, and where, for this place. A picture that covers its place is cropped first, and then
+/// drawn once. Recorded.
+priv fn fitted(fit: Fit, place: [f64; 4], width: f64, height: f64) -> (bvideo.contract.Rect, bvideo.contract.Rect) {
+    let rect: fn(f64, f64, f64, f64) -> bvideo.contract.Rect = { x, y, w, h => bvideo.contract.Rect { x: f(x), y: f(y), width: f(w), height: f(h) } }
+    let whole = rect(0.0, 0.0, width, height)
+    let (x, y, w, h) = (place[0], place[1], place[2], place[3])
+    let .Keep { x: at_x, y: at_y, covers } = fit else { return (whole, rect(x, y, w, h)) }
+    let (across, down) = (w / width, h / height)
+    if covers {
+        let scale = std.f64.max(across, down)
+        // The side that decides is all of the file, whatever the last digit says.
+        let part_x = if across >= down { width } else { std.f64.min(w / scale, width) }
+        let part_y = if down >= across { height } else { std.f64.min(h / scale, height) }
+        return (rect((width - part_x) * at_x, (height - part_y) * at_y, part_x, part_y), rect(x, y, w, h))
+    }
+    let scale = std.f64.min(across, down)
+    let (own_x, own_y) = (if across <= down { w } else { width * scale }, if down <= across { h } else { height * scale })
+    (whole, rect(x + (w - own_x) * at_x, y + (h - own_y) * at_y, own_x, own_y))
+}
+
+/// The file that an `<image>` names, as its place in the list of images, or nothing if it names none. `href` wins over `xlink:href`:
+/// SVG 2, 16.1.5.
+priv fn address_of(n: Node) -> str {
+    let (new, old): (Option<str>, Option<str>) = (.None, .None)
+    for a in n.attributes {
+        if a.name == "href" { new = .Some(a.value.clone()) }
+        if a.name == "xlink:href" { old = .Some(a.value.clone()) }
+    }
+    new ?? (old ?? "")
+}
+
+/// The attributes that only an `<image>` has. The last three say how a browser loads it.
+priv fn is_of_image(name: str) -> bool { holds(["href", "xlink:href", "preserveAspectRatio", "crossorigin", "decoding", "fetchpriority"], name) }
+
+/// The box of an `<image>` for a clip in parts of it: its place, also where the picture leaves some of it free. Recorded.
+priv fn box_of_image(n: Node, images: Vec<ImageFacts>) -> Option<bvideo.contract.Rect> {
+    for i in images {
+        if i.url != address_of(n) || i.width == 0 || i.height == 0 { continue }
+        let place = place_of_image(n, i.width.to_f64(), i.height.to_f64())
+        return .Some(bvideo.contract.Rect { x: f(place[0]), y: f(place[1]), width: f(place[2]), height: f(place[3]) })
+    }
+    .None
+}
+
+/// Reads an `<image>` whose other attributes are checked already. None if it draws nothing, or if it is reported.
+priv fn picture_of(n: Node, matrix: [f64; 6], is_tile: bool, images: Vec<ImageFacts>, mut found: Findings) -> Option<Picture> {
+    let address = address_of(n)
+    if address.is_empty() { return .None }
+    let hint = "Check the path, and that the file is in the public folder."
+    if is_tile {
+        found.error("BV5010", "<image> in a <pattern>", "pictures in a pattern are not supported", n.source, "Use the picture itself, or a CSS background that repeats.")
+        return .None
+    }
+    let fit: Fit = .Keep { x: 0.5, y: 0.5, covers: false }
+    for a in n.attributes {
+        if a.name != "preserveAspectRatio" { continue }
+        let .Some(own) = fit_of(a.value) else { refuse_attribute(a, n, mut found); return .None }
+        fit = own
+    }
+    for i in 0..images.len() {
+        if images[i].url != address { continue }
+        let (width, height) = (images[i].width.to_f64(), images[i].height.to_f64())
+        if width == 0.0 || height == 0.0 { return .None }
+        let place = place_of_image(n, width, height)
+        if place[2] == 0.0 || place[3] == 0.0 { return .None }
+        let (from, to) = fitted(fit, place, width, height)
+        return .Some(Picture { image: i, sha256: images[i].sha256, from, to, matrix, source: n.source.clone() })
+    }
+    found.error("BV5003", "<image href=\"$address\">", "the image is not among the loaded files", n.source, hint)
+    .None
+}

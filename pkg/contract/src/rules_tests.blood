@@ -623,6 +623,26 @@ test "a backdrop has a box, functions and an opacity" {
     for (commands, want) in cases { assert "$commands: ${list_verdict([], commands)?}" == "$commands: $want" }
 }
 
+test "a pattern has a size, and not too many copies" {
+    let pattern: fn(f32, f32, f32) -> Command = { width, height, long => .PushPattern { tile: Rect { x: 0.0, y: 0.0, width, height }, to: Rect { x: 0.0, y: 0.0, width: long, height: 1.0 } } }
+    let cases: Vec<(Vec<Command>, str)> = [
+        ([pattern(2.0, 2.0, 0.0), pattern(0.5, 9.0, 8.0), .PopPattern, .PopPattern], "ok"), ([pattern(1.0, 1.0, 1048576.0), .PopPattern], "ok")
+        ([pattern(0.0, 2.0, 8.0), .PopPattern], "a pattern has no size"), ([pattern(2.0, 0.0, 8.0), .PopPattern], "a pattern has no size")
+        ([pattern(-1.0, 2.0, 8.0), .PopPattern], "size is negative, or radii are negative or overlap"), ([pattern(2.0, 2.0, -8.0), .PopPattern], "size is negative, or radii are negative or overlap")
+        ([pattern(0.5, 1.0, 1048576.0), .PopPattern], "a tile has too many copies")
+        ([pattern(2.0, 2.0, 8.0)], "a push has no pop"), ([pattern(2.0, 2.0, 8.0), .PopLayer], "pop does not match the last push"), ([.PopPattern], "pop does not match the last push")
+    ]
+    for (commands, want) in cases { assert "$commands: ${list_verdict([], commands)?}" == "$commands: $want" }
+    // Not in a pattern, also not deeper in it. Around it and after it is fine.
+    let behind: Command = .PushBackdrop { shape: RoundedRect { rect: Rect { x: 0.0, y: 0.0, width: 8.0, height: 8.0 }, radii: shape(0.0, 0.0, 0.0, 0.0, 0.0).radii }, functions: [.Blur { deviation: 2.0 }], opacity: 1.0 }
+    assert list_verdict([], [pattern(2.0, 2.0, 8.0), .PushLayer { opacity: 0.5 }, behind.clone(), .PopBackdrop, .PopLayer, .PopPattern])? == "a backdrop lies in a pattern"
+    assert list_verdict([], [behind.clone(), pattern(2.0, 2.0, 8.0), .PopPattern, .PopBackdrop, behind.clone(), .PopBackdrop])? == "ok"
+    for c in [draw_image(0), tiles(unit(), unit(), true, true)] {
+        assert list_verdict([image("a")], [pattern(2.0, 2.0, 8.0), .PushLayer { opacity: 0.5 }, c.clone(), .PopLayer, .PopPattern])? == "an image lies in a pattern"
+        assert list_verdict([image("a")], [c.clone(), pattern(2.0, 2.0, 8.0), .PopPattern, c.clone()])? == "ok"
+    }
+}
+
 test "a clip path is no clip, and its box follows the same rules" {
     let path: fn(f32) -> Command = { width => .PushClipPath { shape: shape(0.0, 0.0, width, 1.0, 0.0) } }
     assert list_verdict([], [path(1.0), path(0.0), .PopClipPath, .PopClipPath])? == "ok"

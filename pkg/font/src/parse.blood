@@ -38,6 +38,7 @@ pub struct Font {
     priv ascent: i64
     priv descent: i64
     priv line_gap: i64
+    priv x_height: Option<i64>
     priv chars: CharMap
     priv hmtx: Table
     priv loca: Table
@@ -155,6 +156,13 @@ priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
     // The flag for the typographic values exists since version 4.
     line = choose_line(d, os2, line, selection & 128 != 0 && u16_at(d, os2, 0)? >= 4)?
 
+    // The height of the small letters is there since version 2.
+    let x_height: Option<i64> = .None
+    if u16_at(d, os2, 0)? >= 2 && os2.len >= 88 {
+        let height = i16_at(d, os2, 86)?
+        if height > 0 { x_height = .Some(height) }
+    }
+
     let name = dir.require(NAME)?
     check_name(d, name)?
     let names = read_names(d, name)?
@@ -167,7 +175,7 @@ priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
     Font {
         family: names.family, style: names.style, weight, italic
         units: units.to_i64(), glyphs, long_metrics, long_loca: loca_format == 1
-        ascent: line.ascent, descent: -line.descent, line_gap: line.gap
+        ascent: line.ascent, descent: -line.descent, line_gap: line.gap, x_height
         chars, hmtx, loca, glyf, kern, gpos, gsub, gdef, hvar, gvar, axis
         data: move data
     }

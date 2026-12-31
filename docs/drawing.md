@@ -163,6 +163,63 @@ The drawing stays as it is, and the elements that miss get a [warning](css.md#pa
 
 **Where these rules come from.** What ends a backdrop: the [Backdrop Root](https://drafts.csswg.org/filter-effects-2/#BackdropRoot) of Filter Effects 2, and each entry was tried in Chromium. All other rules were read from recordings, each against other forms: the whole pixels of the box, the mirror at its edges and its place under a scale, the opacity that counts twice, and the picture of the contents that is moved. That moving has 16 places between two pixels: we recorded the values at .2, .4, .6 and .8 first. That scaled images often have 16 such places is general knowledge, source unknown, and gave the idea. 29 more places then confirmed it, on Linux arm64 and x86-64.
 
+### Patterns
+
+[The contract](contracts/display-list.md#patterns) has the rule. One copy is drawn once, before the bands, and its picture is kept until the frame is done. So it counts in the 512 MiB for [filters](#limits), with three times its size while it is made, also for patterns in patterns. A side of more than 32,768 pixels fails with `TooLargePattern`, and so does the 17th of the patterns and filters that lie inside each other. A pattern that cannot be seen is not drawn.
+
+**How large the picture is.** The sides of the tile are multiplied by the lengths of the columns of the matrix, and rounded up. We compared this with six other rules in 160 random tiles of 5 to 60 px on Linux x86-64: moved, scaled, skewed, turned, mirrored, and with the transform split over several elements. For each rule a script repeated a picture that Chromium itself had drawn of one tile. The limits were written down before: at most 1% of the pixels more than 2 steps of 255 off, and none more than 8.
+
+| The sides of the tile | Tiles that miss a limit |
+| --- | --- |
+| **times the columns of the matrix, rounded up** | **22** |
+| the same, rounded down | 134 |
+| the same, to the nearest pixel | 97 |
+| times the rows of the matrix, rounded up | 42 |
+| without a scale, rounded up | 106 |
+| both times the longer column, rounded up | 53 |
+| twice as large as in the first row | 160 |
+
+**So the limit is missed by 22 of 160 also with the best rule**, though no other rule has fewer such pixels in any tile, or at most 50 fewer. 20 of them have more than 1% of their pixels 3 to 5 steps off. The other two have pixels that lie exactly between two pixels of the picture, and Chromium takes the other one there:
+
+- A copy of 5.33 by 33.66 px at 0.38 of its size is a picture of 3 by 13 pixels. It has one column of pixels that are up to 74 steps off, 125 of its 240. That is a broken line of one pixel across the page. 0.38% of all pixels are more than 2 steps off, and the SSIM is 0.994.
+- A turned copy of 6 by 6 pixels has a single pixel that is 111 steps off.
+
+But 63 of the 65 tiles that have such places are right in all of them. We did not look for the rule.
+
+**Whole numbers.** 50 px at a scale of 1.1 are 55 pixels, but the scale is an `f32` and a little larger than 1.1. So it matters how this is rounded. We recorded tiles with whole sides whose size on the page is a whole number too, scaled in tenths or turned by whole degrees, with the expectation written down before. 101 of 120 fresh ones on Linux x86-64 can tell the size of the picture. With the length and the product rounded to `f32` all 101 are right. With exact numbers and a slack of a millionth of a pixel, as we had it first, 74 are, and with a slack of 0.0001 px 92. In the 80 cells with whole sides below, 79 can tell, and 76 are right. In the other three Chromium's picture is one pixel larger, for example 28 pixels for 30 px at a scale of 0.9. In such a tile up to a fifth of the pixels are up to 44 steps off. We do not know why.
+
+**How the picture is read.** A second script compared the weights of the four nearest pixels in the same tiles. With exact weights 21 of 160 miss a limit, and with weights in sixteenths, as for repeated images, 159 do.
+
+**Our own drawing.** `node pkg/draw/testdata/capture_patterns.mjs` records 480 fresh cells of 80 by 60 px on Linux x86-64. For the first 280, with rectangles in the tile, the limits are the same:
+
+| 40 of each kind | Miss a limit | Largest difference |
+| --- | --- | --- |
+| Whole pixels | 0 | 1 |
+| Moved by parts of a pixel | 2 | 3 |
+| Scaled by 0.4 to 3 | 1 | 4 |
+| `skewY` of 3 to 20 degrees | 2 | 5 |
+| Turned | 0 | 7 |
+| Mirrored or stretched | 1 | 3 |
+| Copies of 3 to 9 px, scaled by 0.4 to 1.5, half of them turned | 6 | 4 |
+
+**So 12 of 280 miss a limit.** In all of them more than 1% of the pixels are 3 to 5 steps off, and in the worst one 20% are 3 or 4 off. No pixel is more than 8 steps off. We expected such pixels among the small copies, as in the case of 3 by 13 pixels above, but these 40 have none.
+
+The other 200 have what the first ones left out. Their limits were written down before too. Round edges and letters differ outside of a pattern as well, see [known differences](#known-differences), so for them the line is an SSIM of 0.985 for the cell.
+
+| Cells | | Miss their limit | Largest difference | Lowest SSIM |
+| --- | --- | --- | --- | --- |
+| 40 | Whole sides, scaled by tenths | 2 | 21 | 0.990 |
+| 40 | Whole sides, turned by whole degrees | 1 | 44 | 0.987 |
+| 20 | Gradients | 0 | 2 | 0.997 |
+| 20 | Groups with an opacity | 0 | 3 | 0.996 |
+| 20 | Clips | 0 | 4 | 0.998 |
+| 20 | Circles | 0 | 24 | 0.998 |
+| 20 | Letters | 0 | 46 | 0.988 |
+| 20 | Images | not drawn | | |
+
+The three misses are the pictures that Chromium makes one pixel larger. Images were tried too, and were up to 69 steps off, with an SSIM down to 0.830. The reason is not known, so a list with an image in a pattern is not valid.
+
+**Where these rules come from.** That a pattern is drawn as a picture which is then repeated, and that this picture has about as many pixels as the tile has on the page: general knowledge of 2D libraries, source unknown. All seven rules in the table are ways to do that which we made up ourselves. The recordings chose one. The exact weights were read from the recordings, against sixteenths. The meaning of the tile: [SVG 2, 14.3](https://www.w3.org/TR/SVG2/pservers.html#Patterns).
 ### Clip paths
 
 [The contract](contracts/display-list.md#clip-paths) has the rule for the CSS property `clip-path`. `node pkg/draw/testdata/capture_filters.mjs clip-paths` records 117 drawings on Linux x86-64: `inset()` with and without round corners, `circle()` and `ellipse()`, on whole pixels and between them, over texts and groups, under a move, two scales and a turn, together with a filter, a mask and an opacity, and with a backdrop inside. The bounds were written down before the recording: an SSIM of at least 0.99, 2 steps for boxes and 40 for round corners.
@@ -366,6 +423,31 @@ The known miss has an SSIM of 0.9417, see [below](#known-differences). For all o
 
 **Where these rules come from.** The shape of a line, its caps, its joins and the miter limit are those of [SVG 2](https://www.w3.org/TR/SVG2/painting.html#StrokeProperties). Read from recordings: the round dot where a curve turns back, and which steps of the width are rounded to `f32`. General knowledge, source unknown, and confirmed by our recordings: that a line of at most 1 px is drawn in another way, how its width is measured there, and how a round join and cap become arcs. Our own values: the 1/4 px for the side of a curve, and the cosine of 0.9999.
 
+#### Lines around a rectangle
+
+Chromium covers pixels by the exact place of the line around an upright `<rect>`, as it does for a border, and not in quarters of rows, as for a `<path>` of the same shape. So `pkg/scene` sends such a line as a FillRing, and as a FillRect if nothing is free inside. That needs sharp corners, miter joins with a limit of at least the square root of 2, and no dashes. The `<rect>` can be scaled in any way, mirrored and turned by 90 degrees. Everything else stays a StrokePath.
+
+720 random shapes on Linux x86-64, 60 of each kind, as the largest difference in each. The expectation was written down before they were recorded.
+
+| Kind | As a StrokePath: median, largest | As sent: median, largest | Lowest SSIM as sent |
+| --- | --- | --- | --- |
+| `<rect>` at a fraction of a pixel | 28, 32 | 1, 2 | 1.0000 |
+| Scaled the same in both directions | 25, 32 | 1, 2 | 0.9999 |
+| Stretched by 1.02 to 1.5 | 27, 32 | 1, 13 | 1.0000 |
+| Stretched by 1.5 to 20 | 40, 224 | 21, 222 | 0.9864 |
+| Line that is wider than the `<rect>` | 21, 32 | 1, 2 | 0.9999 |
+| Turned by 90 degrees | 27, 32 | 1, 2 | 0.9999 |
+| Line of at most 1 px, scaled the same in both directions | 50, 123 | 23, 99 | 0.9969 |
+| Round joins, stays a StrokePath | 4, 26 | the same | 0.9999 |
+| Bevel joins, stays a StrokePath | 6, 10 | the same | 0.9999 |
+| Miter limit of 1, stays a StrokePath | 5, 11 | the same | 1.0000 |
+| Round corners (`rx`), stays a StrokePath | 9, 86 | the same | 0.9992 |
+| `<circle>`, stays a StrokePath | 9, 65 | the same | 0.9985 |
+
+300 more were recorded before, as a `<rect>` and as a `<path>`. The `<path>` as a StrokePath is at most 7 off in all of them. The differences that are left are in [Known differences](#known-differences).
+
+**Where this rule comes from.** That the line covers pixels like a border: our own rule for borders, confirmed by these recordings. What a miter is: [SVG 2](https://www.w3.org/TR/SVG2/painting.html#LineJoin). `svg-frames.html` in `fixtures/layout` has a line of each kind.
+
 ### Thin lines
 
 A line of at most 1 px on the surface has no outline. `thin.png` has 217 cells with such lines from Linux x86-64, from the same script.
@@ -377,6 +459,7 @@ A line of at most 1 px on the surface has no outline. `thin.png` has 217 cells w
 - **Curves** become straight pieces: quadratic ones at most 3/8 px away from the curve, and at least two, cubic ones at most 1/8 px. An arc becomes quadratic curves first, as in a filled path. These values are our own choice.
 - **Caps** make the line longer: a square one by 1/2 px, a round one by pi/8 px. A single point is a line of its two caps. Joins do nothing.
 - **Under a transform that stretches** we refuse the line. `width` times the largest scale of the transform and `width` times the smallest may differ by 8/255 px (`UNSURE_WIDTH`). This limit is our own choice.
+- **If one direction is wider than 1 px** the line is not thin, and Chromium fills its outline as we do. On Linux x86-64 we compared 48 pages, with 12 transforms such as `scale(0.3, 3)` and a skew of 60 degrees, and lines of 0.5 to 2 px. 5 are refused. 41 of the other 43 have an SSIM of at least 0.985, flat areas within 2 steps and as much colour within 5%, see [below](#known-differences) for the other two. Lines of 1 px under `skewY` of 6 and 12 degrees have an SSIM of at least 0.9991, and are at most 24 steps off.
 
 | Cases | | Equal | Pixels that differ | Largest difference |
 | --- | --- | --- | --- | --- |
@@ -420,6 +503,20 @@ These two are our own choice:
 The lowest SSIM is 0.9757, and flat areas are equal within 2 steps. The largest differences are at the end of a dash on a curve.
 
 **Where these rules come from.** The places are from the specification, and the four differences to it were read from recordings. The exact length and the last 0.05 px are our own choice.
+
+### The box of an `<svg>`
+
+An `<svg>` in a page has shadow, background, border and round corners like a `<div>`, and `pkg/scene` sends the same commands for both. For the drawing in it, with "border" and "padding" of one side:
+
+- It **starts** at the corner of the box, rounded to whole pixels, plus border and padding as they are. So with a padding of 2.25 px it starts between two pixels.
+- It is **cut off** at the inside of border and padding, rounded to whole pixels.
+- **Round corners** are a second cut: the round box, less border and padding as they are.
+
+We measured this in local Chrome (Linux arm64). The first two rules fit in 60 of 60 random places with square corners. The next best way to round fitted in 40 of them on one side, and in 4 on the other. The third one came from 60 places with round corners. It fits in 60 of 60 others, to 0.002 px.
+
+360 random boxes of 15 kinds on Linux x86-64, recorded after the rules were fixed, have an SSIM of at least 0.998. The same boxes as an empty `<div>` have that too. Kinds are, for example, a pale border, a padding on each side, `50%` corners, a shadow, a turn, a `skewY` and a `viewBox`. In the 48 square boxes without a turn or a skew, with one plain colour inside, every pixel is equal. With round corners the edge of the cut adds small differences: up to 17 steps where the `<div>` has none, and up to 12 more than the `<div>` where it has some. A skewed cut adds up to 10. `svg-borders.html` in `fixtures/layout` has 31 such boxes.
+
+**Where these rules come from.** That an `<svg>` has a CSS box: [SVG 2](https://www.w3.org/TR/SVG2/render.html#OverflowAndClipProperties) and CSS. The three rules were found by comparing all ways to round once and add once, and then two cuts together.
 
 ### Gradients of paths
 
@@ -634,6 +731,8 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 - **Slivers with cubic curves.** A path that is less than 1 px wide over most of its length shows every small difference of its two sides. Of 600 closed cubic curves by chance (`MORE=600 node pkg/draw/testdata/capture_paths.mjs`, x86-64), 3 have an SSIM below 0.95: 0.6098, 0.8978 and 0.9434, by up to 67 steps. All three are slivers.
 - **Lines along cubic curves with a sharp bend.** Chromium's sides are not exact there, and ours differ from them. Of 1,083 recorded lines one has an SSIM below 0.95: a random cubic curve, 1.33 px wide with a sharp bend, has 0.9417, with differences of up to 98 steps. It is in the stored test as a known miss, so it can only get better. The next lowest have 0.9510 and 0.9630. 800 of the lines are random ones from `MORE=400 node pkg/draw/testdata/capture_paths.mjs` with the seeds 4001 and 4002, on x86-64.
 - **Small stars with a wide line.** Where many sides of a line lie over each other, Chromium leaves small holes and notches. We draw the shape that [the SVG specification](https://www.w3.org/TR/SVG2/painting.html#StrokeShape) describes. Of 2,400 random lines whose sides are mostly shorter than the line is wide (`capture_short_sides.mjs`, and with `TINY=1 SEED=9103`, Linux x86-64), 12 have an SSIM below 0.95: 11 of 800 with bevels, the lowest with 0.8146, one of 800 with miters with 0.9429, and none of 800 with round joins. All 12 are closed stars with ten corners. In them we are at most 34 steps away from the exact shape, and Chromium 112 to 221. Nothing tells of them: of the lines that are most like them, 9 of 42 are below 0.95.
+- **Corners of a `<rect>` with a thin line.** If a transform makes one side of the line thinner than 1 px, a few pixels at the corners differ, by up to 222 steps. In 60 random ones that are stretched by 1.5 to 20, 48 have such a side. 33 differ by 4 steps or more there, in all of them together 252 pixels by more than 20. The lowest SSIM is 0.9864. The same happens without a stretch if the line is thinner than 1 px: in 60 random ones 66 pixels differ by more than 20, up to 99, with a lowest SSIM of 0.9969. There is no warning.
+- **Lines around round shapes.** In 60 random `<rect>`s with round corners 61 pixels differ by more than 20 steps, up to 86, with a lowest SSIM of 0.9992. In 60 circles it is 52 pixels, up to 65, and 0.9985. There is no warning.
 - **Square caps on a turned line of about 1 px.** One straight line with square caps differs by up to 37 steps in a turn, with an SSIM of 0.984. The same lines with butt or round caps differ by at most 10 steps. We do not know the reason. Linux x86-64.
 - **A curve that turns back at its own end.** If all points of a cubic curve lie on one line and it turns back exactly where it ends, Chromium leaves out the round dot at that turn. We draw it. In 60 random curves on one line every dot that can be seen is there.
 - **Thin curves.** Of 3,600 random thin curves on Linux x86-64 (`MORE=1600` with the seeds 5011 to 5013), 30 have an SSIM below 0.95: 15 of 1,200 quadratic ones, the lowest with 0.8919, and 15 of 1,200 arcs, the lowest with 0.8930. No cubic one is below. The differences reach 129 steps in single pixels, where our curve goes through the next pixel. Almost all of these curves lie near a bend where the number of our straight pieces changes, and Chromium's changes elsewhere. Nothing tells of them: a warning for all curves near such a bend was tried, and 550 of the 578 curves that it told of were fine.
@@ -669,9 +768,11 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 - **A scaled image that is alone in a backdrop.** If it is the only thing in an element with `backdrop-filter`, or the only thing before it in the same group, Chromium scales it in another way. We did not find how. A smooth image differs by up to 84 steps in single pixels and 1.9 in the mean, and one of noise by up to 123 and 15. There is a [warning](css.md#painting). With a second drawing, on the page itself, or after the element with the backdrop, the image is the same.
 - **Backdrops.** An opaque flat background with something on it fills the last pixel of the contents in Chromium, where we draw a part. Nothing of the backdrop can be seen there. With `matrix(0.9, ...)` Chromium's backdrop was one pixel off in 4 of 35 places, and never with `scale(0.9)`, so we do not copy it. An element without any drawing that sticks out of the backdrop makes Chromium's picture of the contents larger. The display list has no such elements.
 - **Elements that an animation moves.** While `transform` or `opacity` is animated by CSS, and for elements with `translateZ(0)` or `will-change: transform`, Chromium puts the element on the page as a surface of its own, which rounds in another way. We recorded random stacks of 1 to 8 boxes on Linux x86-64, with and without the animation. A running `transform` animation changes a channel by at most 3 steps, the others by at most 2. This compares Chromium with itself, for plain boxes. In 12 other pages, with 8 translucent circles that have a border, a shadow and a moving scale each, flat areas of our picture are up to 4 steps off, and at most 1 if nothing moves. arm64 rounds in another way. The display list has a [command](#elements-with-a-picture-of-their-own) for such elements, but the painter does not send it yet, so we draw every element as one that is not animated.
-- **Repeated images.** With seams in both directions a place can lie exactly between two sixteenths of a pixel, and Chromium then takes the other one in some rows or columns. This changed 61 of 428 upright cells by 3 to 17 steps. 2 of 622 cells with a seam in one direction also differ, by up to 18. The outlines of turned ones differ like those of single images, by up to 29 steps in a few pixels. Inside of the outline, 149 of 150 turned cells are within 2 steps. The other one, and one of 60 that we looked at before, differ in the whole area by up to 134 steps, with an SSIM of 0.92 and 0.96. Both have a seam in one direction. We do not know why.
+- **Repeated images.** With seams in both directions a place can lie exactly between two sixteenths of a pixel, and Chromium then takes the other one in some rows or columns. This changed 61 of 428 upright cells by 3 to 17 steps. 2 of 622 cells with a seam in one direction also differ, by up to 18. The outlines of turned ones differ like those of single images, by up to 29 steps in a few pixels. That was before outlines were cut at the clips around them. Of the 240 cells below two have changed since, from 29 and 9 steps to 5, and now none is more than 13 steps off. Inside of the outline, 149 of 150 turned cells are within 2 steps. The other one, and one of 60 that we looked at before, differ in the whole area by up to 134 steps, with an SSIM of 0.92 and 0.96. Both have a seam in one direction. We do not know why.
 - **Smaller copies that Chromium still has.** Chromium keeps the smaller copies of an image, and makes a new one from an old one if it can. That one is a little different from one that is made from the image. So an image that shrinks in a video can depend on the frames before it there. Ours never does.
 - **Tiles.** Chromium draws in tiles, and cuts an outline at each border and rounds the height again there. A long edge that is almost level then moves. We measured the upper edge of 48 boxes turned by 0.1 to 2 degrees. Inside one tile it differs by at most 0.03 px. For boxes of 600 px, which cross a border, it is up to 0.19 px near the border and 0.01 px at the end. For one of them, turned by 0.1 degrees, Chromium loses most of a row of pixels after the border. A sheared corner of 800 px differs by up to 18 px of width in one row, which is less than 1/5 px of height. With tiles that are large enough for it, Chromium draws its first two rows 601 and 730 px wide, and we draw 600 and 729 px. The largest differences of two pages below are at such borders too: 90 steps on `shadows`, at a border at x = 256, and 35 on `image-scaled`, at one at y = 256. With the box moved off the border they fall to 68, and from 43 to 10 for a full box in place of the image. Chromium's own pixels change by 57 and 34 then, on Linux arm64. The same holds for a box of 120 px with a radius of 40 px on the layout page `order-clips`, with a border at x = 512 in its corner. One pixel there differs by 84 steps. In Chromium it changes by 84 when the box is moved off the border. Then it differs by 1 step from ours, and the whole box by at most 21. This depends on the browser's tiles and not on the page, so we do not copy it.
+- **Lines under a transform that is almost flat.** Under a matrix with a determinant of 0.03 (`matrix(0.6 0.6 0.5 0.55 0 0)`) lines of 2 px are only about 0.05 px wide on the surface where they are narrowest. Six shapes with them have 9.9% less colour than in Chromium, and the `<rect>` 37% less, by up to 47 steps in a pixel. Under `skewX(80)` a line of 0.5 px differs by 3 and 4 steps in three pixels of a flat area. There is no warning.
+- **Lines that bend back close to themselves.** One of 141 random shapes under a transform on Linux x86-64 has 3 pixels in a row that Chromium leaves lighter, by up to 104 steps. There a curve of a solid line runs close to another part of the same line. Measured against the shape drawn 16 times larger, we are at most 6 steps away in these pixels, and Chromium up to 104. The SSIM around the shape is above 0.96. There is no warning for this.
 - **Curves of small corners.** Single pixels at round corners differ by up to 68 steps of 255. Where a tile border goes through the corner it is more, see "Tiles". A round clip has the same pixels as a round box there. Most of the straight pieces are the same, but where two of them meet inside of a row, Chromium sometimes gives a pixel more or less than the part that they cover. We do not know the rule. It is one for curves: we took the 50 pixels with a difference of more than 8 steps in 12 captures of corners cut by a clip, and gave our straight pieces to a local Chromium on Linux arm64 as a polygon. In 48 of them it then agrees with us, to 8 steps, and in the other two it is closer to us than to its own corner.
 - **Upright sides that end inside of a row.** If the upright side of a polygon ends at 1/4 or 1/2 of a row and a slanted side goes on down from there, Chromium fills the pixel there as if the side went on to the end of the row. In a test on Linux arm64 it gives 255 where 205 of 255 are covered. We do not do that. At 3/4 of a row, or with the slanted side above the upright one, Chromium gives the covered part too, to 4 steps.
 - **Round corners cut by a clip.** In 330 cases on Linux x86-64, 779 pixels differ by more than 8 steps, and 2,595 did before we cut the curves as Chromium does. The sum of all differences falls by 43%. With 14 more cases from a page, 279 of 344 got better, 60 stayed the same and 5 got worse. These did so by little, except for one where the largest difference went from 17 to 56. That pixel is not next to the clip. What is left is that of all round corners, see "Curves of small corners". It includes single pixels in the column next to a clip at the left or right, by up to 52 steps on Linux arm64. Of 2,304 random small pages 124 come closer to Chromium with this cut and 5 get slightly worse. All five have a clip that is 0.1 to 0.6 px thin. The clearest one has a clip 0.1 px wide with a radius of 3 px, and its largest difference goes from 9 to 17 steps. We do not know the reason.

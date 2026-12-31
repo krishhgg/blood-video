@@ -4,11 +4,13 @@ namespace bvideo.scene
 
 /// Whether an element in the stacking context of this box has a mode, and belongs to no context further in.
 fn Painter.mixes_with(p: Painter, at: u64) -> bool {
+    if p.boxes[at].drawing.mixes { return true }
     let open = p.boxes[at].children.clone()
     while (try open.pop()).ok() is .Some(child) {
         let b = p.boxes[child]
         if b.style.blend.is_some() && b.style.opacity > 0.0 { return true }
         if p.is_context(child) { continue }
+        if b.drawing.mixes { return true }
         for inner in b.children { open.push(inner) }
     }
     false

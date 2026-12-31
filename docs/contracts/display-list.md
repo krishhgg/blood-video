@@ -82,6 +82,8 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 | 40 | FillTiles | `rect: Rect`, `tile: Rect`, `repeat_x: bool`, `repeat_y: bool`, `paint: Paint` |
 | 64 | DrawImage | `image: u32`, `from: Rect`, `to: Rect` |
 | 65 | TileImage | `image: u32`, `tile: Rect`, `to: Rect`, `repeat_x: bool`, `repeat_y: bool` |
+| 66 | PushPattern | `tile: Rect`, `to: Rect` |
+| 67 | PopPattern | |
 | 96 | DrawGlyphs | `font: u32`, `size: f32`, `color: Color`, `glyphs: Glyph[]` |
 | 128 | PushFilter | `functions: Filter[]` |
 | 129 | PopFilter | |
@@ -93,7 +95,7 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 
 Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–127 text, 128–159 filters and effects. The rest are unassigned.
 
-- **Stacks.** Transforms, clips, clip paths, pictures, layers, blend modes, filters, masks and backdrops share one stack. Each pop must match the last push still open, all pushes are closed at the end, and at most 1024 are open at once.
+- **Stacks.** Transforms, clips, clip paths, pictures, layers, blend modes, filters, masks, backdrops and patterns share one stack. Each pop must match the last push still open, all pushes are closed at the end, and at most 1024 are open at once.
 - **PushTransform** applies to a point before the transforms already on the stack. All shapes, clips included, use the current transform. `pure_scale` says that the element is only scaled, and then what is in it is put together first. [Pure scales](#pure-scales) has the condition and the rule.
 - **PushClip** intersects with the clips already open. Its edges are anti-aliased. [drawing.md](../drawing.md#drawing-like-chromium) says how the edges of a clip that is a box are rounded. That depends on whether more than one PushTransform is open, and not on what their product looks like. Chromium loses digits after each transform, and a backend that multiplies them exactly does not. So a side near the middle of two quarters can go the other way, also after moves that cancel each other out. `unsure_clip_steps` says so for any number of open transforms. Two clips that cover a pixel partly either become one clip first, or their coverage is multiplied. [Clips inside each other](#clips-inside-each-other) says which.
 - **PushClipPath** and **PushClipOutline**, each up to its **PopClipPath**, cut an element like the CSS property `clip-path`. [Clip paths](#clip-paths) has the rule.
@@ -109,6 +111,7 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 - **FillPath** fills a path, and **StrokePath** draws a line along it. Each colours a pixel at most once, also where the path crosses itself. [Paths](#paths) says what they mean.
 - **DrawImage** scales the part `from`, in image pixels, to `to`. The drawing backend decodes the image to premultiplied sRGB. `from` must lie inside the image. A backend refuses a part that reaches more than 1/64 px outside, and takes less than that as rounding. [Scaling images](#scaling-images) says which colour each pixel gets.
 - **TileImage** fills `to` with copies of the whole image, side by side without gaps. `tile` is the place and size of one copy, and all others lie whole tiles away from it, in both directions. It may lie outside of `to`, and `to` often begins left of it or above it. `repeat_x` and `repeat_y` say in which directions there are more copies, and at least one is true. In a direction that does not repeat, `to` lies inside `tile`, and the reader takes up to 1/64 px outside as rounding. Clips, groups and the hash treat the command like a DrawImage whose box is `to`, and it colours a pixel at most once. [Repeated images](#repeated-images) says which colour each pixel gets, and what the limits are. Under a turn or a skew a backend may draw it, but the painter does not send it yet: turned ones [missed a limit](../drawing.md#known-differences).
+- **PushPattern** begins one copy of a pattern, and **PopPattern** ends it and fills `to` with copies. [Patterns](#patterns) has the rule.
 - **DrawGlyphs.** A `Glyph` is `id: u32`, then the baseline origin `x: f32`, `y: f32`. `size` is pixels per em. Anti-aliasing is greyscale, never subpixel.
 - **PushFilter** draws its contents to a clear surface, changes the colours of that surface with its functions, and then composites it once. There is at least one function. [Filters](#filters) has the formulas and the rounding. The transforms and clips that are open around it hold as for any other command.
 - **PushMask** begins a mask and **UseMask** its content, and **PopMask** ends both. [Masks](#masks) has the rule.
@@ -489,6 +492,20 @@ A TileImage follows the steps above with `from` as the whole image and one copy 
 **Limits.** All numbers are finite, and `tile` has a width and a height above 0. In each direction that repeats, at most 1,048,576 copies fit between the start of `tile` and either side of `to`. The reader refuses a list beyond that as malformed, and also one that breaks the rules for `repeat_x` and `repeat_y`. Within the limit, the rounding of `f64` moves the start of a copy by far less than the `f32` numbers of the list do. The work for a pixel does not depend on the number of copies. A copy that is less than half a pixel wide or high on the surface is not drawn, as in step 3.
 
 A `background-repeat: space` leaves gaps between the copies. This command cannot say that.
+
+## Patterns
+
+A PushPattern is an SVG `<pattern>` that fills a rectangle. What is drawn between it and its PopPattern is one copy, and it may use every command except PushBackdrop, DrawImage and TileImage. Twenty images in a pattern, drawn like images elsewhere, were up to 69 steps of 255 away from Chromium, and the reason is not known.
+
+1. **The picture.** One copy is drawn once, to a clear surface of its own. It is upright there, and is cut off at `tile`. The sides of this surface are those of `tile` times the length of 1 px on the surface around it, `sqrt(a*a + b*b)` across and `sqrt(c*c + d*d)` down for the open transforms, each rounded up to whole pixels. So the copy is stretched a little to fill them. This length is rounded to an `f32` first, and so is its product with the side, before that is rounded up. So 50 px at a scale of 1.1 are 55 pixels.
+2. **The copies.** They fill `to`, side by side without gaps, in both directions, and `tile` is the place of one of them. `to` has the edges of a FillRect. Clips around the pattern cut only this result, not the picture.
+3. **The colour of a pixel** comes from the four pixels of the picture around the place of its centre, as for a TileImage with a seam in both directions, and the pixel after the last one is the first one again. But the weights are always exact, also if the pattern is upright, and each channel is rounded once to the nearest whole number.
+
+The third step differs from TileImage because Chromium does. Of 160 random patterns that were recorded on Linux x86-64, 159 miss the limit with weights in sixteenths, and 21 with exact ones. [drawing.md](../drawing.md#patterns) has the limit, and where the rules come from.
+
+`tile` has a width and a height above 0, and there are at most as many copies as for a TileImage. A backend refuses a picture with a side of more than 32,768 pixels. It has one limit for the memory of all pictures of a frame, also for patterns in patterns. A pattern colours a pixel at most once, but needs its own layer in a group with an opacity.
+
+Only rectangles can be filled for now. Whether another shape cuts the copies like a clip or like a mask is not measured yet.
 
 ## Shadows
 

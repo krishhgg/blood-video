@@ -38,7 +38,7 @@ priv fn turned_picture(picture: Raster, map: Matrix, centres: bool, area: Area) 
     std.tasks.par_for_chunks_mut(mut out, stride * BAND) { chunk, mut rows => {
         let line = Vec.filled<u8>(stride, 0)
         for y in 0..rows.len() / stride {
-            read_row(picture, view, chunk * BAND + y, 0, 0, stride / 4, mut line)
+            read_row(picture.pixels, picture.width, picture.height, view, chunk * BAND + y, 0, 0, stride / 4, mut line)
             for x in 0..stride / 4 {
                 if centres {
                     let p = place(map, Spot { x: left + x.to_f64() + 0.5, y: top + (chunk * BAND + y).to_f64() + 0.5 })

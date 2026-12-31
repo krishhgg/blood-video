@@ -1,0 +1,108 @@
+namespace bvideo.scene
+
+/// The last paint of a page of 160 by 100 px, the transform of its shape, and what was reported.
+priv fn last_paint(html: str) -> (Option<bvideo.contract.Paint>, [f64; 6], Vec<str>) fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations(html))?
+    let painted = paint(lay_out(t, [], [], 640, 360), [], [], 640, 360)
+    let found: (Option<bvideo.contract.Paint>, [f64; 6]) = (.None, SAME_PLACE)
+    let maps: Vec<[f64; 6]> = [SAME_PLACE]
+    for command in painted.list.commands {
+        let map = maps[maps.len() - 1]
+        match command {
+            .PushTransform { matrix: m, .. } => maps.push(times(map, [m.a.to_f64(), m.b.to_f64(), m.c.to_f64(), m.d.to_f64(), m.e.to_f64(), m.f.to_f64()])),
+            .PopTransform => { maps.truncate(maps.len() - 1) },
+            .FillPaint { paint, .. } | .FillPath { paint, .. } | .StrokePath { paint, .. } => found = (.Some(paint.clone()), map),
+            .FillRect { color, .. } | .FillRing { color, .. } => found = (.Some(.Solid { color }), map),
+            _ => {},
+        }
+    }
+    (found.0.clone(), found.1, ["${d.code} ${d.feature}" for d in painted.found.list])
+}
+
+test "a gradient lies on the box of its shape as in Chromium" {
+    provide { std.sys.Host } {
+        let (places, colours) = (0u64, 0u64)
+        let wrong: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/gradient-boxes.txt")?.lines() {
+            let row = [w.clone() for w in line.split("\t")]
+            // Without the display of a page, an `<svg>` would lie in a line of text. Another `<svg>` lies above it.
+            let (paint, m, reports) = last_paint("<div style=\"display: flex; flex-direction: column\">${row[3]}</div>")?
+            let got = match paint {
+                .None => if row[1] == "colour" { "255 255 255" } else { "nothing" },
+                .Some(.Solid { color: c }) => if row[1] != "colour" { "blue" } else {
+                    let on_white: fn(f32, f32) -> i64 = { v, a => ((v + 1.0 - a).to_f64() * 255.0).round().to_i64() }
+                    "${on_white(c.r, c.a)} ${on_white(c.g, c.a)} ${on_white(c.b, c.a)}"
+                },
+                .Some(.Linear { start, end, stops, .. }) => if row[1] == "colour" {
+                    // One colour from end to end.
+                    "${(stops[0].x * 255.0).round()} ${(stops[0].y * 255.0).round()} ${(stops[0].z * 255.0).round()}"
+                } else {
+                    let along: fn([f64; 6], bvideo.contract.Point, bool) -> f64 = { m, p, across => if across { m[0] * p.x.to_f64() + m[4] } else { m[3] * p.y.to_f64() + m[5] } }
+                    let from = along(m, start, row[1] == "x")
+                    "$from ${along(m, end, row[1] == "x") - from}"
+                },
+                .Some(.Radial { centre, radius, matrix, .. }) => "${matrix.a * centre.x + matrix.e} ${matrix.a * radius}",
+            }
+            if row[1] == "colour" { colours += 1 } else { places += 1 }
+            if row[0] == "percent from another svg" {
+                assert reports == ["BV5010 a <linearGradient> in another <svg>"]
+                continue
+            }
+            let is_empty = paint.is_none() && row[0].contains("hidden") && !row[0].contains("defs")
+            if reports != (if is_empty { ["BV3021 fill: url(#g)"] } else { [] }) { wrong.push("${row[0]}: ${std.text.join(reports, "; ")}") }
+            if got == row[2] { continue }
+            let (a, b) = ([std.num.parse_f64(v) ?? -1000.0 for v in got.split(" ")], [std.num.parse_f64(v) ?? 1000.0 for v in row[2].split(" ")])
+            // One step of 255 is 0.4 px here.
+            let is_near = a.len() == b.len()
+            for i in 0..std.num.min(a.len(), b.len()) { if (a[i] - b[i]).abs() > (if row[1] == "colour" { 1.0 } else { 0.5 }) { is_near = false } }
+            if !is_near { wrong.push("${row[0]}: $got, not ${row[2]}") }
+        }
+        assert std.text.join(wrong, "; ") == ""
+        assert places == 33 && colours == 10
+    }
+}
+
+/// A square in front of which `gradient` is written, with the id `g`.
+priv fn square_with(gradient: str, paint: str = "fill=\"url(#g)\"") -> str { "<svg width=\"40\" height=\"40\"><defs>$gradient</defs><rect width=\"8\" height=\"4\" $paint></rect></svg>" }
+
+priv const TWO_STOPS: str = "<stop stop-color=\"#f00\"></stop><stop offset=\"100%\" stop-color=\"rgba(0, 0, 255, 0)\"></stop>"
+
+test "the numbers and stops of a gradient are read" {
+    let (paint, _, reports) = last_paint(square_with("<linearGradient id=\"g\" x1=\"25%\" x2=\"0.75\" gradientTransform=\"translate(0.25 0)\" spreadMethod=\"reflect\">$TWO_STOPS</linearGradient>", "fill=\"url(#g)\" fill-opacity=\"0.5\""))?
+    // The clear stop is still blue: SVG mixes the colours without their alpha.
+    assert reports == [] && paint == .Some(.Linear {
+        start: bvideo.contract.Point { x: 4.0, y: 0.0 }, end: bvideo.contract.Point { x: 8.0, y: 0.0 }, spread: .Reflect, mix: .Plain,
+        stops: [bvideo.contract.PlainStop { offset: 0.0, x: 1.0, y: 0.0, z: 0.0, a: 0.5 }, bvideo.contract.PlainStop { offset: 1.0, x: 0.0, y: 0.0, z: 1.0, a: 0.0 }],
+    })
+    // The focus is in the centre, if it is not written.
+    let (round, _, _) = last_paint(square_with("<radialGradient id=\"g\" gradientUnits=\"userSpaceOnUse\" cx=\"3\" cy=\"2\" r=\"5\" fy=\"1\">$TWO_STOPS</radialGradient>", "stroke=\"url(#g)\" stroke-width=\"2\" fill=\"none\""))?
+    let .Some(.Radial { focus, focus_radius, centre, radius, .. }) = round else { assert false; return }
+    assert focus == bvideo.contract.Point { x: 3.0, y: 1.0 } && focus_radius == 0.0 && centre == bvideo.contract.Point { x: 3.0, y: 2.0 } && radius == 5.0
+}
+
+test "what a gradient cannot have is reported" {
+    for (gradient, wanted) in [
+        ("<linearGradient id=\"g\" href=\"#h\">$TWO_STOPS</linearGradient>", "BV3021 href=\"#h\""), ("<linearGradient id=\"g\" x1=\"1em\">$TWO_STOPS</linearGradient>", "BV3021 x1=\"1em\"")
+        ("<linearGradient id=\"g\" gradientTransform=\"turn(9)\">$TWO_STOPS</linearGradient>", "BV3021 gradientTransform=\"turn(9)\""), ("<radialGradient id=\"g\" r=\"-1\">$TWO_STOPS</radialGradient>", "BV3021 r of a <radialGradient>")
+        ("<linearGradient id=\"g\"><stop offset=\"a\"></stop></linearGradient>", "BV3021 offset=\"a\""), ("<linearGradient id=\"g\"><stop stop-color=\"oklch(1 0 0)\"></stop></linearGradient>", "BV2002 stop-color: oklch(1 0 0)")
+        ("<linearGradient id=\"g\">$TWO_STOPS<animate></animate></linearGradient>", "BV3020 <animate> in an <svg>"), ("<linearGradient id=\"g\"><stop><animate></animate></stop></linearGradient>", "BV3020 <animate> in an <svg>")
+        ("<radialGradient id=\"g\" fx=\"0.9999\">$TWO_STOPS</radialGradient>", "BV5010 <rect> with a gradient")
+    ] {
+        let (paint, _, reports) = last_paint(square_with(gradient))?
+        assert paint.is_none()
+        if reports != [wanted.clone()] { assert std.text.join(reports, "; ") == wanted }
+    }
+    // The colour of the elements around another <svg> is not looked at.
+    let other = "<div style=\"display: flex\"><svg width=\"9\" height=\"9\"><linearGradient id=\"g\"><stop stop-color=\"currentColor\"></stop></linearGradient></svg>${square_with("")}</div>"
+    assert last_paint(other)?.2 == ["BV5010 currentColor in another <svg>"]
+}
+
+test "a line with a gradient around a rectangle is reported between two pixels" {
+    let gradient = "<linearGradient id=\"g\">$TWO_STOPS</linearGradient>"
+    for (at, count) in [("1", 0u64), ("1.25", 1)] {
+        let html = "<svg width=\"40\" height=\"40\"><defs>$gradient</defs><rect x=\"$at\" y=\"1\" width=\"8\" height=\"4\" fill=\"none\" stroke=\"url(#g)\" stroke-width=\"2\"></rect></svg>"
+        let reports = last_paint(html)?.2
+        assert reports.len() == count && reports.all({ r => r == "BV5013 stroke of a <rect>" })
+    }
+}

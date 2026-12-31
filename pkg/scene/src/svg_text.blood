@@ -1,0 +1,202 @@
+/// `<text>` in an `<svg>`: its words, where each part of them stands, and the letters.
+///
+/// "SVG 2" is https://www.w3.org/TR/SVG2/, chapter 11. What it leaves open is recorded in Chromium, see `testdata/capture_svg_text.mjs`.
+/// The files, the letters and the kerning are those of the text of a page: `prepare` and `shape`.
+namespace bvideo.scene
+
+/// `dominant-baseline`: which height of the letters is at `y`.
+@derive(Copy, Eq, Show)
+pub enum Baseline { Alphabetic, Middle, Central, Hanging, Mathematical, Top, Bottom }
+
+/// The text of one text node. `from` and `to` are bytes of `Words.text`.
+priv struct Span {
+    look: u64
+    from: u64
+    to: u64
+    /// Where it starts, if an element says so with `x` and `y`.
+    x: Option<f64>
+    y: Option<f64>
+    /// How far `dx` and `dy` move it and all that follows.
+    dx: f64
+    dy: f64
+}
+
+/// How an element sets its text. The colour is that of `fill`.
+priv struct Hand { place: u64, source: Option<bvideo.contract.SourcePos>, text: TextStyle, color: bvideo.contract.Color }
+
+priv struct Words { text: str = "", spans: Vec<Span> = [], hands: Vec<Hand> = [], matrix: [f64; 6], source: Option<bvideo.contract.SourcePos> }
+
+/// What `x`, `y`, `dx` and `dy` say about the next letter.
+@derive(Copy)
+priv struct Move { x: Option<f64> = .None, y: Option<f64> = .None, dx: f64 = 0.0, dy: f64 = 0.0 }
+
+/// A length of these attributes. An `em` counts from the size of the element itself.
+priv fn place_in_text(value: str, em: f64) -> Option<f64> {
+    if attribute_length(value) is .Some(v) { return .Some(v) }
+    let v = Values.read(value) catch { BadValue { .. } => return .None }
+    let one = v.next() catch { BadValue { .. } => return .None }
+    if !v.is_empty() { return .None }
+    match one {
+        .Dimension { number, unit: "em" } => if (number * em).abs() <= MAX_LENGTH { .Some(number * em) } else { .None },
+        _ => .None,
+    }
+}
+
+/// Reads a `<text>` or `<tspan>` with this style, and all that is in it. `next` is what the elements around say about the next letter.
+/// Gives back what is left of it.
+priv fn read_words(t: Tree, place: u64, s: Style, next: Move, mut w: Words, mut found: Findings) -> Move {
+    let n = t.node(place)
+    let own = next
+    for a in n.attributes {
+        if !holds(["x", "y", "dx", "dy"], a.name) { continue }
+        let .Some(v) = place_in_text(a.value, s.text.size) else {
+            found.error("BV3021", "${a.name}=\"${a.value}\"", "only one length is supported on a <${n.text}>", n.source, "Use one number, or a <tspan> for each part that has its own place.")
+            continue
+        }
+        // The innermost element that says something about a letter counts: SVG 2, 11.4.
+        match a.name { "x" => own.x = .Some(v), "y" => own.y = .Some(v), "dx" => own.dx = v, _ => own.dy = v }
+    }
+    let look = w.hands.len()
+    let shape = s.text.shape.clone()
+    if shape.fill is .Link { .. } { found.error("BV5010", "fill on a <${n.text}>", "text can only have one colour, not a gradient or a pattern", n.source, "Write one colour.") }
+    if shape.stroke_width > 0.0 && ink_color(shape.stroke, shape.stroke_opacity, s.text.color).a > 0.0 { found.error("BV5010", "stroke on a <${n.text}>", "a line around letters is not supported", n.source, "Set stroke=\"none\" on it.") }
+    w.hands.push(Hand { place, source: n.source.clone(), text: s.text.clone(), color: ink_color(shape.fill, shape.fill_opacity, s.text.color) })
+    let is_used = false
+    for child in t.children(place) {
+        let inner = t.node(child)
+        if inner.kind == .Text {
+            let from = w.text.len()
+            // White space becomes one space, and none is at the start. SVG 2, 11.7, and recorded, also between elements.
+            for c in inner.text.chars() {
+                if !collapses(c) { w.text.push_char(c) } else if !w.text.is_empty() && !w.text.ends_with(" ") { w.text.push(" ") }
+            }
+            if w.text.len() == from { continue }
+            w.spans.push(Span { look, from, to: w.text.len(), x: own.x, y: own.y, dx: own.dx, dy: own.dy })
+            own = Move {}
+            is_used = true
+            continue
+        }
+        if holds(SILENT, inner.text) { refuse_effects(t, child, false, mut found); continue }
+        if inner.text != "tspan" { refuse_element(inner, mut found); continue }
+        for a in inner.attributes { if !holds(["x", "y", "dx", "dy"], a.name) && !holds(PRESENTATION, a.name) && !is_silent_in_svg(a.name) { refuse_attribute(a, inner, mut found) } }
+        let style = shape_style(inner, s.text, mut found)
+        if style.display == .None { refuse_effects(t, child, true, mut found); continue }
+        if style.opacity < 1.0 { found.error("BV5010", "opacity on a <tspan>", "it is not supported on a part of a text", inner.source, "Use fill-opacity, or a <text> of its own.") }
+        let before = w.spans.len()
+        let rest = read_words(t, child, style, own, mut w, mut found)
+        // An element without letters says nothing about those behind it.
+        if w.spans.len() > before { own = rest; is_used = true }
+    }
+    if is_used { own } else { next }
+}
+
+/// Reads a `<text>`. None if it has no letters.
+priv fn words_of(t: Tree, place: u64, s: Style, matrix: [f64; 6], mut found: Findings) -> Option<Words> {
+    let w = Words { matrix, source: t.node(place).source.clone() }
+    let _ = read_words(t, place, s, Move {}, mut w, mut found)
+    // A space at the end is not there. Recorded.
+    if w.text.ends_with(" ") {
+        w.text = w.text[0..w.text.len() - 1].clone()
+        let last = w.spans.len() - 1
+        w.spans[last].to -= 1
+        if w.spans[last].from == w.spans[last].to { w.spans.truncate(last) }
+    }
+    if w.spans.is_empty() { .None } else { .Some(w) }
+}
+
+/// How large a transform makes text, if it does so in all directions alike.
+priv fn even_scale(m: [f64; 6]) -> Option<f64> {
+    let (a, b) = (m[0] * m[0] + m[1] * m[1], m[2] * m[2] + m[3] * m[3])
+    if (a - b).abs() > 0.000001 * (a + b) || (m[0] * m[2] + m[1] * m[3]).abs() > 0.000001 * (a + b) { return .None }
+    .Some(((a + b) / 2.0).sqrt())
+}
+
+/// How far below its `y` the baseline of a text is, in pixels.
+priv fn shift_of(face: Face, look: Look, source: Option<bvideo.contract.SourcePos>, mut found: Findings) -> f64 {
+    // Both are whole pixels here. Recorded: they are rounded before the baseline is found.
+    let (up, down) = (look.ascent.to_f64() / 64.0, look.descent.to_f64() / 64.0)
+    let near: fn(f64) -> f64 = { v => (v * 64.0 + 0.5).floor() / 64.0 }
+    match look.style.text.shape.baseline {
+        .Alphabetic => 0.0,
+        .Middle => {
+            let .Some(height) = face.font.x_height(look.size) else {
+                found.error("BV5010", "dominant-baseline: middle", "the font does not say how high its small letters are", source, "Use `central`, or move the text with `dy`.")
+                return 0.0
+            }
+            near(font.to_px(height) / 2.0)
+        },
+        .Central => (up - down) / 2.0,
+        .Hanging => near(up * 0.8),
+        .Mathematical => up / 2.0,
+        .Top => up,
+        .Bottom => -down,
+    }
+}
+
+/// Paints a `<text>`. `own` is the transform from its units to the `<svg>`. Letters are set at the size that it gives them, and transforms
+/// of CSS around the `<svg>` do not count for that. Recorded.
+fn Painter.words(mut p: Painter, faces: Vec<Face>, w: Words, own: [f64; 6]) {
+    let .Some(k) = even_scale(own) else {
+        p.found.error("BV5010", "transform of a <text>", "text in an <svg> that is skewed or stretched in one direction is not supported", w.source, "Scale it by the same number in both directions.")
+        return
+    }
+    if k == 0.0 { return }
+    let q = Paragraph { text: w.text.clone() }
+    for h in w.hands {
+        let text = h.text.clone()
+        // In 32 bits, and `find_font` cuts it to 1/100 px like every size.
+        text.size = (text.size.to_f32() * k.to_f32()).to_f64()
+        text.letter_spacing = text.letter_spacing * k
+        text.color = h.color
+        q.looks.push(Look { place: h.place, parent: 0, source: h.source.clone(), style: Style { text }, is_decorated: false })
+    }
+    for i in 0..w.spans.len() {
+        let s = w.spans[i].clone()
+        // Nothing is drawn, and nothing takes room.
+        if q.looks[s.look].style.text.size <= 0.0 { return }
+        // A part with a place of its own has no kerning with what is before it. One that is only moved has, unless the drawing is scaled:
+        // then no element has any with another one. Recorded, see the texts with a `viewBox` in `testdata/svg-texts.tsv`.
+        let is_apart = s.x.is_some() || s.y.is_some() || (k.to_f32() != 1.0 && i > 0 && w.spans[i - 1].look != s.look)
+        q.parts.push(.Text { node: s.look, look: s.look, from: s.from, to: s.to, is_apart })
+    }
+    let choices = Choices { lists: Map.new(), files: Map.new(), searches: 0 }
+    if !prepare(faces, mut q, mut choices, mut p.found) { return }
+    let n = q.text.len()
+    let .Some(shaped) = shape(q, faces, 0, 0, End { seen: n, past: n, next: n, reset: n, reset_look: 0, is_over: false, is_doubtful: false, is_kept: false, is_last: true }, mut p.found) else { return }
+    let turn = [own[0] / k, own[1] / k, own[2] / k, own[3] / k, own[4], own[5]]
+    p.commands.push(.PushTransform { matrix: matrix_of(turn), pure_scale: false })
+    // Where the text is without its anchors.
+    let (x, y) = (0.0f64, 0.0f64)
+    let i = 0u64
+    while i < shaped.len() {
+        // A chunk ends before the next part with a place of its own.
+        let end = i + 1
+        while end < shaped.len() && w.spans[end].x.is_none() && w.spans[end].y.is_none() { end += 1 }
+        let first = w.spans[i].clone()
+        if first.x is .Some(v) { x = v * k }
+        x += first.dx * k
+        // Each part is as wide as in a page, rounded up to 1/64 px. A `dx` at the start is not part of the length. Recorded.
+        let length = 0.0
+        for j in i..end { length += shaped[j].width.to_f64() / 64.0 + (if j > i { w.spans[j].dx * k } else { 0.0 }) }
+        let back = length * q.looks[first.look].style.text.shape.anchor
+        for j in i..end {
+            let span = w.spans[j].clone()
+            if j > i { x += span.dx * k }
+            if span.y is .Some(v) { y = v * k }
+            y += span.dy * k
+            let look = q.looks[span.look].clone()
+            let baseline = y + shift_of(faces[look.face], look, look.source, mut p.found)
+            let (row, lines) = (Row { up: 0, down: 0 }, Lines {})
+            write_pieces(q, faces, shaped[j], look, span.look, mut row, mut lines)
+            for piece in lines.pieces {
+                if piece.color.a == 0.0 { continue }
+                let number = p.resource(.Font, faces[piece.face].sha256)
+                let glyphs = [bvideo.contract.Glyph { id: g.id, x: f(x - back + g.x.to_f64() / 65536.0), y: f(baseline + g.y.to_f64() / 65536.0) } for g in piece.glyphs]
+                p.commands.push(.DrawGlyphs { font: number, size: f(piece.size.to_f64() / 65536.0), color: piece.color, glyphs })
+            }
+            x += shaped[j].width.to_f64() / 64.0
+        }
+        i = end
+    }
+    p.commands.push(.PopTransform)
+}

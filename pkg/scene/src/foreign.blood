@@ -1,0 +1,121 @@
+/// HTML in an inline `<svg>`: `<foreignObject>`, from SVG 2, 12.4. `testdata/foreign-expected.md` has what we expected of
+/// Chromium, and what the recordings say.
+///
+/// The box of a `<foreignObject>` is not among the `children` of the box of its `<svg>`. Whatever goes through all boxes of a
+/// page would take it for an ordinary one there, without the transform of the drawing. It is in `Drawing.html`, and `sites_of`,
+/// `finish`, `flow` and `mark_widths` look there.
+namespace bvideo.scene
+
+/// One `<foreignObject>`.
+priv struct HtmlPart {
+    /// Its place in the tree.
+    place: u64
+    /// Its style, until its box has it.
+    style: Style
+    /// All transforms between the `<svg>` and the element.
+    matrix: [f64; 6]
+    /// Its place under them. It counts like `left` and `top` of a box in HTML, and not like a transform: recorded.
+    x: i64
+    y: i64
+    width: i64
+    height: i64
+    /// Its place among the boxes.
+    box: u64 = 0
+    source: Option<bvideo.contract.SourcePos> = .None
+}
+
+/// Reads one, given its style and all transforms around it. `n` has the sizes of its style as attributes.
+priv fn add_html(t: Tree, place: u64, n: Node, s: Style, has_effect: bool, around: [f64; 6], mut d: Drawing, mut found: Findings) {
+    let has_parts = n.attributes.any({ a => holds(["x", "y", "width", "height"], a.name) && attribute_part(a.value).is_some() })
+    if has_parts && d.view.is_none() {
+        refuse_html(n, "a size or a place in % is supported only in an <svg> with a `viewBox`", "Write numbers, or give the <svg> a `viewBox`.", mut found)
+        return
+    }
+    if d.is_tile { refuse_html(n, "it is not supported in a <pattern>", "Put it beside the shape that the pattern fills.", mut found); return }
+    if has_effect || d.is_in_effect || s.opacity < 1.0 || s.blend.is_some() {
+        refuse_html(n, "it is not supported with an opacity, a blend mode, a filter or a `clip-path` of its own, or in a group with an opacity or a blend mode", "Put the effect on an element in the <foreignObject>, or on the <svg> itself. A `clip-path` can be on a <g> around it.", mut found)
+        return
+    }
+    let (across, down) = if d.view is .Some(v) { (v[2], v[3]) } else { (0.0f64, 0.0f64) }
+    let (width, height) = (measure(n, "width", across), measure(n, "height", down))
+    // Nothing of it is drawn then, but a style sheet and an animation in it still count.
+    if width <= 0.0 || height <= 0.0 || around[0] * around[3] - around[1] * around[2] == 0.0 { return refuse_effects(t, place, true, mut found) }
+    let units: fn(f64) -> i64 = { v => limited((v * 64.0).to_i64()) }
+    d.marks.push(.Html(d.html.len()))
+    d.html.push(HtmlPart { place, style: Style { text: s.text.clone(), display: .Block, position: .Relative, clips: s.clips }, matrix: around, x: units(measure(n, "x", across)), y: units(measure(n, "y", down)), width: units(width), height: units(height), source: n.source.clone() })
+}
+
+/// A place or a size in units of the drawing. `whole` is what a percentage refers to. What is missing is 0.
+priv fn measure(n: Node, name: str, whole: f64) -> f64 {
+    for a in n.attributes { if a.name == name { return attribute_length(a.value) ?? (attribute_part(a.value) ?? 0.0) * whole } }
+    0.0
+}
+
+priv fn refuse_html(n: Node, message: str, fix: str, mut found: Findings) { found.error("BV3020", "<foreignObject> in an <svg>", message, n.source, fix) }
+
+/// Makes the boxes in the drawing of the box `at`.
+priv fn fill_html(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut b: Builder) {
+    for i in 0..b.boxes[at].drawing.html.len() {
+        let box = open_html(at, i, mut b)
+        fill(t, images, faces, box, mut b)
+    }
+}
+
+/// A function of its own, because a `Style` is large and `fill_html` is on the stack once per level.
+priv fn open_html(at: u64, i: u64, mut b: Builder) -> u64 {
+    let box = b.boxes.len()
+    let style = std.mem.replace(mut b.boxes[at].drawing.html[i].style, Style {})
+    b.boxes[at].drawing.html[i].box = box
+    let (place, source) = (b.boxes[at].drawing.html[i].place, b.boxes[at].drawing.html[i].source.clone())
+    b.boxes.push(LayoutBox { place, is_anonymous: false, was_inline: false, faded_by: b.boxes[at].faded_by.clone(), source, style, content: .Blocks, isolated: true, children: [], inline: [], paragraph: Paragraph {} })
+    box
+}
+
+/// Lays out what is in the drawing of the box `at`. Nothing outside depends on it.
+priv fn flow_html(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, mut l: Layout) -> () fails { TooComplex } {
+    for part in boxes[at].drawing.html {
+        let _ = flow(boxes, faces, part.box, Space { width: .Some(part.width), height: .Some(part.height), base: part.width, base_height: .Some(part.height) }, true, mut l)?
+    }
+}
+
+/// Paints one. `m` leads from the units of the drawing to the corner of the `<svg>`, and `page` from there to the page.
+fn Painter.html(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, part: HtmlPart, m: [f64; 6], page: [f64; 6], is_on_page: bool) {
+    let own = times(m, part.matrix)
+    let on = times(page, own)
+    if !is_even(on) || !is_even(own) {
+        if is_on_page { p.found.error("BV3020", "<foreignObject> in an <svg>", "it is not supported if it is turned, skewed, mirrored, or stretched in one direction", part.source, "Put the turn on an element in the <foreignObject>.") }
+        return
+    }
+    if p.mixes_inside(part.box) {
+        if is_on_page { p.found.error("BV3020", "<foreignObject> in an <svg>", "`mix-blend-mode` and `backdrop-filter` are not supported in it", part.source, "Remove them, or draw the element outside of the <svg>.") }
+        return
+    }
+    let before = p.base
+    p.base = p.open.len()
+    p.commands.push(.PushTransform { matrix: matrix_of(own), pure_scale: false })
+    p.maps.push(on)
+    // The transform and the clip of the `<svg>`, which are open while more boxes follow in it.
+    p.layers += 2
+    p.check_depth(part.box, "<foreignObject>")
+    p.context(images, faces, part.box)
+    while p.open.len() > p.base { p.close_clip() }
+    p.layers -= 2
+    p.maps.truncate(p.maps.len() - 1)
+    p.commands.push(.PopTransform)
+    p.base = before
+}
+
+/// Whether it only moves, and makes larger or smaller by the same number in both directions.
+priv fn is_even(m: [f64; 6]) -> bool { m[1] == 0.0 && m[2] == 0.0 && m[0] > 0.0 && (m[0] - m[3]).abs() <= 0.000001 * m[0] }
+
+/// Whether something in this box reads what is behind it.
+fn Painter.mixes_inside(p: Painter, at: u64) -> bool {
+    let open: Vec<u64> = [at]
+    while open.try_pop() is .Some(place) {
+        let b = p.boxes[place]
+        if b.style.blend.is_some() || !b.style.backdrop.is_empty() || b.drawing.has_mode { return true }
+        open.append_cloned(b.children)
+        for part in b.drawing.html { open.push(part.box) }
+    }
+    false
+}

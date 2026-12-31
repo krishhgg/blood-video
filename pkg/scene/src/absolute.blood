@@ -32,6 +32,8 @@ priv fn finish(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, x: i64, y: i64,
         l.placed[child].y += shift.1
         finish(boxes, faces, child, x + l.placed[child].x, y + l.placed[child].y, inner, mut l)?
     }
+    // Each has a space of its own, and absolute boxes never leave it.
+    for part in boxes[at].drawing.html { finish(boxes, faces, part.box, 0, 0, Area { x: 0, y: 0, width: part.width, height: part.height }, mut l)? }
 }
 
 /// Where a box starts in an area, in one direction. None if no inset says so. `before` and `after`
@@ -60,7 +62,7 @@ priv fn place_absolute(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at:
     let down = border.down() + padding.down()
     let (top, right) = (offset(s.inset.a, area.height), offset(s.inset.b, area.width))
     let (bottom, left) = (offset(s.inset.c, area.height), offset(s.inset.d, area.width))
-    let is_image = boxes[at].content is .Image { .. }
+    let is_image = natural_size(boxes[at].content).is_some()
 
     let set_width = outer(s.width, .Some(area.width), s.border_box, across)
     let free = std.num.max(area.width - (left ?? 0) - (right ?? 0), 0) - margin.across()

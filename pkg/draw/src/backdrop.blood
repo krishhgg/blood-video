@@ -91,7 +91,10 @@ priv fn is_in_backdrop(list: bvideo.contract.DisplayList, at: u64) -> bool {
 /// Whether a backdrop is in the group that the command `at` opens.
 priv fn has_backdrop(list: bvideo.contract.DisplayList, at: u64) -> bool {
     let open = 0u64
+    let next = at + 1
     for i in at + 1..list.commands.len() {
+        if i < next { continue }
+        if list.commands[i] is .PushPattern { .. } { next = end_of_pattern(list, i) + 1 }
         match list.commands[i] {
             .PushBackdrop { .. } => return true,
             .PushLayer { .. } | .PushGroup | .PushBlend { .. } | .PushPicture { .. } | .PushClipPath { .. } | .PushClipOutline { .. } => open += 1,
@@ -195,7 +198,10 @@ priv fn bounds_of_letter(x: f64, y: f64, size: f64) -> Bounds { Bounds { from: S
 priv fn has_text(list: bvideo.contract.DisplayList, at: u64, m: Matrix, w: u32, h: u32) -> bool {
     let matrices: Vec<Matrix> = [m]
     let (open, inner) = (0u64, 0u64)
+    let next = at + 1
     for i in at + 1..list.commands.len() {
+        if i < next { continue }
+        if list.commands[i] is .PushPattern { .. } { next = end_of_pattern(list, i) + 1 }
         match list.commands[i] {
             .PushTransform { matrix, .. } => matrices.push(combine(matrices[matrices.len() - 1], matrix) ?? m),
             .PopTransform => matrices.truncate(matrices.len() - 1),
@@ -231,7 +237,10 @@ priv fn bounds_with_contents(list: bvideo.contract.DisplayList, at: u64, box: Op
     let states: Vec<(Matrix, Option<Bounds>)> = [(IDENTITY, .None)]
     let spread: Vec<Margin> = []
     let open = 0u64
+    let next = at + 1
     for i in at + 1..list.commands.len() {
+        if i < next { continue }
+        if list.commands[i] is .PushPattern { .. } { next = end_of_pattern(list, i) + 1 }
         let (m, cut) = states[states.len() - 1]
         let within: fn(Option<Bounds>, Bounds) -> Bounds = { cut, b => if cut is .Some(c) { shared(c, b) } else { b } }
         let drawn: Option<Bounds> = .None
@@ -325,19 +334,23 @@ priv fn steps_behind(steps: Vec<Step>, groups: Vec<Group>, clips: u64, area: Are
 /// Whether a drawing leaves `area` as it is. False if that is not certain.
 priv fn misses(step: Step, area: Area) -> bool {
     match step {
-        .Fill { shape, .. } | .Image { shape, .. } => shape.bottom <= area.top || shape.top >= area.bottom,
+        .Fill { shape, .. } | .Image { shape, .. } | .Pattern { shape, .. } => shape.bottom <= area.top || shape.top >= area.bottom,
         .Ring { outer, .. } => outer.bottom <= area.top || outer.top >= area.bottom,
         .Glyphs { text } => is_empty(common(area_of_text(text), area)),
         .Shadow { area: lies, .. } | .Part { area: lies, .. } => is_empty(common(lies, area)),
+        .Path { path, .. } => is_empty(common(path.area, area)),
+        .Thin { line, .. } => is_empty(common(line.area, area)),
         _ => false,
     }
 }
 
 priv fn work_of(step: Step) -> u64 {
     match step {
-        .Fill { shape, .. } | .Image { shape, .. } | .PushClip { shape, .. } => 1 + shape.edges.len(),
+        .Fill { shape, .. } | .Image { shape, .. } | .Pattern { shape, .. } | .PushClip { shape, .. } => 1 + shape.edges.len(),
         .Ring { outer, inner, .. } => 1 + outer.edges.len() + inner.edges.len(),
         .Glyphs { text } => 1 + text.stamps.len(),
+        .Path { path, .. } => 1 + path.to - path.from,
+        .Thin { line, .. } => 1 + line.to - line.from,
         .PushOutline { path, .. } => 1 + path.to - path.from,
         _ => 1,
     }

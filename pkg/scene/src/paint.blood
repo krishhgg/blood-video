@@ -27,7 +27,7 @@ priv struct Site {
 pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Painted {
     let Laid { boxes, placed, lines, found } = move laid
     let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], shown: [], cut_by: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
-    p.has_modes = p.boxes.any({ b => b.style.blend.is_some() })
+    p.has_modes = p.boxes.any({ b => b.style.blend.is_some() || b.drawing.has_mode })
     p.context(images, faces, 0)
     if !fits_a_message(p.commands, p.resources.len()) { p.refuse(0, "page", "there is too much on it for one frame", "Draw fewer elements or less text at the same time.") }
     let Painter { commands, resources, shown, cut_by, found, .. } = move p
@@ -40,10 +40,10 @@ pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: 
 priv fn fits_a_message(commands: Vec<bvideo.contract.Command>, resources: u64) -> bool {
     let bytes = 100 + resources * 40
     for command in commands {
-        let many = match command { .DrawGlyphs { glyphs, .. } => glyphs.len(), .FillLinearGradient { stops, .. } => stops.len(), .PushFilter { functions } | .PushBackdrop { functions, .. } => functions.len() * 2, _ => 0 }
+        let many = match command { .DrawGlyphs { glyphs, .. } => glyphs.len(), .FillLinearGradient { stops, .. } => stops.len(), .FillPath { path, .. } | .StrokePath { path, .. } => path.len(), .PushFilter { functions } | .PushBackdrop { functions, .. } => functions.len() * 2, _ => 0 }
         if many > bvideo.contract.MAX_RECORDS { return false }
-        // A ring takes 114, a glyph 12 and a stop 20.
-        bytes += 120 + many * 20
+        // A ring takes 114, a glyph 12, a stop 20 and a piece of a path at most 25.
+        bytes += 120 + many * 25
     }
     commands.len() <= bvideo.contract.MAX_RECORDS && bytes <= bvideo.contract.MAX_MESSAGE
 }
@@ -161,6 +161,11 @@ priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
             }
             next.push((child, around.clone()))
         }
+        // Those in a drawing count from its start, and its transform is around them. The clips around the drawing stay open.
+        for part in boxes[at].drawing.html {
+            out[part.box] = Site { x: part.x, y: part.y, clips: out[at].clips.clone(), is_turned: true }
+            next.push((part.box, out[at].clips.clone()))
+        }
     }
     out
 }
@@ -236,6 +241,7 @@ fn Painter.blocks(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
 fn Painter.contents(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
     match p.boxes[at].content {
         .Image { image, .. } => p.image(images, at, image),
+        .Drawing { .. } => p.drawing(images, faces, at),
         .Lines => p.text(faces, at),
         _ => {},
     }
@@ -371,8 +377,8 @@ fn begin_of_group(commands: Vec<bvideo.contract.Command>) -> Option<u64> {
     while at > 0 {
         at -= 1
         match commands[at] {
-            .PopLayer | .PopBlend | .PopFilter | .PopMask | .PopClipPath | .PopBackdrop => inner += 1,
-            .PushLayer { .. } | .PushGroup | .PushBlend { .. } | .PushFilter { .. } | .PushMask | .PushClipPath { .. } | .PushClipOutline { .. } | .PushBackdrop { .. } => { if inner == 0 { return .Some(at + 1) }; inner -= 1 },
+            .PopLayer | .PopBlend | .PopFilter | .PopMask | .PopClipPath | .PopBackdrop | .PopPattern => inner += 1,
+            .PushLayer { .. } | .PushGroup | .PushBlend { .. } | .PushFilter { .. } | .PushMask | .PushClipPath { .. } | .PushClipOutline { .. } | .PushBackdrop { .. } | .PushPattern { .. } => { if inner == 0 { return .Some(at + 1) }; inner -= 1 },
             _ => {},
         }
     }

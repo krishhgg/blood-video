@@ -19,6 +19,8 @@ pub enum Token {
     /// Without the `#`.
     Hash(str),
     Text(str),
+    /// `url(#name)` or `url("#name")`, with the name as written.
+    Link(str),
     /// A name and its opening parenthesis.
     Open(str),
     Close,
@@ -84,6 +86,30 @@ priv fn lower(bytes: [u8]) -> str {
     out.into_str_lossy()
 }
 
+/// Where the name in `(#name)` begins and ends, and where the text goes on. CSS Syntax 3, 4.3.6: without quotes, everything
+/// up to the parenthesis belongs to it. None if it is something else than the id of an element, or has escapes.
+priv fn link_end(b: [u8], open: u64) -> Option<(u64, u64, u64)> {
+    if peek_byte(b, open) != '(' { return .None }
+    let i = open + 1
+    while is_space(peek_byte(b, i)) { i += 1 }
+    let quote = peek_byte(b, i)
+    let is_quoted = quote == '"' || quote == '\''
+    if is_quoted { i += 1 }
+    if peek_byte(b, i) != '#' { return .None }
+    let from = i + 1
+    i = from
+    while i < b.len() && if is_quoted { b[i] != quote } else { b[i] != ')' && !is_space(b[i]) } {
+        // Quotes and an opening parenthesis are a mistake without quotes, and a line cannot end inside of them.
+        if b[i] == '\\' || b[i] == '\n' || b[i] == '\r' || b[i] == 12 || (!is_quoted && (b[i] == '(' || b[i] == '"' || b[i] == '\'')) { return .None }
+        i += 1
+    }
+    let to = i
+    if is_quoted { i += 1 }
+    while is_space(peek_byte(b, i)) { i += 1 }
+    if peek_byte(b, i) != ')' || to == from { return .None }
+    .Some((from, to, i + 1))
+}
+
 /// CSS reads the byte 0 as U+FFFD.
 priv fn without_zero(bytes: [u8]) -> str {
     let out = std.bytes.Bytes.with_capacity(bytes.len())
@@ -121,7 +147,10 @@ fn Values.read(text: str) -> Values fails { BadValue } {
         } else if starts_name(b, i) {
             let end = name_end(b, i)
             let name = lower(b[i..end])
-            if peek_byte(b, end) == '(' {
+            if name == "url" && link_end(b, end) is .Some((from, to, stop)) {
+                tokens.push(.Link(without_zero(b[from..to])))
+                i = stop
+            } else if peek_byte(b, end) == '(' {
                 tokens.push(.Open(move name))
                 i = end + 1
             } else {

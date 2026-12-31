@@ -1,0 +1,163 @@
+/// `filter: url(#id)` on a shape in an `<svg>`, for a `<filter>` that is one blur.
+///
+/// "Filter Effects" is https://www.w3.org/TR/filter-effects-1/. What it leaves open is recorded in Chromium, see
+/// `testdata/capture_shape_blurs.mjs`.
+namespace bvideo.scene
+
+/// One `<feGaussianBlur>` and the region of its `<filter>`.
+priv struct Blur {
+    /// x, y, width and height. Parts of the box of the shape, or units of the drawing.
+    area: [Place; 4]
+    in_box: bool
+    /// In units of the shape.
+    deviation: f64
+}
+
+/// What a filter does to a shape.
+priv enum Softening {
+    /// The shape stays as it is.
+    None,
+    /// The shape is not drawn, or it is reported already.
+    Hidden,
+    Blurred(Blur),
+}
+
+/// Filter Effects, 8: 10% more on each side than the box of the shape.
+priv const USUAL_REGION: [Place; 4] = [Place { fixed: -0.1, part: 0.0 }, Place { fixed: -0.1, part: 0.0 }, Place { fixed: 1.2, part: 0.0 }, Place { fixed: 1.2, part: 0.0 }]
+
+/// The value of this property on a shape, and the shape without it. The style wins over the attribute. Without a name there is none.
+priv fn take_property(n: Node, name: str) -> (Option<str>, Node) {
+    let value: Option<str> = .None
+    for a in n.attributes { if a.name == name { value = .Some(a.value.clone()) } }
+    for s in n.style { if s.name == name { value = .Some(s.value.clone()) } }
+    if value.is_none() { return (.None, n.clone()) }
+    let out = n.clone()
+    out.attributes = [Named { name: a.name.clone(), value: a.value.clone() } for a in n.attributes if a.name != name]
+    out.style = [Named { name: s.name.clone(), value: s.value.clone() } for s in n.style if s.name != name]
+    (value, out)
+}
+
+/// What a property says that can refer to an element: `none`, one `url(#id)`, or something else.
+priv enum Linked { None, Id(str), Other }
+
+priv fn reference_in(value: str) -> Linked {
+    let v = Values.read(value) catch { BadValue { .. } => return .Other }
+    if v.take_word("none") { return if v.is_empty() { .None } else { .Other } }
+    let first = v.next() catch { BadValue { .. } => return .Other }
+    if first is .Link(name) && v.is_empty() { .Id(name.clone()) } else { .Other }
+}
+
+/// Reads the filter `value` of the shape `user`.
+priv fn softening_of(t: Tree, value: str, user: Node, is_tile: bool, mut links: Links, mut found: Findings) -> Softening {
+    let feature = "filter: $value"
+    let hint = "Use a <filter> with one <feGaussianBlur stdDeviation=\"...\" /> and color-interpolation-filters=\"sRGB\"."
+    let id = match reference_in(value) {
+        .None => return .None,
+        .Id(id) => id.clone(),
+        .Other => {
+            found.error("BV5010", feature, "on a <${user.text}> in an <svg> only a reference to a <filter> is supported", user.source, hint)
+            return .Hidden
+        },
+    }
+    let .Some(at) = place_of_id(t, id, mut links) else { return .None }
+    let n = t.node(at)
+    if n.text != "filter" || is_tile {
+        found.error("BV5010", feature, if is_tile { "a filter in a pattern is not supported" } else { "this id is not that of a <filter>" }, user.source, hint)
+        return .Hidden
+    }
+    let before = found.list.len()
+    let (area, in_box, is_srgb) = (USUAL_REGION, true, false)
+    // Its own style and class would count too.
+    if !n.class.trim().is_empty() { found.error("BV2003", "className=\"${n.class}\"", "style sheets are not applied to a <filter>", n.source, "Write the attributes on the <filter> itself.") }
+    for s in n.style { if s.name != "box-sizing" { found.error("BV2001", "${s.name}: ${s.value}", "this CSS property is not supported on a <filter>", n.source, "Write it as an attribute.") } }
+    for a in n.attributes {
+        match a.name {
+            "filterUnits" => match a.value { "userSpaceOnUse" => in_box = false, "objectBoundingBox" => {}, _ => refuse_attribute(a, n, mut found) },
+            "primitiveUnits" => if a.value != "userSpaceOnUse" { refuse_attribute(a, n, mut found) },
+            "color-interpolation-filters" => is_srgb = is_srgb_word(a, n, mut found),
+            "x" | "y" | "width" | "height" => {},
+            name => if !is_silent_in_svg(name) { refuse_attribute(a, n, mut found) },
+        }
+    }
+    if !in_box { for i in 0u64..4 { area[i] = Place { fixed: 0.0, part: USUAL_REGION[i].fixed } } }
+    for a in n.attributes {
+        let i = match a.name { "x" => 0u64, "y" => 1u64, "width" => 2u64, "height" => 3u64, _ => continue }
+        let read: Option<Place> = if attribute_length(a.value) is .Some(v) { .Some(Place { fixed: v, part: 0.0 }) } else if attribute_part(a.value) is .Some(v) { .Some(if in_box { Place { fixed: v, part: 0.0 } } else { Place { fixed: 0.0, part: v } }) } else { .None }
+        let .Some(read) = read else { refuse_attribute(a, n, mut found); continue }
+        // A negative size counts as if it were not there. Recorded.
+        if i > 1 && (read.fixed < 0.0 || read.part < 0.0) { continue }
+        area[i] = read
+    }
+    let steps: Vec<Node> = []
+    for child in t.children(at) { if t.node(child).kind != .Text { steps.push(t.node(child).to_owned()) } }
+    // Without any step nothing is left of the shape. Filter Effects, 8, and recorded.
+    if steps.is_empty() { return .Hidden }
+    if steps.len() > 1 || steps[0].text != "feGaussianBlur" {
+        found.error("BV5010", feature, "its <filter> has more than one blur or something else in it", user.source, hint)
+        return .Hidden
+    }
+    let step = steps[0]
+    let deviation = 0.0
+    for child in t.children(at) { for inner in t.children(child) { if t.node(inner).kind != .Text { refuse_element(t.node(inner), mut found) } } }
+    for s in step.style { if s.name != "box-sizing" { found.error("BV2001", "${s.name}: ${s.value}", "this CSS property is not supported on a <feGaussianBlur>", step.source, "Write it as an attribute.") } }
+    for a in step.attributes {
+        match a.name {
+            "stdDeviation" => {
+                let list = numbers_in(a.value)
+                // One that is not valid, or below 0, blurs nothing. Filter Effects, 9.14, and recorded.
+                if list.len() == 0 || list.len() > 2 || list.any({ v => v < 0.0 }) { continue }
+                if list.len() == 2 && list[0] != list[1] { refuse_attribute(a, step, mut found) }
+                deviation = list[0]
+            },
+            "color-interpolation-filters" => is_srgb = is_srgb_word(a, step, mut found),
+            "in" => if a.value != "SourceGraphic" { refuse_attribute(a, step, mut found) },
+            "result" => {},
+            name => if !is_silent_in_svg(name) { refuse_attribute(a, step, mut found) },
+        }
+    }
+    if !is_srgb {
+        // Mixed in linearRGB with 8 bits for each channel, a shape in one colour is up to 6 of 255 steps off. Recorded.
+        found.error("BV5010", feature, "without color-interpolation-filters=\"sRGB\" a browser blurs it in linearRGB, which is not supported", user.source, "Write color-interpolation-filters=\"sRGB\" on the <filter>. The colours of the blur can change a little.")
+    }
+    if found.list.len() > before { return .Hidden }
+    .Blurred(Blur { area, in_box, deviation })
+}
+
+priv fn is_srgb_word(a: Named, n: Node, mut found: Findings) -> bool {
+    match a.value.trim() {
+        "sRGB" => true,
+        // `auto` leaves the choice to the browser: Filter Effects, 10.
+        "linearRGB" | "auto" => false,
+        _ => { refuse_attribute(a, n, mut found); true },
+    }
+}
+
+/// The numbers of a list with spaces or commas, or nothing if there is anything else in it.
+priv fn numbers_in(text: str) -> Vec<f64> {
+    let out: Vec<f64> = []
+    for word in text.replace(",", " ").split(" ") {
+        if word.trim().is_empty() { continue }
+        let .Some(v) = attribute_length(word) else { return [] }
+        if word.contains("px") { return [] }
+        out.push(v)
+    }
+    out
+}
+
+/// The region of a blur on the surface, in whole pixels: it is cut there, and what is blurred is not cut before. Both are recorded. None if
+/// the shape has no box to measure it with.
+priv fn region_on(b: Blur, box: Option<bvideo.contract.Rect>, whole: (f64, f64), map: [f64; 6]) -> Option<Extent> {
+    let v = [b.area[i].fixed + b.area[i].part * (if i % 2 == 0 { whole.0 } else { whole.1 }) for i in 0u64..4]
+    if b.in_box {
+        let .Some(r) = box else { return .None }
+        let (w, h) = (r.width.to_f64(), r.height.to_f64())
+        // A box without an area is not recorded.
+        if w <= 0.0 || h <= 0.0 { return .None }
+        v = [r.x.to_f64() + v[0] * w, r.y.to_f64() + v[1] * h, v[2] * w, v[3] * h]
+    }
+    let near: f64 = 0.001
+    .Some(Extent {
+        left: (map[0] * v[0] + map[4] + near).floor(), top: (map[3] * v[1] + map[5] + near).floor()
+        right: (map[0] * (v[0] + v[2]) + map[4] - near).ceil(), bottom: (map[3] * (v[1] + v[3]) + map[5] - near).ceil()
+    })
+}

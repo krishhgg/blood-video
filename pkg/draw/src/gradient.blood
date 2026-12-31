@@ -5,7 +5,7 @@ namespace bvideo.draw
 
 /// Leads from a pixel to its place `t` on the gradient.
 @derive(Copy)
-priv enum Way {
+priv enum Course {
     /// `t` is `x * p.x + y * p.y + c` at a point `p` of the surface.
     Straight { x: f64, y: f64, c: f64 },
     /// `back` leads from the surface to a space whose origin is the middle of the circle with `t` 0. Its radius is
@@ -16,7 +16,7 @@ priv enum Way {
 
 /// A gradient. Alpha in `parts` is in 1/255. For the kinds of `mix` that multiply first, the other channels are
 /// multiplied by it. For the others they are as in the stops. `curve` is empty if the colours are in sRGB.
-priv struct Blend { way: Way, spread: bvideo.contract.Spread, mix: bvideo.contract.Mix, parts: Vec<Part>, curve: Vec<f64> }
+priv struct Blend { way: Course, spread: bvideo.contract.Spread, mix: bvideo.contract.Mix, parts: Vec<Part>, curve: Vec<f64> }
 
 /// Largest number in the way from the surface to a gradient. Its square and that of an `f32` fit an `f64` together.
 priv const MAX_BACK: f64 = 1.0e60
@@ -47,7 +47,7 @@ priv fn paint_of(paint: bvideo.contract.Paint, m: Matrix, opacity: f32) -> Resul
             let square = dx * dx + dy * dy
             let (gx, gy) = (dx / square, dy / square)
             let c = gx * (back.e - start.x.to_f64()) + gy * (back.f - start.y.to_f64())
-            let way = Way.Straight { x: gx * back.a + gy * back.b, y: gx * back.c + gy * back.d, c }
+            let way = Course.Straight { x: gx * back.a + gy * back.b, y: gx * back.c + gy * back.d, c }
             .Ok(Paint.Mixed { blend: Blend { way, spread, mix, parts: parts_of(stops, mix, opacity), curve: curve_for(mix) } })
         },
         .Radial { focus, focus_radius, centre, radius, matrix, spread, mix, stops } => {
@@ -93,7 +93,7 @@ priv fn parts_of(stops: Vec<bvideo.contract.PlainStop>, mix: bvideo.contract.Mix
 
 /// The place of the point `(x, y)` of the surface. None if no circle goes through it.
 @inline
-priv fn place_on(way: Way, x: f64, y: f64) -> Option<f64> {
+priv fn place_on(way: Course, x: f64, y: f64) -> Option<f64> {
     match way {
         .Straight { x: gx, y: gy, c } => .Some(gx * x + (gy * y + c)),
         .Rings { back: m, first, step, more, square: a } => {
@@ -155,7 +155,7 @@ priv const RUN: u64 = 32
 
 /// The places of the pixels from `x` on in row `y`, before `spread`. NaN where nothing is painted.
 @inline
-priv fn places(way: Way, x: u64, y: u64, mut out: [f64]) {
+priv fn places(way: Course, x: u64, y: u64, mut out: [f64]) {
     let down = y.to_f64() + 0.5
     match way {
         .Straight { x: gx, y: gy, c } => {
