@@ -1,7 +1,9 @@
 // Events that never come while a video is made. The functions are taken and never called.
 // What Remotion does was recorded with version 4.0.550 on Linux x64 and macOS, in 60 frames with one and four tabs, for listeners that were
 // added at the top of a module and in an effect.
+import { addAnimationListener, removeAnimationListener } from "./animation-events.ts";
 import { addLoadListener, type Place, removeLoadListener } from "./load-events.ts";
+import type { HostElement } from "./tree.ts";
 
 const words = (text: string) => text.trim().split(/\s+/);
 const NEVER = new Set(
@@ -35,18 +37,22 @@ const captures = (options: unknown): boolean => Boolean(Object(options) === opti
  * The two methods of a page or an element. window.ts takes `resize` before this. `report` stops the frame. `isPage` is true for window and
  * document. `hasImages` is true for document: the `load` of an image passes through it, but not through window
  * (https://dom.spec.whatwg.org/#interface-document, "get the parent"). With `page`, load-events.ts takes the listeners that
- * it can call.
+ * it can call. With `node`, animation-events.ts takes those that it can check.
  */
-export function quietListeners(report: (part: string, why: string) => never, isPage: () => boolean, hasImages = false, page: Place | null = null): Listeners {
+export function quietListeners(report: (part: string, why: string) => never, isPage: () => boolean, hasImages = false, page: Place | null = null, node: HostElement | null = null): Listeners {
   const addEventListener = (type: unknown, listener?: unknown, options?: unknown): void => {
     const name = String(type);
     if (hasImages && name === "load" && captures(options)) report('addEventListener("load")', WHY_IMAGES);
     if (NEVER.has(name) || (BEFORE_COMPONENTS.has(name) && isPage())) return;
     if (page !== null && addLoadListener(page, name, listener, options)) return;
+    if (node !== null && addAnimationListener(node, name, listener, options)) return;
     report(`addEventListener(${JSON.stringify(name)})`, BEFORE_COMPONENTS.has(name) ? WHY_BEFORE : WHY_OTHER);
   };
   // Nothing else that could be added is ever called, so nothing has to be taken away.
-  const removeEventListener = (type?: unknown, listener?: unknown, options?: unknown): void => void (page !== null && removeLoadListener(page, String(type), listener, options));
+  const removeEventListener = (type?: unknown, listener?: unknown, options?: unknown): void => {
+    if (page !== null) removeLoadListener(page, String(type), listener, options);
+    if (node !== null) removeAnimationListener(node, String(type), listener, options);
+  };
   // All frames share them.
   return Object.freeze({ addEventListener: Object.freeze(addEventListener), removeEventListener: Object.freeze(removeEventListener) });
 }

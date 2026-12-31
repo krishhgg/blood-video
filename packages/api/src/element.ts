@@ -262,7 +262,7 @@ const thePage = (): unknown => (globalThis as { document?: unknown }).document;
 
 function build(node: HostElement): object {
   const report: Report = (part, why = NOT_THERE, fix = FIX) => refuse("elementAccess", `${node.tag} ref: ${part}`, why, fix, node.source);
-  const listeners = quietListeners((part, why) => report(part, why, LISTENER_FIX), () => false);
+  const listeners = quietListeners((part, why) => report(part, why, LISTENER_FIX), () => false, false, null, node);
   const { style, writeAll } = styleOf(node, report);
 
   /** HTML writes the names of attributes small. A prop such as srcSet is kept as React gives it. */

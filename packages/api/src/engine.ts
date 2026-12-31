@@ -10,6 +10,7 @@ import { callPageListeners, hasPageListeners } from "./page-events.ts";
 import { commitCount, finishReactWork, isChanging, Mount } from "./reconciler.ts";
 import { countsByItself, couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE, writeCount } from "./tree.ts";
 import { measureWith } from "./sizes.ts";
+import { checkAnimations } from "./animation-events.ts";
 import { forgetViews, intersectionStep, isTellingViews } from "./intersection-observer.ts";
 import { forgetObservers, isTelling, resizeStep } from "./resize-observer.ts";
 import { isSameSnapshot } from "./snapshot.ts";
@@ -471,6 +472,7 @@ function poll(): Result {
     if (runs(() => videoTime!.at())) return waiting([], pendingFonts());
     const now = order.frame;
     if (runs(() => observerStep(now))) return waiting([], pendingFonts());
+    if (runs(() => (checkAnimations(), false))) return waiting([], []);
     if (order.frame < frame && !(Number.isFinite(fps) && fps > 0)) {
       // Nothing of the project runs in it, and there is no time to go through. It shows only what is wrong with it.
       order.frame = frame;
