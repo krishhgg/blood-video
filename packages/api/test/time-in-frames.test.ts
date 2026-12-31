@@ -266,16 +266,21 @@ test("a composition without a frame rate, or with a very low one, does not run f
   assert.deepEqual([lowest.status, lowest.diagnostics.at(-1)!.code], ["failed", "BV3009"]); // Ten thousand calls of the timer in one frame.
 });
 
-test("a package that gives each style rule only once in a run leaves its error in all later frames", async () => {
+test("a style rule that a component gives only once in a run is there in that frame only, as in a browser", async () => {
   const script = await scriptOf(`
     const given = new Set();
     const styled = (rule) => () => { const isNew = !given.has(rule); given.add(rule); const frame = useCurrentFrame(); return h("div", null, isNew && h("style", { dangerouslySetInnerHTML: { __html: rule } }), h("p", { className: "a" }, frame)); };
     const scenes = { Once: styled(".a { color: red }"), Never: () => h("p", { className: "a" }, useCurrentFrame()) };
   `);
   const show = await viewer(await open(script));
-  for (const frame of [0, 1, 2]) assert.deepEqual(errors((await show("Once", frame)).diagnostics), ["BV3012"], `frame ${frame}`);
+  // React takes the element away again, and its rule goes with it.
+  for (const frame of [0, 1, 2]) {
+    const { diagnostics, text } = await show("Once", frame);
+    assert.deepEqual([errors(diagnostics), text], [[], frame === 0 ? ".a { color: red }0" : `${frame}`], `frame ${frame}`);
+  }
   // Also if nobody has asked for the frame that had the rule.
-  assert.deepEqual(errors((await viewer(await open(script))("Once", 3)).diagnostics), ["BV3012"]);
+  const late = await (await viewer(await open(script)))("Once", 3);
+  assert.deepEqual([errors(late.diagnostics), late.text], [[], "3"]);
   assert.deepEqual(errors((await viewer(await open(script))("Never", 3)).diagnostics), []);
 });
 
