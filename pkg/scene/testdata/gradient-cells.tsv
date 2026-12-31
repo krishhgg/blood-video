@@ -99,7 +99,7 @@ both	468 388 4437 3536	171.21875px auto	25% 200%	180	repeat	box
 across	551 508 6857 1643	200% auto	25% 0px	90	repeat	box
 down	501 536 5115 3835	auto 200%	0px 200%	180	repeat	box
 both	421 478 8865 3961	200% 200%	0% 27.1%	135	no-repeat	box
-both	491 405 7562 2712	83px 200%	0.046875px 200%	135	no-repeat	box	refused
+both	491 405 7562 2712	83px 200%	0.046875px 200%	135	no-repeat	box
 across	486 406 4631 4187	50% auto	0% 0px	90	repeat	box
 down	459 441 6935 3799	auto 100%	0px -100%	180	no-repeat	box
 across	523 393 8483 3877	200% auto	44.5% 0px	90	repeat	box

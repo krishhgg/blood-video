@@ -657,6 +657,16 @@ test "such a border and a strip of light look as in Chromium between two pixels"
     }
 }
 
+/// The first 10 of each kind. In `before` some copies reach less than a pixel into the element. We leave them out with
+/// a warning, and in three of the ten Chromium paints a row or column there.
+test "a gradient that starts before an element between two pixels ends as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (kinds, missed) = judged_rings("pkg/scene/testdata/gradient_ends")?
+        assert std.text.join(missed, ", ") == "33 ssim, 36 ssim, 37 ssim"
+        assert std.text.join(kinds, ", ") == "opaque 0 0 1, light 0 0 1, thin 0 0 2, before 0 162 217"
+    }
+}
+
 test "a strip of light between two pixels that a transform moves is only drawn in the form that was compared" {
     provide { std.sys.Host } {
         let strip = "background-image: linear-gradient(90deg, red, lime, blue); background-size: 200%"
