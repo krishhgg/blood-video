@@ -27,6 +27,10 @@ const { parse } = JSON;
 const { isArray } = Array;
 
 /** A value of the project in a form for JSON. Every array begins with a word, so that a list and a date stay apart. */
+/** What a message says about a value that is wrong: a number as it is, and only the kind of anything else. A text can be a secret from `.env`. */
+export const shown = (value: unknown): string => (typeof value === "number" || value == null ? String(value) : typeof value === "string" ? "a text" : isArray(value) ? "a list" : `a value of the type ${typeof value}`);
+/** How to put it right. Everything from `.env` is a text. */
+export const correct = (name: string, value: unknown): string => (typeof value === "string" ? `Pass a number for ${name}, for example with Number().` : `Correct ${name}.`);
 type Packed = null | string | number | boolean | Packed[] | { [name: string]: Packed };
 interface Notes {
   /** Values that arrive as something else in Remotion, and so here. */
@@ -157,7 +161,7 @@ export function finishMetadata({ name, value, props: got, asked }: Calculating):
       // Recorded, metadata: also the length and the rate of a <Still>.
       numbers[field as keyof Numbers] = given as number;
     } else if (hasOwn(defaults, field)) {
-      if (field === "defaultSampleRate" ? typeof given !== "number" || !(given > 0) || given === Infinity : typeof given !== "string") bad(`its ${field} is not valid: ${String(given)}`, `Correct ${field}, or leave it out.`);
+      if (field === "defaultSampleRate" ? typeof given !== "number" || !(given > 0) || given === Infinity : typeof given !== "string") bad(`its ${field} is not valid: ${shown(given)}`, field === "defaultSampleRate" && typeof given === "string" ? correct(field, given) : `Correct ${field}, or leave it out.`);
       else {
         (defaults as unknown as Data)[field] = given;
         diagnostics.push(problem("componentProp", `${name}: ${field}`, "useVideoConfig() gives it to the project, but the render command does not follow it", "Give the format and the name of the file with the command.", source, "warning"));

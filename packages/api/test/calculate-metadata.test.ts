@@ -131,7 +131,7 @@ test("whatever goes wrong in it is an error with its name", async () => {
     List: "it must return an object, but returned a list",
     Zero: "durationInFrames must be a whole number above 0, but is 0",
     Half: "width must be a whole number above 0, but is 10.5",
-    Text: "height must be a whole number above 0, but is 100",
+    Text: "height must be a whole number above 0, but is a text",
     NoRate: "fps must be a number above 0, but is NaN",
     Missing: "durationInFrames must be a whole number above 0, but is undefined",
     Lost: "these values cannot be passed to a render: props.round.again.round (it contains itself), props.big[0] (bigint), props.date (a date that is not valid), props.own (Film)",
@@ -143,6 +143,15 @@ test("whatever goes wrong in it is an error with its name", async () => {
   const thrown = await list("Throws");
   assert.ok(thrown.status === "failed");
   assert.match(thrown.stack!, /no such film/);
+});
+
+test("a value that is wrong is only shown if it is a number, because a text can be a secret", async () => {
+  const wrong = (kind: string, ...names: string[]) => names.map((name) => `${name} must be a whole number above 0, but is ${kind}`);
+  const found = async (id: string) => (await resolved(id)).diagnostics.map(({ message, fix }) => [message, fix]);
+  const secrets = await found("Secrets");
+  assert.deepEqual(secrets.map(([message]) => message), ["its defaultSampleRate is not valid: a text", ...wrong("a text", "width", "height", "durationInFrames"), "fps must be a number above 0, but is a text"]);
+  for (const [, fix] of secrets) assert.match(fix!, /^Pass a number for \w+, for example with Number\(\)\.$/);
+  assert.deepEqual((await found("NoText")).map(([message]) => message), ["its defaultCodec is not valid: a value of the type object", ...wrong("a value of the type object", "width"), ...wrong("a list", "height")]);
 });
 
 test("an error in one composition does not stop another, and the next request goes on", async () => {

@@ -76,6 +76,9 @@ const functions = {
     return { props: { round, big: [1n], date: new Date(NaN), own: new (class Film { toJSON() {} })() } };
   },
   BadCodec: () => ({ defaultCodec: 1 }),
+  // As from `.env`, where everything is a text and may be a secret.
+  Secrets: () => ({ width: "SECRET-1", height: "SECRET-2", fps: "SECRET-3", durationInFrames: "99999999999", defaultSampleRate: "SECRET-5" }),
+  NoText: () => ({ width: Object.create(null), height: ["SECRET"], defaultCodec: Object.create(null) }),
   Clock: () => ({ props: { at: Date.now() } }),
 };
 const size = { width: 64, height: 36, fps: 30, durationInFrames: 30 };

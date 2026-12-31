@@ -1,6 +1,6 @@
 import { type ComponentType, createContext, createElement, type ReactNode, useContext, useMemo } from "react";
 import { setFrameTime, setPageSize } from "./environment.ts";
-import { type Asked, metadataFor, NO_DEFAULTS, type Numbers, propsOf } from "./metadata.ts";
+import { type Asked, correct, metadataFor, NO_DEFAULTS, type Numbers, propsOf, shown } from "./metadata.ts";
 import { type Diagnostic, problem, type SourcePosition } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
 import { Clock, report, Video, type VideoConfig } from "./timeline.ts";
@@ -61,9 +61,9 @@ function portable(value: unknown, path: string, lost: string[]): unknown {
 }
 
 function checkNumbers({ width, height, fps, durationInFrames }: Numbers, bad: (message: string, fix: string) => void): void {
-  for (const [name, value] of Object.entries({ width, height, durationInFrames })) if (!(Number.isInteger(value) && value > 0)) bad(`${name} must be a whole number above 0, but is ${String(value)}`, `Correct ${name}.`);
-  if (durationInFrames > MOST_FRAMES) bad(`durationInFrames must be at most ${MOST_FRAMES}, but is ${durationInFrames}`, "Correct durationInFrames.");
-  if (!(Number.isFinite(fps) && fps > 0)) bad(`fps must be a number above 0, but is ${String(fps)}`, "Correct fps.");
+  for (const [name, value] of Object.entries({ width, height, durationInFrames })) if (!(Number.isInteger(value) && value > 0)) bad(`${name} must be a whole number above 0, but is ${shown(value)}`, correct(name, value));
+  if (typeof durationInFrames === "number" && durationInFrames > MOST_FRAMES) bad(`durationInFrames must be at most ${MOST_FRAMES}, but is ${durationInFrames}`, "Correct durationInFrames.");
+  if (!(Number.isFinite(fps) && fps > 0)) bad(`fps must be a number above 0, but is ${shown(fps)}`, correct("fps", fps));
 }
 
 type ToAsk = Omit<Asked, "inputProps" | "overrides">;
