@@ -49,7 +49,7 @@ priv fn outer_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u
     let s = boxes[at].style
     let frame = borders(s).across() + paddings(s, 0).across()
     let set = outer(s.width, .None, s.border_box, frame)
-    let (least, most) = child_widths(boxes, faces, at, height_for(boxes, parent, at, base_height, 0), base_height, .None, mut l)?
+    let (least, most) = child_widths(boxes, faces, at, if boxes[at].is_anonymous { base_height } else { height_for(boxes, parent, at, base_height, 0) }, base_height, .None, mut l)?
     match s.width { .Content(.Least) => set = .Some(least), .Content(.Most) => set = .Some(most), _ => {} }
     let low = outer(s.min_width, .None, s.border_box, frame)
     let high = outer(s.max_width, .None, s.border_box, frame)

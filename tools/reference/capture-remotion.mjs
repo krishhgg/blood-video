@@ -12,7 +12,9 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { checkGreyText } from "./lib/edges.mjs";
 import { outputFolder, save, saveHashList } from "./lib/files.mjs";
+import { checkSystem } from "./lib/system.mjs";
 
+checkSystem();
 const { values: args } = parseArgs({
   options: {
     out: { type: "string" },

@@ -3,7 +3,7 @@ namespace bvideo.scene
 /// The style of an element with this tag and `style`, in a parent with this text style.
 priv fn tag_style(tag: str, parent: TextStyle, own: str, mut found: Findings) -> Style {
     let n = Node { style: declarations(own), ..element(tag, [], "") }
-    style_of(n, parent, mut found)
+    style_of(n, parent, false, mut found)
 }
 
 /// The browser writes six digits.
@@ -90,13 +90,13 @@ test "every tag has the computed style of Chromium or is refused" { provide { st
         if !p[1].contains("color") { parent.color = BLACK }
         let above = Findings { list: [] }
         for step in path[0..path.len() - 1] {
-            parent = style_of(element(step, [], ""), parent, mut above).text
+            parent = style_of(element(step, [], ""), parent, false, mut above).text
         }
         // Everything in it counts from a size that is reported.
         if above.list.any({ f => f.code == "BV4004" }) { continue }
         let n = Node { style: declarations(own), ..element(tag, attributes, "") }
         let found = Findings { list: [] }
-        let s = style_of(n, parent, mut found)
+        let s = style_of(n, parent, false, mut found)
         let reports = [f.feature.clone() for f in found.list]
         if own_styles(n, false) is .None {
             if found.list.len() != 1 || found.list[0].code != "BV3020" { wrong.push(line.clone()) }
