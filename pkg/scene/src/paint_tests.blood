@@ -1,15 +1,16 @@
 namespace bvideo.scene
 
 /// Lays out, paints and draws a page. Returns the pixels, or the property that was reported.
-/// `warnings` is how many warnings there have to be.
-priv fn draw_page(faces: Vec<Face>, images: Vec<ImageFacts>, files: Vec<(str, Vec<u8>)>, html: str, width: u32, height: u32, warnings: u64) -> Result<Vec<u8>, str> needs { std.tasks.Tasks } fails { BadScene } {
+/// `warnings` are the codes and features of the warnings that there have to be.
+priv fn draw_page(faces: Vec<Face>, images: Vec<ImageFacts>, files: Vec<(str, Vec<u8>)>, html: str, width: u32, height: u32, warnings: str) -> Result<Vec<u8>, str> needs { std.tasks.Tasks } fails { BadScene } {
     let t = Tree.new()
     t.apply(operations(html[html.find("<div id=\"root\"") ?? 0..html.find("</body>") ?? html.len()].trim()))?
     let laid = lay_out(t, images, faces, width, height)
     if !laid.found.list.is_empty() { return .Err(laid.found.list[0].feature.clone()) }
     let Painted { list, found, .. } = paint(move laid, images, faces, width, height)
     for r in found.list { if r.severity == .Error { return .Err(r.feature.clone()) } }
-    if found.list.len() != warnings { return .Err("${found.list.len()} warnings") }
+    let warned = std.text.join(["${d.code} ${d.feature}" for d in found.list], ", ")
+    if warned != warnings { return .Err("the warnings $warned") }
     let d = bvideo.draw.Drawer.new(1_000_000, 100_000_000)
     for (path, bytes) in files {
         if path.ends_with(".png") {
@@ -167,7 +168,7 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
         let page = std.json.decode<Reference>(std.sys.Fs.read_text("$at.json")?)?
         // The boxes in the lower half of one page are stretched by more than 4 to 1. The others have borders of one pixel
         // under `scale(0.9)` and other scales below 1. Equal warnings count once.
-        match draw_page(fonts, images, files, html, page.width, page.height, if name == "stretched-shadows" || name == "decorations" || name.starts_with("border-widths") { 1 } else { 0 })? {
+        match draw_page(fonts, images, files, html, page.width, page.height, if name == "stretched-shadows" { "BV5013 box-shadow" } else if name == "decorations" || name.starts_with("border-widths") { "BV5013 border" } else { "" })? {
             .Ok(pixels) => {
                 let wanted = image.decode(std.sys.Fs.read("$at.png")?, image.Caps.default())?.pixels
                 if pixels == wanted { continue }
@@ -526,6 +527,20 @@ test "the opacity of an inline element around an absolute box is reported" {
             let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 8, height: 8 }]
             let painted = paint(lay_out(t, images, [], 640, 360), images, [], 640, 360)
             assert ["${d.code} ${d.feature}" for d in painted.found.list] == ["BV5010 opacity"]
+            // In text that wraps, the element can be in one line, go over two, or be where the line breaks.
+            for (html, is_seen) in [
+                ("hello <span style=\"$faded\">$red</span> wrapping words", true), ("hello wrap<span style=\"$faded\">$red</span>ping words", true)
+                ("hello <span style=\"$faded\">wrapping $red words</span>", true), ("hello<span style=\"$faded\"> $red</span>wrapping", true)
+                ("hello<span style=\"$faded\">$red</span><br />wrapping", true), ("hello <span style=\"$faded\"><span>$red</span></span> wrapping $red", true)
+                ("<span style=\"$faded; color: transparent\">hello wrapping$red</span>", true)
+                ("hello <span style=\"$faded\"><div style=\"$place\"></div></span> wrapping words", false), ("hello <span style=\"$faded\"></span>$red wrapping words", false)
+            ] {
+                let found = in_a_box(fonts, "<div style=\"width: 60px\">$html</div>")?
+                assert "$html: $found" == "$html: ${if is_seen { "BV5010 opacity" } else { "" }}"
+                // The box is not cut off with the text.
+                let cut = in_a_box(fonts, "<div style=\"width: 0px; height: 0px; overflow: hidden\">$html</div>")?
+                assert "$html: $cut" == "$html: ${if is_seen { "BV5010 opacity" } else { "" }}"
+            }
             // A box beside the element, or in a flex item, is not lost.
             assert in_a_box(fonts, "a<span style=\"$faded\"></span>$red")? == ""
             assert in_a_box(fonts, "<div style=\"display: flex\"><span style=\"$faded\">$red</span></div>")? == ""
