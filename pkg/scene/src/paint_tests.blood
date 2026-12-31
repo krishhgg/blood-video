@@ -832,3 +832,26 @@ test "a picture lies in its box as `object-fit` and `object-position` say" {
         assert "$style: $got" == "$style: $wanted"
     }
 }
+
+// The boxes of pkg/draw/testdata/capture_image_cuts.mjs, where the last digit of `from` decides which pixels of the picture count.
+test "the part of a picture that `object-fit: cover` shows has the recorded place and length" {
+    provide { std.sys.Host } {
+        let cases = 0u64
+        for line in std.sys.Fs.read_text("pkg/draw/testdata/image-cuts.tsv")?.lines() {
+            let field = line.split("\t")
+            let (size, at) = ([std.num.parse_u32(n) ?? 0 for n in field[0].split(" ")], field[2].split(" "))
+            let (from, to) = ([std.num.parse_f64(n) ?? 9999.0 for n in field[3].split(" ")], [std.num.parse_f64(n) ?? 9999.0 for n in field[4].split(" ")])
+            let t = Tree.new()
+            t.apply(operations("<img src=\"a.png\" style=\"position: absolute; left: ${at[0]}px; top: ${at[1]}px; width: ${at[2]}px; height: ${at[3]}px; object-fit: cover\">"))?
+            let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: size[0], height: size[1], opaque: true, sha256: [1; 32] }]
+            let wanted: Vec<bvideo.contract.Rect> = [bvideo.contract.Rect { x: r[0].to_f32(), y: r[1].to_f32(), width: r[2].to_f32(), height: r[3].to_f32() } for r in [from, to]]
+            let got: Vec<bvideo.contract.Rect> = []
+            for command in paint(lay_out(t, images, [], 180, 120), images, [], 180, 120).list.commands {
+                if command is .DrawImage { from, to, .. } { got.push(from); got.push(to) }
+            }
+            assert got == wanted
+            cases += 1
+        }
+        assert cases == 260
+    }
+}

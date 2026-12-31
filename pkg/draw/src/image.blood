@@ -240,7 +240,7 @@ priv fn round32(v: f64) -> f64 { v.to_f32().to_f64() }
 priv fn whole(at: f32, length: f32, side: u64) -> (u64, u64) {
     let limit = side.to_f64()
     let start = std.f64.clamp(at.to_f64().floor(), 0.0, limit - 1.0)
-    (start.to_u64(), std.f64.clamp((at.to_f64() + length.to_f64()).ceil(), start + 1.0, limit).to_u64())
+    (start.to_u64(), std.f64.clamp(round32(at.to_f64() + length.to_f64()).ceil(), start + 1.0, limit).to_u64())
 }
 
 /// A length on the surface in whole pixels, halves up.

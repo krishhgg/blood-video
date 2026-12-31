@@ -840,8 +840,8 @@ priv fn part_of_side(whole: (f64, f64), room: (f64, f64), side: u32) -> Option<(
     let n = end - a
     // In f32, because a place exactly between two weights of the filter depends on the last digit.
     let scale = f(side.to_f64() / n.to_f64()).to_f64()
-    let (first, last) = (f((l - a).to_f64() * scale), f((r - a).to_f64() * scale))
-    .Some((l.to_f64(), r.to_f64(), first, if l == a && r == end { side.to_f32() } else { f(last.to_f64() - first.to_f64()) }))
+    // The length is a product too, and not the difference of two places: its last digit decides whether one more pixel of the picture counts.
+    .Some((l.to_f64(), r.to_f64(), f((l - a).to_f64() * scale), if l == a && r == end { side.to_f32() } else { f((r - l).to_f64() * scale) }))
 }
 
 /// The number of a font or an image in the list of what this picture uses.
