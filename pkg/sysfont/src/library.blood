@@ -34,6 +34,4 @@ pub shareable extern service Library {
     fn text(handle: u64, font: u32, mut out: [u8]) -> u64 = "bvsf_text"
     fn has(handle: u64, font: u32, character: u32) -> i32 = "bvsf_has"
     fn match_font(handle: u64, family: [u8], weight: i32, slant: i32, color: i32) -> i64 = "bvsf_match"
-    fn sort(handle: u64, family: [u8]) -> i64 = "bvsf_sort"
-    fn sorted(handle: u64, place: u64) -> i64 = "bvsf_sorted"
 }

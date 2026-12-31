@@ -10,7 +10,7 @@ provide { bvideo.sysfont.Library } {
     defer bvideo.sysfont.Fonts.close(move fonts)
     match fonts.choose(question)? {
         .Has { place } => ..,         // a font of the project, or `fonts.all()[font]` with its path and index
-        .Box { place } => ..,         // no font has the character
+        .Lacking => ..,               // no font of the list has the character: report it
         .Unsure { font, why } => ..,  // the rules name no font: report it
         .NoFont => ..,
     }
@@ -23,7 +23,7 @@ The answer can name a font that our font code cannot read, such as one with CFF 
 
 ## The rules
 
-`src/choose.blood` has them for the renderer, and `testdata/rules.mjs` for the recorder. The tests of both compare them with the same recording. We ask fontconfig, as Chromium does, and never guess its answer.
+`testdata/rules.mjs` has all of them, for the recorder. `src/choose.blood` has them for the renderer, but of rules 5 and 6 only the first point of rule 5: the fonts of the list and the one of rule 4. If none of them has a character, the answer is `Lacking`, and the caller has to stop with an error. It never means a box. The tests of both compare them with the same recording. We ask fontconfig, as Chromium does, and never guess its answer.
 
 1. **A name.** fontconfig is asked for the name with weight and slant. Its answer counts only if it is a font of that family, or of a twin with the same widths: Arial, Helvetica, Arimo and Liberation Sans; Times New Roman, Times, Tinos and Liberation Serif; Courier New, Courier, Cousine and Liberation Mono; Calibri and Carlito; Cambria and Caladea. Otherwise the next name is asked. For `monospace`, `sans` and `serif`, also in quotes, each answer counts.
 2. **Weights** between two that fontconfig knows lie on a straight line and are rounded down.
@@ -62,7 +62,7 @@ The first version was general knowledge, source unknown. It was wrong in several
 - fontconfig's user manual: patterns, names of the weights, sorted lists
 - fontconfig's settings file `30-metric-aliases.conf`: which families are twins
 - CSS Fonts 4: weights and generic names
-- Unicode: the two emoji properties (17.0, the same characters as in Chromium 161), and what a character is made of
+- Unicode: the two emoji properties, and what a character is made of. `rules.mjs` takes both from the JavaScript engine that runs it
 
 ## The checks
 

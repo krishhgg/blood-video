@@ -115,7 +115,6 @@ writeFileSync(`${out}/${name}.json`, `{
   "emoji": ${lines(system.emoji)},
   "project": ${JSON.stringify(project)},
   "characters": ${table(texts)},
-  "madeOf": ${table(madeOf)},
   "choices": ${lines(choices)}
 }\n`);
 await browser.close();

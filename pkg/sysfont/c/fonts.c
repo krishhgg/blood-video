@@ -47,7 +47,6 @@ typedef struct Library {
     void (*ObjectSetDestroy)(FcObjectSet *);
     FcFontSet *(*FontList)(FcConfig *, FcPattern *, FcObjectSet *);
     FcPattern *(*FontMatch)(FcConfig *, FcPattern *, int *);
-    FcFontSet *(*FontSort)(FcConfig *, FcPattern *, int, FcCharSet **, int *);
     void (*FontSetDestroy)(FcFontSet *);
 } Library;
 
@@ -59,7 +58,7 @@ static const struct {
     NAME(GetVersion), NAME(InitLoadConfigAndFonts), NAME(ConfigCreate), NAME(ConfigParseAndLoad), NAME(ConfigBuildFonts), NAME(ConfigDestroy),
     NAME(ConfigSubstitute), NAME(DefaultSubstitute), NAME(PatternCreate), NAME(PatternDestroy), NAME(PatternAddString), NAME(PatternAddInteger),
     NAME(PatternAddBool), NAME(PatternGetString), NAME(PatternGetInteger), NAME(PatternGetDouble), NAME(PatternGetBool), NAME(PatternGetCharSet),
-    NAME(CharSetHasChar), NAME(ObjectSetCreate), NAME(ObjectSetAdd), NAME(ObjectSetDestroy), NAME(FontList), NAME(FontMatch), NAME(FontSort),
+    NAME(CharSetHasChar), NAME(ObjectSetCreate), NAME(ObjectSetAdd), NAME(ObjectSetDestroy), NAME(FontList), NAME(FontMatch),
     NAME(FontSetDestroy),
 };
 
@@ -72,8 +71,6 @@ static const struct {
 typedef struct Fonts {
     FcConfig *config;
     FcFontSet *all;
-    int32_t *sorted;
-    size_t sorted_len;
 } Fonts;
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
@@ -176,7 +173,6 @@ static void free_fonts(Fonts *f) {
     if (f->config != NULL) {
         fc.ConfigDestroy(f->config);
     }
-    free(f->sorted);
     free(f);
 }
 
@@ -370,54 +366,6 @@ int64_t bvsf_match(uint64_t handle, const uint8_t *family, size_t family_len, in
     return found;
 }
 
-static int64_t sort_fonts(Fonts *f, const uint8_t *family, size_t family_len) {
-    f->sorted_len = 0;
-    FcPattern *p = question(f->config, family, family_len, -1, 0, 0);
-    if (p == NULL) {
-        return BVSF_FAILED;
-    }
-    int result = FC_RESULT_MATCH;
-    FcFontSet *set = fc.FontSort(f->config, p, 1, NULL, &result);
-    fc.PatternDestroy(p);
-    if (set == NULL) {
-        return f->all->nfont == 0 ? 0 : BVSF_FAILED;
-    }
-    int64_t count = BVSF_FAILED;
-    if (set->nfont >= 0 && set->nfont <= MAX_FONTS && (set->nfont == 0 || set->fonts != NULL)) {
-        int32_t *numbers = realloc(f->sorted, ((size_t)set->nfont + 1) * sizeof *numbers);
-        if (numbers != NULL) {
-            f->sorted = numbers;
-            count = set->nfont;
-            for (int i = 0; count >= 0 && i < set->nfont; i++) {
-                int64_t number = set->fonts[i] == NULL ? BVSF_FAILED : number_in(f->all, set->fonts[i]);
-                if (number < 0) {
-                    count = BVSF_FAILED;
-                } else {
-                    numbers[i] = (int32_t)number;
-                }
-            }
-        }
-    }
-    fc.FontSetDestroy(set);
-    f->sorted_len = count > 0 ? (size_t)count : 0;
-    return count;
-}
-
-int64_t bvsf_sort(uint64_t handle, const uint8_t *family, size_t family_len) {
-    pthread_mutex_lock(&lock);
-    int64_t count = sort_fonts(fonts_of(handle), family, family_len);
-    pthread_mutex_unlock(&lock);
-    return count;
-}
-
-int64_t bvsf_sorted(uint64_t handle, uint64_t place) {
-    pthread_mutex_lock(&lock);
-    const Fonts *f = fonts_of(handle);
-    int64_t number = place < f->sorted_len ? f->sorted[place] : BVSF_NONE;
-    pthread_mutex_unlock(&lock);
-    return number;
-}
-
 #else
 
 uint64_t bvsf_open(const uint8_t *config, size_t config_len, int32_t *problem) {
@@ -436,7 +384,5 @@ int32_t bvsf_has(uint64_t handle, uint32_t font, uint32_t character) { return (v
 int64_t bvsf_match(uint64_t handle, const uint8_t *family, size_t family_len, int32_t weight, int32_t slant, int32_t color) {
     return (void)handle, (void)family, (void)family_len, (void)weight, (void)slant, (void)color, BVSF_FAILED;
 }
-int64_t bvsf_sort(uint64_t handle, const uint8_t *family, size_t family_len) { return (void)handle, (void)family, (void)family_len, BVSF_FAILED; }
-int64_t bvsf_sorted(uint64_t handle, uint64_t place) { return (void)handle, (void)place, BVSF_NONE; }
 
 #endif

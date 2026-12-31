@@ -38,8 +38,9 @@ pub enum Place {
 pub enum Choice {
     /// This font has the character.
     Has { place: Place }
-    /// No font has it. Chromium draws the box for a missing character of this font.
-    Box { place: Place }
+    /// No font of the list has the character, and neither has the browser's standard font. A browser then looks at the other fonts of
+    /// the computer. The rules for that are not in this package yet, so this is an error of the caller, and never a box.
+    Lacking
     /// We do not know what Chromium does. `why` is a part of a sentence about `font`.
     Unsure { font: Place, why: str }
     /// There is no font at all.
@@ -53,22 +54,14 @@ service Source {
     /// The best one for the family `emoji` that has colours, if fontconfig can.
     fn best_emoji() -> Option<u32> fails { Error }
     fn has(font: u32, character: u32) -> bool
-    /// Whether a slanted font says in its file that it is one.
-    fn is_marked_slanted(font: u32) -> bool fails { Error }
 }
 
-layer Source.Live(handle: u64, fonts: [Font]): Source needs { Library, std.sys.Fs } {
+layer Source.Live(handle: u64): Source needs { Library } {
     fn best(family: str, weight: i32, slant: i32) -> Option<u32> fails { Error } {
         number(Library.match_font(handle, std.bytes.of_str(family), weight, slant, 0))?
     }
     fn best_emoji() -> Option<u32> fails { Error } { number(Library.match_font(handle, std.bytes.of_str("emoji"), -1, 0, 1))? }
     fn has(font: u32, character: u32) -> bool { Library.has(handle, font, character) != 0 }
-    fn is_marked_slanted(font: u32) -> bool fails { Error } {
-        let f = fonts[font.to_u64()]
-        let bytes = try { std.sys.Fs.read(f.path)? } catch { std.sys.IoError { .. } => fail Error.BadFile { path: f.path.clone() } }
-        let .Some(is_marked) = marked_slanted(bytes, f.index) else { fail Error.BadFile { path: f.path.clone() } }
-        is_marked
-    }
 }
 
 priv fn number(found: i64) -> Option<u32> fails { Error } {
@@ -77,9 +70,9 @@ priv fn number(found: i64) -> Option<u32> fails { Error } {
     .Some(found.to_u32())
 }
 
-/// The font for a character.
-pub fn Fonts.choose(f: Fonts, q: Question) -> Choice needs { Library, std.sys.Fs } fails { Error } {
-    provide { Source.Live(f.handle, f.fonts.view_of()) } { choose(q, f.fonts, f.sorted, f.emoji)? }
+/// The font of the list for a character, or the browser's standard font.
+pub fn Fonts.choose(f: Fonts, q: Question) -> Choice needs { Library } fails { Error } {
+    provide { Source.Live(f.handle) } { choose(q, f.fonts)? }
 }
 
 /// Unsure if the font has a problem, because we do not know whether a browser takes it.
@@ -184,14 +177,6 @@ priv fn is_known_generic(entry: Listed) -> bool {
     }
 }
 
-/// The first font of a sorted list that has the character.
-priv fn first_with(all: [Font], sorted: [u32], c: u32) -> Option<u32> needs { Source } {
-    for n in sorted {
-        if is_usable(all[n.to_u64()]) && Source.has(n, c) { return .Some(n) }
-    }
-    .None
-}
-
 /// Whether a font has all parts of one way to make the character.
 priv fn has_parts(q: Question, n: u32) -> bool needs { Source } {
     for parts in q.made_of {
@@ -202,7 +187,7 @@ priv fn has_parts(q: Question, n: u32) -> bool needs { Source } {
     false
 }
 
-fn choose(q: Question, all: [Font], sorted: [u32], emoji: [u32]) -> Choice needs { Source } fails { Error } {
+fn choose(q: Question, all: [Font]) -> Choice needs { Source } fails { Error } {
     let c = q.character
     let (weight, slant) = (weight_of(q.weight), if q.is_slanted { 100i32 } else { 0i32 })
     let places = Vec.new<Place>()
@@ -234,55 +219,5 @@ fn choose(q: Question, all: [Font], sorted: [u32], emoji: [u32]) -> Choice needs
         if has { return .Has { place } }
         if makes { return .Unsure { font: place, why: "it lacks the character, and a browser may make it from others that it has" } }
     }
-
-    let is_bold = q.weight >= 600.0
-    if (is_bold || q.is_slanted) && !is_emoji(c) && q.families.len() > 0 {
-        // The first name again, upright and regular. A generic one counts like a name in quotes here.
-        let again = match q.families[0] {
-            .Project { .. } => Option.None<u32>,
-            .Name { name } => named(all, name, 80, 0)?,
-            .Generic { name } => named(all, name, 80, 0)?,
-        }
-        if again is .Some(font) && Source.has(font, c) { return has(font, all) }
-    }
-    let other = if is_emoji(c) { first_with(all, emoji, c) } else { Option.None<u32> }
-    if other is .None { other = first_with(all, sorted, c) }
-    let .Some(font) = other else {
-        if places.len() == 0 { return .NoFont }
-        return .Box { place: places[0] }
-    }
-    let plain = has(font, all)
-    if (!is_bold && !q.is_slanted) || all[font.to_u64()].problem is .Some(_) { return plain }
-    // One of the same family, if it is as bold and as slanted as the text. Other weights than bold count for nothing here.
-    let .Some(styled) = best(all, all[font.to_u64()].families[0], weight, slant)? else { return plain }
-    let f = all[styled.to_u64()]
-    let fits = share_family(f, all[font.to_u64()]) && (!is_bold || f.weight >= 180.0) && (!q.is_slanted || f.slant > 0) && Source.has(styled, c)
-    if !fits { return plain }
-    if q.is_slanted && f.problem is .None && !Source.is_marked_slanted(styled)? {
-        return .Unsure { font: .Computer { font: styled }, why: "it is installed as a slanted font, but does not say so in its file" }
-    }
-    has(styled, all)
+    if places.len() == 0 { .NoFont } else { .Lacking }
 }
-
-/// Whether a font file says that the font is slanted, in `macStyle` of its table `head` or in `fsSelection` of `OS/2` (OpenType).
-/// None if the file has no such tables.
-fn marked_slanted(file: [u8], index: u32) -> Option<bool> {
-    let start = if tag(file, 0) == 0x74746366 { u32_at(file, 12 + 4 * (index & 0xFFFF).to_u64())?.to_u64() } else { 0u64 }
-    let (head, os2) = (Option.None<u64>, Option.None<u64>)
-    for i in 0..u16_at(file, start + 4)?.to_u64() {
-        let at = start + 12 + 16 * i
-        if tag(file, at) == 0x68656164 { head = .Some(u32_at(file, at + 8)?.to_u64()) }
-        if tag(file, at) == 0x4F532F32 { os2 = .Some(u32_at(file, at + 8)?.to_u64()) }
-    }
-    .Some(u16_at(file, head? + 44)? & 2 != 0 || u16_at(file, os2? + 62)? & 1 != 0)
-}
-
-priv fn u16_at(b: [u8], at: u64) -> Option<u32> {
-    if b.len() < 2 || at > b.len() - 2 { return .None }
-    .Some(b[at].to_u32() << 8 | b[at + 1].to_u32())
-}
-
-priv fn u32_at(b: [u8], at: u64) -> Option<u32> { .Some(u16_at(b, at)? << 16 | u16_at(b, at + 2)?) }
-
-/// 0 outside the file.
-priv fn tag(b: [u8], at: u64) -> u32 { u32_at(b, at) ?? 0 }
