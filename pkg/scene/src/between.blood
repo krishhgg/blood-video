@@ -162,6 +162,8 @@ priv fn renew_colors(mut s: Style, old: bvideo.contract.Color) fails { BadValue 
 /// With `is_extent` it cannot get below 0, whatever the easing does.
 priv fn mix_length(a: Length, b: Length, p: f64, is_extent: bool) -> Length fails { BadValue } {
     if a == b { return a }
+    // `calc(infinity * 1px)`, which only a radius can be. We do not know which number a browser counts with there.
+    for one in [a, b] { if one is .Px(px) && !px.is_finite() { fail BadValue {} } }
     let least = if is_extent { 0.0 } else { no_least() }
     if a is .Px(x) && b is .Px(y) { return .Px(std.f64.max(mix(x, y, p), least)) }
     if a is .Percent(x) && b is .Percent(y) { return .Percent(std.f64.max(mix(x, y, p), least)) }

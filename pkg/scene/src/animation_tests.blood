@@ -86,8 +86,10 @@ test "animations are where they are in Chromium" {
                 refused.insert(one.property.clone(), (refused.lookup(one.property) ?? 0) + 1)
                 continue
             }
-            // This colour is no whole one: 63.75, 191.25, 63.75. We round it before it is mixed, and Chromium only after.
-            let off = if one.css.contains("hsl(") || one.style.contains("hsl(") { 1.0 } else { 0.0 }
+            // These colours are no whole ones: 63.75, 191.25, 63.75 and 100.4, 20.2, 0. A style has them rounded, and Chromium
+            // rounds only what comes out between the keyframes. `docs/css.md` says so.
+            let has_fraction: fn(str) -> bool = { css => css.contains("hsl(") || css.contains("rgb(100.4 ") }
+            let off = if has_fraction(one.css) || has_fraction(one.style) { 1.0 } else { 0.0 }
             let wrong: Vec<str> = []
             for i in 0..styles.len() { if !has_computed(styles[i], one.property, one.values[i], off)? { wrong.push("${one.times[i]}: ${one.values[i]}") } }
             if wrong.is_empty() && styles.len() == one.times.len() { right += 1 } else { bad.push("${one.css} ${one.style}: ${std.text.join(wrong, ", ")}") }
@@ -97,8 +99,9 @@ test "animations are where they are in Chromium" {
         list.sort()
         if bad.len() > 12 { bad.truncate(12) }
         assert std.text.join(bad, "\n") == ""
-        // Transforms that do not fit together, and pictures that turn into others.
-        assert "$right right with $times values, refused: ${std.text.join(list, ", ")}" == "1006 right with 10705 values, refused: background-image 4, transform 130"
+        // Transforms that do not fit together, pictures that turn into others, colours that Chromium mixes in Oklab because one
+        // of them is a newer form, and an `object-position` of four words.
+        assert "$right right with $times values, refused: ${std.text.join(list, ", ")}" == "1083 right with 11244 values, refused: background-color 16, background-image 4, color 10, object-position 8, transform 130"
     }
 }
 
@@ -217,6 +220,7 @@ test "what an animation cannot do is reported" {
         ["${d.code} ${d.feature}" for d in found.list]
     }
     assert reports("@keyframes a { to { font-size: 40px } }", "animation: a 1s") == ["BV2006 @keyframes a: font-size"]
+    assert reports("@keyframes a { to { border-top-left-radius: calc(infinity * 1px) } }", "animation: a 1s") == ["BV2006 @keyframes a: border-top-left-radius"]
     assert reports("@keyframes a { to { filter: blur(3px) } }", "animation: a 1s") == ["BV2006 @keyframes a { filter: blur(3px) } (1.css:1)"]
     assert reports("@keyframes a { to { --x: 1 } }", "animation: a 1s") == ["BV2006 @keyframes a { --x: 1 } (1.css:1)"]
     assert reports("@keyframes a { from { transform: rotate(9deg) } to { transform: scale(2) } }", "animation: a 1s") == ["BV2006 @keyframes a: transform"]
