@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import { ask, Replayer } from "./engine-host.ts";
+import { BROWSER_NAMES, MISSING_NAMES } from "../src/browser-names.ts";
 
 const entry = (name: string) => bundled(join(import.meta.dirname, "fixtures/browser/src", name));
 const script = await entry("index.jsx");
@@ -39,7 +40,7 @@ test("a missing part of the browser is named, with who uses it", () =>
     for (const [scene, [name, message]] of Object.entries(cases)) {
       const { text, said, stack } = await show(scene);
       assert.deepEqual([text, said.map(({ code, message }) => [code, message])], [null, [[`error BV3007 ${name}`, message]]], scene);
-      assert.match(said[0]!.fix, message === OF_PACKAGE ? /version of the package/ : new RegExp(`typeof ${name}`));
+      assert.match(said[0]!.fix, message === OF_PACKAGE ? /version of the package/ : new RegExp(`^Remove the code that needs it, or pass the value in as a prop\\. A check such as typeof ${name} only hides this`));
       assert.match(stack!, /:\d+:\d+/);
     }
   }));
@@ -103,3 +104,12 @@ test("what the bundle calls after an error is gone before the project's first jo
     await load(realm, `${script}\nvar seen; Promise.resolve().then(() => { seen = "__bloodVideoLoadFailed" in globalThis; });`);
     assert.equal(realm.run("String(seen)"), "false");
   }));
+
+test("we put none of the names there that the bundler warns about", async () => {
+  const quickjs = await quickJsRealm();
+  await load(quickjs, script);
+  const there = JSON.parse(quickjs.run(`JSON.stringify(${JSON.stringify(BROWSER_NAMES)}.filter((name) => name in globalThis))`)) as string[];
+  quickjs.dispose();
+  assert.ok(there.includes("document"));
+  assert.deepEqual(there.filter((name) => MISSING_NAMES.includes(name)), []);
+});
