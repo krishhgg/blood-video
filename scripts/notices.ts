@@ -11,8 +11,8 @@ export const isText = (file: string): boolean => /\.(blood|[cm]?[jt]sx?|c|h|m|me
 const PYTHON_NAMES: Record<string, string> = { PIL: "Pillow" };
 const PYTHON_STANDARD = new Set("array base64 collections concurrent fractions hashlib html io json math os pathlib random re struct subprocess sys tempfile unicodedata zlib".split(" "));
 
-/** The third-party parts that a file brings in, by the name or path that a notice must have in it. */
-function foreignParts(file: string, text: string): string[] {
+/** The third-party parts that a file brings in, by the name or path that a notice must have in it. `files` are those of the repository. */
+function foreignParts(file: string, text: string, files: Map<string, string>): string[] {
   const parts = new Set<string>();
   const name = posix.basename(file);
   const others = text.replace(/Copyright \(c\) \d+ Blood Video Contributors/g, "");
@@ -30,7 +30,11 @@ function foreignParts(file: string, text: string): string[] {
   }
   if (/\.[cm]?js$/.test(name) && /tools\/reference\/|["']playwright(-core)?["']/.test(text)) parts.add("Chrome Headless Shell");
   if (name.endsWith(".py")) {
-    for (const [, module] of text.matchAll(/^\s*(?:import|from) (\w+)/gm)) if (!PYTHON_STANDARD.has(module!)) parts.add(PYTHON_NAMES[module!] ?? module!);
+    for (const [, module] of text.matchAll(/^\s*(?:import|from) (\w+)/gm)) {
+      // A script next to it is a file of the repository, which is looked at by itself.
+      if (PYTHON_STANDARD.has(module!) || files.has(posix.join(posix.dirname(file), `${module}.py`))) continue;
+      parts.add(PYTHON_NAMES[module!] ?? module!);
+    }
   }
   return [...parts];
 }
@@ -63,7 +67,7 @@ export function noticeProblems(files: Map<string, string>): string[] {
 
   for (const [file, text] of files) {
     if (file.endsWith(NAME)) continue;
-    const parts = foreignParts(file, text);
+    const parts = foreignParts(file, text, files);
     if (parts.length === 0) continue;
     // The nearest notice counts, and those that it links to. The packages/ one also covers the package.json at the top.
     let folder = file === "package.json" ? "packages" : posix.dirname(file);

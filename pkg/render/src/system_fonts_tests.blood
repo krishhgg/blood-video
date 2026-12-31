@@ -63,8 +63,9 @@ test "what the computer cannot give is an error with a reason" {
 test "each kind of font that cannot be used has a reason" {
     let good = bvideo.sysfont.Font { families: ["A"], name: "A", format: "TrueType", path: "/a.ttf", index: 0, weight: 80.0, slant: 0, is_coloured: false, is_variable: false, problem: .None }
     assert refusal(.None, good) == .None
+    assert refusal(.None, bvideo.sysfont.Font { is_coloured: true, ..good.clone() }) == .None
     let cases = [
-        (refusal(.Some("why"), good), "we do not know whether a browser takes it: why"), (refusal(.None, bvideo.sysfont.Font { is_coloured: true, ..good.clone() }), "it has coloured letters, which are not supported")
+        (refusal(.Some("why"), good), "we do not know whether a browser takes it: why")
         (refusal(.None, bvideo.sysfont.Font { is_variable: true, ..good.clone() }), "it is a variable font, which is not supported")
         (refusal(.None, bvideo.sysfont.Font { format: "CFF", ..good.clone() }), "it has CFF outlines, which are not supported")
         (refusal(.None, bvideo.sysfont.Font { index: 1, ..good.clone() }), "it is in a file with several fonts, which is not supported")
@@ -198,5 +199,95 @@ test "a character that the fonts of a list lack comes from another font of the c
         let errors = [m.clone() for m in none if m.contains(" Severity.Error ")]
         assert errors.len() == 1 && none.len() == 2 && none.any({ m => m.starts_with("BV4011 Severity.Warning") })
         assert errors[0].starts_with("BV4006 Severity.Error text \"a漢\": no font of the project or of the computer has it. A browser draws a box, which is not supported (at byte 1, U+6F22)")
+    }
+}
+
+// This font is built here, with the tables of the OpenType specification, so that no font file is needed.
+
+priv fn push_words(mut out: Vec<u8>, words: [i64]) {
+    for w in words { out.push((w >> 8 & 255).to_u8()); out.push((w & 255).to_u8()) }
+}
+
+priv fn push_long(mut out: Vec<u8>, v: u64) { push_words(mut out, [(v >> 16).to_i64(), (v & 0xFFFF).to_i64()]) }
+
+/// A font "Demo" of 1000 units without outlines, in which B and C are this picture of 38 by 36 pixels. `more` are tables that it also has.
+priv fn font_of_pictures(picture: [u8], more: [(str, Vec<u8>)]) -> Vec<u8> {
+    let (sizes, lists): (Vec<u8>, Vec<u8>) = ([], [])
+    let data: Vec<u8> = [0, 3, 0, 0]
+    push_long(mut sizes, 0x30000)
+    push_long(mut sizes, 1)
+    push_long(mut sizes, 56)
+    for v in [28u64, 1, 0] { push_long(mut sizes, v) }
+    for _ in 0..24 { sizes.push(0) }
+    push_words(mut sizes, [2, 3])
+    for b in [32u8, 32, 32, 1] { sizes.push(b) }
+    push_words(mut lists, [2, 3, 0, 8, 1, 17])
+    let start = data.len()
+    push_long(mut lists, start)
+    push_long(mut lists, 0)
+    for _ in 0..2 {
+        for b in [36u8, 38, 1, 28, 40] { data.push(b) }
+        push_long(mut data, picture.len())
+        data.push_bytes(picture)
+        push_long(mut lists, data.len() - start)
+    }
+    sizes.append_move(move lists)
+    let tables: [(str, [i64]); 8] = [
+        ("head", [1, 0, 1, 0, 0, 0, 0x5F0F, 0x3CF5, 0, 1000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 500, 700, 0, 8, 2, 1, 0])
+        ("hhea", [1, 0, 800, -200, 90, 600, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1])
+        ("maxp", [0, 0x5000, 5])
+        ("hmtx", [600, 0, 0, 0, 0, 0])
+        ("cmap", [0, 1, 3, 1, 0, 12, 4, 40, 0, 6, 4, 1, 2, 0x20, 0x43, 0xFFFF, 0, 0x20, 0x41, 0xFFFF, 4 - 0x20, 1 - 0x41, 1, 0, 0, 0])
+        ("name", [0, 2, 30, 3, 1, 0x409, 1, 8, 0, 3, 1, 0x409, 2, 8, 8, 0x44, 0x65, 0x6D, 0x6F, 0x54, 0x68, 0x69, 0x6E])
+        ("OS/2", [0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+        ("post", [3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+    ]
+    let parts: Vec<(str, Vec<u8>)> = [("CBLC", sizes), ("CBDT", data)]
+    for m in more { parts.push(m.clone()) }
+    for (tag, words) in tables {
+        let body: Vec<u8> = []
+        push_words(mut body, words)
+        parts.push((tag.clone(), body))
+    }
+    let (head, body): (Vec<u8>, Vec<u8>) = ([], [])
+    push_words(mut head, [1, 0, parts.len().to_i64(), 0, 0, 0])
+    for (tag, part) in parts {
+        head.push_bytes(std.bytes.of_str(tag))
+        push_long(mut head, 0)
+        push_long(mut head, 12 + parts.len() * 16 + body.len())
+        push_long(mut head, part.len())
+        body.push_bytes(part)
+        while body.len() % 4 != 0 { body.push(0) }
+    }
+    head.append_move(move body)
+    head
+}
+
+@target(os: "linux")
+test "a coloured font of the computer is used if its letters are pictures" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.sysfont.Library, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let fonts = private_fonts(dir)?
+        let picture = std.sys.Fs.read("pkg/draw/testdata/glyph-picture-32-noise.png")?
+        let file = dir.join("fonts/d.ttf")?
+        std.sys.Fs.write(file, font_of_pictures(picture, []))?
+        for workers in [1u64, 4] {
+            // The size of the pictures, so that they are neither stretched nor filtered.
+            let script = text_film("['Demo', 'Poppins']", "BC").replace("20px", "32px")
+            let told = told_with(dir, "p$workers", script, fonts, workers)?
+            assert std.text.join(told, "\n") == "BV4011 Severity.Warning fonts of this computer: the project does not load \"Demo\" for `font-family: Demo`, \"Poppins\" for `font-family: Poppins`. Another computer can draw the text differently, and so can Chrome on this one, because it can fit the letters of such fonts to the pixels"
+            for n in 0..6u32 { assert std.sys.Fs.read(png_name(dir.join("p$workers-out")?, n))? == std.sys.Fs.read(png_name(dir.join("p1-out")?, n))? }
+        }
+        // The text is red, and the picture is not.
+        let frame = image.decode(std.sys.Fs.read(png_name(dir.join("p1-out")?, 0))?, image.Caps.default())?
+        let green = 0u64
+        for i in 0..frame.w * frame.h { if frame.pixels[i * 4 + 1] > frame.pixels[i * 4] { green += 1 } }
+        assert green > 100
+        for kind in ["COLR", "SVG ", "sbix"] {
+            std.sys.Fs.write(file, font_of_pictures(picture, [(kind.clone(), [0u8; 16].to_vec())]))?
+            let told = told_with(dir, "other", text_film("['Demo']", "BC"), fonts, 2)?
+            if !told.any({ m => m.starts_with("BV4011 Severity.Error font-family: Demo: the computer's font \"Demo\" (") && m.contains("colour glyphs") && m.contains(kind.trim()) }) { assert std.text.join(told, "\n") == kind }
+        }
     }
 }
