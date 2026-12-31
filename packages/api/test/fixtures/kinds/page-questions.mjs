@@ -83,3 +83,40 @@ export const NAMES_IN = {
   path: { arc: true, addPath: true, nope: false },
   classList: { supports: true, length: true, nope: false },
 };
+
+/**
+ * What packages ask of a prototype while they load, before they know whether they need it: https://webidl.spec.whatwg.org/#js-operations,
+ * #js-attributes and #interface-prototype-object. A method is a function there, and an attribute is a pair of functions in the class that
+ * declares it. Written down before the recording, as all of this.
+ */
+const describe = (object, name) => `((d) => d && [typeof d.value, typeof d.get, typeof d.set, d.writable ?? null, d.enumerable, d.configurable])(Object.getOwnPropertyDescriptor(${object}, ${JSON.stringify(name)})) ?? null`;
+const METHOD = ["function", "undefined", "undefined", true, true, true];
+const [WRITABLE, READ_ONLY] = [["undefined", "function", "function", null, true, true], ["undefined", "function", "undefined", null, true, true]];
+const made = (tag, isSvg = false) => (isSvg ? `document.createElementNS("http://www.w3.org/2000/svg", "${tag}")` : `document.createElement("${tag}")`);
+const prototypeOf = (tag, isSvg) => `Object.getPrototypeOf(${made(tag, isSvg)})`;
+export const PROTOTYPES = [
+  ["['closest' in Element.prototype, 'inert' in HTMLElement.prototype, 'inert' in SVGElement.prototype, 'matches' in HTMLDivElement.prototype, 'animate' in SVGPathElement.prototype, 'nope' in Element.prototype]", [true, true, false, true, true, false]],
+  ["['matches', 'closest', 'webkitMatchesSelector', 'msMatchesSelector', 'mozMatchesSelector', 'oMatchesSelector'].map((name) => typeof Element.prototype[name])", ["function", "function", "function", "undefined", "undefined", "undefined"]],
+  ["[HTMLElement.prototype.matches === Element.prototype.matches, Element.prototype.matches === Element.prototype.matches, Element.prototype.closest.name, HTMLElement.prototype.focus === SVGElement.prototype.focus]", [true, true, "closest", false]],
+  ["['matches', 'title', 'contains', 'constructor'].map((name) => [Node, Element, HTMLElement, HTMLDivElement].map((kind) => Number(Object.hasOwn(kind.prototype, name))).join(''))", ["0100", "0010", "1000", "1111"]],
+  [describe("Element.prototype", "matches"), METHOD],
+  [describe("HTMLElement.prototype", "matches"), null],
+  [describe("HTMLElement.prototype", "title"), WRITABLE],
+  [describe("HTMLInputElement.prototype", "value"), WRITABLE],
+  [describe("Node.prototype", "parentNode"), READ_ONLY],
+  // An attribute of SVG gives an object, which is changed and never replaced: https://svgwg.org/svg2-draft/types.html#InterfaceSVGAnimatedLength
+  [describe(prototypeOf("linearGradient", true), "x1"), READ_ONLY],
+  [describe(prototypeOf("line", true), "x1"), READ_ONLY],
+  [describe(prototypeOf("path", true), "x1"), null],
+  [describe(prototypeOf("div"), "title"), null],
+  [describe(prototypeOf("div"), "align"), WRITABLE],
+  [`[${prototypeOf("div")} === HTMLDivElement.prototype, ${prototypeOf("rect", true)} === SVGRectElement.prototype, Object.getPrototypeOf(SVGRectElement.prototype) === SVGGeometryElement.prototype, Object.getPrototypeOf(HTMLDivElement.prototype) === HTMLElement.prototype]`, [true, true, true, true]],
+  ["[HTMLDivElement.prototype.constructor === HTMLDivElement, Object.prototype.toString.call(HTMLDivElement.prototype), Object.prototype.toString.call(Element.prototype)]", [true, "[object HTMLDivElement]", "[object Element]"]],
+  ["[HTMLDivElement.prototype instanceof HTMLElement, HTMLDivElement.prototype instanceof HTMLDivElement, Element.prototype instanceof Node]", [true, false, true]],
+  ["[Element.nope, 'nope' in Element, typeof HTMLElement.observedAttributes]", [null, false, "undefined"]],
+  // Of an element itself.
+  [`((e) => ['popover', 'inert', 'closest', 'disabled', 'x1', 'ontouchstart', 'nope', 'align'].map((name) => name in e))(${made("div")})`, [true, true, true, false, false, false, false, true]],
+  [`((e) => ['disabled', 'form', 'align'].map((name) => name in e))(${made("button")})`, [true, true, false]],
+  [`((e) => ['x1', 'gradientUnits', 'inert', 'dataset', 'ownerSVGElement'].map((name) => name in e))(${made("linearGradient", true)})`, [true, true, false, true, true]],
+  [`((e) => [e.nope, e._mine, e.disabled, e.onfoo].map((value) => value === undefined))(${made("div")})`, [true, true, true, true]],
+];
