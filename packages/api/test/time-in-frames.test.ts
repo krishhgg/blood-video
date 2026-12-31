@@ -179,6 +179,32 @@ test("a frame that never comes to rest, and a video that is too long, are errors
   assert.match(long.diagnostics.at(-1)!.message, /only for the first 18000/);
 });
 
+test("a host can ask whether a project uses the time, without a change to anything else", async () => {
+  const script = await scriptOf(`
+    const scenes = {
+      Plain: () => h("p", null, useCurrentFrame()), Clock: () => h("p", null, Date.now()), Caught: () => { try { Math.random(); } catch {} return null; },
+      Timer: () => { useEffect(() => { setTimeout(() => {}, 5); }, []); return null; }, Looks: () => h("p", null, typeof requestAnimationFrame), Calls: () => { try { requestAnimationFrame(() => {}); } catch {} return null; },
+      Late: () => { if (useCurrentFrame() === 2) performance.now(); return null; }, OwnDate: () => h("p", null, new Date(5).getTime()),
+    };`);
+  const seen = async (scene: string, frame: number, before: string) => {
+    const realm = bareRealm();
+    const host = await load(realm, `globalThis.asked = 0;\n${before}\n${script}`);
+    const { status, text } = await viewer(host)(scene, frame);
+    return { status, text, asked: realm.run("asked") };
+  };
+  const ASKS = `globalThis.bloodVideo = { time: "asks", usesTime: () => void asked++ };`;
+  const asked = async (scene: string, frame = 0) => (await seen(scene, frame, ASKS)).asked;
+  assert.deepEqual([await asked("Plain"), await asked("OwnDate"), await asked("Late", 1)], ["0", "0", "0"]);
+  assert.deepEqual([await asked("Clock"), await asked("Caught"), await asked("Timer"), await asked("Looks"), await asked("Calls"), await asked("Late", 2)], ["1", "1", "1", "1", "1", "1"]);
+  for (const scene of ["Plain", "Clock", "Caught", "Timer", "Looks"]) {
+    const { asked: _, ...without } = await seen(scene, 0, "");
+    const { asked: __, ...withIt } = await seen(scene, 0, ASKS);
+    assert.deepEqual(withIt, without, scene);
+  }
+  assert.equal((await seen("Looks", 0, ASKS)).text, "undefined");
+  assert.equal((await seen("Looks", 0, `globalThis.bloodVideo = { time: "video", usesTime: () => void asked++ };`)).text, "function");
+});
+
 test("without the host's word, the time is an error as before", async () => {
   const host = await load(bareRealm(), await scriptOf(`const scenes = { Now: () => h("p", null, Date.now()), Random: () => h("p", null, Math.random()) };`));
   for (const scene of ["Now", "Random"]) assert.equal((await viewer(host)(scene, 0)).status, "failed", scene);
@@ -294,6 +320,12 @@ test("motion draws nothing wrong without an error", async () => {
   const listed = await ask(await load(bareRealm(), motion), { kind: "list" });
   assert.equal(listed.status, "compositions");
   const right: string[] = [];
+  // These stand still and would be right. With a window, motion starts its clock for them too, and reading the time in motion is an error.
+  const STANDING = [
+    "late opacity", "late, but shown only then", "late, with equal values", "late, and read anew", "late, and read anew in svg",
+    "late, and read anew in path", "late handlers", "rendered again without a wait", "late, without a prototype", "layoutId",
+  ];
+  const stopped: string[] = [];
   const fast = await load(bareRealm(), motion); // Its frames do not depend on each other.
   const before: string[] = [];
   const replayer = new Replayer();
@@ -306,18 +338,18 @@ test("motion draws nothing wrong without an error", async () => {
     const props = JSON.stringify({ name });
     const [without, withIt] = [await one(name), await viewer(await open(motion), props)(id, 20)];
     if (errors(without.diagnostics).length === 0) before.push(name);
+    if (STANDING.includes(name) && errors(withIt.diagnostics).join() === "BV3008") stopped.push(name);
     if (errors(withIt.diagnostics).length > 0) continue;
     right.push(name);
     assert.deepEqual([withIt.tree, errors(without.diagnostics)], [without.tree, []], name);
   }
   // The other 24 change with the frame. A component that stays may miss that, so they are errors.
-  assert.deepEqual([before.length, right.length], [36, 12]);
+  assert.deepEqual([before.length, stopped, right], [36, STANDING, ["late in isStatic", "animate in isStatic"]]);
 
   const keyed = await viewer(await open(packages))("MotionKeyed", 20);
-  assert.deepEqual([JSON.stringify(keyed.tree).includes("translateX(20px)"), errors(keyed.diagnostics)], [true, []]);
+  assert.deepEqual(errors(keyed.diagnostics), ["BV3008"]); // For the same reason as STANDING. It would be right too.
   const plain = await viewer(await open(packages))("MotionStyle", 20);
-  assert.deepEqual(errors(plain.diagnostics), ["BV3016"]);
-  assert.match(plain.diagnostics.at(-1)!.fix, /key=\{frame\}/);
+  assert.deepEqual(errors(plain.diagnostics), ["BV3008"]); // This one would be wrong without an error.
 });
 
 test("without the host's word, a timer that throws in a waiting frame ends it before any promise job runs", async () => {
