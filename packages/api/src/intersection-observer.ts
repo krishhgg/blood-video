@@ -1,7 +1,7 @@
 // IntersectionObserver, if the time follows the video and the host says which part of an element is in view. engine.ts calls
 // intersectionStep() in every frame of the video, after the calls of ResizeObserver. Only the page can be the root.
 // https://w3c.github.io/IntersectionObserver/. What Chrome says is in test/fixtures/observers/.
-import { exception } from "./abort.ts";
+import { exception } from "./exception.ts";
 import { elementOf } from "./element.ts";
 import { pageSize, videoTime } from "./environment.ts";
 import { refuse } from "./problem.ts";

@@ -27,6 +27,7 @@ export const CASES = {
   "scale": (_, c) => { c.scale(2, 3); c.fillRect(1, 1, 1, 1); c.scale(0.5, 1); c.fillRect(0, 0, 1, 1); },
   "translate, then scale": (_, c) => { c.translate(1, 2); c.scale(2, 2); c.translate(1, 0); c.fillRect(0, 0, 1, 1); },
   "setTransform forgets the others": (_, c) => { c.translate(3, 3); c.setTransform(2, 0, 0, 1, 1, 1); c.fillRect(0, 0, 1, 1); c.setTransform(1, 0, 0, 1, 0, 0); c.fillRect(0, 0, 1, 1); },
+  "shapes go over each other": (_, c) => { const first = c.globalCompositeOperation; c.globalCompositeOperation = "source-over"; c.fillStyle = "#f00"; c.fillRect(0, 0, 4, 4); c.fillStyle = "#00f"; c.fillRect(2, 2, 4, 4); return [first, c.globalCompositeOperation, "globalCompositeOperation" in c]; },
   "a negative zero": (_, c) => { c.scale(-1, 1); c.fillRect(0, 0, -2, 2); },
   "a negative scale": (_, c) => { c.translate(8, 0); c.scale(-1, 1); c.fillRect(0, 0, 2, 2); },
   "clear with a scale": (_, c) => { c.fillRect(0, 0, 8, 6); c.scale(2, 2); c.clearRect(0, 0, 4, 3); c.fillRect(0, 0, 1, 1); },
@@ -39,6 +40,27 @@ export const CASES = {
   "read a colour": (canvas, c) => { canvas.width = canvas.height = 1; c.fillStyle = "rgb(107, 114, 128)"; c.fillRect(0, 0, 1, 1); const read = c.getImageData(0, 0, 1, 1); const out = [...read.data, read.width, read.height, read.colorSpace, read.data instanceof Uint8ClampedArray]; canvas.width = 8; canvas.height = 6; return out; },
   "read an empty one": (_, c) => [...c.getImageData(0, 0, 1, 1).data],
   "a path stays after fill": (_, c) => { c.beginPath(); c.fill(); return c.fill(); },
+  // Corners at whole pixels, so that no edge counts.
+  "four corners": (_, c) => { c.fillStyle = "#f00"; c.beginPath(); c.moveTo(1, 1); c.lineTo(4, 1); c.lineTo(4, 3); c.lineTo(1, 3); c.closePath(); c.fill(); },
+  "backwards, and not closed": (_, c) => { c.beginPath(); c.moveTo(4, 5); c.lineTo(4, 2); c.lineTo(2, 2); c.lineTo(2, 5); c.fill(); },
+  "a path begins with lineTo": (_, c) => { c.lineTo(1, 1); c.lineTo(3, 1); c.lineTo(3, 4); c.lineTo(1, 4); c.fill(); },
+  "the second moveTo counts": (_, c) => { c.beginPath(); c.moveTo(7, 5); c.moveTo(1, 1); c.lineTo(3, 1); c.lineTo(3, 4); c.lineTo(1, 4); c.fill(); },
+  "one or two places": (_, c) => { c.beginPath(); c.fill(); c.moveTo(1, 1); c.fill(); c.lineTo(5, 5); c.closePath(); c.fill(); },
+  "a place that is not finite": (_, c) => { c.beginPath(); c.moveTo(NaN, 0); c.moveTo(1, 1); c.lineTo(3, 1); c.lineTo(Infinity, 4); c.lineTo(3, 4); c.lineTo(1, 4); c.fill(); },
+  "corners under a transform": (_, c) => { c.scale(2, 1); c.beginPath(); c.moveTo(0, 0); c.lineTo(1, 0); c.translate(1, 1); c.lineTo(0, 2); c.lineTo(-1, 2); c.setTransform(1, 0, 0, 1, 5, 5); c.fill(); },
+  "beginPath forgets the corners": (_, c) => { c.moveTo(0, 0); c.lineTo(4, 0); c.beginPath(); c.moveTo(5, 0); c.lineTo(6, 0); c.lineTo(6, 6); c.lineTo(5, 6); c.fill(); },
+  "corners stay after fill": (_, c) => { c.fillStyle = "#f00"; c.moveTo(0, 0); c.lineTo(2, 0); c.lineTo(2, 2); c.lineTo(0, 2); c.fill(); c.fillStyle = "#0f0"; c.fill(); },
+  "a new size forgets the path": (canvas, c) => { c.moveTo(0, 0); c.lineTo(2, 0); c.lineTo(2, 2); c.lineTo(0, 2); canvas.width = 8; c.fill(); },
+  "ellipses without a size": (_, c) => { for (const [x, y] of [[0, 2], [2, 0], [0, 0]]) { c.beginPath(); c.ellipse(4, 3, x, y, 1, 0, 2 * Math.PI); c.fill(); } c.beginPath(); c.ellipse(NaN, 3, 2, 2, 0, 0, 7); c.fill(); },
+  // What packages try before they draw.
+  "a pattern of an OffscreenCanvas": (_, c) => {
+    const off = new OffscreenCanvas(3, 2.9), its = off.getContext("2d"), out = [off.width, off.height, off.getContext("2d") === its, its.canvas === off];
+    its.fillRect(0, 0, 1, 1);
+    const picture = off.transferToImageBitmap();
+    return [...out, picture.width, picture.height, ...[off, picture, its.createPattern(picture, "no-repeat"), c.createPattern(picture, ""), c.createPattern(picture, null)].map(String)];
+  },
+  "an OffscreenCanvas that cannot be made": () => [() => OffscreenCanvas(1, 1), () => new OffscreenCanvas(), () => new OffscreenCanvas(1), () => new OffscreenCanvas(-1, 1), () => new OffscreenCanvas("a", 1), () => new OffscreenCanvas(1, 1).transferToImageBitmap(),
+    () => { const off = new OffscreenCanvas(1, 1), its = off.getContext("2d"); return its.createPattern(off.transferToImageBitmap(), "sideways"); }].map((one) => { try { return String(one()); } catch (error) { return error.name; } }),
   // A size that is written to it, and what it reads then.
   ...Object.fromEntries([5, 5.9, "7", "7.5", -1, 0, NaN, null, undefined, "abc", 2 ** 31, 2 ** 31 - 1.5 - 2 ** 31, 2 ** 32 + 9, true].map((value) => [`width = ${typeof value === "string" ? JSON.stringify(value) : value}`, (canvas) => { canvas.width = value; const out = [canvas.width, canvas.getAttribute("width")]; canvas.width = 8; return out; }])),
   ...Object.fromEntries(["9", " 9", "+9", "9px", "9.9", "-9", "", "x", "1e2", "2147483648"].map((text) => [`the attribute ${JSON.stringify(text)}`, (canvas) => { canvas.setAttribute("height", text); const out = [canvas.height, canvas.getAttribute("height")]; canvas.setAttribute("height", "6"); return out; }])),

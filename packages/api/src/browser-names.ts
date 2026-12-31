@@ -48,3 +48,8 @@ export const BROWSER_NAMES: readonly string[] = NAMES.trim().split(/\s+/);
 /** We set `document`, `MutationObserver` and the two for text, and the engine of pkg/js brings the others. A test there fails if that changes. */
 const HERE = ["document", "MutationObserver", "TextDecoder", "TextEncoder", "atob", "btoa", "DOMException"];
 export const MISSING_NAMES: readonly string[] = BROWSER_NAMES.filter((name) => !HERE.includes(name));
+/** These are missing also if the time follows the video. All others are there then: parts of our window, or a stand-in that reports its use. */
+export const NEVER_HERE: ReadonlySet<string> = new Set(`
+location history screen localStorage sessionStorage indexedDB caches cookieStore customElements outerWidth outerHeight visualViewport screenX screenY
+crossOriginIsolated importScripts setImmediate clearImmediate scheduler speechSynthesis trustedTypes XSLTProcessor CSS FileReaderSync
+WorkerGlobalScope DedicatedWorkerGlobalScope WebAssembly`.trim().split(/\s+/));

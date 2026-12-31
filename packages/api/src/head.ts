@@ -3,7 +3,7 @@
 // it comes after the style sheets that the project imports and before a <style> in a component, as in a browser. All rules stay: each worker
 // makes all frames from 0 on, so they are the same whoever draws a frame. https://drafts.csswg.org/cssom/#the-cssstylesheet-interface
 // Whether a browser takes a rule is known by the reader of the renderer. It is asked once for each text.
-import { exception } from "./abort.ts";
+import { exception } from "./exception.ts";
 import { elementOf, elementOfNode, reporting, searchHead } from "./element.ts";
 import { addToDocument, isPagePart, only } from "./environment.ts";
 import { ruleAnswer, timeFollowsVideo } from "./host.ts";

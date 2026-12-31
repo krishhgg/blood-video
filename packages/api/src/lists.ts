@@ -1,8 +1,8 @@
 // The lists of a browser, if the time follows the video: https://webidl.spec.whatwg.org/#js-iterator and #js-iterable. All of them have the
 // iterator of an array, and it is the same function. Some packages look for it while they load, and put one in where there is none.
-import { exception } from "./abort.ts";
+import { exception } from "./exception.ts";
 import { only } from "./environment.ts";
-import { WINDOW_LISTS } from "./window-names.ts";
+import { WINDOW_ITERABLE, WINDOW_LISTS } from "./window-names.ts";
 
 const NOT_SUPPORTED = "this part of the list is not supported";
 const COPY = "Make an array of it with [...list].";
@@ -10,12 +10,22 @@ const all = Array.prototype;
 const own = (value: unknown) => ({ value, writable: true, enumerable: true, configurable: true });
 const tagged = (name: string) => ({ [Symbol.toStringTag]: { value: name, configurable: true } });
 const names = new Set(WINDOW_LISTS.trim().split(/\s+/));
+const iterable = new Set(WINDOW_ITERABLE.trim().split(/\s+/));
+/** https://webidl.spec.whatwg.org/#js-iterable: only a class that is declared as iterable has them. core-js looks for each while it loads. */
+const OF_ITERABLE = ["keys", "values", "entries", "forEach"];
 
 const looked = new Map<string, object>();
 /** What `X.prototype` gives for a list that does not exist here, or null if X is no list. */
 export function prototypeOfList(name: string): object | null {
   if (!names.has(name)) return null;
-  if (!looked.has(name)) looked.set(name, only(`${name}.prototype`, Object.create(null, { [Symbol.iterator]: { ...own(all.values), enumerable: false }, ...tagged(name) }) as object, "this part of the browser does not exist here", COPY));
+  if (!looked.has(name)) {
+    const isIterable = iterable.has(name);
+    const four = isIterable ? { keys: own(all.keys), values: own(all.values), entries: own(all.entries), forEach: own(all.forEach) } : {};
+    const parts = Object.create(null, { [Symbol.iterator]: { ...own(all.values), enumerable: false }, ...four, ...tagged(name) }) as object;
+    // A package that finds none of the four may put its own in. No such list exists here, so nothing else changes with it.
+    const isMissing = (part: string | symbol) => !isIterable && OF_ITERABLE.includes(part as string);
+    looked.set(name, only(`${name}.prototype`, parts, "this part of the browser does not exist here", COPY, (part) => (isMissing(part) ? false : undefined), isMissing));
+  }
   return looked.get(name)!;
 }
 

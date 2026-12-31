@@ -7,7 +7,7 @@ import { type Diagnostic, note, problem, type SourcePosition } from "./problem.t
 import { sourceOf } from "./sources.ts";
 import { type Content, contentOf, hasId, hiddenContent, ID_PREFIX, type Texts } from "./style.ts";
 import { SceneWriter } from "./wire.ts";
-import { shownAgain, withChanges, writtenNames } from "./written.ts";
+import { shownAgain, withChanges, withStyle, writtenNames } from "./written.ts";
 
 export type Props = Record<string, unknown>;
 
@@ -46,7 +46,7 @@ let styleElements = false;
 /** Whether React has made a <style> since the project was loaded. */
 export const hasStyleElement = (): boolean => styleElements;
 let writes = 0;
-/** Grows each time a project writes to an element through a ref. */
+/** Grows each time a project writes to an element through a ref, or an animation gives it another value. */
 export const writeCount = (): number => writes;
 /** For what a project writes to the page beside its elements. */
 export const wrote = (): void => void writes++;
@@ -76,6 +76,8 @@ export class HostElement {
   isInBody = false;
   /** Whether a script has put it into <head>. See head.ts. */
   isInHead = false;
+  /** What an animation shows in place of the styles. Null if there is none. */
+  animated: ReadonlyMap<string, string> | null = null;
   /** Whether it may have had another transform or opacity before, from which a transition would come. */
   mayComeFromValue = false;
   /** What a ref gets, once one has asked. */
@@ -105,6 +107,7 @@ export class HostElement {
     this.props = props;
     this.source = sourceOf(props);
     if (this.drawing !== null && (before["width"] !== props["width"] || before["height"] !== props["height"])) this.drawing.reset();
+    this.#checkField(before, props);
     const { written } = this;
     if (this.watchers.length > 0) {
       for (const name of writtenNames(this.writable, before, props, contentOf(this.tag, props, this.source))) this.tell(name);
@@ -124,6 +127,17 @@ export class HostElement {
     }
     this.#show();
     this.#readText();
+  }
+  /**
+   * Once an <input> has shown a text, only `value` changes it: a new `defaultValue` is in the attribute, but not in the picture. Recorded with
+   * React 19 in Chrome. So the picture would depend on the frame with which a tab begins.
+   */
+  #checkField(before: Props, props: Props) {
+    if (this.tag !== "input" || (props["value"] ?? null) !== null) return;
+    const had = before["value"] ?? null;
+    const [old, now] = [String(had ?? before["defaultValue"] ?? ""), String(props["defaultValue"] ?? "")];
+    if (old === now || (had === null && old === "")) return;
+    note(problem("elementAccess", "<input> with another defaultValue", "a browser goes on to show the first one, so the picture would depend on the frame that it began with", "Use `value` for a text that changes.", this.source));
   }
   #unclear(what: string, why: string) {
     note(problem("elementAccess", `${this.tag} ref: ${what}`, why, "Let either React or the ref write this, and not both.", this.source));
@@ -146,13 +160,15 @@ export class HostElement {
   #show() {
     const content = this.written?.shown ?? contentOf(this.tag, this.props, this.source, this.content);
     const before = this.content;
-    this.content = this.hidden ? hiddenContent(content) : content;
+    let next = content;
+    for (const [name, value] of this.animated ?? []) next = withStyle(next, name, value);
+    this.content = this.hidden ? hiddenContent(next) : next;
     this.mayComeFromValue ||= before.className !== content.className || MOVED.some((name) => before.style.names.includes(name));
   }
 
   /** What a write through a ref changes and reads. Without the `display` that React hides the element with. */
   get writable(): Content {
-    return this.written?.shown ?? (this.hidden ? contentOf(this.tag, this.props, this.source) : this.content);
+    return this.written?.shown ?? (this.hidden || this.animated !== null ? contentOf(this.tag, this.props, this.source) : this.content);
   }
   /** Somebody has written this attribute, also if its text is the same as before. */
   tell(attribute: string) {
@@ -162,6 +178,13 @@ export class HostElement {
   write(shown: Content) {
     writes++;
     this.#beWritten().shown = shown;
+    this.#show();
+  }
+  /** What an animation gives stays apart from the styles, which are there again after it. */
+  animate(values: ReadonlyMap<string, string> | null) {
+    const before = this.animated;
+    if (before?.size !== values?.size || [...(values ?? [])].some(([name, value]) => before!.get(name) !== value)) writes++;
+    this.animated = values;
     this.#show();
   }
   /** Puts a text in place of the children. */
@@ -266,10 +289,12 @@ export function pictureOf(nodes: readonly HostNode[], out: unknown[] = [], idNam
       const { className, style, attributes } = stableContent(node.content, idNames);
       out.push(node.tag, className, style.names.length, ...style.names, ...style.values, attributes.size, ...[...attributes].flat());
       if (node.drawing !== null) {
-        const { colors, shapes } = node.drawing;
+        const { colors, shapes, texts } = node.drawing;
         out.push(colors.length);
         for (const color of colors) out.push(color);
         for (const number of shapes) out.push(number);
+        out.push(texts.length);
+        for (const text of texts) out.push(stableText(text, idNames));
       }
       pictureOf(node.shownChildren, out, idNames);
       out.push(END);
@@ -482,10 +507,13 @@ export class Scene {
   }
 
   #drawing({ id, drawing, source }: HostElement, sent: number) {
-    if (drawing === null || drawing.version === sent) return;
+    if (drawing === null) return;
+    const family = drawing.changedFamily;
+    if (family !== null) this.#problems.push(problem("elementAccess", "canvas: fillText()", `the fonts for ${JSON.stringify(family)} are not those that were there when the text was drawn. In a browser the text would stay as it was`, "Draw it after the font is loaded, or clear the canvas and draw it again then.", source));
+    if (drawing.version === sent) return;
     if (typeof this.#writer.setDrawing !== "function") {
       this.#problems.push(problem("elementAccess", "canvas", "whoever renders this video cannot draw what is on a canvas", "Use an <svg> instead.", source));
-    } else this.#writer.setDrawing(id, drawing.width, drawing.height, drawing.colors, drawing.shapes);
+    } else this.#writer.setDrawing(id, drawing.width, drawing.height, drawing.colors, drawing.shapes, drawing.texts);
   }
 
   #content(id: number, content: Content, sent: Content) {

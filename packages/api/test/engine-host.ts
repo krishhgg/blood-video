@@ -16,7 +16,7 @@ export interface ReplayedNode {
 export interface Drawn {
   width: number;
   height: number;
-  shapes: { kind: number; color: string; numbers: number[] }[];
+  shapes: { kind: number; color: string; numbers: number[]; texts?: string[] }[];
 }
 interface Node {
   tag: string | null;
@@ -36,6 +36,7 @@ const OPS: Record<number, string> = { 1: "Create", 2: "CreateText", 3: "Insert",
 export class Replayer {
   readonly #nodes = new Map<number, Node>();
   readonly #used = new Set<number>([0]);
+  readonly #shown = new WeakMap<ReplayedNode, number>();
   readonly #root: Node;
   frame = -1;
   ops: string[] = [];
@@ -109,11 +110,15 @@ export class Replayer {
           const digits = () => u8().toString(16).padStart(2, "0");
           const colors = Array.from({ length: u32() }, () => digits() + digits() + digits() + digits());
           const f64 = () => view.getFloat64((at += 8) - 8, true);
-          const shapes = Array.from({ length: u32() }, () => {
+          const entries = Array.from({ length: u32() }, () => {
             const [color, kind] = [colors[u32()], u32()];
-            assert.ok(color !== undefined && kind <= 1, "a known colour and kind");
+            assert.ok(color !== undefined && kind <= 7, "a known colour and kind");
             return { kind, color, numbers: [f64(), f64(), f64(), f64()] };
           });
+          const texts = Array.from({ length: u32() }, name);
+          const shapes = entries.map((entry) => (entry.kind === 7 ? { ...entry, texts: entry.numbers.slice(0, 2).map((place) => (assert.ok(texts[place] !== undefined, "a known text"), texts[place])) } : entry));
+          // An ellipse, a shape with four corners and a text have a second entry.
+          for (const [i, { kind, color }] of shapes.entries()) if (kind > 1) assert.ok(kind % 2 === 0 ? shapes[i + 1]?.kind === kind + 1 && shapes[i + 1]!.color === color : shapes[i - 1]?.kind === kind - 1, "both entries of a shape");
           node.drawn = { width, height, shapes };
         } else node.source = source();
       }
@@ -142,12 +147,19 @@ export class Replayer {
 
   /** Style order counts, and attribute order does not. Ids are left out, because they may differ. */
   tree(): ReplayedNode[] {
-    const plain = (node: Node): ReplayedNode =>
+    const plain = (node: Node): ReplayedNode => {
+      const shown = copy(node);
+      for (const [id, one] of this.#nodes) if (one === node) this.#shown.set(shown, id);
+      return shown;
+    };
+    const copy = (node: Node): ReplayedNode =>
       node.tag === null
         ? { text: node.text }
         : { tag: node.tag, className: node.className, style: [...node.style], attributes: [...node.attributes].sort(([a], [b]) => (a < b ? -1 : 1)), source: node.source, children: node.children.map(plain), ...(node.drawn && { drawn: node.drawn }) };
     return this.#root.children.map(plain);
   }
+  /** The number of a node that tree() has given. */
+  idOf = (node: ReplayedNode): number | undefined => this.#shown.get(node);
 }
 
 export type Settled = Exclude<Result, { status: "waiting" }>;

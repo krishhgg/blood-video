@@ -1,7 +1,8 @@
 // The components of the npm packages motion and framer-motion, such as <motion.div>. They animate by changing the page by real time, and
 // there is no page here. So only their first render counts. Observed with version 15.0.3; test/motion.test.ts shows it.
 import { BY_FRAME } from "./browser.ts";
-import { timeFollowsVideo } from "./host.ts";
+import { hasMover } from "./environment.ts";
+import { sizes, timeFollowsVideo } from "./host.ts";
 import { type Diagnostic, problem } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
 
@@ -42,6 +43,9 @@ const isMotion = ({ elementType }: Fiber): boolean => Object(elementType) === el
 const firstProps = new WeakMap<Fiber, Record<string, unknown>>();
 const firstOf = (fiber: Fiber) => firstProps.get(fiber) ?? (fiber.alternate === null ? undefined : firstProps.get(fiber.alternate));
 
+/** Whether it measures itself whenever it renders, to move to a new place. */
+const hasOwnLayout = (fiber: Fiber): boolean => isSet(fiber.memoizedProps["layout"]) || fiber.memoizedProps["layoutId"] !== undefined;
+
 /** Every component of a tree, from the outside in. */
 function visitMotion(fiber: Fiber, meet: (fiber: Fiber) => void): void {
   if (isMotion(fiber)) meet(fiber);
@@ -49,14 +53,15 @@ function visitMotion(fiber: Fiber, meet: (fiber: Fiber) => void): void {
 }
 /**
  * To be called for each tree that React has finished. Remembers the props of components that are new in it, also of one that draws
- * nothing yet: it has read its props all the same. Returns whether there is any.
+ * nothing yet: it has read its props all the same. Returns whether there is any, and whether one measures itself.
  */
-export function meetMotion(top: Fiber): boolean {
-  let found = false;
+export function meetMotion(top: Fiber): { hasMotion: boolean; hasLayout: boolean } {
+  const found = { hasMotion: false, hasLayout: false };
   // Projects without the packages do not pay for the search.
   if (isLoaded) {
     visitMotion(top, (fiber) => {
-      found = true;
+      found.hasMotion = true;
+      found.hasLayout ||= hasOwnLayout(fiber);
       if (firstOf(fiber) === undefined) firstProps.set(fiber, fiber.memoizedProps);
     });
   }
@@ -163,12 +168,32 @@ function answerAbove(fiber: Fiber, ask: (value: Values) => boolean | null): bool
 }
 /** Only <AnimatePresence> keeps a child that has left, and lets it move. Without one, `exit` does nothing. */
 const canLeaveSlowly = (fiber: Fiber): boolean => answerAbove(fiber, (value) => (typeof heldBy(value, "isPresent") === "boolean" && typeof heldBy(value, "onExitComplete") === "function" ? true : null)) !== null;
+/** Whether the nearest <AnimatePresence> has lost this child and only keeps it until its `exit` is over. */
+const isLeaving = (fiber: Fiber): boolean => answerAbove(fiber, (value) => (typeof heldBy(value, "isPresent") === "boolean" && typeof heldBy(value, "onExitComplete") === "function" ? !heldBy(value, "isPresent") : null)) === true;
 /** In <MotionConfig isStatic> a component never moves, and reads everything anew each time. */
 const isStatic = (fiber: Fiber): boolean => answerAbove(fiber, (value) => (Object.hasOwn(value, "isStatic") && Object.hasOwn(value, "reducedMotion") ? heldBy(value, "isStatic") === true : null)) === true;
 
-const CHANGED = ["it changed after the component was first rendered in this frame, and the component may keep the first value", "Render the component only when its values are known. Define functions outside the component, because a new one counts as a change."] as const;
-/** If the frames come in order, the component is still there from an earlier one. */
-const CHANGED_SINCE = ["it changed after the component was first rendered, in this frame or an earlier one, and the component may keep the first value", "If it changes with the frame, make the component anew in each one, with key={frame}. If not, render it only when its values are known, and define functions outside the component."] as const;
+/**
+ * If the time follows the video, a component stays from frame to frame and moves as in a browser. These are the parts that need more of a
+ * page than there is, so they are told by name, and before the package stops at something inside it that says little to a project.
+ */
+function gapsOf(fiber: Fiber): Diagnostic[] {
+  const now = fiber.memoizedProps;
+  const found: Diagnostic[] = [];
+  const gap = (name: string, why: string, fix: string) => found.push(problem("motionComponent", `${name} on a motion component`, why, fix, sourceOf(now)));
+  // Many components have an `exit` that no frame of the video reaches. So only one that is leaving is told, by every tree that has it.
+  if (isSet(now["exit"]) && isLeaving(fiber)) gap("exit", "an element that leaves <AnimatePresence> cannot move out here yet", "Keep the element, and calculate how it leaves from useCurrentFrame().");
+  if (isStatic(fiber)) return found;
+  // Also while nothing moves: to find that out, the package measures the element whenever it renders again.
+  const FIX = "Remove it, and move the element with animate, or calculate the way from useCurrentFrame().";
+  if (isSet(now["layout"]) && sizes === null) gap("layout", "whoever renders this video does not say how large an element is, so it cannot move to a new place by itself", FIX);
+  else if (isSet(now["layout"]) && !hasMover()) gap("layout", "the bundle does not say which code is that of motion, for example because another package has it inside. So its own listener for resize is not known, and with that the element would jump", FIX);
+  if (isSet(now["layoutId"])) gap("layoutId", "one element cannot move to the place of another one here yet", FIX);
+  if (!hasOwnLayout(fiber)) return found;
+  // Parts of `layout` that were not compared with a browser. <Reorder.Item> has `drag` too.
+  for (const name of ["drag", "layoutScroll", "layoutRoot"]) if (isSet(now[name])) gap(`${name} with layout`, `it is not known here how the two work together${name === "drag" ? ", also in <Reorder.Item>" : ""}`, FIX);
+  return found;
+}
 function problemsOf(fiber: Fiber): Diagnostic[] {
   const now = fiber.memoizedProps;
   const source = sourceOf(now);
@@ -186,9 +211,8 @@ function problemsOf(fiber: Fiber): Diagnostic[] {
   // One that starts as its parent does is fine if the parent is.
   if (movesWithParent(fiber)) moves("animate of a parent", `${IN_STYLE} Or set inherit={false} here.`);
   if (isSet(now["whileInView"])) moves("whileInView", IN_STYLE);
-  const [message, fix] = timeFollowsVideo ? CHANGED_SINCE : CHANGED;
   for (const name of missed(now, firstOf(fiber) ?? now)) {
-    found.push(problem("motionComponent", `${name} on a motion component`, message, fix, source));
+    found.push(problem("motionComponent", `${name} on a motion component`, "it changed after the component was first rendered in this frame, and the component may keep the first value", "Render the component only when its values are known. Define functions outside the component, because a new one counts as a change.", source));
   }
   for (const name of ["layout", "layoutId"]) {
     if (isSet(now[name])) found.push(problem("motionComponent", `${name} on a motion component`, "in a browser it moves to a new place by real time, but here it is there at once", "Remove it, or calculate the way from useCurrentFrame().", source, "warning"));
@@ -199,6 +223,7 @@ function problemsOf(fiber: Fiber): Diagnostic[] {
 /** What is wrong with the motion components in a finished tree. */
 export function motionProblems(top: Fiber): Diagnostic[] {
   const found: Diagnostic[] = [];
-  visitMotion(top, (fiber) => void found.push(...problemsOf(fiber)));
+  if (!isLoaded) return found;
+  visitMotion(top, (fiber) => void found.push(...(timeFollowsVideo ? gapsOf(fiber) : problemsOf(fiber))));
   return found;
 }

@@ -5,7 +5,7 @@ import { elementOfNode } from "./element.ts";
 import { cancelReactWork, doReactWork, handOverToProject, planReactWork, startNextFrameFresh, videoTime } from "./environment.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { type Fiber, meetMotion, motionProblems } from "./motion.ts";
-import { type Diagnostic, refuse, type SourcePosition } from "./problem.ts";
+import { type Diagnostic, note, refuse, type SourcePosition } from "./problem.ts";
 import { removedProblems } from "./react-19.ts";
 import { sourceOf } from "./sources.ts";
 import { snapshot } from "./snapshot.ts";
@@ -16,7 +16,8 @@ let commits = 0;
 /** Grows each time React changes the tree. */
 export const commitCount = (): number => commits;
 let changing = false;
-/** While React puts a new tree in place of the last one, there is a mix of both. */
+let isCommitting = false;
+/** While React puts a new tree in place of the last one, there is a mix of both. Not before its first change: getSnapshotBeforeUpdate() asks for what was there. */
 export const isChanging = (): boolean => changing;
 
 // The parts of React's own tree that we read. React has no function for these questions. react-reconciler is pinned to one version.
@@ -27,6 +28,8 @@ interface MountContainer extends Container {
   root: Root | null;
   mayWait: boolean;
   hasMotion: boolean;
+  /** Whether a component with `layout` is there, or was. */
+  hasLayout: boolean;
 }
 /** Set in a commit in which a <Suspense> hides or shows its children. */
 const VISIBILITY = 8192;
@@ -71,6 +74,12 @@ function refusePortal({ within, by }: Props, fiber: Fiber): never {
   refuse("reactDom", "react-dom: createPortal", `it puts elements into another part of a page, and there is no page here${who}`, "Return the elements from the component itself. For a dialog, a menu or a tooltip of a package, look for a way to show it without a portal.", placeOfPortal(within, fiber.return));
 }
 
+/** For each way in which React changes what is there. */
+const changes = <A extends unknown[]>(change: (...given: A) => void) => (...given: A): void => {
+  changing = isCommitting;
+  change(...given);
+};
+
 const reconciler = createReconciler({
   supportsMutation: true,
   supportsPersistence: false,
@@ -88,20 +97,20 @@ const reconciler = createReconciler({
   finalizeInitialChildren: () => false,
   // Text that is an only child belongs to its element, which saves React a whole component for it.
   shouldSetTextContent: (type: string, props: Props) => onlyText(type, props) !== null,
-  resetTextContent: (node: HostElement) => node.clear(),
-  appendChild: (parent: Container, child: HostNode) => place(parent, child, null),
-  appendChildToContainer: (parent: Container, child: HostNode) => place(parent, child, null),
-  insertBefore: place,
-  insertInContainerBefore: place,
-  removeChild: take,
-  removeChildFromContainer: take,
-  clearContainer: (container: Container) => void (container.children = NO_NODES),
-  commitUpdate: (node: HostElement, _type: string, _old: Props, props: Props) => node.update(props),
-  commitTextUpdate: (node: HostText, _old: string, text: string) => void (node.text = text),
-  hideInstance: (node: HostElement) => node.setHidden(true),
-  unhideInstance: (node: HostElement) => node.setHidden(false),
-  hideTextInstance: (node: HostText) => void (node.hidden = true),
-  unhideTextInstance: (node: HostText) => void (node.hidden = false),
+  resetTextContent: changes((node: HostElement) => node.clear()),
+  appendChild: changes((parent: Container, child: HostNode) => place(parent, child, null)),
+  appendChildToContainer: changes((parent: Container, child: HostNode) => place(parent, child, null)),
+  insertBefore: changes(place),
+  insertInContainerBefore: changes(place),
+  removeChild: changes(take),
+  removeChildFromContainer: changes(take),
+  clearContainer: changes((container: Container) => void (container.children = NO_NODES)),
+  commitUpdate: changes((node: HostElement, _type: string, _old: Props, props: Props) => node.update(props)),
+  commitTextUpdate: changes((node: HostText, _old: string, text: string) => void (node.text = text)),
+  hideInstance: changes((node: HostElement) => node.setHidden(true)),
+  unhideInstance: changes((node: HostElement) => node.setHidden(false)),
+  hideTextInstance: changes((node: HostText) => void (node.hidden = true)),
+  unhideTextInstance: changes((node: HostText) => void (node.hidden = false)),
   // Whether the children are in SVG. https://html.spec.whatwg.org/multipage/parsing.html#html-integration-point
   getRootHostContext: () => false,
   getChildHostContext: (isInSvg: boolean, type: string) => (type === "svg" ? true : type === "foreignObject" ? false : isInSvg),
@@ -111,18 +120,24 @@ const reconciler = createReconciler({
     instances.set(node, known);
     return known;
   },
-  prepareForCommit() {
-    changing = true;
+  prepareForCommit(container: MountContainer) {
+    // Before any effect runs and before the package measures what leaves, because it may stop there, at something inside it.
+    const finished = container.root!.current.alternate;
+    if (videoTime !== null && finished !== null) for (const found of motionProblems(finished)) note(found);
+    isCommitting = true;
     return null;
   },
   resetAfterCommit(container: MountContainer) {
     commits++;
     changing = false;
+    isCommitting = false;
     // The tree that React has just finished. It becomes the current one right after this.
     const finished = container.root!.current.alternate;
     if (finished === null) return;
     if ((finished.subtreeFlags & VISIBILITY) !== 0) container.mayWait = true;
-    if (meetMotion(finished)) {
+    const { hasMotion, hasLayout } = meetMotion(finished);
+    container.hasLayout ||= hasLayout;
+    if (hasMotion) {
       container.hasMotion = true;
       startNextFrameFresh();
     }
@@ -170,7 +185,7 @@ const MOST_ROUNDS = 1000;
 
 /** One React root and the tree it builds. */
 export class Mount {
-  readonly container: MountContainer = { children: NO_NODES, root: null, mayWait: false, hasMotion: false };
+  readonly container: MountContainer = { children: NO_NODES, root: null, mayWait: false, hasMotion: false, hasLayout: false };
   /** An error boundary of the project has caught an error. It keeps showing that, although a later frame may be fine. */
   caught = false;
   readonly #root: ReturnType<typeof reconciler.createContainer>;

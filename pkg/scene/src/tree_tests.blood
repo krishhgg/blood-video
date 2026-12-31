@@ -75,11 +75,11 @@ test "a drawing goes to a canvas and replaces the one before" {
     let place = list[list.len() - 1]
     assert t.node(place).text == "canvas" && t.node(place).drawing == .None
     for width in [8u32, 9] {
-        let drawing = bvideo.contract.Drawing { width, height: 6, colors: [255], shapes: [.Circle { color: 0, x: 1.0, y: 2.0, radius: 3.0 }] }
+        let drawing = bvideo.contract.Drawing { width, height: 6, colors: [255], shapes: [.Circle { color: 0, x: 1.0, y: 2.0, radius: 3.0 }], texts: [] }
         t.apply([.SetDrawing { id: 5, drawing: drawing.clone() }])?
         assert t.node(place).drawing == .Some(drawing)
     }
-    let empty = bvideo.contract.Drawing { width: 8, height: 6, colors: [], shapes: [] }
+    let empty = bvideo.contract.Drawing { width: 8, height: 6, colors: [], shapes: [], texts: [] }
     let problem: Option<Problem> = try { t.apply([.SetDrawing { id: 2, drawing: empty }])?; .None } catch { BadScene { problem, .. } => .Some(problem) }
     assert problem == .Some(Problem.WrongKind)
 }

@@ -19,7 +19,7 @@ const places = async (code: string, file = "a.tsx") => (await browserChecks(file
 test("the check from the survey is a warning with its place", async (t) => {
   const found = await reports(t, { "src/index.ts": '// fonts\nif (typeof window !== "undefined") document.fonts.add(new FontFace("A", "url(/public/a.ttf)"));\n' });
   assert.deepEqual(found.map(formatDiagnostic), [
-    'src/index.ts:2:5: warning[BV1021]: typeof window: there is no window here, so this gives "undefined" and the code for a browser does not run\n' +
+    'src/index.ts:2:5: warning[BV1021]: typeof window: there is no window here unless the time follows the video, so this can give "undefined", and then the code for a browser does not run\n' +
       "  fix: Remove the check and keep the code that the video needs. FontFace and document.fonts.add() work without a window.",
   ]);
 });
@@ -96,13 +96,13 @@ test("each form is found for each name, once in a file, with its own words", asy
   const found = await reports(t, { "src/index.ts": `import "./more";\ndeclare const out: any, draw: any;\n${code}\nout(a);\n`, "src/more.ts": "console.log(typeof navigator);\n" });
   const gone = "the code for a browser does not run";
   assert.deepEqual(found.map(({ code, severity, feature, message, source }) => [`${severity} ${code}`, feature, message, `${source?.file}:${source?.line}:${source?.column}`]), [
-    ["warning BV1021", "typeof navigator", `there is no navigator here, so this gives "undefined" and ${gone}`, "src/index.ts:3:5"],
-    ["warning BV1021", '"matchMedia" in globalThis', `there is no matchMedia here, so this gives false and ${gone}`, "src/index.ts:4:7"],
-    ["warning BV1021", "globalThis.requestAnimationFrame", `there is no requestAnimationFrame here, so this gives undefined, and ${gone} or stops with an error`, "src/index.ts:5:1"],
-    ["warning BV1021", "globalThis.localStorage", `there is no localStorage here, so this gives undefined, and ${gone} or stops with an error`, "src/index.ts:5:43"],
-    ["warning BV1021", "globalThis.screen", `there is no screen here, so this gives undefined, and ${gone} or stops with an error`, "src/index.ts:5:94"],
-    ["warning BV1021", "globalThis.innerWidth", `there is no innerWidth here, so this gives undefined, and ${gone} or stops with an error`, "src/index.ts:6:5"],
-    ["warning BV1021", "typeof navigator", `there is no navigator here, so this gives "undefined" and ${gone}`, "src/more.ts:1:13"],
+    ["warning BV1021", "typeof navigator", `there is no navigator here unless the time follows the video, so this can give "undefined", and then ${gone}`, "src/index.ts:3:5"],
+    ["warning BV1021", '"matchMedia" in globalThis', `there is no matchMedia here unless the time follows the video, so this can give false, and then ${gone}`, "src/index.ts:4:7"],
+    ["warning BV1021", "globalThis.requestAnimationFrame", `there is no requestAnimationFrame here unless the time follows the video, so this can give undefined, and then ${gone} or stops with an error`, "src/index.ts:5:1"],
+    ["warning BV1021", "globalThis.localStorage", `there is no localStorage here, so this gives undefined and ${gone} or stops with an error`, "src/index.ts:5:43"],
+    ["warning BV1021", "globalThis.screen", `there is no screen here, so this gives undefined and ${gone} or stops with an error`, "src/index.ts:5:94"],
+    ["warning BV1021", "globalThis.innerWidth", `there is no innerWidth here unless the time follows the video, so this can give undefined, and then ${gone} or stops with an error`, "src/index.ts:6:5"],
+    ["warning BV1021", "typeof navigator", `there is no navigator here unless the time follows the video, so this can give "undefined", and then ${gone}`, "src/more.ts:1:13"],
   ]);
   assert.ok(found.every(({ fix }) => fix === "Remove the check and keep the code that the video needs, or pass the value in as a prop."));
 });

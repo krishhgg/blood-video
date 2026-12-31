@@ -7,7 +7,8 @@ import { test } from "node:test";
 import { SheetNames } from "../src/sheet-names.ts";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import { ask, Replayer, type ReplayedNode } from "./engine-host.ts";
-import { type Case, CASES } from "./fixtures/computed/cases.ts";
+import { type Case, CASES, NOT_CSS, STILL_CSS } from "./fixtures/computed/cases.ts";
+import { PAGE_CASES } from "./fixtures/computed/page-cases.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
 const script = await (async () => {
@@ -32,11 +33,28 @@ const script = await (async () => {
         before: Says(plain, (element) => getComputedStyle(element, "::before").opacity),
         list: Says(plain, (element) => ({ ...getComputedStyle(element) })),
         page: Says(plain, () => getComputedStyle(document.documentElement).opacity),
+        pageBody: Says(plain, () => getComputedStyle(document.body).width),
+        bodyWritingMode: Says(plain, () => [getComputedStyle(document.body).writingMode, window.getComputedStyle(document.body).getPropertyValue("writing-mode")]),
+        bodyFlexDirection: Says(plain, () => [getComputedStyle(document.body).flexDirection, window.getComputedStyle(document.body, "").getPropertyValue("flex-direction")]),
+        position: Says(plain, () => [getComputedStyle(document.documentElement).position, window.getComputedStyle(document.documentElement).getPropertyValue("position")]),
+        bodyPosition: Says(plain, () => [getComputedStyle(document.body).position, window.getComputedStyle(document.body).getPropertyValue("Position")]),
+        noCss: Says(plain, (element) => [element, document.body, document.documentElement].map((one) => { const computed = getComputedStyle(one); return ${JSON.stringify(NOT_CSS)}.filter((name) => name in computed || computed[name] !== undefined || computed.getPropertyValue(name) !== ""); })),
+        ...Object.fromEntries(${JSON.stringify(STILL_CSS)}.flatMap((name) => [["css-" + name, Says(plain, (element) => getComputedStyle(element)[name])], ["body-" + name, Says(plain, () => getComputedStyle(document.body)[name])]])),
+        pageCustom: Says(plain, () => getComputedStyle(document.documentElement).getPropertyValue("--x")),
+        pageBefore: Says(plain, () => getComputedStyle(document.documentElement, "::before").writingMode),
+        writingMode: Says(plain, () => [getComputedStyle(document.documentElement).writingMode, window.getComputedStyle(document.documentElement).getPropertyValue("writing-mode")]),
+        flexDirection: Says(plain, () => [getComputedStyle(document.documentElement).flexDirection, window.getComputedStyle(document.documentElement, null).getPropertyValue("Flex-Direction")]),
+        direction: Says(plain, () => [getComputedStyle(document.documentElement).direction, window.getComputedStyle(document.documentElement).getPropertyValue("direction")]),
+        bodyDirection: Says(plain, () => [getComputedStyle(document.body).direction, window.getComputedStyle(document.body).getPropertyValue("DIRECTION")]),
+        pageSize: Says(plain, () => [document.documentElement.clientWidth, document.documentElement.clientHeight]),
+        pageScroll: Says(plain, () => document.documentElement.scrollHeight),
+        pageWithStyle: Says((_, ref) => [h("style", { key: 1 }, ""), h("div", { key: 2, ref })], () => getComputedStyle(document.documentElement).writingMode),
         nothing: Says(plain, () => getComputedStyle(null).opacity),
         live: Says(plain, (element) => { const computed = getComputedStyle(element); const before = computed.opacity; element.style.opacity = "0.25"; const after = computed.opacity; element.style.opacity = ""; return [before, after, computed.opacity]; }),
         moves: Says((_, ref) => h("div", { ref, className: "t" }), (element) => { const first = getComputedStyle(element).opacity; element.style.opacity = "0.25"; element.style.opacity = ""; return [first, getComputedStyle(element).opacity]; }),
         withStyle: Says((_, ref) => [h("style", { key: 1 }, "div { opacity: 0.5 }"), h("div", { key: 2, ref })], (element) => getComputedStyle(element).opacity),
         color: Says(plain, (element) => { const computed = getComputedStyle(element); return [computed.backgroundColor, window.getComputedStyle(element).getPropertyValue("background-color")]; }),
+        animation: Says(plain, (element) => { const computed = getComputedStyle(element); return [computed.animationName, window.getComputedStyle(element).getPropertyValue("Animation-Name"), computed.backgroundColor]; }),
         colorAgain: Says(plain, (element) => { const computed = getComputedStyle(element); const before = computed.backgroundColor; element.style.backgroundColor = "red"; return [before, computed.backgroundColor, computed.backgroundColor]; }),
         colorAndSize: Says(plain, (element) => [getComputedStyle(element).backgroundColor, element.offsetWidth]),
         colorOften: Says(plain, (element) => { for (let i = 0; i < 101; i++) { element.style.backgroundColor = "rgb(" + i + " 0 0)"; getComputedStyle(element).backgroundColor; } }),
@@ -106,9 +124,53 @@ test("everything else is an error with its name", async () => {
   assert.deepEqual(await refused("custom"), ['BV3007 getComputedStyle().getPropertyValue("--x")']);
   assert.deepEqual(await refused("before"), ['BV3007 getComputedStyle(element, "::before")']);
   assert.deepEqual(await refused("list"), ["BV3007 the list of what is in getComputedStyle()"]);
-  assert.deepEqual(await refused("page"), ["BV3007 getComputedStyle() of the page.opacity"]);
+  assert.deepEqual(await refused("page"), ["BV3007 getComputedStyle(document.documentElement).opacity"]);
+  assert.deepEqual(await refused("pageCustom"), ['BV3007 getComputedStyle(document.documentElement).getPropertyValue("--x")']);
+  assert.deepEqual(await refused("pageBody"), ["BV3007 getComputedStyle(document.body).width"]);
+  assert.deepEqual(await refused("pageBefore"), ["BV3007 getComputedStyle() of the page.writingMode"]);
+  assert.deepEqual(await refused("pageScroll"), ["BV3007 document.documentElement.scrollHeight"]);
   assert.deepEqual(await refused("gone", 1), ["BV3007 getComputedStyle().opacity"]);
   assert.deepEqual(await show(bareRealm(), "", "nothing"), { text: '"TypeError"', said: [], why: "" });
+});
+test("it says of the page what Chrome says, or that it does not know", async () => {
+  for (const [name, { sheet = "", writingMode = "horizontal-tb", flexDirection = "row", direction = "ltr", position = "static", unsure = [], body = {} }] of Object.entries(PAGE_CASES)) {
+    const all = [
+      ["writingMode", "writingMode", writingMode, "documentElement", unsure],
+      ["flexDirection", "flexDirection", flexDirection, "documentElement", unsure],
+      ["direction", "direction", direction, "documentElement", unsure],
+      ["position", "position", position, "documentElement", unsure],
+      ["bodyPosition", "position", body.position ?? "static", "body", body.unsure ?? []],
+      ["bodyDirection", "direction", body.direction ?? "ltr", "body", body.unsure ?? []],
+      ["bodyWritingMode", "writingMode", body.writingMode ?? "horizontal-tb", "body", body.unsure ?? []],
+      ["bodyFlexDirection", "flexDirection", body.flexDirection ?? "row", "body", body.unsure ?? []],
+    ] as const;
+    for (const [scene, what, value, of, unknown] of all) {
+      const { text, said } = await show(bareRealm(), sheet, scene);
+      const wanted = unknown.includes(what) ? { text: '"Refusal"', said: [`BV3007 getComputedStyle(document.${of}).${what}`] } : { text: JSON.stringify([value, value]), said: [] };
+      assert.deepEqual({ text, said }, wanted, `${scene}: ${name}`);
+    }
+    // The sheet and what is in the page never change the size. The composition is 6 by 4.
+    assert.equal((await show(bareRealm(), sheet, "pageSize")).text, "[6,4]", name);
+  }
+});
+test("a name that is no CSS property is not there, and one that could be a property is an error", async (t) => {
+  const quickjs = await quickJsRealm();
+  t.after(() => quickjs.dispose());
+  for (const realm of [bareRealm(), quickjs]) {
+    const { text, said } = await show(realm, "", "noCss");
+    assert.deepEqual({ text, said }, { text: "[[],[],[]]", said: [] });
+  }
+  for (const name of STILL_CSS) {
+    assert.deepEqual((await show(bareRealm(), "", `css-${name}`)).said, [`BV3007 getComputedStyle().${name}`]);
+    assert.deepEqual((await show(bareRealm(), "", `body-${name}`)).said, [`BV3007 getComputedStyle(document.body).${name}`]);
+  }
+});
+test("a page whose style sheets are not known has a size, and its values are an error", async () => {
+  assert.equal((await show(bareRealm(), null, "pageSize")).text, "[6,4]");
+  const silent = await show(bareRealm(), null, "writingMode");
+  assert.deepEqual(silent.said, ["BV3007 getComputedStyle(document.documentElement).writingMode"]);
+  assert.match(silent.why, /which style sheets it has/);
+  assert.match((await show(bareRealm(), "", "pageWithStyle")).why, /an element named style/);
 });
 test("it says what holds at the moment", async () => assert.equal((await show(bareRealm(), "", "live")).text, '["1","0.25","1"]'));
 test("with a transition, a value that has changed is an error", async () => {
@@ -146,6 +208,12 @@ test("the renderer says the background colour, in V8 and in QuickJS", async (t) 
     assert.equal(questions.length, 1, "one answer holds for both while nothing changes");
     assert.deepEqual([questions[0]![0], questions[0]![2]], [true, "background-color"]);
   }
+});
+test("the renderer says the names of the animations, which are not the colour", async () => {
+  const { text, said, questions } = await askColor("animation");
+  assert.deepEqual({ text, said }, { text: '["color 1","color 1","color 2"]', said: [] });
+  assert.deepEqual(questions.map(([hasChanges, , name]) => [hasChanges, name]), [[true, "animation-name"], [false, "background-color"]]);
+  assert.deepEqual((await show(bareRealm(), "", "animation")).said, ["BV3007 getComputedStyle().animationName"]);
 });
 test("after a change it is asked again, with the change", async () => {
   const { text, questions } = await askColor("colorAgain");

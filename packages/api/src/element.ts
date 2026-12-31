@@ -1,7 +1,7 @@
 // The element behind a ref, if the time follows the video. Then every frame is made after the one before, so what a project writes to an
 // element can stay there, as in a browser. If frames can come in any order, reconciler.ts refuses every use of a ref.
 import { contextMaker, isCanvas, isSide, sizeIn, sizeText } from "./canvas.ts";
-import { kindOf } from "./element-kinds.ts";
+import { animateElement, kindOf } from "./element-kinds.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { classListOf, listOfNodes } from "./lists.ts";
 import { findElementsWith } from "./mutation-observer.ts";
@@ -12,8 +12,9 @@ import { search } from "./search.ts";
 import { inPage, layoutPart } from "./sizes.ts";
 import { NAMES_IN_TABLE, whenTaken } from "./short-forms.ts";
 import { type Content, cssName } from "./style.ts";
-import { HostElement, type HostNode, HostText, PROBLEM } from "./tree.ts";
+import { HostElement, type HostNode, HostText, PROBLEM, STAGE } from "./tree.ts";
 import { STYLE_NAMES } from "./style-names.ts";
+import { SVG_NAMES } from "./svg-names.ts";
 import { withAttribute, withoutStyle, withStyle } from "./written.ts";
 
 const words = (text: string) => new Set(text.trim().split(/\s+/));
@@ -34,7 +35,7 @@ const WORDS = words(`
 `);
 /** None of these takes a name that a project has made up, as animation-name does. */
 const isPlainValue = (name: string) => LENGTHS.has(name) || NUMBERS.has(name) || WORDS.has(name);
-const isKnown = (name: string) => isPlainValue(name) || NAMES_IN_TABLE.has(name);
+const isKnown = (name: string) => isPlainValue(name) || NAMES_IN_TABLE.has(name) || name === "transform-origin" || name === "transform-box";
 
 const IS_NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
 const NUMBER = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?`;
@@ -43,6 +44,7 @@ const PIXELS = `(?:${NUMBER}px|[+-]?0(?![\\d.]))`;
 const ANGLE = `(?:${NUMBER}deg|[+-]?0(?![\\d.]))`;
 const FUNCTION = `(?:translate(?:[XYZ]|3d)?\\(${LENGTH}(?:, *${LENGTH})*\\)|scale(?:[XYZ]|3d)?\\(${NUMBER}(?:, *${NUMBER})*\\)|(?:rotate[XYZ]?|skew[XY])\\(${ANGLE}\\))`;
 const IS_LENGTH = new RegExp(`^${LENGTH}$`);
+const IS_PLACE = new RegExp(`^${LENGTH} ${LENGTH}$`);
 const IS_TRANSFORM = new RegExp(`^${FUNCTION}(?: *${FUNCTION})*$`);
 const EVERY_NUMBER = new RegExp(`(^|[(, ])(${NUMBER})(?![xyz\\d(])`, "gi");
 
@@ -76,14 +78,13 @@ const CUTS = new RegExp(`^(?:(?:translate[XYZ]\\(${PIXELS}\\)|translate\\(${PIXE
 /** The text that a browser gives back for this one, or null if it may be another: "#fff" becomes "rgb(255, 255, 255)". */
 export function readBack(name: string, text: string): string | null {
   if (name.startsWith("--")) return text;
-  if (LENGTHS.has(name)) {
-    if (text === "auto") return text;
-    if (IS_LENGTH.test(text)) {
-      // Some lengths lose decimals in px and %, others do not.
-      const short = shortNumbers(text, false);
-      return short !== null && short === shortNumbers(text, true) ? short.replace(/^0$/, "0px") : null;
-    }
+  if (LENGTHS.has(name) && text === "auto") return text;
+  if ((LENGTHS.has(name) && IS_LENGTH.test(text)) || (name === "transform-origin" && IS_PLACE.test(text))) {
+    // Some lengths lose decimals in px and %, others do not.
+    const short = shortNumbers(text, false);
+    return short !== null && short === shortNumbers(text, true) ? short.replace(/(^| )0(?= |$)/g, "$10px") : null;
   }
+  if (name === "transform-box" && /^(fill|view)-box$/.test(text)) return text;
   if (NUMBERS.has(name) && IS_NUMBER.test(text)) return shortNumbers(text, false);
   if (name === "transform" && IS_TRANSFORM.test(text)) {
     const short = shortNumbers(text, CUTS.test(text));
@@ -217,18 +218,22 @@ function styleOf(node: HostElement, reportElement: Report): { style: object; wri
     },
   };
   const parts = Object.fromEntries(Object.entries(methods).map(([name, method]) => [name, () => method]));
+  /** What is no style is an ordinary part of the object, and nothing that can be seen. Older versions of `motion` write such as viewBox. */
+  const others = new Map<string, unknown>();
   const style = reporting(
     report,
     parts,
-    (part) => (NO_STYLES.has(part) || part.startsWith("--") ? report(part) : isStyle(part) ? read(nameOf(part), part) : part in Object.prototype ? report(part) : undefined),
+    (part) => (NO_STYLES.has(part) || part.startsWith("--") ? report(part) : isStyle(part) ? read(nameOf(part), part) : part in Object.prototype ? report(part) : others.get(part)),
     (part, value) => {
       if (part === "cssText") return writeAll(value === null ? "" : String(value), "cssText");
       if (NO_STYLES.has(part) || Object.hasOwn(parts, part)) report(part);
-      if (!part.startsWith("--")) write(nameOf(part), value, part); // A custom property can only be set with setProperty().
+      if (part.startsWith("--")) return; // A custom property can only be set with setProperty().
+      if (isStyle(part)) write(nameOf(part), value, part);
+      else others.set(part, value);
     },
     [],
     Object.prototype,
-    (part) => NO_STYLES.has(part) || isStyle(part) || part in Object.prototype,
+    (part) => NO_STYLES.has(part) || isStyle(part) || part in Object.prototype || others.has(part),
   );
   return { style, writeAll };
 }
@@ -239,6 +244,19 @@ const textOf = (nodes: readonly HostNode[]): string => nodes.map((node) => (node
 function ownerOf(node: HostElement): object | null {
   for (let up = node.parent; up !== null; up = up.parent) if (up.tag === "svg") return elementOfNode(up);
   return null;
+}
+
+/** Asked of the element and then of those around it, until one says it. https://html.spec.whatwg.org/multipage/interaction.html#contenteditable */
+function isEditable(node: HostElement): boolean {
+  for (let up: HostElement | null = node; up !== null; up = up.parent) {
+    for (const [name, value] of up.isSvg ? [] : up.writable.attributes) {
+      if (name.toLowerCase() !== "contenteditable") continue;
+      const said = value.toLowerCase();
+      if (said === "false") return false;
+      if (["", "true", "plaintext-only"].includes(said)) return true;
+    }
+  }
+  return false;
 }
 
 /** From the top down to the element itself. */
@@ -265,6 +283,18 @@ function positionOf(other: HostElement, node: HostElement): number | null {
 
 const thePage = (): unknown => (globalThis as { document?: unknown }).document;
 
+let svgNames: ReadonlyMap<string, ReadonlySet<string>> | null = null;
+/** Whether an SVG element has a part with the name of this attribute, as `"x1" in element` asks. Null if that is not known here. */
+function hasSvgName(tag: string, name: string): boolean | null {
+  svgNames ??= new Map(SVG_NAMES.trim().split("\n").map((line) => [line.slice(0, line.indexOf(":")).trim(), words(line.slice(line.indexOf(":") + 1))] as const));
+  return svgNames.get(name)?.has(tag) ?? null;
+}
+
+/** Only HTML elements have these: https://drafts.csswg.org/cssom-view/#extensions-to-the-htmlelement-interface. They can be looked for, and are reported when they are read. */
+const SIZES = ["offsetHeight", "offsetLeft", "offsetParent", "offsetTop", "offsetWidth"];
+
+const FOCUSABLE = words("a area button frame iframe input object select textarea");
+
 function build(node: HostElement): object {
   const report: Report = (part, why = NOT_THERE, fix = FIX) => refuse("elementAccess", `${node.tag} ref: ${part}`, why, fix, node.source);
   const listeners = quietListeners((part, why) => report(part, why, LISTENER_FIX), () => false);
@@ -277,6 +307,10 @@ function build(node: HostElement): object {
     if (node.isSvg) return name;
     const small = name.toLowerCase();
     return [...node.writable.attributes.keys()].find((known) => known.toLowerCase() === small) ?? small;
+  };
+  /** What a browser shows then depends on whether the field had a text before. https://html.spec.whatwg.org/#concept-input-value-dirty-flag */
+  const checkField = (name: string, method: string) => {
+    if (node.tag === "input" && name === "value") report(`${method}("value")`, "it changes the attribute, but not always what an <input> shows", "Give the element another `value` in React.");
   };
   const read = (given: unknown, method: string): string | null => {
     const name = attribute(given, method);
@@ -292,12 +326,14 @@ function build(node: HostElement): object {
       // The same as writing cssText: https://drafts.csswg.org/cssom/#dom-elementcssinlinestyle-style
       if (/^style$/i.test(String(name))) return writeAll(String(value), 'setAttribute("style")');
       const own = attribute(name, "setAttribute");
+      checkField(own, "setAttribute");
       node.write(withAttribute(node.writable, own, String(value)));
       if (isSide(own)) node.drawing?.reset();
       node.tell(own);
     },
     removeAttribute: (name: unknown): void => {
       const own = attribute(name, "removeAttribute");
+      checkField(own, "removeAttribute");
       const isThere = node.watchers.length > 0 && read(own, "removeAttribute") !== null;
       node.write(withAttribute(node.writable, own, null));
       if (isSide(own)) node.drawing?.reset();
@@ -318,11 +354,21 @@ function build(node: HostElement): object {
     ...Object.fromEntries(Object.entries(methods).map(([name, method]) => [name, () => method])),
     style: () => style,
     classList: () => classList,
+    animate: () => animateElement,
     // https://dom.spec.whatwg.org/#element-html-uppercased-qualified-name
     tagName: () => (node.isSvg ? node.tag : node.tag.toUpperCase()),
     textContent: () => textOf(node.shownChildren),
     // Also of one that is not in the page. https://dom.spec.whatwg.org/#dom-node-ownerdocument
     ownerDocument: thePage,
+    // https://html.spec.whatwg.org/multipage/interaction.html#dom-tabindex. A <summary> is left out, because only the first one of a <details> counts.
+    tabIndex: () => {
+      const given = Number.parseInt(node.writable.attributes.get("tabindex") ?? "", 10);
+      return Number.isNaN(given) ? (FOCUSABLE.has(node.tag) ? 0 : node.tag === "summary" ? report("tabIndex") : -1) : given;
+    },
+    // https://dom.spec.whatwg.org/#dom-node-nodetype
+    nodeType: () => 1,
+    // Above the project there is more of the page in a browser.
+    parentElement: () => (node.parent === null || node.parent.tag === STAGE ? report("parentElement", "it is outside of the project, or this element is no longer in the page", "Put another element around it.") : elementOfNode(node.parent)),
   };
   if (isCanvas(node)) {
     const getContext = contextMaker(node, () => elementOfNode(node));
@@ -351,7 +397,11 @@ function build(node: HostElement): object {
   if (ofStyle !== null) Object.assign(parts, ofStyle.parts);
   // An <svg> that is not in another one has none: https://svgwg.org/svg2-draft/types.html#__svg__SVGElement__ownerSVGElement
   if (node.isSvg) parts["ownerSVGElement"] = () => ownerOf(node);
-  return reporting(report, parts, other, write, node.isSvg ? [] : ["ownerSVGElement"], kindOf(node.isSvg).prototype);
+  // Only HTML elements have it: https://html.spec.whatwg.org/multipage/interaction.html#dom-iscontenteditable
+  else parts["isContentEditable"] = () => isEditable(node);
+  // Packages ask for `length` to tell a list from an element. Only these two have one: https://html.spec.whatwg.org/multipage/forms.html#dom-form-length
+  const absent = [...(node.isSvg ? [...SIZES, "isContentEditable"] : ["ownerSVGElement"]), ...(["form", "select"].includes(node.tag) ? [] : ["length"])];
+  return reporting(report, parts, other, write, absent, kindOf(node.isSvg).prototype, (part) => SIZES.includes(part) || ((node.isSvg ? hasSvgName(node.tag, part) : null) ?? report(`${JSON.stringify(part)} in`)));
 }
 
 /** Puts a private field on the object that it is given. So the node can be found again, and a project sees nothing of it. */

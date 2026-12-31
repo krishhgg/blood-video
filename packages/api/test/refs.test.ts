@@ -10,7 +10,7 @@ import { elementOfNode } from "../src/element.ts";
 import { HostElement } from "../src/tree.ts";
 import { ask, type Host, Replayer, type ReplayedNode } from "./engine-host.ts";
 // @ts-expect-error A plain script, because record.mjs gives it to Chrome too.
-import { CASES, ONE_OF_TWO, READS, REFUSED, SPELLED } from "./fixtures/refs/cases.mjs";
+import { CASES, ONE_OF_TWO, READS, REFUSED, SPELLED, SVG_TAGS } from "./fixtures/refs/cases.mjs";
 
 type Shown = { style?: string; attributes?: Record<string, string>; text?: string };
 type Case = { name: string; tag?: string; steps: [unknown[], Shown | typeof REFUSED][] };
@@ -172,6 +172,19 @@ test("reading a style back gives what Chrome gives, or an error if that is not c
   for (const [name, written] of ONE_OF_TWO as [string, string][]) assert.ok(refused.has(`${name}: ${written}`), written);
 });
 
+test("an SVG element has the attributes as parts that it has in Chrome", () => {
+  const { svgNames } = JSON.parse(readFileSync(new URL("observed-refs.json", import.meta.url), "utf8")) as { svgNames: Record<string, string> };
+  assert.ok(Object.keys(svgNames).length > 100);
+  for (const tag of SVG_TAGS) {
+    const element = elementOfNode(new HostElement(tag, {}, true));
+    assert.deepEqual(Object.keys(svgNames).filter((name) => name in element), Object.entries(svgNames).filter(([, tags]) => tags.split(" ").includes(tag)).map(([name]) => name), tag);
+  }
+  // Any other name, and any name of an HTML element, is not known here.
+  for (const [tag, isSvg, name] of [["circle", true, "getBBox"], ["circle", true, "nope"], ["div", false, "x1"]] as const) {
+    assert.throws(() => name in elementOfNode(new HostElement(tag, {}, isSvg)), new RegExp(`"${name}" in`), `${name} in ${tag}`);
+  }
+});
+
 test("a style has the names that it has in Chrome, however they are written", () => {
   const { spelled, inStyle } = JSON.parse(readFileSync(new URL("observed-refs.json", import.meta.url), "utf8")) as { spelled: string[]; inStyle: string };
   const { style } = elementOfNode(new HostElement("div", {})) as { style: Record<string, unknown> };
@@ -246,10 +259,18 @@ const MORE = await scriptOf(`
         const { div, svg, g, path, p } = refs.current;
         const kinds = (x) => [x instanceof Node, x instanceof Element, x instanceof HTMLElement, x instanceof SVGElement].map(Number).join("");
         const thrown = (run) => { try { run(); return "nothing"; } catch (error) { return error.constructor.name; } };
-        set(JSON.stringify([kinds(div), kinds(svg), kinds(p), kinds({}), kinds(null), div.tagName, svg.tagName, path.tagName, p.tagName, "ownerSVGElement" in div, div.ownerSVGElement === undefined, "ownerSVGElement" in svg, svg.ownerSVGElement, path.ownerSVGElement === svg, "ownerSVGElement" in p, "tagName" in p, Object.getPrototypeOf(HTMLElement) === Element, thrown(() => new HTMLElement())]));
+        set(JSON.stringify([kinds(div), kinds(svg), kinds(p), kinds({}), kinds(null), div.tagName, svg.tagName, path.tagName, p.tagName, "ownerSVGElement" in div, div.ownerSVGElement === undefined, "ownerSVGElement" in svg, svg.ownerSVGElement, path.ownerSVGElement === svg, "ownerSVGElement" in p, "tagName" in p, Object.getPrototypeOf(HTMLElement) === Element, thrown(() => new HTMLElement()), div.nodeType, path.nodeType, "length" in div, div.length === undefined, "length" in svg, svg.parentElement === div, path.parentElement === refs.current.g, "offsetHeight" in div, "offsetHeight" in svg]));
       }, []);
       return h("div", { ref: to("div") }, h("p", null, text), h("svg", { ref: to("svg") }, h("g", { ref: to("g") }, h("path", { ref: to("path") })), h("foreignObject", null, h("p", { ref: to("p") }))));
     },
+    Editable: () => {
+      const refs = useRef([]); const [text, set] = useState("");
+      const inner = [undefined, "", "true", "false", "TRUE", "inherit", "plaintext-only", "x"];
+      useLayoutEffect(() => set(refs.current.map((element) => Number(element.isContentEditable)).join("")), []);
+      return h("main", null, h("p", null, text), ...[undefined, "true", "false", "plaintext-only"].map((outer, i) => h("div", { contentEditable: outer }, ...inner.map((own, j) => h("p", { contentEditable: own, ref: (element) => { if (element) refs.current[i * inner.length + j] = element; } })))));
+    },
+    OutsideParent: () => { const ref = useRef(null); useLayoutEffect(() => { try { ref.current.parentElement; } catch {} }, []); return h("p", { ref }); },
+    FormLength: () => { const ref = useRef(null); useLayoutEffect(() => { try { ref.current.length; } catch {} }, []); return h("form", { ref }); },
     /** From frame 1 on, the element is no longer there. */
     OrderOfGone: () => { const frame = useCurrentFrame(); const ref = useRef(null); const old = useRef(null); const own = useRef(null); useLayoutEffect(() => { old.current ??= ref.current; own.current.compareDocumentPosition(old.current); }, [frame]); return h("main", null, h("b", { ref: own }), frame < 1 ? h("i", { ref }) : null); },
     /** Taken away from an <svg> in frame 1, together with what is in it. */
@@ -398,11 +419,23 @@ test("an element knows what it is, as in a browser", async (t) => {
   for (const realm of [bareRealm(), quickjs]) {
     const { top, errors } = await viewer(await load(realm, FOLLOWS + MORE))("Kinds", 0);
     assert.deepEqual(errors, []);
-    assert.deepEqual(JSON.parse(textOf(top!.children![0]!)), ["1110", "1101", "1110", "0000", "0000", "DIV", "svg", "path", "P", false, true, true, null, true, false, true, true, "TypeError"]);
+    assert.deepEqual(JSON.parse(textOf(top!.children![0]!)), ["1110", "1101", "1110", "0000", "0000", "DIV", "svg", "path", "P", false, true, true, null, true, false, true, true, "TypeError", 1, 1, false, true, false, true, true, true, false]);
   }
   // Without the switch the names are missing, as before.
   const without = await viewer(await load(bareRealm(), MORE))("Kinds", 0);
   assert.deepEqual(without.errors, ["BV3007 Node"]);
+});
+
+test("whether somebody could write into an element depends on it and on those around it", async () => {
+  const { top, errors } = await (await more())("Editable", 0);
+  assert.deepEqual(errors, []);
+  // As in Chrome 161. Each group of eight is in an element without the attribute, or with "true", "false" or "plaintext-only".
+  assert.equal(textOf(top!.children![0]!), ["01101010", "11101111", "01101010", "11101111"].join(""));
+});
+
+test("a parent outside of the project, and the length of a form, are errors with their names", async () => {
+  assert.deepEqual((await (await more())("OutsideParent", 0)).errors, ["BV3006 p ref: parentElement"]);
+  assert.deepEqual((await (await more())("FormLength", 0)).errors, ["BV3006 form ref: length"]);
 });
 
 test("what React has taken away from an <svg> has no owner any more", async () => {
