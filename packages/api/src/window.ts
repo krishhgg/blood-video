@@ -1,19 +1,26 @@
 // What `window` answers. The bundler sends window.X, globalThis.X and self.X here, for each name X that "bloodVideo" in package.json lists.
-// There is still no window: typeof window is "undefined", and any other part of it is BV3007.
+// If frames can come in any order, there is still no window: typeof window is "undefined", and any other part of it is BV3007. If the time
+// follows the video, there is one, for the project and for packages, because a browser has one for both. See the end of this file.
 // The values were recorded with Remotion 4.0.550 on Linux x64 and macOS.
-import { isEvaluating, only, pageSize } from "./environment.ts";
+import { isEvaluating, only, pageSize, videoTime } from "./environment.ts";
+import { elementOf } from "./element.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { readQuery } from "./media.ts";
+import { isStandIn, knowElements, missingFunction } from "./missing-function.ts";
 import { addPageListener, removePageListener } from "./page-events.ts";
 import { refuse } from "./problem.ts";
+import { WINDOW_ATTRIBUTES, WINDOW_FUNCTIONS, WINDOW_READ_ONLY, WINDOW_VALUES } from "./window-names.ts";
 
-const quiet = quietListeners((part, why) => refuse("browserGlobal", `window.${part}`, why, LISTENER_FIX), isEvaluating);
+const quiet = quietListeners((part, why) => refuse("browserGlobal", `window.${part}`, why, LISTENER_FIX), isEvaluating, false, videoTime === null ? null : "window");
 const eventOf = (type: string, target: object, more: object = {}) => only(`the "${type}" event`, { type, target, currentTarget: target, ...more }, "this part of the event is not supported", "Read the size from useVideoConfig().");
 function addEventListener(type: unknown, run: unknown, options?: unknown): void {
-  if (String(type) !== "resize") return quiet.addEventListener(type);
+  if (String(type) !== "resize") return quiet.addEventListener(type, run, options);
   addPageListener(pageWindow, "resize", run, options, true, () => eventOf("resize", pageWindow));
 }
-const removeEventListener = (type: unknown, run: unknown, options?: unknown): void => removePageListener(pageWindow, String(type), run, options);
+const removeEventListener = (type: unknown, run: unknown, options?: unknown): void => {
+  quiet.removeEventListener(type, run, options);
+  removePageListener(pageWindow, String(type), run, options);
+};
 
 const QUERY_FIX = "Compare width and height from useVideoConfig().";
 function matchMedia(text: unknown): object {
@@ -54,5 +61,52 @@ const readOnly = ([name, get]: [string, () => unknown]): [string, PropertyDescri
   name,
   { get, set: () => refuse("browserGlobal", `window.${name} =`, "a project cannot change the window here", "Keep the value in the project."), enumerable: true },
 ];
-/** Has getters, because the bundler also sends writing here, and all frames share it. */
-export const pageWindow: object = Object.freeze(Object.defineProperties({}, Object.fromEntries(Object.entries(PARTS).map(readOnly))));
+const FIXED_PARTS: object = Object.freeze(Object.defineProperties({}, Object.fromEntries(Object.entries(PARTS).map(readOnly))));
+
+// ---- The window, if the time follows the video. Every frame comes after the one before, so what a project writes to it can stay.
+
+const NOT_HERE = "this part of the browser does not exist here";
+const PASS_IN = "Pass the value in as a prop, or look for an option of the package that works without a browser.";
+function openWindow(): object {
+  knowElements((value) => elementOf(value) !== null);
+  const names = (list: string) => new Set(list.trim().split(/\s+/));
+  const [values, attributes, readOnly] = [names(WINDOW_VALUES), names(WINDOW_ATTRIBUTES), names(WINDOW_READ_ONLY)];
+  /** A browser has it, and here it is neither ours nor the project's. */
+  const isMissing = (name: string | symbol): name is string => typeof name === "string" && !Reflect.has(globalThis, name) && (values.has(name) || attributes.has(name) || readOnly.has(name));
+  const report = (name: string, why = NOT_HERE, fix = PASS_IN) => refuse("browserGlobal", `window.${name}`, why, fix);
+
+  // As in a browser, the parts are also there without `window.`, and writing puts an ordinary property in their place:
+  // https://webidl.spec.whatwg.org/#Replaceable for the sizes, and the methods are writable.
+  const ours = new Map(Object.entries(PARTS));
+  for (const name of names(WINDOW_FUNCTIONS)) if (!ours.has(name) && !Reflect.has(globalThis, name)) ours.set(name, () => missingFunction(name, NOT_HERE, PASS_IN));
+  for (const [name, get] of ours) {
+    const set = (value: unknown): void => void Object.defineProperty(globalThis, name, { value, writable: true, enumerable: true, configurable: true });
+    Object.defineProperty(globalThis, name, { get, set, enumerable: true, configurable: true });
+  }
+
+  const page: object = new Proxy(globalThis, {
+    get(target, name) {
+      // The page is in no frame. https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-parent
+      if (name === "frames" || name === "parent" || name === "top") return page;
+      if (name === Symbol.toStringTag) return "Window";
+      return isMissing(name) ? report(name) : (Reflect.get(target, name) as unknown);
+    },
+    // Code that asks takes the way that it takes in a browser. If it then uses the part, that is reported.
+    has: (target, name) => Reflect.has(target, name) || isMissing(name),
+    set(target, name, value) {
+      if (typeof name === "string" && readOnly.has(name)) return false; // As in a browser: a TypeError in strict code, and nothing in other code.
+      if (isMissing(name) && attributes.has(name)) report(`${name} =`, "a browser would do something with this value, and nothing would happen here", "Remove it.");
+      return Reflect.set(target, name, value);
+    },
+    // For what stands in for a function it would show our getter, which a browser does not have there.
+    getOwnPropertyDescriptor: (target, name) => (isMissing(name) || isStandIn(Reflect.get(target, name)) ? report(String(name)) : Reflect.getOwnPropertyDescriptor(target, name)),
+    ownKeys: () => refuse("browserGlobal", "the list of what is in window", "it would differ from that of a browser", PASS_IN),
+    setPrototypeOf: () => refuse("browserGlobal", "Object.setPrototypeOf() on window", "a project cannot change the window like this", "Remove it."),
+    preventExtensions: () => refuse("browserGlobal", "Object.freeze(), Object.seal() or Object.preventExtensions() on window", "a project cannot change the window like this", "Remove it."),
+  });
+  Object.defineProperty(globalThis, "window", { value: page, enumerable: true, configurable: true });
+  Object.defineProperty(globalThis, "self", { value: page, writable: true, enumerable: true, configurable: true });
+  return page;
+}
+/** Has getters, because the bundler also sends writing here. If frames can come in any order, they all share it, so it does not change. */
+export const pageWindow: object = videoTime === null ? FIXED_PARTS : openWindow();
