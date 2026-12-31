@@ -10,6 +10,8 @@ node tools/check-video/check-video.mjs out/frames out/video.mp4 --rate 30/1 --js
 
 It fails unless the video is H.264 with the right size, square pixels, the right rate, times and BT.709 tags, every picture has an SSIM of at least 0.97 in Y, Cb and Cr, the detail and the order are right as described below, and every flat pixel of every picture is within 4 of 255 in red, green and blue. A pixel is flat if all pixels up to 16 px away have its colour, because an encoder blurs edges into the blocks beside them. The output says which share of the pixels that is.
 
+**The place of the colour.** 4:2:0 video keeps one colour sample for two by two pixels, on the left column of the two unless the stream says otherwise. The SSIM compares with ffmpeg's conversion of the PNG frame. ffmpeg's default puts the sample between the two columns, so the script tells it "left". [chroma-filter.md](../../docs/decisions/chroma-filter.md) says why only that is a fair comparison. Until 30 December 2026 the script used the default, and a right video lost points at coloured edges.
+
 **Detail.** Flat areas and gradients hardly change when a picture moves a little, so the SSIM of a whole picture can hide a shift. Therefore the mean SSIM in Y must also be at least 0.98 over the 8x8 windows whose brightness differs by 32 or more in video range, which has 219 steps, which are edges and text. We chose this line with videos that libx264 made from 150 frames of the title card and 90 frames of boxes, 1920x1080:
 
 | Video | Detail SSIM of its pictures |
@@ -38,4 +40,4 @@ Exit codes: 0 passed, 1 failed, 2 could not compare.
 
 ## Tests
 
-`node --test tools/check-video/*.test.mjs` makes small videos with ffmpeg. The right ones must pass. Each wrong one must fail for its own reason: black, inverted, one picture late, moved by 2, 1 or 0.5 px, a picture twice, two pictures swapped, one colour off by 7 in one picture, a picture too few, damaged data, no tags, and another rate. Slow fades without loss must pass, although their pictures hardly differ.
+`node --test tools/check-video/*.test.mjs` makes small videos with ffmpeg. The right ones must pass. Each wrong one must fail for its own reason: black, inverted, one picture late, moved by 2, 1 or 0.5 px, a picture twice, two pictures swapped, one colour off by 7 in one picture, a picture too few, damaged data, no tags, and another rate. A video whose colour is in its right place must score better than the same one with its colour half a pixel beside it. Slow fades without loss must pass, although their pictures hardly differ.

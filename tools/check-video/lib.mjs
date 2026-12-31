@@ -1,5 +1,11 @@
 // The measurements of check-video.mjs that need no other program.
 
+/**
+ * How ffmpeg converts an RGB frame to the video's colours. Its default would put each colour sample in the middle of two
+ * columns. A video has it on the left one, unless it says otherwise. docs/decisions/chroma-filter.md has the reasons.
+ */
+export const CONVERT = "scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_inp+full_chroma_int:out_h_chr_pos=0:out_v_chr_pos=128,format=yuv420p";
+
 /** How far a pixel must be from any other colour to count as flat. An encoder blurs edges into the blocks beside them. */
 export const MARGIN = 16;
 
