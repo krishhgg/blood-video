@@ -23,7 +23,7 @@ priv fn reds_drawn(list: bvideo.contract.DisplayList) -> Vec<u8> needs { std.tas
 }
 
 /// The picture of the copy at `tile`, or why it cannot be drawn.
-priv fn picture_of(paint: bvideo.contract.Paint, tile: bvideo.contract.Rect, columns: u64, rows: u64) -> Raster fails { Refused } { make_tile(plan_tile(paint, tile, columns, rows)?) }
+priv fn picture_of_tile(paint: bvideo.contract.Paint, tile: bvideo.contract.Rect, columns: u64, rows: u64) -> Raster fails { Refused } { make_tile(plan_tile(paint, tile, columns, rows)?) }
 
 test "tiles between pixels are mixed from the pixels around, also over a seam" {
     provide { std.tasks.PoolTasks } {
@@ -44,7 +44,7 @@ test "the picture of a tile has whole pixels, rounded up as an f32" {
     }
     provide { std.tasks.PoolTasks } {
         // 4 px at a scale of 1.1 are 5 pixels, whose middles are at 0.4, 1.2, 2.0, 2.8 and 3.6 px.
-        let picture = try { picture_of(colours_of("linear:0,0,4,0:srgb:pad:0,0,0,0,1/1,1,1,1,1"), box(0.0, 0.0, 4.0, 1.0), 5, 1)? } catch { Refused { .. } => { assert false; return } }
+        let picture = try { picture_of_tile(colours_of("linear:0,0,4,0:srgb:pad:0,0,0,0,1/1,1,1,1,1"), box(0.0, 0.0, 4.0, 1.0), 5, 1)? } catch { Refused { .. } => { assert false; return } }
         assert [picture.pixels[i * 4] for i in 0..5u64] == [26u8, 77, 128, 179, 230]
     }
 }
@@ -167,7 +167,7 @@ test "repeated gradients that cannot be drawn are refused" {
 /// Whether a line of `edge` px in a tile of `size` px is drawn if its picture has `pixels` pixels.
 priv fn line_is_drawn(size: f32, edge: f32, pixels: u64, down: bool) -> bool {
     let tile = if down { box(3.0, 5.0, 9.0, size) } else { box(3.0, 5.0, size, 9.0) }
-    match try picture_of(colours_of(line_of(if down { 5.0 } else { 3.0 }, edge, down)), tile, if down { 9 } else { pixels }, if down { pixels } else { 9 }) { .Ok(_) => true, .Err(_) => false }
+    match try picture_of_tile(colours_of(line_of(if down { 5.0 } else { 3.0 }, edge, down)), tile, if down { 9 } else { pixels }, if down { pixels } else { 9 }) { .Ok(_) => true, .Err(_) => false }
 }
 
 test "a hard edge on a pixel of the tile is drawn only where it was recorded" {
@@ -183,7 +183,7 @@ test "a hard edge on a pixel of the tile is drawn only where it was recorded" {
     }
     // The band: 1/100,000 of the side on each side of the middle of a pixel.
     for (edge, drawn) in [(3.0001f32, false), (3.0003, true), (2.9999, false), (2.9997, true)] { assert line_is_drawn(20.0, edge, 30, false) == drawn }
-    let drawn: fn(str) -> bool = { paint => match try picture_of(colours_of(paint), box(0.0, 0.0, 20.0, 20.0), 30, 30) { .Ok(_) => true, .Err(_) => false } }
+    let drawn: fn(str) -> bool = { paint => match try picture_of_tile(colours_of(paint), box(0.0, 0.0, 20.0, 20.0), 30, 30) { .Ok(_) => true, .Err(_) => false } }
     let stops = "0,0,0,0,1/1,0,0,0,1/1,0,0,0,0"
     assert drawn("linear:0,0,1,0:srgb:pad:$stops")
     // To the left, to the top, across, another mix, one that repeats, and one that goes back and forth.
@@ -193,12 +193,12 @@ test "a hard edge on a pixel of the tile is drawn only where it was recorded" {
     // A circle through the middle of a pixel, or a little beside it, also if it is written half as large.
     for (circle, drawn) in [("1:1,0,0,1", false), ("1.0001:1,0,0,1", false), ("1.0003:1,0,0,1", true), ("0.50005:2,0,0,2", false), ("0.50015:2,0,0,2", true)] {
         let middle = if circle.ends_with("2,0,0,2") { "5.25,5.25" } else { "10.5,10.5" }
-        let ours = try picture_of(colours_of("radial:$middle,0,$middle,$circle,0,0:srgb:pad:$stops"), box(0.0, 0.0, 20.0, 20.0), 20, 20)
+        let ours = try picture_of_tile(colours_of("radial:$middle,0,$middle,$circle,0,0:srgb:pad:$stops"), box(0.0, 0.0, 20.0, 20.0), 20, 20)
         assert (ours is .Ok(_)) == drawn
     }
     // A pixel 5 px from the middle of a circle of 10 px, and one half way along a slanted line: the band follows the gradient.
     for (paint, offset, drawn) in [("radial:10.5,10.5,0,10.5,10.5,10:1,0,0,1,0,0", "0.50001", false), ("radial:10.5,10.5,0,10.5,10.5,10:1,0,0,1,0,0", "0.50005", true), ("linear:0,0,10,10", "0.500012", false), ("linear:0,0,10,10", "0.500017", true)] {
-        let ours = try picture_of(colours_of("$paint:srgb:pad:0,0,0,0,1/$offset,0,0,0,1/$offset,0,0,0,0/1,0,0,0,0"), box(0.0, 0.0, 20.0, 20.0), 20, 20)
+        let ours = try picture_of_tile(colours_of("$paint:srgb:pad:0,0,0,0,1/$offset,0,0,0,1/$offset,0,0,0,0/1,0,0,0,0"), box(0.0, 0.0, 20.0, 20.0), 20, 20)
         assert (ours is .Ok(_)) == drawn
     }
     // Two stops a little apart, and two of one colour, are no hard edge.
@@ -251,7 +251,7 @@ test "the edges that are drawn are exactly those of the recording" {
 priv fn keeps_its_line(edge: f64, size: f32, other: f32, pixels: u64, others: u64, down: bool) -> Option<bool> {
     let tile = if down { box(0.0, 0.0, other, size) } else { box(0.0, 0.0, size, other) }
     let paint = colours_of(line_of(0.0, edge.to_f32(), down))
-    let picture = try { picture_of(paint, tile, if down { others } else { pixels }, if down { pixels } else { others })? } catch { Refused { .. } => return .None }
+    let picture = try { picture_of_tile(paint, tile, if down { others } else { pixels }, if down { pixels } else { others })? } catch { Refused { .. } => return .None }
     for k in 0..pixels {
         let past = (k.to_f64() + 0.5) * size.to_f64() / pixels.to_f64() - edge
         if past.abs() < size.to_f64() / pixels.to_f64() / 1000.0 { continue }
@@ -307,7 +307,7 @@ test "an edge on a pixel is found wherever the tile is" {
         // 2.2 px of 20 on 50 pixels is one too, and has no exact number.
         for (edge, pixels, may_draw) in [(3.0f32, 30u64, false), (2.2, 50, false), (1.0, 30, true)] {
             let tile = box(start, 0.0, 20.0, 4.0)
-            let ours = try picture_of(colours_of(line_of(start, edge, false)), tile, pixels, 1)
+            let ours = try picture_of_tile(colours_of(line_of(start, edge, false)), tile, pixels, 1)
             if ours is .Ok(p) {
                 assert may_draw && p.pixels[4 + 3] == 0
                 far = k
@@ -342,7 +342,7 @@ test "one of many edges is found, and two at once are refused" {
 }
 
 priv fn can_be_drawn(paint: str, size: f32, side: u64) -> bool {
-    match try picture_of(colours_of(paint), box(0.0, 0.0, size, size), side, side) { .Ok(_) => true, .Err(_) => false }
+    match try picture_of_tile(colours_of(paint), box(0.0, 0.0, size, size), side, side) { .Ok(_) => true, .Err(_) => false }
 }
 
 /// How many of 6,000 frames cannot be drawn: 300 frames of grids and dots of 1 and 2 px in tiles of five sizes.
