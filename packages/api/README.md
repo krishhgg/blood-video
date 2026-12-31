@@ -186,12 +186,12 @@ import { loadFont } from "@remotion/google-fonts/Inter";
 const { fontFamily } = loadFont("normal", { weights: ["400", "700"], subsets: ["latin"] });
 ```
 
-- What a call leaves out, it loads all of, as Remotion 4 does: `loadFont()` takes every style and weight of the family. The lock file then has to say what there is, in `available`, and the project needs a file for each. Without a list of `subsets`, only `latin` is loaded, with a warning (BV4010).
-- Only the subset `latin` works. Another one in the list is an error (BV3003), and so are an empty list, `document`, `getInfo()` and `loadVariableFont()`. `ignoreTooManyRequestsWarning` does nothing.
+- What a call leaves out, it loads all of, as Remotion 4 does: `loadFont()` takes every style and weight of the family. The lock file then has to say what there is, in `available`, and the project needs a file for each. Without a list of `subsets`, it loads those in the project. If others are missing, that is a warning (BV4010).
+- These are errors (BV3003): a style, weight or subset that the family does not have by `available`, an empty list, `document`, `getInfo()` and `loadVariableFont()`. `ignoreTooManyRequestsWarning` does nothing.
 - **A font that is not in the project is an error** (BV4010) that says which one it is and where it belongs. All missing fonts are reported at once, also if the project catches errors.
 - Every error of this module stays for all later frames of the same bundle, because a project can keep what `loadFont()` returned.
 - Each file is one weight, declared with its `unicode-range`. Remotion 4.0.550 declares single weights too, as recorded for three families.
-- `fontFamily`, `waitUntilDone()`, `fonts` and `unicodeRanges` are returned. `fonts` lists only the Latin fonts in the project, with their addresses in the bundle. Remotion lists every font of the family there. If the lock file has two files for one style and weight, or files with different ranges, these fields cannot say so, and `loadFont()` is an error (BV3003).
+- `fontFamily`, `waitUntilDone()`, `fonts` and `unicodeRanges` are returned. `fonts` lists only the fonts in the project, with their addresses in the bundle. Remotion lists every font of the family there. If the lock file has two files for one style and weight, or files with different ranges, these fields cannot say so, and `loadFont()` is an error (BV3003).
 - The import name does not say how the family is written: `TitanOne` is "Titan One". So `fontFamily` of a family that is not in the lock file is an error as soon as the bundle contains a use of it (BV4010). `require()` and passing on the whole module count as a use.
 
 ### Fonts in components

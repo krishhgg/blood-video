@@ -114,7 +114,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV4005 | Bold or italic font file missing |
 | BV4006 | Text that the font cannot set |
 | BV4009 | [Font lock file](font-lock.md) that is not valid |
-| BV4010 | Font file that the project does not have, or a file in the font lock file that is missing or has changed. As a warning: subsets that `loadFont()` leaves out |
+| BV4010 | Font file that the project does not have, or a file in the font lock file that is missing or has changed. As a warning: subsets that `loadFont()` should load and the project does not have |
 | BV5001 | Layout of this kind not supported |
 | BV5002 | Layout takes too many steps |
 | BV5003 | Image missing, or not among the loaded files |

@@ -32,7 +32,7 @@
 - **license** is the text that came with the font. Font licences ask for it wherever the files are, so it is checked like a font. It goes into every bundle that has a file of the family.
 - **files** has at least one entry. The order counts: if two files fit a character equally well, the later one wins, as with `@font-face` rules. Keep the order of the style sheet that the files came from.
 - **style** is `normal` or `italic`.
-- **weight** is a whole number from 1 to 1000. A file holds one weight. Variable fonts need a later version of this format.
+- **weight** is a whole number from 1 to 1000. A variable font is listed once for each weight that it is for, with the same `path`. It goes into the bundle once.
 - **subset** is the name of a set of characters, such as `latin`: lowercase letters, digits and hyphens. Several files can have the same one if their `unicode_range` differs.
 - **unicode_range** says which characters the file is for, as in CSS: `U+` and hexadecimal digits, one character or a range, separated by commas. The form with `?` is not supported. Whether two ranges are the same is decided by how they are written: `U+41` and `U+0041` count as different.
 - **path** is relative to the lock file and follows the rules for [paths in a bundle](bundle.md). The file must really lie inside the project, also if the path is a link.
@@ -43,12 +43,15 @@ Unlike the other JSON formats here, this one is a file that people read, review 
 
 ## Use
 
-`import { loadFont } from "@remotion/google-fonts/TitanOne"` takes the files of the family "Titan One": the import name is the family without its spaces. The fonts then go into the bundle like any imported file. **Only the subset `latin` is used yet.** Other subsets may be listed, but loading one is an error. So is loading a family with two files for the same style, weight and subset, or with different ranges for one subset, because what `loadFont()` returns can name only one of them.
+`import { loadFont } from "@remotion/google-fonts/TitanOne"` takes the files of the family "Titan One": the import name is the family without its spaces. The fonts then go into the bundle like any imported file. All files of an imported family go into the bundle. Loading a family with two files for the same style, weight and subset, or with different ranges for one subset, is an error, because what `loadFont()` returns can name only one of them.
 
 A call that leaves out the style, the weights or the subsets loads all of them. [Remotion's documentation](https://www.remotion.dev/docs/google-fonts/load-font) says that for a call without arguments, and it was recorded for each of the three with version 4.0.550. So:
 
-- `loadFont()` needs `available` in the lock file, and a Latin file for each weight and style in it. Each one that is missing is named (BV4010). They all count, not only those that the video uses: a browser takes the nearest weight of all that there are, so a missing one could change the picture without a word.
-- Without a list of subsets, only `latin` is loaded, and a warning says so (BV4010). A character outside of it is an error, unless another loaded font in the `font-family` of the text has it. Then that font is used, where a browser would still take this family.
+- `loadFont()` needs `available` in the lock file, and a file for each weight and style in it. Each one that is missing is named (BV4010). They all count, not only those that the video uses: a browser takes the nearest weight of all that there are, so a missing one could change the picture without a word.
+- With a list of subsets, each of them needs a file for each weight and style that the call loads. One that is missing is an error (BV4010).
+- Without a list, only a missing `latin` file is an error, or a weight that has no file at all. Other subsets that are missing are a warning (BV4010) that names them, or that says that the lock file has no `available`. A character of such a subset is an error, unless another loaded font in the `font-family` of the text has it. Then that font is used, where a browser would still take this family.
+
+Where the ranges of two files overlap, the one that was loaded later is used. Recorded with version 4.0.550 for Inter and Poppins, from `document.fonts` in Chrome: `loadFont()` adds the fonts weight by weight as the call names them, and in each weight the subsets as the call names them. Without a list of subsets, they have the order of Google's style sheet, and without weights, the weights rise. Without a style, `italic` comes before `normal` (Poppins). A file that arrives late changes nothing in this order.
 
 There is no command yet that writes the lock file. This prints the size and the SHA-256 of a file:
 
