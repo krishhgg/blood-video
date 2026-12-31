@@ -696,11 +696,13 @@ fn Painter.copies(mut p: Painter, at: u64, lie: Lie, raw: (i64, i64, i64, i64)) 
     found
 }
 
-/// Whether this is a gradient twice as wide as an element with square corners and without a border, that a transform only moves. That is how a light
-/// runs along something that is centred with `translateX(-50%)`. Recorded for docs/css.md, "Painting".
+/// Whether this is the only gradient of an element with square corners and without a border, twice as wide as it, and a transform moves it only to
+/// the side, or by whole pixels. That is how a light runs along something that is centred with `translateX(-50%)`. Recorded for docs/css.md, "Painting".
 fn Painter.is_moved_strip(p: Painter, at: u64, lie: Lie) -> bool {
     let s = p.boxes[at].style
-    p.map()[0..4] == [1.0, 0.0, 0.0, 1.0] && lie.size == .Set { width: .Set(.Percent(200.0)), height: .Auto } && s.corners == SQUARE && s.border == NO_BORDERS && !p.grows_down(at)
+    let m = p.map()
+    let is_plain = s.back.images.len() == 1 && lie.size == .Set { width: .Set(.Percent(200.0)), height: .Auto } && lie.repeat_x == .Always && lie.repeat_y == .Always
+    is_plain && m[0..4] == [1.0, 0.0, 0.0, 1.0] && m[5].floor() == m[5] && s.corners == SQUARE && s.border == NO_BORDERS && !p.grows_down(at)
 }
 
 /// Warns if a hard edge can lie one pixel further along.

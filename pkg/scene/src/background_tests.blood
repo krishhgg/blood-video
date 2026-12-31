@@ -118,6 +118,9 @@ test "two backgrounds that make a border are drawn, and other boxes for backgrou
             // Only linear ones, and two without a size.
             ("$border; $three; background-image: $white, radial-gradient(red, #fff0), $lower", "BV5010 background-clip"), ("$border; $three; background-image: $white, repeating-linear-gradient(red, #fff0 9px), $lower", "BV5010 background-clip")
             ("$border; $three; background-image: $white, $lower; background-size: 200%", "BV5010 background-clip")
+            // Between two pixels only with the size that was compared, and only if rounding does not make the box higher.
+            ("$border; left: 0.5px; $three; background-size: 200%", ""), ("$border; border-radius: 6px; left: 0.5px; $button; background-size: 200%", ""), ("$border; left: 0.5px; $three; background-size: 150%", "BV5010 background-clip")
+            ("$border; top: 0.25px; height: 60.5px; $three; background-size: 200%", "BV5010 background-clip"), ("border: 1px solid transparent; border-radius: 6px; left: 0.5px; $three; background-size: 200%", "BV5010 background-clip")
             ("$border; left: 0.5px; $three", "BV5010 background-clip"), ("$border; $three; background-origin: padding-box", "BV5010 background-clip"), ("$border; $three; background-clip: padding-box", "BV5010 background-clip")
             ("$border; $three; background-clip: padding-box, border-box", "BV5010 background-clip"), ("$border; $three; background-clip: border-box, padding-box, border-box", "BV5010 background-clip"), ("$border; $three; background-repeat: no-repeat", "BV5010 background-clip")
             ("$border; $three; background-size: 50%", "BV5010 background-clip"), ("$border; $three; background-image: $white, $lower, $lower, $lower", "BV5010 background-clip")
@@ -642,6 +645,36 @@ test "a border made of three backgrounds looks as in Chromium" {
         let (kinds, missed) = judged_rings("pkg/scene/testdata/button_borders")?
         assert std.text.join(missed, ", ") == ""
         assert std.text.join(kinds, ", ") == "button 0 172 45, square 0 0 3, free 10 0 0, thin 0 204 27"
+    }
+}
+
+/// The first 10 of each kind, between two pixels. `moved` is a strip of light without a border: see `capture_button_places.mjs`.
+test "such a border and a strip of light look as in Chromium between two pixels" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (kinds, missed) = judged_rings("pkg/scene/testdata/button_places")?
+        assert std.text.join(missed, ", ") == ""
+        assert std.text.join(kinds, ", ") == "button 0 160 33, square 0 0 3, moved 0 0 2"
+    }
+}
+
+test "a strip of light between two pixels that a transform moves is only drawn in the form that was compared" {
+    provide { std.sys.Host } {
+        let strip = "background-image: linear-gradient(90deg, red, lime, blue); background-size: 200%"
+        for (style, wanted) in [
+            ("transform: translateX(-50%); $strip", ""), ("transform: translate(-50%, 4px); $strip; background-position: 137.5%", "")
+            ("transform: translateY(0.5px); $strip", "BV5010 background-size"), ("transform: scale(1.5); $strip", "BV5010 background-size")
+            ("transform: translateX(-50%); $strip; background-size: 150%", "BV5010 background-size"), ("transform: translateX(-50%); $strip; border-radius: 4px", "BV5010 background-size")
+            ("transform: translateX(-50%); $strip; border: 1px solid red", "BV5010 background-size"), ("transform: translateX(-50%); $strip; background-image: linear-gradient(red, #00f8), linear-gradient(red, blue)", "BV5010 background-size")
+            // Rounding makes this one a row higher.
+            ("transform: translateX(-50%); $strip; top: 20.25px; height: 12.5px", "BV5010 background-size")
+        ] {
+            let t = Tree.new()
+            t.apply(operations("<div style=\"position: absolute; left: 50.25px; top: 20px; width: 91.75px; height: 12px; $style\"></div>"))?
+            let laid = lay_out(t, [], [], 640, 360)
+            assert laid.found.list.is_empty()
+            let Painted { found, .. } = paint(move laid, [], [], 640, 360)
+            assert "$style ${std.text.join(["${d.code} ${d.feature}" for d in found.list], ", ")}" == "$style $wanted"
+        }
     }
 }
 
