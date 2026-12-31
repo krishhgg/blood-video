@@ -11,6 +11,7 @@ const OUT_OF_MEMORY: i32 = 5
 const NO_FILE: i32 = 1
 const NO_FAMILY: i32 = 2
 const LONG_TEXT: i32 = 3
+const MANY_FAMILIES: i32 = 4
 
 const NONE: i64 = -1
 
