@@ -50,6 +50,6 @@ const HERE = ["document", "MutationObserver", "TextDecoder", "TextEncoder", "ato
 export const MISSING_NAMES: readonly string[] = BROWSER_NAMES.filter((name) => !HERE.includes(name));
 /** These are missing also if the time follows the video. All others are there then: parts of our window, or a stand-in that reports its use. */
 export const NEVER_HERE: ReadonlySet<string> = new Set(`
-navigator location history screen localStorage sessionStorage indexedDB caches cookieStore customElements outerWidth outerHeight visualViewport screenX screenY
-isSecureContext crossOriginIsolated importScripts setImmediate clearImmediate scheduler speechSynthesis trustedTypes XSLTProcessor CSS FileReaderSync
+location history screen localStorage sessionStorage indexedDB caches cookieStore customElements outerWidth outerHeight visualViewport screenX screenY
+crossOriginIsolated importScripts setImmediate clearImmediate scheduler speechSynthesis trustedTypes XSLTProcessor CSS FileReaderSync
 WorkerGlobalScope DedicatedWorkerGlobalScope WebAssembly`.trim().split(/\s+/));

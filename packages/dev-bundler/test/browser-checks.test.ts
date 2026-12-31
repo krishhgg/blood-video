@@ -96,13 +96,13 @@ test("each form is found for each name, once in a file, with its own words", asy
   const found = await reports(t, { "src/index.ts": `import "./more";\ndeclare const out: any, draw: any;\n${code}\nout(a);\n`, "src/more.ts": "console.log(typeof navigator);\n" });
   const gone = "the code for a browser does not run";
   assert.deepEqual(found.map(({ code, severity, feature, message, source }) => [`${severity} ${code}`, feature, message, `${source?.file}:${source?.line}:${source?.column}`]), [
-    ["warning BV1021", "typeof navigator", `there is no navigator here, so this gives "undefined" and ${gone}`, "src/index.ts:3:5"],
+    ["warning BV1021", "typeof navigator", `there is no navigator here unless the time follows the video, so this can give "undefined", and then ${gone}`, "src/index.ts:3:5"],
     ["warning BV1021", '"matchMedia" in globalThis', `there is no matchMedia here unless the time follows the video, so this can give false, and then ${gone}`, "src/index.ts:4:7"],
     ["warning BV1021", "globalThis.requestAnimationFrame", `there is no requestAnimationFrame here unless the time follows the video, so this can give undefined, and then ${gone} or stops with an error`, "src/index.ts:5:1"],
     ["warning BV1021", "globalThis.localStorage", `there is no localStorage here, so this gives undefined and ${gone} or stops with an error`, "src/index.ts:5:43"],
     ["warning BV1021", "globalThis.screen", `there is no screen here, so this gives undefined and ${gone} or stops with an error`, "src/index.ts:5:94"],
     ["warning BV1021", "globalThis.innerWidth", `there is no innerWidth here unless the time follows the video, so this can give undefined, and then ${gone} or stops with an error`, "src/index.ts:6:5"],
-    ["warning BV1021", "typeof navigator", `there is no navigator here, so this gives "undefined" and ${gone}`, "src/more.ts:1:13"],
+    ["warning BV1021", "typeof navigator", `there is no navigator here unless the time follows the video, so this can give "undefined", and then ${gone}`, "src/more.ts:1:13"],
   ]);
   assert.ok(found.every(({ fix }) => fix === "Remove the check and keep the code that the video needs, or pass the value in as a prop."));
 });
