@@ -136,10 +136,15 @@ export function googleFont(name: string, family: string | null, files: readonly 
       for (const weight of named ?? [...everything().styles[one]!].sort((a, b) => a - b).map(String)) {
         if (all !== undefined && !all.map(String).includes(weight)) unsupported("loadFont()", `${fontFamily} has no weight "${weight}" in style "${one}"`, `It has ${all.join(", ")}.`);
         const there = files.filter((file) => file.style === one && String(file.weight) === weight);
-        for (const subset of expected) {
-          if (there.some((file) => file.subset === subset)) continue;
-          if (asked !== null || subset === LATIN || there.length === 0) missing(one, weight, subset);
-          else absent.set(subset, [...(absent.get(subset) ?? []), `${one} ${weight}`]);
+        const gone = expected.filter((subset) => !there.some((file) => file.subset === subset));
+        if (asked !== null) for (const subset of gone) missing(one, weight, subset);
+        // A family has many subsets. A weight without any file is one thing that is missing, and not one for each of them.
+        else if (there.length === 0) missing(one, weight, gone.includes(LATIN) ? LATIN : gone[0]!);
+        else {
+          for (const subset of gone) {
+            if (subset === LATIN) missing(one, weight, subset);
+            else absent.set(subset, [...(absent.get(subset) ?? []), `${one} ${weight}`]);
+          }
         }
         // Where two ranges overlap, the later face wins. Recorded with version 4.0.550: weight by weight, and in each the subsets
         // as the call names them, or else as Google's style sheet has them, which is the order of the lock file.

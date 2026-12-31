@@ -203,8 +203,8 @@ test("a call for all of a family names what the project does not have", async (t
     ['loadFont("normal", { weights: ["900"] })', { available: more }, [`BV3003 loadFont() of ${MODULE}`]],
     ['loadFont("italic")', { available: { styles: { normal: [400, 700] }, subsets: ["latin"] } }, [`BV3003 loadFont() of ${MODULE}`]],
     ['loadFont("normal", { weights: ["400"], subsets: ["greek"] })', { available: more }, [`BV3003 loadFont() of ${MODULE}`]],
-    // A weight without any file is an error for each subset.
-    ['loadFont("normal", { weights: ["550"] })', { available: { ...more, subsets: ["greek", "latin-ext"] }, subset: "greek" }, [`BV4010 ${MODULE}: normal 550, greek`, `BV4010 ${MODULE}: normal 550, latin-ext`]],
+    // A weight without any file is one error. It names the first subset if the family has no latin.
+    ['loadFont("normal", { weights: ["550"] })', { available: { ...more, subsets: ["greek", "latin-ext"] }, subset: "greek" }, [`BV4010 ${MODULE}: normal 550, greek`]],
     ["loadFont()", null, [`BV3003 loadFont() of ${MODULE}`]],
     // Without "available" only the call says which subsets the text may need.
     ['loadFont("normal", { weights: ["400"] })', {}, [`BV4010 subsets of ${MODULE}`]],
@@ -258,6 +258,22 @@ test("takes one file for several weights", async (t) => {
   await inBoth(files["bundle.js"], async (host, engine) => {
     const { fonts, diagnostics } = await frame(host, "Shows", 0);
     assert.deepEqual([fonts.map((font) => [font.weight, font.url]), diagnostics], [[["400", url], ["700", url]], []], engine);
+  });
+});
+
+test("says once for each style and weight that it has no file, however many subsets the family has", async (t) => {
+  const MODULE = "@remotion/google-fonts/TitanOne";
+  const weights = [100, 200, 300, 400, 500, 600, 700, 800, 900];
+  const subsets = ["cyrillic", "cyrillic-ext", "greek", "greek-ext", "latin", "latin-ext", "vietnamese"];
+  const family: Locked = { weights: [BOTH![0]!], available: { styles: { normal: weights, italic: weights }, subsets } };
+  const all = ["italic", "normal"].flatMap((style) => weights.map((weight) => `${style} ${weight}`));
+  const errors = all.filter((font) => font !== "normal 400").map((font) => `error ${MODULE}: ${font}, latin`);
+  await inBoth((await bundled(project(t, `loadFont();\n${SHOW("1")}`, [family]))).files["bundle.js"], async (host, engine) => {
+    const { diagnostics } = await frame(host, "Shows", 0);
+    assert.equal(diagnostics.length, 18, engine);
+    assert.deepEqual(diagnostics.map(({ severity, feature }) => `${severity} ${feature}`), [...errors, `warning subsets of ${MODULE}`], engine);
+    // The other subsets of the one weight that has a file.
+    assert.equal(diagnostics.at(-1)!.message.match(/\(normal 400\)/g)?.length, 6, engine);
   });
 });
 
