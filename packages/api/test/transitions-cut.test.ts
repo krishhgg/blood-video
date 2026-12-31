@@ -49,7 +49,13 @@ const shows: Record<string, () => ReactNode> = {
 for (const [progress] of WIPES) for (const direction of SIDES) shows[`Wipe-${direction}${progress * 1000}`] = series(() => wipe({ direction }), progress);
 for (const progress of [0, 0.25, 0.5, 1, -0.1]) shows[`Iris${progress * 1000}`] = series(() => iris({ width: 60, height: 80 }), progress);
 const CORNERS: WipeDirection[] = ["from-top-left", "from-top-right", "from-bottom-right", "from-bottom-left"];
-for (const direction of CORNERS) shows[`Corner-${direction}`] = series(() => wipe({ direction }));
+/** The triangles of the entering and of the leaving scene. */
+const CORNER_WIPES: [progress: number, enters: Partial<Record<WipeDirection, string>>, leaves: Partial<Record<WipeDirection, string>>][] = [
+  [0, { "from-top-left": "0% 0%, 0% 0%, 0% 0%", "from-top-right": "100% 0%, 100% 0%, 100% 0%", "from-bottom-right": "100% 100%, 100% 100%, 100% 100%", "from-bottom-left": "0% 100%, 0% 100%, 0% 100%" }, { "from-top-left": "100% 100%, -100% 100%, 100% -100%", "from-top-right": "0% 100%, 200% 100%, 0% -100%", "from-bottom-right": "0% 0%, 200% 0%, 0% 200%", "from-bottom-left": "100% 0%, -100% 0%, 100% 200%" }],
+  [0.25, { "from-top-left": "0% 0%, 50% 0%, 0% 50%", "from-top-right": "100% 0%, 50% 0%, 100% 50%", "from-bottom-right": "100% 100%, 50% 100%, 100% 50%", "from-bottom-left": "0% 100%, 50% 100%, 0% 50%" }, { "from-top-left": "100% 100%, -50% 100%, 100% -50%", "from-top-right": "0% 100%, 150% 100%, 0% -50%", "from-bottom-right": "0% 0%, 150% 0%, 0% 150%", "from-bottom-left": "100% 0%, -50% 0%, 100% 150%" }],
+];
+for (const direction of CORNERS) for (const [progress] of CORNER_WIPES) shows[`Corner-${direction}${progress * 1000}`] = series(() => wipe({ direction }), progress);
+shows["CornerStyles"] = series(() => wipe({ direction: "from-top-left", ...styles }), 0.5);
 registerRoot(() => Object.entries(shows).map(([id, component]) => h(Composition, { key: id, id, component, width: 64, height: 48, fps: 30, durationInFrames: 40 })));
 
 const host = { engine, runJobs };
@@ -89,6 +95,15 @@ test("wipe() cuts both scenes along one edge, from all four sides", async () => 
   for (const frame of [2, 7, 12]) assert.deepEqual(await clips("Usual", frame), await clips("FromLeft", frame));
 });
 
+test("wipe() cuts both scenes to a triangle, from all four corners", async () => {
+  for (const [progress, enters, leaves] of CORNER_WIPES) {
+    for (const corner of CORNERS) assert.deepEqual(await clips(`Corner-${corner}${progress * 1000}`), [`polygon(${enters[corner]})`, `polygon(${leaves[corner]})`], `${corner} at ${progress}`);
+  }
+  const { enters, leaves } = await cutsOf("CornerStyles");
+  assert.deepEqual([enters![1]!.get("clip-path"), leaves![1]!.get("clip-path")], ["none", "polygon(100% 100%, 0% 100%, 100% 0%)"]);
+  assert.deepEqual([enters![1]!.get("align-items"), leaves![1]!.get("align-items"), leaves![1]!.get("justify-content")], ["center", "center", "end"]);
+});
+
 test("iris() cuts only the entering scene, by a circle through the corners at the end", async () => {
   // Half of the diagonal of 60 x 80 is 50.
   for (const [progress, radius] of [[0, 0], [0.25, 12.5], [0.5, 25], [1, 50], [-0.1, 5]] as const) assert.deepEqual(await clips(`Iris${progress * 1000}`), [`circle(${radius}px at 30px 40px)`, undefined]);
@@ -116,10 +131,9 @@ test("the styles of the project go to the outer and the inner element, and win",
 
 test("what is not supported is an error by name that says what works, and wrong options are errors", async () => {
   for (const [id, code, feature, message] of [
-    ...CORNERS.map((direction) => [`Corner-${direction}`, "BV3003", `wipe({ direction: "${direction}" })`, /from a corner is not supported yet.*from-top, from-right, from-bottom, from-left/] as const),
     ["Clock", "BV3003", "clockWipe()", /not supported yet.*wipe\(\) from one of the four sides, iris\(\)/] as const,
     ["Flip", "BV3003", "flip()", /three dimensions.*wipe\(\)/] as const,
-    ["WrongWay", "BV3001", null, /wipe\(\) goes from-top, .*but not "left"/] as const,
+    ["WrongWay", "BV3001", null, /wipe\(\) goes from-top, .*from-bottom-left, but not "left"/] as const,
     ["NoSize", "BV3001", null, /iris\(\) needs the height of the video as a number, but got undefined/] as const,
     ["NoOptions", "BV3001", null, /iris\(\) needs the width/] as const,
   ]) {
