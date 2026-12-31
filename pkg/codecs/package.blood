@@ -6,6 +6,7 @@ Package {
         Dep { name: "timeline", source: .Blood }
     ]
     caps: []
+    test_caps: [.Fs]
     ffi: Ffi {
         symbols: ["bvopus_*", "bvvp9_*"]
         // Only Linux needs the libraries, so a Mac compiles none of this. `build.sh` makes `vendor`.
