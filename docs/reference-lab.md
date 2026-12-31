@@ -17,7 +17,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/motion/reference/linux-x64/` | Hashes of frames 0, 1, 30 and 59 on Linux, and the observed values |
 | `fixtures/api-values/` | A test project that calls the public functions and reports what they return |
 | `fixtures/modes/` | Small projects that show in which mode, strict or loose, a bundler runs each file. See its [README](../fixtures/modes/README.md) |
-| `fixtures/refusals/audio-and-blur/` | `Audio` and `filter: blur(4px)`, both present at frame 0 |
+| `fixtures/refusals/audio-and-blur/` | `Audio` and `filter: blur(4px) hue-rotate(90deg)`, both present at frame 0 |
 | `fixtures/refusals/late-audio/` | `Audio` that mounts at frame 30 and not before |
 
 Each refusal project has an `expected.json` with the feature, its first frame, and the file and line that a pre-render check should report.

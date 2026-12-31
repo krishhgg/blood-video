@@ -240,7 +240,8 @@ export function contentOf(tag: string, props: Record<string, unknown>, source: S
     if (hasId(text)) content.mayHaveId = true;
   }
   if (attributes !== null) content.attributes = attributes;
-  if (props["dangerouslySetInnerHTML"] != null) {
+  // For a <style>, onlyText() makes it the text.
+  if (props["dangerouslySetInnerHTML"] != null && tag !== "style") {
     addProblem(content, problem("rawHtml", "dangerouslySetInnerHTML", "HTML text is not supported", "Write the elements as JSX.", source));
   }
   return content;

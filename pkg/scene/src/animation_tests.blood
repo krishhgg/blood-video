@@ -1,0 +1,186 @@
+namespace bvideo.scene
+
+@derive(std.Json)
+priv struct MoveCase { css: str, style: str, property: str, times: Vec<f64>, values: Vec<str> }
+
+/// The style of an element at each of these times, with all that was reported. It is there from the time 0.
+priv fn styles_at(css: str, style: str, times: Vec<f64>, mut found: Findings) -> Vec<Style> fails { BadScene } {
+    let sheets = Sheets.read([("1.css", css.clone())], false, 1280, 720)
+    let t = Tree.new()
+    t.apply(div(0, 1, style))?
+    let out: Vec<Style> = []
+    let before = lay_out(t, [], [], 1280, 720, sheets, true, .Some(0.0)).styled(t)
+    for time in times {
+        let laid = lay_out(t, [], [], 1280, 720, sheets, true, .Some(time), .Some(before))
+        for d in laid.found.list { found.list.push(d.clone()) }
+        for b in laid.boxes { if !b.is_anonymous && b.place != ROOT { out.push(b.style.clone()) } }
+        before = laid.styled(t)
+    }
+    out
+}
+
+/// Whether the property of `got` has this computed value.
+priv fn has_computed(got: Style, property: str, value: str, off: f64) -> bool fails { std.Malformed } {
+    if property == "transform" {
+        let list = value.replace("matrix(", "").replace(")", "")
+        let own = product([1.0, 0.0, 0.0, 1.0, 0.0, 0.0], got.transform, 200.0, 100.0)
+        if value == "none" { return got.transform.is_empty() }
+        let i = 0u64
+        for part in list.split(",") {
+            if (std.num.parse_f64(part.trim())? - own[i]).abs() > 0.001 { return false }
+            i += 1
+        }
+        return i == 6
+    }
+    if property == "font-weight" {
+        let (own, theirs) = (got.text.weight.to_f64(), std.num.parse_f64(value)?)
+        let hundreds: fn(f64) -> (f64, bool) = { x => ((x / 100.0).floor(), x % 100.0 == 0.0) }
+        return (own - theirs).abs() < 1.0 && hundreds(own) == hundreds(theirs)
+    }
+    let c = cascade_from(got.clone(), Units {})
+    let found = Findings { list: [] }
+    let m = Matches { elements: [], texts: Map.new(), page: page_style(), units: Units {} }
+    for first in [true, false] { apply_declaration(mut c, property, value, m, .None, [], first, page_style(), mut found, .None) }
+    let old = got.text.color
+    if (try { renew_colors(mut c.style, old)? }) is .Err(_) { return false }
+    let (own, theirs) = (shown_colors(got), shown_colors(c.style))
+    if !found.list.is_empty() || own.len() != theirs.len() { return false }
+    for i in 0..own.len() { if !is_same_color(own[i], theirs[i], off) { return false } }
+    // With the colours compared, only the rest counts.
+    let same = got.clone()
+    same.text.color = c.style.text.color
+    same.background = c.style.background
+    same.border = c.style.border
+    for i in 0..same.shadows.len() { same.shadows[i].color = c.style.shadows[i].color }
+    same.border.a.width = got.border.a.width
+    // Chromium looks for the place on a curve up to a small rest.
+    are_near(seen(same), seen(c.style), if property == "left" { 0.003 } else { 0.0 })
+}
+
+priv fn shown_colors(s: Style) -> Vec<bvideo.contract.Color> {
+    let out = [s.text.color, s.background, s.border.a.color].to_vec()
+    for one in s.shadows { out.push(one.color) }
+    out
+}
+
+/// The same channels, and an alpha that is written the same way: `getComputedStyle` gives it with only as many digits as
+/// 8 bits need.
+priv fn is_same_color(a: bvideo.contract.Color, b: bvideo.contract.Color, off: f64) -> bool {
+    let whole: fn(f32, f32) -> f64 = { x, alpha => if alpha == 0.0 { 0.0 } else { (x.to_f64() / alpha.to_f64() * 255.0).round() } }
+    (a.a.to_f64() - b.a.to_f64()).abs() < 0.004 && (whole(a.r, a.a) - whole(b.r, b.a)).abs() <= off && (whole(a.g, a.a) - whole(b.g, b.a)).abs() <= off && (whole(a.b, a.a) - whole(b.b, b.a)).abs() <= off
+}
+
+test "animations are where they are in Chromium" {
+    provide { std.sys.Host } {
+        let bad: Vec<str> = []
+        let refused: Map<str, u64> = Map.new()
+        let (right, times) = (0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/moves.jsonl")?.lines() {
+            let one: MoveCase = std.json.decode(line)?
+            let found = Findings { list: [] }
+            let styles = styles_at(one.css, one.style, one.times, mut found)?
+            if !found.list.is_empty() {
+                refused.insert(one.property.clone(), (refused.lookup(one.property) ?? 0) + 1)
+                continue
+            }
+            // This colour is no whole one: 63.75, 191.25, 63.75. We round it before it is mixed, and Chromium only after.
+            let off = if one.css.contains("hsl(") || one.style.contains("hsl(") { 1.0 } else { 0.0 }
+            let wrong: Vec<str> = []
+            for i in 0..styles.len() { if !has_computed(styles[i], one.property, one.values[i], off)? { wrong.push("${one.times[i]}: ${one.values[i]}") } }
+            if wrong.is_empty() && styles.len() == one.times.len() { right += 1 } else { bad.push("${one.css} ${one.style}: ${std.text.join(wrong, ", ")}") }
+            times += styles.len()
+        }
+        let list = ["$name $n" for (name, n) in refused.entries()]
+        list.sort()
+        if bad.len() > 12 { bad.truncate(12) }
+        assert bad == []
+        // Transforms that do not fit together, and pictures that turn into others.
+        assert "$right right with $times values, refused: ${std.text.join(list, ", ")}" == "1006 right with 10705 values, refused: background-image 4, transform 130"
+    }
+}
+
+/// The opacity of element 1 in each frame at 30 fps, in thousandths, and `-` where it is not displayed. `changes` are the
+/// frames and what a message for them does. Element 2 is around it.
+priv fn opacities(css: str, frames: u64, changes: Vec<(u64, Vec<bvideo.contract.Op>)>) -> str fails { BadScene } {
+    let sheets = Sheets.read([("1.css", "@keyframes op { from { opacity: 0 } to { opacity: 1 } } @keyframes mid { from { opacity: 0.2 } to { opacity: 0.6 } } @keyframes wide { from { width: 0px } to { width: 100px } } $css")], false, 640, 360)
+    let t = Tree.new()
+    t.apply(all_of([div(0, 2, ""), div(2, 1, ""), [.SetClass { id: 1, class: "a" }]]))?
+    let before: Option<Styled> = .None
+    let out: Vec<str> = []
+    for frame in 0..frames {
+        for (at, ops) in changes { if at == frame { t.apply(ops)? } }
+        let laid = lay_out(t, [], [], 640, 360, sheets, true, .Some(frame.to_f64() * 1000.0 / 30.0), before)
+        assert laid.found.list == []
+        let own = [b.style.opacity for b in laid.boxes if !b.is_anonymous && b.place != ROOT && b.style.width == .Set(.Px(77.0))]
+        out.push(if own.is_empty() { "-" } else { "${(own[0] * 1000.0).round().to_i64()}" })
+        // A frame that is not drawn leads to the same.
+        let kept = style_only(t, [], [], 640, 360, sheets, frame.to_f64() * 1000.0 / 30.0, before)
+        assert kept.order == laid.styled(t).order && laid.uses_time() == kept.elements.values().any({ one => can_move(one.style) || !one.style.motion.is_empty() && !one.style.motion[0].running.is_empty() })
+        before = .Some(if frame % 2 == 0 { move kept } else { laid.styled(t) })
+    }
+    std.text.join(out, " ")
+}
+
+test "an animation goes on, stops and starts again as in Chromium" {
+    // All of it recorded with a time that is set for each frame.
+    let one = ".a { width: 77px !important; animation: op 200ms linear }"
+    assert opacities(one, 8, [])? == "0 167 333 500 667 833 1000 1000"
+    // By a change in frame 3.
+    assert opacities(".a { width: 77px !important }", 11, [(3, [set(1, "animation", "op 200ms linear")])])? == "1000 1000 1000 0 167 333 500 667 833 1000 1000"
+    // Another duration keeps the start, and another name does not.
+    assert opacities(one, 13, [(3, [set(1, "animation-duration", "400ms")])])? == "0 167 333 250 333 417 500 583 667 750 833 917 1000"
+    assert opacities(one, 10, [(3, [set(1, "animation-name", "mid")])])? == "0 167 333 200 267 333 400 467 533 1000"
+    assert opacities(one, 11, [(3, [set(1, "animation-name", "none")]), (4, [set(1, "animation-name", "op")])])? == "0 167 333 1000 0 167 333 500 667 833 1000"
+    assert opacities(one, 7, [(3, [set(1, "animation-name", "none"), set(1, "animation-name", "op")])])? == "0 167 333 500 667 833 1000"
+    assert opacities(one, 7, [(3, [set(1, "animation", "wide 200ms linear, op 200ms linear")])])? == "0 167 333 500 667 833 1000"
+    // Not displayed, by itself or by what is around it.
+    assert opacities(one, 12, [(3, [set(1, "display", "none")]), (5, [set(1, "display", "block")])])? == "0 167 333 - - 0 167 333 500 667 833 1000"
+    assert opacities(one, 12, [(3, [set(2, "display", "none")]), (5, [set(2, "display", "block")])])? == "0 167 333 - - 0 167 333 500 667 833 1000"
+    // Put in another place, it starts again.
+    assert opacities(one, 5, [(2, [.Insert { parent: 0, id: 1, before: 0 }])])? == "0 167 0 167 333"
+    // Paused.
+    assert opacities(one, 10, [(2, [set(1, "animation-play-state", "paused")]), (5, [set(1, "animation-play-state", "running")])])? == "0 167 333 333 333 333 500 667 833 1000"
+    assert opacities("$one .a { animation-play-state: paused }", 10, [(3, [set(1, "animation-play-state", "running")])])? == "0 0 0 0 167 333 500 667 833 1000"
+    let late = ".a { width: 77px !important; opacity: 0.5; animation: op 200ms linear 100ms }"
+    assert opacities(late, 13, [(2, [set(1, "animation-play-state", "paused")]), (5, [set(1, "animation-play-state", "running")])])? == "500 500 500 500 500 500 0 167 333 500 667 833 500"
+}
+
+test "what an animation cannot do is reported" {
+    let reports: fn(str, str) -> Vec<str> = { css, style =>
+        let found = Findings { list: [] }
+        let _ = try styles_at(css, style, [500.0], mut found)
+        ["${d.code} ${d.feature}" for d in found.list]
+    }
+    assert reports("@keyframes a { to { font-size: 40px } }", "animation: a 1s") == ["BV2006 @keyframes a: font-size"]
+    assert reports("@keyframes a { to { filter: blur(3px) } }", "animation: a 1s") == ["BV2006 @keyframes a: filter"]
+    assert reports("@keyframes a { to { --x: 1 } }", "animation: a 1s") == ["BV2006 @keyframes a { --x: 1 } (1.css:1)"]
+    assert reports("@keyframes a { from { transform: rotate(9deg) } to { transform: scale(2) } }", "animation: a 1s") == ["BV2006 @keyframes a: transform"]
+    assert reports("@media (hover) { @keyframes a { to { top: 0 } } }", "animation: a 1s") == ["BV2006 @keyframes a"]
+    assert reports("@keyframes a { to { top: 0 } }", "animation: a 1s; animation-composition: add") == ["BV2002 animation-composition: add"]
+    // It never runs, so nothing in it counts.
+    assert reports("@keyframes a { to { filter: blur(3px) } }", "animation: none") == []
+}
+
+test "an animated transform holds and lifts its element also where it does nothing" {
+    let found = Findings { list: [] }
+    let s = styles_at("@keyframes a { 50%, to { transform: none } } @keyframes b { to { opacity: 1 } }", "animation: a 1s 1s", [500.0, 1500.0, 2500.0], mut found)?
+    assert [(one.is_lifted, one.holds_children) for one in s] == [(true, true), (true, true), (false, false)]
+    let s = styles_at("@keyframes b { to { opacity: 1 } }", "animation: b 1s", [500.0], mut found)?
+    assert [(one.is_lifted, one.holds_children) for one in s] == [(true, false)] && found.list == []
+}
+
+test "what an animation moves starts no transition" {
+    let sheets = Sheets.read([("1.css", "@keyframes op { from { opacity: 0 } to { opacity: 1 } }")], false, 640, 360)
+    let t = Tree.new()
+    t.apply(div(0, 1, "animation: op 1s linear; transition: all 1s"))?
+    let before: Option<Styled> = .None
+    let out: Vec<str> = []
+    // Nothing is between `auto` and a length.
+    for (frame, width) in [(0u64, "auto"), (1, "auto"), (2, "9px"), (3, "19px"), (4, "19px")] {
+        t.apply([set(1, "width", width)])?
+        let now = lay_out(t, [], [], 640, 360, sheets, true, .Some(frame.to_f64() * 100.0), before).styled(t)
+        if before is .Some(old) { out.push(std.text.join([d.message.split(" changed")[0].clone() for d in now.transitions_from(old)], "; ")) }
+        before = .Some(now)
+    }
+    assert out == ["", "", "width", ""]
+}

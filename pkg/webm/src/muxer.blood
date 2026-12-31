@@ -1,0 +1,277 @@
+/// A WebM muxer: packets go in, bytes and their order come out. It never touches a file.
+/// `docs/webm.md` describes the files it makes.
+namespace bvideo.webm
+
+/// RFC 9559, section 25.1, asks for at most five seconds or five megabytes in a cluster. A block
+/// has 15 bits for its time in the cluster, so five seconds always fit.
+priv const CLUSTER_MS: u64 = 5000
+priv const CLUSTER_BYTES: u64 = 5000000
+/// The latest time. Players count in nanoseconds, in 63 bits.
+priv const MAX_MS: u64 = 9223372036854
+/// The number of a track then takes one byte in each block.
+priv const MAX_TRACKS: u64 = 126
+
+@derive(Copy)
+priv struct Sample {
+    /// Its time in the file, in ms.
+    priv time: u64
+    /// Where it is in the media file.
+    priv at: u64
+    priv len: u64
+    priv key: bool
+}
+
+priv struct TrackState {
+    priv track: bvideo.contract.Track
+    priv samples: Vec<Sample>
+    /// Where the last packet ends, in track ticks.
+    priv end: i64
+    /// The length of each picture.
+    priv duration: u64
+    /// Samples of the last Opus packet that are not to be played.
+    priv silence: u64
+}
+
+/// One block of the file: a track and one of its samples.
+@derive(Copy)
+priv struct Entry { priv track: u64, priv sample: Sample, priv end: u64, priv silence: u64 }
+
+priv struct Cluster {
+    priv entries: Vec<Entry>
+    /// The bytes of the blocks with their heads.
+    priv size: u64
+}
+
+pub struct Muxer {
+    priv rules: bvideo.contract.PacketRules
+    priv tracks: Vec<TrackState>
+    priv media_len: u64
+}
+
+pub fn Muxer.new() -> Muxer { Muxer { rules: bvideo.contract.PacketRules.new(), tracks: [], media_len: 0 } }
+
+impl bvideo.contract.Muxer for Muxer {
+    fn add_track(mut m: Self, move track: bvideo.contract.Track) -> u32 fails { bvideo.contract.MediaError } {
+        errdefer m.rules.stop()
+        let number = m.rules.add_track(track)?
+        if m.tracks.len() == MAX_TRACKS { fail too_much("this WebM writer takes at most $MAX_TRACKS tracks") }
+        match track.format {
+            .Vp9 { config, .. } => {
+                for t in m.tracks {
+                    if t.track.format is .Vp9 { .. } { fail too_much("this WebM writer takes only one video track") }
+                }
+                check_vp9(config)?
+            },
+            .Opus { channels, config } => check_opus(config, channels)?,
+            .H264 { .. } | .Aac { .. } => fail too_much("this WebM writer takes only VP9 and Opus"),
+        }
+        m.tracks.push(TrackState { track, samples: [], end: 0, duration: 0, silence: 0 })
+        number
+    }
+
+    fn write(mut m: Self, track: u32, packet: bvideo.contract.Packet, mut media: std.bytes.Bytes) -> () fails { bvideo.contract.MediaError } {
+        errdefer m.rules.stop()
+        m.rules.check(track, packet)?
+        m.tracks[track.to_u64()].add(track, packet, m.media_len)?
+        media.push_bytes(packet.data)
+        m.media_len += packet.data.len()
+    }
+
+    fn finish(mut m: Self, mut _media: std.bytes.Bytes, mut file: Vec<bvideo.contract.Piece>) -> () fails { bvideo.contract.MediaError } {
+        m.rules.finish()?
+        if m.tracks.is_empty() { fail bad("file has no tracks") }
+        let duration = 0.0f64
+        for t in m.tracks {
+            if t.samples.is_empty() { fail bad("track has no packets") }
+            if t.end <= 0 { fail bad("track ends before time zero") }
+            duration = std.num.max(duration, t.end.to_f64() * 1000.0 / t.track.timescale.to_f64())
+        }
+        let clusters = m.clusters()
+        file.push(bvideo.contract.Piece.Bytes { bytes: m.head(clusters, duration) })
+        for c in clusters {
+            let start = c.entries[0].sample.time
+            let head: Vec<u8> = []
+            push_cluster_head(mut head, c)
+            for e in c.entries {
+                head.push_bytes(e.head(start))
+                file.push(bvideo.contract.Piece.Bytes { bytes: move head })
+                file.push(bvideo.contract.Piece.Media { at: e.sample.at, len: e.sample.len })
+                head = []
+            }
+        }
+    }
+}
+
+priv fn TrackState.add(mut t: TrackState, number: u32, p: bvideo.contract.Packet, at: u64) -> () fails { bvideo.contract.MediaError } {
+    if p.dts != p.pts { fail too_much("a WebM block has no decode time, so it has to be the show time") }
+    let end = std.i64.checked_add(p.pts, p.duration.to_i64()) catch { std.Overflow => fail bad("packet time is out of range") }
+    if !t.samples.is_empty() && p.pts != t.end {
+        let what = if p.pts < t.end { "an overlap" } else { "a gap" }
+        fail too_much("track $number has $what at tick ${std.num.min(p.pts, t.end)}, with ${t.track.timescale} ticks in a second")
+    }
+    // Sound before time zero is what the decoder drops. The file counts from the first of it.
+    let before: i64 = match t.track.format { .Opus { config, .. } => pre_skip(config).to_i64(), _ => 0 }
+    if p.pts < -before { fail too_much(if before > 0 { "sound starts earlier than the samples that the decoder drops" } else { "a picture starts before time zero" }) }
+    if t.track.format is .Opus { .. } {
+        if !p.key { fail bad("every Opus packet is a key packet") }
+        let samples = opus_samples(p.data)?
+        if t.silence > 0 { fail too_much("track $number has an Opus packet before its last one that is shorter than its sound") }
+        if p.duration > samples { fail bad("Opus packet is shorter than its duration") }
+        t.silence = samples - p.duration
+    } else {
+        check_vp9_packet(p.data, p.key)?
+        // A block has its time in whole ms and no two pictures may share one.
+        if p.duration * 1000 < t.track.timescale.to_u64() { fail too_much("a picture is shorter than 1 ms") }
+        if !t.samples.is_empty() && p.duration != t.duration { fail too_much("this WebM writer takes only pictures of one length") }
+        t.duration = p.duration
+    }
+    let from = std.i64.checked_add(p.pts, before) catch { std.Overflow => fail bad("packet time is out of range") }
+    let last = std.i64.checked_add(end, before) catch { std.Overflow => fail bad("packet time is out of range") }
+    if rescaled(last.to_u64(), 1000, t.track.timescale) > MAX_MS { fail too_much("the video is too long for WebM") }
+    t.samples.push(Sample { time: rescaled(from.to_u64(), 1000, t.track.timescale), at, len: p.data.len(), key: p.key })
+    t.end = end
+}
+
+/// `ticks * times / scale`, to the nearest. What does not fit in 64 bits becomes the largest number.
+priv fn rescaled(ticks: u64, times: u64, scale: u32) -> u64 {
+    let wide = std.u64.mul_wide(ticks, times)
+    let (whole, rest) = try { std.u64.div_rem_wide(wide, scale.to_u64())? } catch { std.DivByZero | std.Overflow => return std.u64.MAX }
+    if rest * 2 >= scale.to_u64() { std.u64.saturating_add(whole, 1) } else { whole }
+}
+
+/// Every block, by its time in the file. At the same time sound comes before the picture.
+priv fn Muxer.entries(m: Muxer) -> Vec<Entry> {
+    let next = Vec.filled<u64>(m.tracks.len(), 0)
+    let out: Vec<Entry> = []
+    while true {
+        let first: Option<u64> = .None
+        for i in 0..m.tracks.len() {
+            if next[i] == m.tracks[i].samples.len() { continue }
+            let time = m.tracks[i].samples[next[i]].time
+            first = match first {
+                .None => .Some(i),
+                .Some(j) => {
+                    let best = m.tracks[j].samples[next[j]].time
+                    if time < best || (time == best && m.is_video(j)) { .Some(i) } else { .Some(j) }
+                },
+            }
+        }
+        let .Some(i) = first else { break }
+        let t = m.tracks[i]
+        next[i] += 1
+        let is_last = next[i] == t.samples.len()
+        let end = if is_last { std.u64.MAX } else { t.samples[next[i]].time }
+        out.push(Entry { track: i, sample: t.samples[next[i] - 1], end, silence: if is_last { t.silence } else { 0 } })
+    }
+    out
+}
+
+priv fn Muxer.is_video(m: Muxer, track: u64) -> bool { m.tracks[track].track.format is .Vp9 { .. } }
+
+/// Each key picture starts a cluster, and takes along the sound that is heard when it appears.
+priv fn Muxer.clusters(m: Muxer) -> Vec<Cluster> {
+    let out: Vec<Cluster> = []
+    let open = Cluster { entries: [], size: 0 }
+    for e in m.entries() {
+        let taken: Vec<Entry> = []
+        let size = e.size()
+        let is_new = m.is_video(e.track) && e.sample.key
+        if is_new {
+            // Only the last blocks, because the times in the file must not go back. The picture before
+            // ends when this one starts, so it is never taken.
+            while !open.entries.is_empty() {
+                let last = open.entries[open.entries.len() - 1]
+                if last.end <= e.sample.time { break }
+                let _ = open.entries.pop() ?? last
+                open.size -= last.size()
+                taken.push(last)
+            }
+        } else if !open.entries.is_empty() {
+            is_new = e.sample.time - open.entries[0].sample.time >= CLUSTER_MS || open.size + size > CLUSTER_BYTES
+        }
+        if is_new && !open.entries.is_empty() {
+            out.push(move open)
+            open = Cluster { entries: [], size: 0 }
+        }
+        for i in 0..taken.len() { open.add(taken[taken.len() - 1 - i]) }
+        open.add(e)
+    }
+    out.push(move open)
+    out
+}
+
+priv fn Cluster.add(mut c: Cluster, e: Entry) {
+    c.entries.push(e)
+    c.size += e.size()
+}
+
+/// The bytes of the block with its head. Its place in the cluster does not change them.
+priv fn Entry.size(e: Entry) -> u64 { e.head(e.sample.time).len() + e.sample.len }
+
+priv fn Entry.head(e: Entry, start: u64) -> Vec<u8> {
+    block_head(e.track + 1, e.sample.time - start, e.sample.key, e.sample.len, samples_ns(e.silence))
+}
+
+/// The start of a cluster up to its first block.
+priv fn push_cluster_head(mut b: Vec<u8>, c: Cluster) {
+    let time: Vec<u8> = []
+    push_uint(mut time, 0xE7, c.entries[0].sample.time)
+    push_long_head(mut b, CLUSTER, time.len() + c.size)
+    b.push_bytes(time)
+}
+
+/// Everything before the first cluster. A cue has the same length wherever its cluster is, so the
+/// first round, with all places zero, already has the right length.
+priv fn Muxer.head(m: Muxer, clusters: Vec<Cluster>, duration_ms: f64) -> Vec<u8> {
+    let about = info(duration_ms)
+    let entries: Vec<u8> = []
+    for i in 0..m.tracks.len() {
+        let t = m.tracks[i]
+        entries.push_bytes(track_entry(i + 1, t.track, rescaled(t.duration, 1000000000, t.track.timescale)))
+    }
+    let tracks: Vec<u8> = []
+    push_bytes(mut tracks, TRACKS, entries)
+    let seek_len = seek_head([(INFO, 0), (TRACKS, 0), (CUES, 0)]).len()
+    let cues_at = seek_len + about.len() + tracks.len()
+    let first = cues_at + m.cues(clusters, 0).len()
+    let cues = m.cues(clusters, first)
+
+    let size = first
+    for c in clusters { size += c.whole_size() }
+    let b = ebml_header()
+    push_long_head(mut b, 0x18538067, size)
+    b.push_bytes(seek_head([(INFO, seek_len), (TRACKS, seek_len + about.len()), (CUES, cues_at)]))
+    b.push_bytes(about)
+    b.push_bytes(tracks)
+    b.push_bytes(cues)
+    b
+}
+
+priv fn Cluster.whole_size(c: Cluster) -> u64 {
+    let head: Vec<u8> = []
+    push_cluster_head(mut head, c)
+    head.len() + c.size
+}
+
+/// Where a player can start: at each key picture, or at each cluster if there are no pictures.
+/// `first` is the place of the first cluster.
+priv fn Muxer.cues(m: Muxer, clusters: Vec<Cluster>, first: u64) -> Vec<u8> {
+    let has_video = m.tracks.view_of().any({ t => t.track.format is .Vp9 { .. } })
+    let c: Vec<u8> = []
+    let at = first
+    for cluster in clusters {
+        for e in cluster.entries {
+            if has_video && !(m.is_video(e.track) && e.sample.key) { continue }
+            c.push_bytes(cue(e.sample.time, e.track + 1, at))
+            break
+        }
+        at += cluster.whole_size()
+    }
+    let b: Vec<u8> = []
+    push_bytes(mut b, CUES, c)
+    b
+}
+
+priv fn bad(why: str) -> bvideo.contract.MediaError { bvideo.contract.MediaError.Invalid { why: why.clone() } }
+
+priv fn too_much(why: str) -> bvideo.contract.MediaError { bvideo.contract.MediaError.Unsupported { why: why.clone() } }

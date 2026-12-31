@@ -1,0 +1,167 @@
+/// What the style sheets of a project say about each element of a frame. `pkg/css` finds the declarations that
+/// win, and `declaration.blood` reads them.
+namespace bvideo.scene
+
+/// What wins for the elements of a tree.
+priv struct Matches {
+    /// For each place in the tree.
+    elements: Vec<bvideo.css.Winners>
+    /// Of these places, the lists that are in another list.
+    inner_lists: Vec<u64> = []
+    /// The declarations of style sheets among them.
+    texts: Map<u64, bvideo.css.SheetText>
+    /// The style of the element around the video.
+    page: Style
+    /// If the page around the video is not the usual one: the styles of all elements of `PAGE`, that one included.
+    around: Vec<Style> = []
+    /// The styles of all elements of `PAGE`, always, as they are computed.
+    outside: Vec<Style> = []
+    /// What to report if the end of the second `div` around the video is in the picture.
+    if_above: Findings = Findings { list: [] }
+    /// What `rem` and `vw` count from.
+    units: Units
+    /// The `@keyframes`, one for each name, and whether there may be an `@starting-style`.
+    keyframes: Vec<bvideo.css.Keyframes> = []
+    has_starting_style: bool = false
+    /// Custom properties with a type.
+    typed: Vec<str> = []
+    /// While the style of `html` is worked out. Its own `rem` count from its new size, but in `font-size` from the
+    /// initial one: CSS Values and Units Level 4, section 6.1.1.
+    is_root: bool = false
+    now: Now = Now { before: Map.new(), values: Map.new() }
+}
+
+priv fn no_winners() -> bvideo.css.Winners { bvideo.css.Winners { wins: [], doubts: [] } }
+
+/// Adds the elements of the video below `around`. Gives pairs of places in the tree and in the page, parents first.
+priv fn add_elements(t: Tree, around: u64, mut page: bvideo.css.Page) -> Vec<(u64, u64)> {
+    let pairs: Vec<(u64, u64)> = []
+    let open: Vec<(u64, u64)> = [(ROOT, around)]
+    while open.try_pop() is .Some((place, at)) {
+        // Only the order of the children of one parent counts.
+        for child in t.children(place) {
+            let n = t.node(child)
+            if n.kind == .Text {
+                page.add_text(at, n.text)
+                continue
+            }
+            let new = page.add(.Some(at), n.text, true, attributes_of(n))
+            pairs.push((child, new))
+            open.push((child, new))
+        }
+    }
+    pairs
+}
+
+/// `width` and `height` are those of the video.
+priv fn match_all(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, mut found: Findings) -> Matches {
+    let m = Matches { elements: [no_winners() for _ in 0..t.nodes.len() + 1], inner_lists: inner_lists(t), texts: Map.new(), page: page_style(), units: Units { width: width.to_f64(), height: height.to_f64() }, keyframes: styles.keyframes(), has_starting_style: styles.has_starting_style, typed: styles.typed_names() }
+    let page = bvideo.css.Page.new()
+    let outside = add_page(mut page)
+    let pairs = add_elements(t, outside.around[PAGE.len() - 1], mut page)
+    let c = bvideo.css.Cascader.new()
+    let done = try {
+        read_page(styles, page, outside, width, height, mut c, mut m, mut found)?
+        for (place, at) in pairs {
+            let winners = look_at(t.node(place), m.inner_lists.contains(place), at, styles, page, mut c)?
+            keep_texts(styles, winners, mut m.texts)
+            keep_frame_values(styles, winners, t.node(place), place, at, mut c, mut m)?
+            m.elements[place] = winners
+        }
+        true
+    } catch {
+        bvideo.css.TooMuchWork { .. } => false,
+    }
+    if !done { found.error("BV2009", "style sheets", "it takes too long to find the rules for the elements of this frame", .None, "Use shorter selectors, or fewer elements.") }
+    m
+}
+
+priv fn look_at(n: Node, in_list: bool, at: u64, styles: bvideo.css.Styles, page: bvideo.css.Page, mut c: bvideo.css.Cascader) -> bvideo.css.Winners fails { bvideo.css.TooMuchWork } {
+    c.look(styles, page, at, owns(own_styles(n, in_list) ?? []), [bvideo.css.Own.of(d.name, d.value) for d in n.style], variables_of(n), n.text == "img")?
+}
+
+/// The inline style, if it has anything to do with custom properties.
+priv fn variables_of(n: Node) -> Vec<(str, str)> {
+    if n.style.any({ d => bvideo.css.has_variables(d.name, d.value) }) { [(d.name.clone(), d.value.clone()) for d in n.style] } else { [] }
+}
+
+priv fn owns(list: Vec<(str, str)>) -> Vec<Option<bvideo.css.Own>> { [bvideo.css.Own.of(name, value) for (name, value) in list] }
+
+priv fn attributes_of(n: Node) -> Vec<bvideo.css.Attribute> {
+    let out: Vec<bvideo.css.Attribute> = []
+    if !n.class.is_empty() { out.push(bvideo.css.Attribute { name: "class", value: n.class.clone() }) }
+    for a in n.attributes { out.push(bvideo.css.Attribute { name: a.name.clone(), value: a.value.clone() }) }
+    out
+}
+
+priv fn keep_texts(styles: bvideo.css.Styles, w: bvideo.css.Winners, mut texts: Map<u64, bvideo.css.SheetText>) {
+    for win in w.wins { if win.from is .Sheet(i) && !texts.contains(i) { texts.insert(i, styles.text(i)) } }
+    for doubt in w.doubts { if !texts.contains(doubt.declaration) { texts.insert(doubt.declaration, styles.text(doubt.declaration)) } }
+}
+
+/// Works out the `var()` in the keyframes that this element may have.
+priv fn keep_frame_values(styles: bvideo.css.Styles, w: bvideo.css.Winners, n: Node, place: u64, at: u64, mut c: bvideo.css.Cascader, mut m: Matches) -> () fails { bvideo.css.TooMuchWork } {
+    if m.keyframes.is_empty() { return }
+    for win in w.wins {
+        let (name, value) = match win.from {
+            .Browser(_) => continue,
+            .Inline(i) => (n.style[i].name.clone(), n.style[i].value.clone()),
+            .Sheet(i) => if m.texts.lookup(i) is .Some(text) { (text.name.clone(), text.value.clone()) } else { continue },
+        }
+        if !bvideo.css.is_shared(name, "animation-name") { continue }
+        let text = win.value ?? value
+        for k in m.keyframes {
+            // A name with an escape is not found here, and `animate` reports it then.
+            if !text.contains(k.name) || !k.frames.any({ f => f.declarations.any({ d => bvideo.css.has_variables(d.name, d.value) }) }) { continue }
+            let all: Vec<Vec<Option<str>>> = []
+            for f in k.frames {
+                let own: Vec<Option<str>> = []
+                for d in f.declarations { own.push(c.frame_value(styles, at, d)?) }
+                all.push(own)
+            }
+            let list = m.now.values.lookup(place) ?? []
+            list.push((k.name.clone(), all))
+            m.now.values.insert(place, list)
+        }
+    }
+}
+
+priv fn on_one_line(text: str) -> str { std.text.join([w.clone() for w in text.split_whitespace()], " ") }
+
+/// Such as `.card { filter: none } (styles.css:12)`.
+priv fn rule_text(d: bvideo.css.SheetText) -> str { "${shortened(on_one_line(d.selector))} { ${d.name}: ${shortened(d.value)} } (${d.sheet}:${d.line})" }
+
+/// Reports the rules that might change this element, once for each rule.
+priv fn report_doubts(w: bvideo.css.Winners, m: Matches, source: Option<bvideo.contract.SourcePos>, mut found: Findings) {
+    let last = ""
+    for doubt in w.doubts {
+        let .Some(text) = m.texts.lookup(doubt.declaration) else { continue }
+        if doubt.why != .PseudoElement && is_unseen(text.name) { continue }
+        let rule = "${text.sheet}:${text.line}"
+        if rule == last { continue }
+        last = rule
+        match doubt.why {
+            .Condition => found.error("BV2012", "${shortened(text.condition ?? "")} (${text.sheet}:${text.line})", "it is not known whether this holds in a video, and `${shortened(on_one_line(text.selector))}` in it might change this element", source, "Move the rule out of it, or remove it."),
+            .Selector => found.error("BV2011", rule_text(text), "it is not known whether this selector matches this element", source, "Use a simpler selector, such as a class."),
+            .PseudoElement => found.error("BV2011", rule_text(text), "`::before`, `::after`, `::first-letter` and `::first-line` are not supported", source, "Use an element of its own instead."),
+        }
+    }
+}
+
+/// Reports what is wrong with whole style sheets.
+priv fn report_notes(styles: bvideo.css.Styles, mut found: Findings) {
+    for n in styles.notes {
+        let feature = "${shortened(n.text)} (${n.sheet}:${n.line})"
+        match n.kind {
+            .FontFace => {},
+            .Limit => found.error("BV2009", feature, "this is more than a style sheet may have", .None, "Split the style sheet, or remove what is not needed."),
+            .Import => found.error("BV2008", feature, "a style sheet on another server is not loaded", .None, "Copy the style sheet into the project."),
+            .Unread => found.error("BV2012", feature, "this at-rule is not supported", .None, "Remove it."),
+            .LayerOrder => found.error("BV2012", feature, "the place of this layer in the order depends on a condition that is not known", .None, "Name all layers in one `@layer` rule at the start."),
+            .Dropped => if !is_foreign(n.text) { found.warning("BV2010", feature, "a browser does not know this name and ignores it", .None, "Check the spelling, or remove it.") },
+        }
+    }
+}
+
+/// Whether it is meant for another browser. Reset sheets are full of these.
+priv fn is_foreign(text: str) -> bool { ["-moz-", "-ms-", "-o-", "-webkit-", "-khtml-"].any({ mark => text.contains(mark) }) }

@@ -1,0 +1,160 @@
+namespace bvideo.render
+
+/// The number that each frame of `red_project` shows, up to the end or the first error.
+priv fn taken(mut frames: Frames) -> (Vec<u8>, Vec<str>) {
+    let out: Vec<u8> = []
+    while true {
+        match try frames.next() {
+            .Ok(.Some(f)) => out.push(f.bytes[0]),
+            .Ok(.None) => break,
+            .Err(s) => return (out, reasons(s)),
+        }
+    }
+    (out, [])
+}
+
+test "frames come in their order and with the same bytes, with any number of workers" {
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        // Every third frame is late.
+        let p = red_project(dir.path(), "if (frame % 3 === 0) for (let i = 0; i < 200000; i++) {}")?
+        defer Project.close(move p)
+        let stop = Stop.new()
+        defer stop.close()
+        let wanted: Vec<bvideo.contract.CpuFrame> = []
+        for workers in [1u64, 2, 4, 8, 30] {
+            let frames = p.start_frames(small_film(300)?, "{}", 250, 269, workers, stop)?
+            defer frames.close()
+            for n in 0u64..20 {
+                let .Some(frame) = frames.next()? else { fail std.NotFound {} }
+                assert frame.bytes[0].to_u64() == (250 + n) % 256 && frame.bytes.len() == 16 * 16 * 4
+                if workers == 1 { wanted.push(frame) } else { assert frame == wanted[n] }
+            }
+            assert frames.next()?.is_none() && frames.next()?.is_none()
+        }
+    }
+}
+
+test "if the check finds that the time follows the video, the frames for an encoder do so too" {
+    let build = element(1, "div", [("position", "absolute"), ("width", "16px"), ("height", "16px")], [])
+    let body = "globalThis.made = (globalThis.made ?? 0) + 1; if (frame === 3) bloodVideo.usesTime(); writer.setStyle(1, 'background-color', 'rgb(' + made + ', 0, 0)')"
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        write_bundle(dir.path(), std.bytes.of_str(scripted(build, body)), [])?
+        let p = open_project(dir.path())?
+        defer Project.close(move p)
+        let stop = Stop.new()
+        defer stop.close()
+        for (first, workers) in [(0u32, 1u64), (0, 4), (10, 1), (10, 4), (10, 8)] {
+            let video = small_film(20)?
+            assert p.check(mut video, "{}", first, 19, workers, stop)?.is_empty() && video.time == .FollowsVideo
+            let frames = p.start_frames(video, "{}", first, 19, workers, stop)?
+            defer frames.close()
+            let (numbers, why) = taken(mut frames)
+            // Each frame was made after all those before it.
+            assert why.is_empty() && numbers == [(n + 1).to_u8() for n in first..20u32]
+        }
+    }
+}
+
+test "an animation of a style sheet follows the video, also for an encoder" {
+    let build = element(1, "div", [("position", "absolute"), ("width", "16px"), ("height", "16px"), ("animation", "redder 1s linear")], [])
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        write_bundle(dir.path(), std.bytes.of_str(scripted(build, "")), [], [std.bytes.of_str("@keyframes redder { from { background-color: rgb(0, 0, 0) } to { background-color: rgb(30, 0, 0) } }")])?
+        let p = open_project(dir.path())?
+        defer Project.close(move p)
+        let stop = Stop.new()
+        defer stop.close()
+        for (first, workers) in [(0u32, 1u64), (0, 4), (10, 4)] {
+            let video = small_film(20)?
+            // The project itself never asks for the time.
+            assert p.check(mut video, "{}", first, 19, workers, stop)?.is_empty() && video.moves && video.time != .FollowsVideo
+            let frames = p.start_frames(video, "{}", first, 19, workers, stop)?
+            defer frames.close()
+            let (numbers, why) = taken(mut frames)
+            assert why.is_empty() && numbers == [n.to_u8() for n in first..20u32]
+        }
+    }
+}
+
+test "the frames before an error come, and of several errors the first one counts" {
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        // The first one that is wrong takes longest.
+        let p = red_project(dir.path(), "if (frame === 7) for (let i = 0; i < 400000; i++) {} if (frame >= 7) throw new Error('late')")?
+        defer Project.close(move p)
+        let stop = Stop.new()
+        defer stop.close()
+        for workers in [1u64, 2, 4, 8] {
+            let frames = p.start_frames(small_film(20)?, "{}", 0, 19, workers, stop)?
+            defer frames.close()
+            let (numbers, why) = taken(mut frames)
+            assert numbers == [0, 1, 2, 3, 4, 5, 6] && why == ["BV3030 7"]
+        }
+    }
+}
+
+test "frames can be left before the last one, and a stop ends them" {
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let p = red_project(dir.path(), "")?
+        defer Project.close(move p)
+        for workers in [1u64, 4] {
+            for before in [0u64, 1, 5] {
+                let stop = Stop.new()
+                defer stop.close()
+                let left = p.start_frames(small_film(300)?, "{}", 0, 299, workers, stop)?
+                let came = 0u64
+                for _ in 0..before { if (try left.next()) is .Ok(.Some(_)) { came += 1 } }
+                left.close()
+                assert came == before && !stop.is_asked()
+                let frames = p.start_frames(small_film(300)?, "{}", 0, 299, workers, stop)?
+                defer frames.close()
+                for _ in 0..before { assert frames.next()?.is_some() }
+                stop.ask()
+                let (numbers, why) = taken(mut frames)
+                assert numbers.is_empty() && why == ["BV6021 -"]
+            }
+        }
+    }
+}
+
+test "without threads there are no frames, and nothing waits for them" {
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Denied } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let p = red_project(dir.path(), "")?
+        defer Project.close(move p)
+        let stop = Stop.new()
+        defer stop.close()
+        match try p.start_frames(small_film(9)?, "{}", 0, 8, 3, stop) {
+            .Ok(frames) => { frames.close(); assert false },
+            .Err(s) => assert reasons(s) == ["BV6022 -"],
+        }
+    }
+}
+
+test "a frame that one can see through gets a black ground" {
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let p = red_project(dir.path(), "writer.setStyle(1, 'background-color', ['rgba(255, 0, 0, 0.5)', 'rgba(0, 0, 0, 0)', 'rgb(9, 8, 7)'][frame])")?
+        defer Project.close(move p)
+        let stop = Stop.new()
+        defer stop.close()
+        let frames = p.start_frames(small_film(3)?, "{}", 0, 2, 2, stop)?
+        defer frames.close()
+        for wanted in [[128u8, 0, 0, 255], [0, 0, 0, 255], [9, 8, 7, 255]] {
+            let .Some(frame) = frames.next()? else { fail std.NotFound {} }
+            on_black(mut frame)
+            assert frame.picture.alpha == .Opaque
+            for i in 0..256u64 { assert frame.bytes[i * 4..i * 4 + 4] == wanted }
+        }
+    }
+}

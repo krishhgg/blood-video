@@ -1,0 +1,45 @@
+@keyframes a { from { opacity: 0 } 50.5% { opacity: 0.5; top: 1px } TO { opacity: 1 } }	0 opacity:0; 50.5 opacity:0.5,top:1px; 100 opacity:1
+@keyframes a { 100%, 0% { top: 0px } 50% { top: 1px } }	0 top:0px; 50 top:1px; 100 top:0px
+@keyframes a { 50% { top: 1px } 0% { top: 2px } 50% { left: 3px } }	0 top:2px; 50 top:1px; 50 left:3px
+@keyframes a { 101% { top: 0px } to { top: 1px } }	100 top:1px
+@keyframes a { -1% { top: 0px } to { top: 1px } }	100 top:1px
+@keyframes a { x { top: 0px } to { top: 1px } }	100 top:1px
+@keyframes a { 10%, y { top: 0px } to { top: 1px } }	100 top:1px
+@keyframes a { 10 { top: 0px } to { top: 1px } }	100 top:1px
+@keyframes a { 0 { top: 0px } to { top: 1px } }	100 top:1px
+@keyframes a { 20% { top: 1px !important; left: 0px; nonsense: 1 } }	20 left:0px
+@keyframes a { top: 0px; to { top: 1px } }	
+@keyframes a { to { top: 1px } @media all { from { top: 0px } } }	100 top:1px
+@keyframes a { @media all { from { top: 0px } } to { top: 1px } }	100 top:1px
+@keyframes a { ; to { top: 1px } }	
+@keyframes a { from { top: 0px }; to { top: 1px } }	0 top:0px
+@keyframes a {  }	
+@keyframes a { from {} to { top: 1px } }	0 ; 100 top:1px
+@keyframes a { +50% { top: 1px } }	50 top:1px
+@keyframes a { 5e1% { top: 1px } }	50 top:1px
+@keyframes a { .5% { top: 1px } }	0.5 top:1px
+@keyframes a { 5.% { top: 1px } to { left: 1px } }	100 left:1px
+@keyframes a { 50 % { top: 1px } to { left: 1px } }	100 left:1px
+@keyframes a { /**/50%/**/ , /**/to { top: 1px } }	50 top:1px; 100 top:1px
+@keyframes a { from to { top: 1px } 50% { left: 1px } }	50 left:1px
+@keyframes a { from, { top: 1px } 50% { left: 1px } }	50 left:1px
+@keyframes a { fr\6fm { top: 1px } }	0 top:1px
+@keyframes a { 0%, 0% { top: 1px } }	0 top:1px; 0 top:1px
+@keyframes a { entry 0% { top: 1px } to { left: 1px } }	NaN top:1px; 100 left:1px
+@keyframes a { to { top: 1px; & b { top: 2px } left: 3px } }	100 top:1px
+@keyframes a { to { top: 1px; @media all { left: 3px } } }	100 top:1px
+@keyframes a { to { top: } }	100 
+@keyframes a { to { --x: 1px; left: 3px } }	100 --x:1px,left:3px
+@keyframes a { to { top: 1px } } @keyframes a { to { top: 2px } }	1 top:2px
+@keyframes a { to { top: 1px } } @layer b { @keyframes a { to { top: 2px } } }	1 top:1px
+@layer b { @keyframes a { to { top: 1px } } } @keyframes a { to { top: 2px } }	1 top:2px
+@layer b, c; @layer c { @keyframes a { to { top: 1px } } } @layer b { @keyframes a { to { top: 2px } } }	1 top:1px
+@layer b, c; @layer b { @keyframes a { to { top: 1px } } } @layer c { @keyframes a { to { top: 2px } } }	1 top:2px
+@media print { @keyframes a { to { top: 1px } } }	none
+@keyframes a { to { top: 1px } } @-webkit-keyframes a { to { top: 2px } }	1 top:1px
+@-webkit-keyframes a { to { top: 1px } } @keyframes a { to { top: 2px } }	1 top:2px
+@keyframes a { to { top: 1px } } @keyframes a {}	
+@keyframes A { to { top: 1px } }	none
+@layer b { @keyframes a { to { top: 1px } } } @-webkit-keyframes a { to { top: 2px } }	1 top:1px
+@layer b { @-webkit-keyframes a { to { top: 1px } } } @-webkit-keyframes a { to { top: 2px } }	1 top:2px
+@supports (top: 0) { @keyframes a { to { top: 1px } } }	100 top:1px

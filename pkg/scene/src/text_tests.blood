@@ -105,6 +105,35 @@ test "a line-height without a unit is as in Chromium" {
     }
 }
 
+test "lines with letters smaller than 6 px are as high as in Chromium" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let wrong: Vec<str> = []
+        // How many have letters of 6 px though their size is smaller.
+        let (count, lifted) = (0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/small-lines.tsv")?.lines() {
+            let p = line.split("\t")
+            let (t, laid) = lay_out_page(fonts, "<div style=\"font-family: 'PT Serif'\"><div style=\"${p[0]}\"><div style=\"${p[1]}\">x</div></div></div>", 640, 360)?
+            assert laid.found.list.is_empty()
+            let text = laid.boxes[3].style.text
+            if text.letter_size() != text.size { lifted += 1 }
+            if "${laid.placed[3].height}" != p[2] { wrong.push("$line: ${laid.placed[3].height}") }
+            count += 1
+        }
+        assert wrong == []
+        assert "$count $lifted" == "1091 369"
+        // A second file makes room for the size that is drawn too.
+        let two = range_faces()?
+        let heights: Vec<i64> = []
+        for size in ["0.2em", "6px", "0.4em"] {
+            let (_, laid) = lay_out_page(two, "<div style=\"font-family: 'Own Serif'; font-size: $size\">aXb</div>", 640, 360)?
+            assert laid.found.list.is_empty()
+            heights.push(laid.placed[1].height)
+        }
+        assert heights[0] == heights[1] && heights[1] < heights[2]
+    }
+}
+
 test "random texts are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("text.txt")? == (400, 0, 0) }
 }
@@ -430,7 +459,9 @@ test "a page searches the file of a character only once for each list of fonts" 
         let html = "<div style=\"font-family: 'PT Serif'\">$text<div>$text</div><div style=\"font-family: Poppins, 'PT Serif'\">$text</div></div>"
         let t = Tree.new()
         t.apply(operations(html))?
-        let b = build(t, [], fonts, page_style(), Findings { list: [] })
+        let found = Findings { list: [] }
+        let matches = match_all(t, bvideo.css.Styles.new(640, 360), 640, 360, mut found)
+        let b = build(t, [], fonts, false, move matches, move found)
         assert b.found.list.is_empty()
         // Five letters and the space, for two lists.
         assert b.choices.searches == 12

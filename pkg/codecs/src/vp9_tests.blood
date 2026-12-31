@@ -1,0 +1,193 @@
+/// These need the libraries, which only Linux uses. `bash pkg/codecs/build.sh` makes them.
+namespace bvideo.codecs
+
+priv const SMALL: Vp9Config = Vp9Config { width: 320, height: 180, rate: timeline.Timebase.NTSC_29_97 }
+
+/// A gray slope that moves with each picture, in red, green, blue and 255.
+priv fn slope(number: u64, width: u32, height: u32) -> bvideo.contract.Frame {
+    let bytes: Vec<u8> = []
+    for y in 0..height.to_u64() {
+        for x in 0..width.to_u64() {
+            let v = ((x + y * 2 + number * 5) % 256).to_u8()
+            bytes.push_bytes([v, v, 255 - v, 255])
+        }
+    }
+    let picture = bvideo.contract.Picture { format: .Rgba8, color: .Srgb, alpha: .Opaque, width, height }
+    bvideo.contract.Frame.Cpu { frame: bvideo.contract.CpuFrame { picture, planes: [bvideo.contract.Plane { offset: 0, stride: width.to_u64() * 4 }], bytes } }
+}
+
+/// Encodes `count` pictures of three ticks each, the first at tick 7.
+priv fn encode_all(config: Vp9Config, count: u64) -> (Vec<bvideo.contract.Packet>, bvideo.contract.EncodeReport, bvideo.contract.Track) needs { Vpx } fails { bvideo.contract.MediaError } {
+    let e = Vp9Encoder.open(config)?
+    defer e.close()
+    let out: Vec<bvideo.contract.Packet> = []
+    for i in 0..count { e.encode(slope(i, config.width, config.height), 7 + i.to_i64() * 3, 3, mut out)? }
+    let report = e.finish(mut out)?
+    let track = e.track()?
+    (out, report, track)
+}
+
+priv fn why(e: bvideo.contract.MediaError) -> str {
+    match e { .Failed { why } => "failed: $why", .Invalid { why } => "invalid: $why", .Unsupported { why } => "unsupported: $why" }
+}
+
+priv fn open_error(config: Vp9Config) -> str needs { Vpx } {
+    try {
+        let e = Vp9Encoder.open(config)?
+        e.close()
+        ""
+    } catch { e => why(e) }
+}
+
+@target(os: "linux")
+test "every picture gets one packet with its own time, and key pictures come in time" {
+    provide { Vpx } {
+        let (packets, report, track) = encode_all(Vp9Config { key_interval: 20, ..SMALL }, 50)?
+        assert [p.pts for p in packets] == [7 + i * 3 for i in 0i64..50i64]
+        assert packets.view_of().all({ p => p.dts == p.pts && p.duration == 3 })
+        let keys = [i for i in 0..packets.len() if packets[i].key]
+        assert keys[0] == 0 && keys.len() >= 3
+        for i in 1..keys.len() { assert keys[i] - keys[i - 1] <= 20 }
+        assert report.frames == 50 && report.packets == 50 && !report.hardware && report.readback_bytes == 0
+        assert report.uploaded_bytes == 50 * 320 * 180 * 3 / 2
+        assert report.encoder == "libvpx v1.17.0 (VP9)"
+        assert track == bvideo.contract.Track { timescale: 30000, format: .Vp9 { width: 320, height: 180, color: .Bt709Limited, config: [1, 1, 0, 3, 1, 8, 4, 1, 0] } }
+        // The first bits of a packet say the same about key pictures.
+        assert packets.view_of().all({ p => p.key == (p.data[0] == 0x82) })
+        // The key frame itself says 8 bits, BT.709 (2) and limited range (0), and the size less one.
+        let d = packets[0].data
+        assert d[0] == 0x82 && d[1] == 0x49 && d[2] == 0x83 && d[3] == 0x42
+        assert d[4] >> 4 == 4 && (d[4].to_u64() & 15) << 12 | d[5].to_u64() << 4 | d[6].to_u64() >> 4 == 319
+        assert (d[6].to_u64() & 15) << 12 | d[7].to_u64() << 4 | d[8].to_u64() >> 4 == 179
+    }
+}
+
+@target(os: "linux")
+test "the same pictures give the same bytes, with any number of threads from 2" {
+    provide { Vpx } {
+        // Wide enough for more than one column of tiles.
+        let config = Vp9Config { width: 1280, height: 144, ..SMALL }
+        let (two, _, _) = encode_all(Vp9Config { threads: 2, ..config }, 30)?
+        for threads in [4u32, 4, 7, 16] {
+            let (other, _, _) = encode_all(Vp9Config { threads, ..config }, 30)?
+            assert other == two
+        }
+    }
+}
+
+/// The bytes of all packets together.
+priv fn size_of(config: Vp9Config) -> u64 needs { Vpx } fails { bvideo.contract.MediaError } {
+    let (packets, _, _) = encode_all(config, 30)?
+    let size: u64 = 0
+    for p in packets { size += p.data.len() }
+    size
+}
+
+@target(os: "linux")
+test "the quality and the speed reach libvpx, and it looks 24 pictures ahead" {
+    provide { Vpx } {
+        // With a bit rate as the goal, the quality would change nothing.
+        let normal = size_of(SMALL)?
+        assert size_of(Vp9Config { quality: 40, ..SMALL })? * 2 < normal && normal * 2 < size_of(Vp9Config { quality: 0, ..SMALL })?
+        assert size_of(Vp9Config { speed: 5, ..SMALL })? != normal && size_of(Vp9Config { speed: 0, ..SMALL })? != normal
+        let e = Vp9Encoder.open(SMALL)?
+        defer e.close()
+        let out: Vec<bvideo.contract.Packet> = []
+        for i in 0u64..40u64 {
+            e.encode(slope(i, 320, 180), i.to_i64(), 1, mut out)?
+            assert out.is_empty() == (i < 24)
+        }
+    }
+}
+
+@target(os: "linux")
+test "I420 with padding gives the same video as RGB" {
+    provide { Vpx } {
+        let (want, _, _) = encode_all(SMALL, 3)?
+        let e = Vp9Encoder.open(SMALL)?
+        defer e.close()
+        let out: Vec<bvideo.contract.Packet> = []
+        for i in 0u64..3u64 {
+            let .Cpu { frame } = slope(i, 320, 180) else { return }
+            let tight = bvideo.yuv.to_i420(frame, [])?
+            // Cr first, then Cb, then Y, with rows that are 9 bytes longer than the picture.
+            let bytes: Vec<u8> = []
+            let planes = Vec.filled<bvideo.contract.Plane>(3, bvideo.contract.Plane { offset: 0, stride: 0 })
+            for (p, width, rows) in [(2u64, 160u64, 90u64), (1, 160, 90), (0, 320, 180)] {
+                planes[p] = bvideo.contract.Plane { offset: bytes.len(), stride: width + 9 }
+                for y in 0..rows {
+                    let at = tight.planes[p].offset + y * tight.planes[p].stride
+                    bytes.push_bytes(tight.bytes.view_of()[at..at + width])
+                    for _ in 0..9 { bytes.push(255) }
+                }
+            }
+            e.encode(bvideo.contract.Frame.Cpu { frame: bvideo.contract.CpuFrame { picture: tight.picture, planes, bytes } }, 7 + i.to_i64() * 3, 3, mut out)?
+        }
+        let report = e.finish(mut out)?
+        assert out == want
+        // Nothing was converted, so nothing was copied into a buffer of ours.
+        assert report.uploaded_bytes == 0
+    }
+}
+
+@target(os: "linux")
+test "the smallest picture and odd rates work" {
+    provide { Vpx } {
+        for (width, height, rate) in [(2u32, 2u32, timeline.Timebase.NTSC_29_97), (2, 200, timeline.Timebase.NTSC_29_97), (4098, 2, timeline.Timebase.NTSC_29_97)] {
+            let (packets, _, _) = encode_all(Vp9Config { width, height, rate, key_interval: 150 }, 3)?
+            assert packets.len() == 3
+        }
+    }
+}
+
+@target(os: "linux")
+test "wrong settings are refused" {
+    provide { Vpx } {
+        let range = "invalid: the VP9 settings are out of range"
+        for config in [Vp9Config { quality: 64, ..SMALL }, Vp9Config { speed: 6, ..SMALL }, Vp9Config { key_interval: 0, ..SMALL }, Vp9Config { threads: 1, ..SMALL }, Vp9Config { threads: 65, ..SMALL }] {
+            assert open_error(config) == range
+        }
+        for config in [Vp9Config { quality: 0, ..SMALL }, Vp9Config { quality: 63, speed: 5, key_interval: 1, threads: 64, ..SMALL }] { assert open_error(config) == "" }
+        assert open_error(Vp9Config { width: 321, ..SMALL }) == "invalid: this pixel format needs an even width and height"
+        let rates = "unsupported: libvpx takes from 1 to 1000000000 pictures in a second"
+        assert open_error(Vp9Config { rate: timeline.Timebase.new(1, 2)?, ..SMALL }) == rates
+        assert open_error(Vp9Config { rate: timeline.Timebase.new(1000000001, 1)?, ..SMALL }) == rates
+        assert open_error(Vp9Config { rate: timeline.Timebase.new(1, 1)?, ..SMALL }) == ""
+    }
+}
+
+@target(os: "linux")
+test "wrong pictures are refused, and nothing follows the end" {
+    provide { Vpx } {
+        let e = Vp9Encoder.open(SMALL)?
+        defer e.close()
+        let out: Vec<bvideo.contract.Packet> = []
+        let early = try e.track()
+        assert (move early).err() == .Some(bvideo.contract.MediaError.Invalid { why: "the encoder has made no packet yet" })
+        let .Cpu { frame } = slope(0, 320, 180) else { return }
+        let clear = frame.clone()
+        clear.picture.alpha = .Premultiplied
+        let nv12 = bvideo.contract.CpuFrame { picture: bvideo.contract.Picture { format: .Nv12, color: .Bt709Limited, ..frame.picture }, planes: [bvideo.contract.Plane { offset: 0, stride: 320 }, bvideo.contract.Plane { offset: 57600, stride: 320 }], bytes: Vec.filled<u8>(86400, 0) }
+        let short = frame.clone()
+        let _ = short.bytes.pop() ?? 0
+        for (wrong, reason) in [
+            (slope(0, 318, 180), "invalid: the picture does not have the size that the encoder was opened with"),
+            (slope(0, 320, 182), "invalid: the picture does not have the size that the encoder was opened with"),
+            (bvideo.contract.Frame.Cpu { frame: clear }, "unsupported: this encoder keeps no alpha, so the picture must be opaque"),
+            (bvideo.contract.Frame.Cpu { frame: nv12 }, "unsupported: this encoder does not take NV12"),
+            (bvideo.contract.Frame.Cpu { frame: short }, "invalid: plane ends outside the buffer"),
+            (bvideo.contract.Frame.Gpu { frame: bvideo.contract.GpuFrame { picture: frame.picture, handle: 1 } }, "invalid: this encoder takes CPU frames only"),
+        ] {
+            let said = try { e.encode(wrong, 0, 1, mut out)?; "" } catch { e => why(e) }
+            assert said == reason
+        }
+        assert e.acquire(0) is .CpuBuffer
+        e.encode(slope(0, 320, 180), 5, 1, mut out)?
+        let same_time = try { e.encode(slope(1, 320, 180), 5, 1, mut out)?; "" } catch { e => why(e) }
+        assert same_time == "invalid: pictures are not in show order"
+        let _ = e.finish(mut out)?
+        let again = try { let _ = e.finish(mut out)?; "" } catch { e => why(e) }
+        let more = try { e.encode(slope(0, 320, 180), 0, 1, mut out)?; "" } catch { e => why(e) }
+        assert again == "invalid: the encoder has finished" && more == again && out.len() == 1
+    }
+}
