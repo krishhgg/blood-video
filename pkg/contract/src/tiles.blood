@@ -1,0 +1,57 @@
+namespace bvideo.contract
+
+/// What a writer has to do for the layers of a background if one of them is a repeated gradient.
+@derive(Copy, Eq, Show)
+pub enum TileNeeds {
+    /// Each layer is drawn by itself, in the PushClip for the box if it has one.
+    Nothing,
+    /// The same, and a warning: where translucent layers cross, single pixels can differ by a few steps of 255.
+    Warning,
+    /// All layers together in a PushGroup, inside of the PushClip. Then the clip covers them once, as in Chromium.
+    Group,
+    /// The group and the warning.
+    GroupAndWarning,
+}
+
+/// `shape` is the element's own box. The round corners of a parent that clips do not count, because Chromium applies those to
+/// each layer. `layers` has the background colour as a FillRect, if there is one, and then the gradients from the lowest to the
+/// highest, as FillTiles, FillPaint or FillLinearGradient. docs/contracts/display-list.md, "Layers with repeated gradients",
+/// has the rules.
+pub fn needs_of_tiles(shape: RoundedRect, layers: Vec<Command>) -> TileNeeds {
+    let r = shape.radii
+    let is_round = [r.top_left, r.top_right, r.bottom_right, r.bottom_left].any { p => p.x > 0.0 && p.y > 0.0 }
+    if !(layers.any { l => l is .FillTiles { .. } }) { return .Nothing }
+    // Those that can be seen, and whether a gradient among them is translucent.
+    let (seen, faint) = (0u64, false)
+    for layer in layers {
+        match layer {
+            .FillRect { color, .. } | .FillPaint { paint: .Solid { color }, .. } | .FillTiles { paint: .Solid { color }, .. } => { if color.a > 0.0 { seen += 1 } },
+            .FillTiles { paint: .Linear { stops, .. }, .. } | .FillTiles { paint: .Radial { stops, .. }, .. } | .FillPaint { paint: .Linear { stops, .. }, .. } | .FillPaint { paint: .Radial { stops, .. }, .. } => {
+                seen += 1
+                if fades([(s.offset, s.a) for s in stops]) { faint = true }
+            },
+            .FillLinearGradient { stops, .. } => {
+                seen += 1
+                if fades([(s.offset, s.color.a) for s in stops]) { faint = true }
+            },
+            _ => {},
+        }
+    }
+    if is_round && seen > 1 { return if faint { .GroupAndWarning } else { .Group } }
+    // Two layers in a square box were never more than 3 steps away.
+    if faint && seen > 2 { .Warning } else { .Nothing }
+}
+
+/// Whether the alpha is between 0 and 1 anywhere on a gradient whose stops have these offsets and alphas. Between two stops
+/// at different places it takes every value between theirs.
+priv fn fades(stops: Vec<(f32, f32)>) -> bool {
+    for i in 0..stops.len() {
+        let (offset, alpha) = stops[i]
+        if alpha > 0.0 && alpha < 1.0 { return true }
+        if i > 0 {
+            let (before, last) = stops[i - 1]
+            if offset != before && alpha != last { return true }
+        }
+    }
+    false
+}

@@ -1,0 +1,395 @@
+/// Style sheets split into rules and declarations, as in CSS Syntax Module Level 3, section 5, and CSS
+/// Nesting Module Level 1. What it drops, Chromium drops too. Selectors, conditions and values stay text.
+namespace bvideo.css
+
+/// Largest style sheet, in bytes.
+pub const MAX_BYTES: u64 = 4_194_304
+/// Most rules in a style sheet, with those inside of others.
+pub const MAX_RULES: u64 = 100_000
+/// Most names that [[Sheet]] lists as dropped.
+pub const MAX_DROPPED: u64 = 100
+
+/// Why a style sheet cannot be read at all.
+@derive(Copy, Eq, Show)
+pub enum SheetError { TooLarge, TooDeep { line: u64 }, TooManyRules { line: u64 } }
+
+@derive(Eq, Show, std.Json)
+pub struct Sheet {
+    pub rules: Vec<Rule>
+    /// Names that Chromium does not know, so that it drops what they stand for. The first ones.
+    pub dropped: Vec<Dropped>
+}
+
+@derive(Eq, Show, std.Json)
+pub struct Dropped { pub name: str, pub line: u64 }
+
+@derive(Eq, Show, std.Json)
+pub struct Rule {
+    pub kind: RuleKind
+    /// The selectors or the condition, as written.
+    pub prelude: str
+    /// Counted from 1.
+    pub line: u64
+    pub body: Vec<Item>
+}
+
+@derive(Eq, Show, std.Json)
+pub enum RuleKind {
+    Style, Media, Supports, FontFace, Property, Import
+    /// The parts of its name. None for a layer without one.
+    Layer { name: Vec<str> }
+    /// `@layer a, b.c;`, which only gives an order.
+    LayerOrder { names: Vec<Vec<str>> }
+    /// What is in it is not read.
+    Keyframes { name: str }
+    /// Chromium knows it and this package does not read it. `text` is the whole rule.
+    Unread { name: str, text: str }
+    /// Nobody has asked Chromium about this name.
+    Unknown { name: str, text: str }
+}
+
+@derive(Eq, Show, std.Json)
+pub enum Item { Declaration(Declaration), Rule(Rule) }
+
+@derive(Eq, Show, std.Json)
+pub struct Declaration {
+    /// In lower case, except for a custom property.
+    pub name: str
+    /// As written, with its comments. It has no damaged string and no bracket without a partner.
+    pub value: str
+    pub important: bool
+    pub line: u64
+}
+
+/// Where a list of rules stands.
+@derive(Copy, Eq)
+priv enum Place {
+    Top
+    /// Inside a rule such as `@media`, but not in a style rule.
+    Group
+    /// Inside a style rule, at any depth.
+    Nested
+    /// Inside a rule that only has descriptors, such as `@font-face`.
+    Descriptors
+}
+
+/// Reads tokens from `at`. Nothing is read twice, except up to the first `{` or `;`.
+priv struct Reader { text: str, list: Vec<Token>, at: u64, line: u64, line_from: u64, rules: u64, dropped: Vec<Dropped> }
+
+/// `css` is decoded text. The byte order mark of a file belongs to the decoding, so it is gone here.
+pub fn read(css: str) -> Sheet fails { SheetError } {
+    if css.len() > MAX_BYTES { fail SheetError.TooLarge }
+    let Tokens { text, list } = tokens_of(css)?
+    let end = list.len()
+    let r = Reader { text, list, at: 0, line: 1, line_from: 0, rules: 0, dropped: [] }
+    let rules: Vec<Rule> = []
+    for item in move r.items(end, .Top)? {
+        if move item is .Rule(rule) { rules.push(move rule) }
+    }
+    Sheet { rules, dropped: r.dropped }
+}
+
+priv fn line_at(b: [u8], to: u64) -> u64 {
+    let n = 1u64
+    for c in b[0..to] { if c == '\n' { n += 1 } }
+    n
+}
+
+/// The line of a token. Calls have to come in the order of the text.
+priv fn Reader.line_of(mut r: Reader, token: u64) -> u64 {
+    let start = r.list[token].start
+    while r.line_from < start {
+        if r.text.byte(r.line_from) == '\n' { r.line += 1 }
+        r.line_from += 1
+    }
+    r.line
+}
+
+/// After white space and comments.
+priv fn Reader.after_space(r: Reader, from: u64, end: u64) -> u64 {
+    let i = from
+    while i < end && (r.list[i].kind == .Space || r.list[i].kind == .Comment) { i += 1 }
+    i
+}
+
+/// The first `;` or `{` at this level, or `end`. A block that this level does not close belongs to it.
+priv fn Reader.stop(r: Reader, from: u64, end: u64, at_semicolon: bool, at_brace: bool) -> u64 {
+    let i = from
+    while i < end {
+        let t = r.list[i]
+        if t.kind == .Semicolon && at_semicolon { return i }
+        if t.kind == .Open || t.kind == .Function {
+            if at_brace && r.text.byte(t.start) == '{' && t.kind == .Open { return i }
+            i = t.pair
+        }
+        i += 1
+    }
+    end
+}
+
+/// Whether these tokens are dropped, whatever they mean.
+priv fn Reader.is_damaged(r: Reader, from: u64, end: u64) -> bool {
+    for t in r.list[from..end] { if is_bad(t) { return true } }
+    false
+}
+
+/// The same outside of brackets only. `:is(a])` is a selector that matches nothing.
+priv fn Reader.has_bad_selector(r: Reader, from: u64, end: u64) -> bool {
+    let i = from
+    while i < end {
+        let t = r.list[i]
+        if is_bad(t) { return true }
+        i = if t.kind == .Open || t.kind == .Function { t.pair + 1 } else { i + 1 }
+    }
+    false
+}
+
+/// The condition of `@media`. A part between commas that cannot be read is never true, and the others
+/// still count. Media Queries Level 4, section 3.2.
+priv fn Reader.queries(r: Reader, from: u64, end: u64) -> str {
+    if !r.is_damaged(from, end) { return r.source(from, end) }
+    let out = ""
+    let i = from
+    while i <= end {
+        let start = i
+        while i < end && r.list[i].kind != .Comma { i = if r.list[i].kind == .Open || r.list[i].kind == .Function { r.list[i].pair + 1 } else { i + 1 } }
+        if start > from { out.push(", ") }
+        out.push(if r.is_damaged(start, i) { "not all" } else { r.source(start, i) })
+        i += 1
+    }
+    out
+}
+
+/// The text of these tokens without the white space around it.
+priv fn Reader.source(r: Reader, from: u64, end: u64) -> str {
+    let a = from
+    let z = end
+    while a < z && r.list[a].kind == .Space { a += 1 }
+    while z > a && r.list[z - 1].kind == .Space { z -= 1 }
+    if a == z { "" } else { r.text[r.list[a].start..r.list[z - 1].end].clone() }
+}
+
+priv fn Reader.name(r: Reader, token: u64) -> str {
+    let t = r.list[token]
+    name_of(std.bytes.of_str(r.text[t.start..t.end]))
+}
+
+priv fn Reader.drop(mut r: Reader, name: str, token: u64) {
+    let line = r.line_of(token)
+    if r.dropped.len() < MAX_DROPPED { r.dropped.push(Dropped { name: name.clone(), line }) }
+}
+
+/// Everything up to the token `end`: section 5.5.1 at the top, and 5.5.4 inside of a block.
+priv fn Reader.items(mut r: Reader, end: u64, place: Place) -> Vec<Item> fails { SheetError } {
+    let out: Vec<Item> = []
+    while r.at < end {
+        let kind = r.list[r.at].kind
+        if kind == .Space || kind == .Comment || (kind == .Marker && place == .Top) || (kind == .Semicolon && (place == .Nested || place == .Descriptors)) {
+            r.at += 1
+        } else if kind == .AtWord {
+            if r.at_rule(end, place)? is .Some(rule) { out.push(.Rule(rule)) }
+        } else if place == .Descriptors {
+            // Everything else up to the next `;` is dropped here, blocks as well.
+            if !r.declaration(end, place, mut out) { r.at = r.stop(r.at, end, true, false) }
+        } else if place == .Nested && kind == .Function {
+            // Not as in the text of the standard, but as Chromium does it. Recorded in testdata/sheets.jsonl.
+            r.at = r.stop(r.at, end, true, false)
+        } else if place != .Nested || !r.declaration(end, place, mut out) {
+            if r.style_rule(end, place)? is .Some(rule) { out.push(.Rule(rule)) }
+        }
+    }
+    out
+}
+
+/// `--` alone is no name. CSS Custom Properties Level 1, section 2.
+priv fn is_custom_name(name: str) -> bool { name.starts_with("--") && name.len() > 2 }
+
+/// Reads a declaration into `out`, or drops it. False if a rule starts here instead.
+priv fn Reader.declaration(mut r: Reader, end: u64, place: Place, mut out: Vec<Item>) -> bool {
+    let first = r.at
+    if r.list[first].kind != .Word { return false }
+    let colon = r.after_space(first + 1, end)
+    if colon == end || r.list[colon].kind != .Colon { return false }
+    let name = r.name(first)
+    let is_custom = is_custom_name(name)
+    // A `{` can only be in the value of a custom property. Elsewhere this was a selector, such as `a:hover`.
+    let stop = r.stop(colon + 1, end, true, !is_custom)
+    if stop < end && r.list[stop].kind != .Semicolon { return false }
+    r.at = stop
+    if !is_custom { name = ascii_lower(name) }
+    if !is_custom && place == .Nested && !knows(PROPERTIES, name) {
+        r.drop(name, first)
+        return true
+    }
+    let (last, important) = r.importance(colon + 1, stop)
+    let value = r.source(colon + 1, last)
+    if r.is_damaged(colon + 1, last) || r.has_mark(colon + 1, last) || (value.is_empty() && !is_custom) { return true }
+    let line = r.line_of(first)
+    out.push(.Declaration(Declaration { name, value, important, line }))
+    true
+}
+
+/// Whether a value has a `!` outside of brackets.
+priv fn Reader.has_mark(r: Reader, from: u64, end: u64) -> bool {
+    let i = from
+    while i < end {
+        let t = r.list[i]
+        if t.kind == .Other && r.text.byte(t.start) == '!' { return true }
+        i = if t.kind == .Open || t.kind == .Function { t.pair + 1 } else { i + 1 }
+    }
+    false
+}
+
+/// Where a value ends without its `!important`, and whether it has one.
+priv fn Reader.importance(r: Reader, from: u64, end: u64) -> (u64, bool) {
+    let word = r.before_space(from, end)
+    if word == from || r.list[word - 1].kind != .Word || ascii_lower(r.name(word - 1)) != "important" { return (end, false) }
+    let mark = r.before_space(from, word - 1)
+    if mark == from { return (end, false) }
+    let t = r.list[mark - 1]
+    if t.kind == .Other && r.text.byte(t.start) == '!' { (mark - 1, true) } else { (end, false) }
+}
+
+/// The end without white space and comments.
+priv fn Reader.before_space(r: Reader, from: u64, end: u64) -> u64 {
+    let i = end
+    while i > from && (r.list[i - 1].kind == .Space || r.list[i - 1].kind == .Comment) { i -= 1 }
+    i
+}
+
+priv fn Reader.count_rule(mut r: Reader, token: u64) -> u64 fails { SheetError } {
+    let line = r.line_of(token)
+    r.rules += 1
+    if r.rules > MAX_RULES { fail SheetError.TooManyRules { line } }
+    line
+}
+
+/// Section 5.5.3.
+priv fn Reader.style_rule(mut r: Reader, end: u64, place: Place) -> Option<Rule> fails { SheetError } {
+    let first = r.at
+    let open = r.stop(first, end, place == .Nested, true)
+    if open == end || r.list[open].kind == .Semicolon {
+        r.at = open
+        return .None
+    }
+    let close = r.list[open].pair
+    let colon = r.after_space(first + 1, open)
+    let like_custom = r.list[first].kind == .Word && colon < open && r.list[colon].kind == .Colon && is_custom_name(r.name(first))
+    let is_empty = r.after_space(first, open) == open
+    // A `;` can stand in a list of selectors at the top, and makes it a wrong one.
+    if like_custom || is_empty || r.has_bad_selector(first, open) || r.stop(first, open, true, false) != open {
+        r.at = close + 1
+        return .None
+    }
+    let line = r.count_rule(first)?
+    let prelude = r.source(first, open)
+    r.at = open + 1
+    let body = r.items(close, .Nested)?
+    r.at = close + 1
+    .Some(Rule { kind: .Style, prelude, line, body })
+}
+
+/// Section 5.5.2.
+priv fn Reader.at_rule(mut r: Reader, end: u64, place: Place) -> Option<Rule> fails { SheetError } {
+    let first = r.at
+    let stop = r.stop(first + 1, end, true, true)
+    let has_block = stop < end && r.list[stop].kind == .Open
+    let close = if has_block { r.list[stop].pair } else { stop }
+    let after = if stop < end { close + 1 } else { end }
+    r.at = after
+    if place == .Descriptors { return .None }
+    let at = r.list[first]
+    let name = ascii_lower(name_of(std.bytes.of_str(r.text[at.start + 1..at.end])))
+    if !knows(AT_RULES, name) {
+        if knows(DROPPED_AT_RULES, name) {
+            // The bundler removes `@charset`, and it says nothing about the picture.
+            if name != "charset" { r.drop("@$name", first) }
+            return .None
+        }
+        let line = r.count_rule(first)?
+        return .Some(Rule { kind: .Unknown { name, text: r.source(first, after) }, prelude: "", line, body: [] })
+    }
+    let inside = if place == .Nested { Place.Nested } else { Place.Group }
+    let (kind, body) = match name {
+        "media" if has_block => (RuleKind.Media, inside),
+        "supports" if has_block => (RuleKind.Supports, inside),
+        "layer" if has_block => (RuleKind.Layer { name: r.layer_block(first + 1, stop) ?? return .None }, inside),
+        "layer" if place != .Nested => (RuleKind.LayerOrder { names: r.layers(first + 1, stop) ?? return .None }, inside),
+        "keyframes" | "-webkit-keyframes" if has_block && place != .Nested => (RuleKind.Keyframes { name: r.keyframes_name(first + 1, stop) ?? return .None }, Place.Descriptors),
+        "font-face" if has_block && place != .Nested && r.after_space(first + 1, stop) == stop => (RuleKind.FontFace, Place.Descriptors),
+        "property" if has_block && place != .Nested => (RuleKind.Property, Place.Descriptors),
+        "import" if !has_block && place == .Top => (RuleKind.Import, Place.Descriptors),
+        "media" | "supports" | "layer" | "keyframes" | "-webkit-keyframes" | "font-face" | "property" | "import" => return .None,
+        "container" | "scope" | "starting-style" | "view-transition" => (RuleKind.Unread { name, text: r.source(first, after) }, inside),
+        "namespace" if place != .Top => return .None,
+        _ => {
+            if place == .Nested { return .None }
+            (RuleKind.Unread { name, text: r.source(first, after) }, inside)
+        },
+    }
+    let line = r.count_rule(first)?
+    let prelude = if kind == .Media { r.queries(first + 1, stop) } else { r.source(first + 1, stop) }
+    let rule = Rule { kind, prelude, line, body: [] }
+    match rule.kind {
+        .Media | .Supports | .Layer { .. } | .FontFace | .Property => {
+            r.at = stop + 1
+            rule.body = r.items(close, body)?
+            r.at = after
+        },
+        _ => {},
+    }
+    .Some(rule)
+}
+
+/// The name of an `@layer` with a block. No parts if it has no name, and none if it is wrong.
+priv fn Reader.layer_block(r: Reader, from: u64, end: u64) -> Option<Vec<str>> {
+    if r.after_space(from, end) == end { return .Some([]) }
+    let names = r.layers(from, end)?
+    if names.len() == 1 { .Some(names[0].clone()) } else { .None }
+}
+
+/// CSS Cascading and Inheritance Level 5, section 6.4.4.2: names with commas between them. Words with dots
+/// between them are one name, and no white space can be in it.
+priv fn Reader.layers(r: Reader, from: u64, end: u64) -> Option<Vec<Vec<str>>> {
+    let out: Vec<Vec<str>> = []
+    let i = from
+    while true {
+        i = r.after_space(i, end)
+        let parts: Vec<str> = []
+        while true {
+            if i == end || r.list[i].kind != .Word { return .None }
+            parts.push(r.name(i))
+            i = r.after_comments(i + 1, end)
+            if i == end || r.list[i].kind != .Other || r.text.byte(r.list[i].start) != '.' { break }
+            i = r.after_comments(i + 1, end)
+        }
+        out.push(parts)
+        i = r.after_space(i, end)
+        if i == end { return .Some(out) }
+        if r.list[i].kind != .Comma { return .None }
+        i += 1
+    }
+    .None
+}
+
+priv fn Reader.after_comments(r: Reader, from: u64, end: u64) -> u64 {
+    let i = from
+    while i < end && r.list[i].kind == .Comment { i += 1 }
+    i
+}
+
+/// CSS Animations Level 1, section 3: a word or a string.
+priv fn Reader.keyframes_name(r: Reader, from: u64, end: u64) -> Option<str> {
+    let i = r.after_space(from, end)
+    if i == end || r.after_space(i + 1, end) != end { return .None }
+    let t = r.list[i]
+    if t.kind == .Text {
+        let name = text_of(std.bytes.of_str(r.text[t.start + 1..t.end - 1]))
+        return if name.is_empty() { .None } else { .Some(name) }
+    }
+    if t.kind != .Word { return .None }
+    let name = r.name(i)
+    // Recorded in testdata/sheets.jsonl.
+    for word in ["none", "default", "initial", "inherit", "unset", "revert", "revert-layer", "revert-rule"] { if ascii_lower(name) == word { return .None } }
+    .Some(name)
+}

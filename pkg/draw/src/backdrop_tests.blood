@@ -81,7 +81,7 @@ test "backdrops look like in Chromium" {
             if d.largest > limit || d.ssim < 0.998 { wrong.push("$name: ${d.pixels} px, ${d.largest}, ${d.ssim}\n") }
         }
         assert wrong == ""
-        assert "$cases $near $pixels ${std.enc.hex_str(std.crypto.sha256(all))}" == "106 92 26329 d099b4b385414c7d625ed03df43984503421b8d129918d0447a24ac3eae1b7ad"
+        assert "$cases $near $pixels ${std.enc.hex_str(std.crypto.sha256(all))}" == "106 92 26315 a8096de5ab39cd93da775a36ab89c505fc180e661b359fe7398a720151f2c25f"
     }
 }
 
@@ -116,7 +116,7 @@ test "a backdrop in several round boxes looks like in Chromium" {
             if name.starts_with("still") || d.largest > 186 || d.ssim < 0.955 || d.far > 72 { wrong.push("$name: ${d.pixels} px, ${d.largest}, ${d.far}, ${d.ssim}\n") }
         }
         assert wrong == ""
-        assert "$cases $near $missed $pixels ${std.enc.hex_str(std.crypto.sha256(all))}" == "96 7 15 12421 0af0d83e1aabd091e690def7b5781cb563bde7f14fd40792b52108c8bd1b3339"
+        assert "$cases $near $missed $pixels ${std.enc.hex_str(std.crypto.sha256(all))}" == "96 7 15 12307 0a1c99de7b43a666522363449d99f7321b3adb00054948d4ae798e378649cc03"
     }
 }
 

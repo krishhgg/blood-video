@@ -85,7 +85,7 @@ priv fn has_backdrop(list: bvideo.contract.DisplayList, at: u64) -> bool {
     for i in at + 1..list.commands.len() {
         match list.commands[i] {
             .PushBackdrop { .. } => return true,
-            .PushLayer { .. } => open += 1,
+            .PushLayer { .. } | .PushGroup => open += 1,
             .PopLayer => if open == 0 { return false } else { open -= 1 },
             _ => {},
         }
@@ -230,7 +230,7 @@ priv fn has_text(list: bvideo.contract.DisplayList, at: u64, m: Matrix, w: u32, 
         match list.commands[i] {
             .PushTransform { matrix, .. } => matrices.push(combine(matrices[matrices.len() - 1], matrix) ?? m),
             .PopTransform => matrices.truncate(matrices.len() - 1),
-            .PushLayer { .. } => open += 1,
+            .PushLayer { .. } | .PushGroup => open += 1,
             .PopLayer => if open == 0 { return false } else { open -= 1 },
             .PushBackdrop { .. } => {
                 open += 1
@@ -273,7 +273,7 @@ priv fn bounds_with_contents(list: bvideo.contract.DisplayList, at: u64, box: Op
                 if states.len() == 1 { break }
                 states.truncate(states.len() - 1)
             },
-            .PushLayer { .. } => open += 1,
+            .PushLayer { .. } | .PushGroup => open += 1,
             .PushBackdrop { shape, .. } => {
                 open += 1
                 inner += 1
@@ -331,7 +331,7 @@ priv fn is_cut(pane: Pane, room: Area) -> bool {
 priv fn steps_behind(steps: Vec<Step>, groups: Vec<Group>, clips: u64, area: Area, w: u32, h: u32) -> Vec<Step> {
     let (first, from) = root_of(groups)
     let around = if first > 0 { groups[first - 1].fences } else { 0 }
-    let all = outline(bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: w.to_f32(), height: h.to_f32() }, radii: SQUARE }, IDENTITY, w, h)
+    let all = outline(bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: w.to_f32(), height: h.to_f32() }, radii: SQUARE }, IDENTITY, w, h, .None)
     let out: Vec<Step> = []
     // Clips are counted from the page. Those around the group do not cut what is in it.
     for _ in 0..around { out.push(Step.PushClip { shape: all.clone(), outside: 0 }) }
@@ -355,7 +355,9 @@ priv fn steps_behind(steps: Vec<Step>, groups: Vec<Group>, clips: u64, area: Are
 /// Whether a drawing leaves `area` as it is. False if that is not certain.
 priv fn misses(step: Step, area: Area) -> bool {
     match step {
-        .Fill { shape, .. } | .Image { shape, .. } => shape.bottom <= area.top || shape.top >= area.bottom,
+        .Fill { shape, .. } | .Image { shape, .. } | .Tiles { shape, .. } => shape.bottom <= area.top || shape.top >= area.bottom,
+        .Path { path, .. } => is_empty(common(path.area, area)),
+        .Thin { line, .. } => is_empty(common(line.area, area)),
         .Ring { outer, .. } => outer.bottom <= area.top || outer.top >= area.bottom,
         .Glyphs { text } => is_empty(common(area_of_text(text), area)),
         .Shadow { area: lies, .. } | .Part { area: lies, .. } => is_empty(common(lies, area)),
@@ -365,7 +367,9 @@ priv fn misses(step: Step, area: Area) -> bool {
 
 priv fn work_of(step: Step) -> u64 {
     match step {
-        .Fill { shape, .. } | .Image { shape, .. } | .PushClip { shape, .. } => 1 + shape.edges.len(),
+        .Fill { shape, .. } | .Image { shape, .. } | .Tiles { shape, .. } | .PushClip { shape, .. } => 1 + shape.edges.len(),
+        .Path { path, .. } => 1 + path.to - path.from,
+        .Thin { line, .. } => 1 + line.to - line.from,
         .Ring { outer, inner, .. } => 1 + outer.edges.len() + inner.edges.len(),
         .Glyphs { text } => 1 + text.stamps.len(),
         _ => 1,
@@ -383,7 +387,7 @@ priv fn edge_part(v: u64, first: u64, end: u64, part: f64, cut: bool) -> f64 {
 priv fn moved_area(pane: Pane, left: i64, top: i64, width: u64, height: u64) -> (Area, Area) {
     let inside: fn(i64, u64) -> u64 = { v, side => std.num.clamp(v, 0, side.to_i64()).to_u64() }
     let from = Area { left: inside(pane.left - left, width), top: inside(pane.top - top, height), right: inside(pane.left + pane.width - left, width), bottom: inside(pane.top + pane.height - top, height) }
-    let to = spread_out(from, 0, 0, 0, 0, width, height)
+    let to = spread_area(from, 0, 0, 0, 0, width, height)
     // The last column and row are left out if the box does not reach them.
     to.right = std.num.min(to.right, inside(pane.right - left, width))
     to.bottom = std.num.min(to.bottom, inside(pane.bottom - top, height))
