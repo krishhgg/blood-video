@@ -37,25 +37,30 @@ pub enum Op {
     SetSource { id: u32, source: Option<SourcePos> },
 }
 
-/// One clip heard during this frame. Provisional: see `docs/contracts/audio-timeline.md`.
+/// One sound heard during this frame. `docs/contracts/audio-timeline.md` says how it is mixed.
 @derive(Eq, Show)
 pub struct AudioClip {
-    /// The same string for the same clip in every frame, whichever frame is evaluated first.
-    pub clip: str
+    /// Where the project wrote the element, for messages.
+    pub source: Option<SourcePos>
     /// Asset URL, as listed in the bundle.
     pub asset: str
-    /// Frames since the clip began.
+    /// Frames since the sound began. More than `frame` if it began before the film.
     pub local_frame: u32
     /// Linear gain. 1 is unchanged.
     pub volume: f64
+    /// A second gain, only for a file with one channel.
+    pub mono_volume: f64
+    /// It changes the pitch.
     pub playback_rate: f64
-    pub muted: bool
     pub looped: bool
-    /// Frames cut from the start of the asset.
-    pub trim_start: u32
-    /// Asset frame to stop before.
-    pub trim_end: Option<u32>
+    /// Frames cut from the start of the file at normal speed. They need not be whole.
+    pub trim_start: f64
+    /// Frame of the file to stop before, at normal speed.
+    pub trim_end: Option<f64>
 }
+
+/// The largest trim, in frames. With it, no place in a file is too large for 64 bits.
+priv const MAX_TRIM: f64 = 4294967295.0
 
 priv const SCENE_MAGIC: [u8; 4] = b"BVSO"
 
@@ -88,7 +93,7 @@ pub fn SceneOps.decode(bytes: [u8]) -> SceneOps fails { Error } {
         ops.push(move op)
     }
     let audio: Vec<AudioClip> = []
-    for _ in 0..get_count(mut r, 35)? {
+    for _ in 0..get_count(mut r, 43)? {
         let at = r.pos()
         let clip = get_clip(mut r)?
         if !clip_is_valid(clip) { fail invalid(at, "audio record breaks a rule") }
@@ -113,8 +118,8 @@ priv fn op_is_valid(op: Op) -> bool {
 priv fn source_is_valid(source: Option<SourcePos>) -> bool { if source is .Some(p) { p.is_valid() } else { true } }
 
 priv fn clip_is_valid(c: AudioClip) -> bool {
-    let ends_later = if c.trim_end is .Some(end) { end > c.trim_start } else { true }
-    !c.clip.is_empty() && !c.asset.is_empty() && c.volume >= 0.0 && c.playback_rate > 0.0 && ends_later
+    let ends_later = if c.trim_end is .Some(end) { end > c.trim_start && end <= MAX_TRIM } else { true }
+    source_is_valid(c.source) && !c.asset.is_empty() && c.volume >= 0.0 && c.mono_volume >= 0.0 && c.playback_rate > 0.0 && c.trim_start >= 0.0 && c.trim_start <= MAX_TRIM && ends_later
 }
 
 priv fn put_op(mut out: std.bytes.Bytes, op: Op) {
@@ -226,27 +231,27 @@ priv fn get_op(mut r: std.bytes.Reader) -> Op fails { Error } {
 }
 
 priv fn put_clip(mut out: std.bytes.Bytes, c: AudioClip) -> () fails { Error } {
-    put_str(mut out, c.clip)
+    put_source(mut out, c.source)
     put_str(mut out, c.asset)
     out.push_u32_le(c.local_frame)
     put_f64(mut out, c.volume)?
+    put_f64(mut out, c.mono_volume)?
     put_f64(mut out, c.playback_rate)?
-    put_bool(mut out, c.muted)
     put_bool(mut out, c.looped)
-    out.push_u32_le(c.trim_start)
+    put_f64(mut out, c.trim_start)?
     put_bool(mut out, c.trim_end.is_some())
-    if c.trim_end is .Some(end) { out.push_u32_le(end) }
+    if c.trim_end is .Some(end) { put_f64(mut out, end)? }
 }
 
 priv fn get_clip(mut r: std.bytes.Reader) -> AudioClip fails { Error } {
-    let clip = get_str(mut r)?
+    let source = get_source(mut r)?
     let asset = get_str(mut r)?
     let local_frame = get_u32(mut r)?
     let volume = get_f64(mut r)?
+    let mono_volume = get_f64(mut r)?
     let playback_rate = get_f64(mut r)?
-    let muted = get_bool(mut r)?
     let looped = get_bool(mut r)?
-    let trim_start = get_u32(mut r)?
-    let trim_end: Option<u32> = if get_bool(mut r)? { .Some(get_u32(mut r)?) } else { .None }
-    AudioClip { clip, asset, local_frame, volume, playback_rate, muted, looped, trim_start, trim_end }
+    let trim_start = get_f64(mut r)?
+    let trim_end: Option<f64> = if get_bool(mut r)? { .Some(get_f64(mut r)?) } else { .None }
+    AudioClip { source, asset, local_frame, volume, mono_volume, playback_rate, looped, trim_start, trim_end }
 }

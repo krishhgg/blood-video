@@ -1,0 +1,20 @@
+Package {
+    name: "bvideo.codecs"
+    deps: [
+        Dep { name: "bvideo.contract" }
+        Dep { name: "bvideo.yuv" }
+        Dep { name: "timeline", source: .Blood }
+    ]
+    caps: []
+    ffi: Ffi {
+        symbols: ["bvopus_*", "bvvp9_*"]
+        // Only Linux needs the libraries, so a Mac compiles none of this. `build.sh` makes `vendor`.
+        linux: Link {
+            c_sources: ["c/opus.c", "c/vp9.c"]
+            include_dirs: ["vendor/include"]
+            c_flags: ["-std=c11", "-O2", "-Wall", "-Wextra", "-Werror"]
+            libs: ["vpx", "opus", "m"]
+            ld_flags: ["-Lvendor/lib", "-pthread"]
+        }
+    }
+}

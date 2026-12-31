@@ -1,0 +1,10 @@
+Package {
+    name: "bvideo.cli"
+    entry: "bvideo.cli.main"
+    deps: [
+        Dep { name: "bvideo.contract" }
+        Dep { name: "bvideo.js", allow_ffi: true }
+        Dep { name: "bvideo.render", allow_ffi: true, caps: [.Fs, .Stdio, .Scheduler] }
+    ]
+    caps: [.Env, .Fs, .Process, .Stdio, .Scheduler]
+}
