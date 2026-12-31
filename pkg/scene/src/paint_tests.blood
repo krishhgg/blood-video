@@ -284,6 +284,16 @@ test "what cannot be painted is reported" {
         assert painted_reports(fonts, "<div style=\"width: 90px; height: 60px; transform: scale(1.7)\"><div style=\"$thin\">$inside</div></div>")? == ["BV5010 overflow"]
         assert painted_reports(fonts, "<div style=\"width: 90px; height: 60px; transform: translate(1.7px)\"><div style=\"$thin\">$inside</div></div>")? == []
         assert painted_reports(fonts, "<div style=\"box-sizing: border-box; width: 2.3px; height: 60px; overflow: hidden; border: 1px solid #000; border-radius: 1px\"><div style=\"background-color: #000; $box\"></div></div>")? == ["BV5010 overflow"]
+        // A layer is moved after it is painted.
+        for style in ["transform: translateZ(0)", "margin: 0.4px; transform: translate3d(5px, -10%, 0)", "translate: 2px; transform: translateZ(0)", "opacity: 0.5; transform: translateZ(0) rotate(0deg)"] {
+            assert painted_reports(fonts, "<div style=\"$box; background-color: #000; $style\"></div>")? == []
+        }
+        for style in ["transform: translateZ(0) rotate(1deg)", "transform: translate3d(0.5px, 0, 0)", "transform: translate3d(0, 1%, 0)", "scale: 1.1; transform: translateZ(0)", "transform-origin: 0 0; transform: translateZ(0) scale(2)"] {
+            assert painted_reports(fonts, "<div style=\"$box; background-color: #000; $style\"></div>")? == ["BV5010 transform"]
+        }
+        for (style, wanted) in [("transform: translate(3px, 1px)", ""), ("transform: scale(1.5)", "BV5010 transform"), ("translate: 0 0.5px", "BV5010 transform")] {
+            assert std.text.join(painted_reports(fonts, "<div style=\"$box; $style\"><div style=\"transform: translateZ(0)\"></div></div>")?, " ") == wanted
+        }
         // Nothing of it can be seen, and nothing is reported.
         assert painted_reports(fonts, "<div style=\"opacity: 0; border: 4px solid #000; border-top-width: 9px; border-radius: 8px; $box\"></div>")? == []
     }
@@ -737,6 +747,38 @@ priv fn filled(warnings: u64, errors: u64) -> Vec<bvideo.contract.Diagnostic> {
     found.list
 }
 
+test "new colours are painted as in Chromium, also with an alpha" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // Each colour on white and on black, 4 px wide, as `testdata/record_colors.mjs` recorded them.
+        let html = "<div id=\"root\">"
+        let wanted: Vec<str> = []
+        let see_through = 0u64
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/colors.tsv")?.lines() {
+            let p = line.split("\t")
+            if p[0] != "" { continue }
+            let .Some(c) = color_in(p[1], BLACK_TEXT) else { continue }
+            if c.a > 0.0 && c.a < 1.0 { see_through += 1 }
+            for (ground, pixel) in [("#fff", p[3].clone()), ("#000", p[4].clone())] {
+                let at = wanted.len()
+                html.push("<div style=\"position: absolute; left: ${at % 160 * 4}px; top: ${at / 160 * 4}px; background-color: $ground\"><div style=\"width: 4px; height: 4px; background-color: ${p[1]}\"></div></div>")
+                wanted.push("${p[1]} $pixel")
+            }
+        }
+        assert wanted.len() > 2_000 && see_through > 300
+        let drawn = draw_page([], [], [], "$html</div>", 640, 360, "")?
+        let .Ok(pixels) = drawn else { return assert drawn.err() == .None }
+        let far: Vec<str> = []
+        for at in 0..wanted.len() {
+            let from = ((at / 160 * 4 + 1) * 640 + at % 160 * 4 + 1) * 4
+            let pixel = hex_color(wanted[at][wanted[at].len() - 6..wanted[at].len()].clone())?.numbers()
+            for i in 0..3u64 {
+                if (pixels[from + i].to_i64() - (pixel[i] * 255.0).round().to_i64()).abs() > 1 { far.push("${wanted[at]}: ${pixels[from + i]}") }
+            }
+        }
+        assert far == []
+    }
+}
+
 test "a frame with too many reports says that some are missing" {
     // Nothing is missing yet.
     for (warnings, errors) in [(255u64, 0u64), (0, 255), (100, 155)] {
@@ -765,6 +807,49 @@ test "a report that comes again takes no place in a full list" {
     found.error("BV5010", "error 0", "m", .None, "")
     found.warning("BV5013", "warning 3", "m", .None, "")
     assert found.list == before && before.len() == 255
+}
+
+priv fn blue_box(w: f64, h: f64, radius: str) -> str { "<div style=\"width: ${w}px; height: ${h}px; background-color: #06c; border-radius: $radius\"></div>" }
+
+test "an infinite radius gives the corners that every larger number gives, or is reported" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // What is left if a radius grows without end: it takes all of the side that it can have.
+        for (w, h) in [(100.0f64, 60.0f64), (60.0, 100.0), (90.0, 90.0), (300.0, 40.0), (33.0, 200.0), (600.0, 340.0)] {
+            let (whole, half_w, half_h) = (std.f64.min(w, h), std.f64.min(w / 2.0, h), std.f64.min(w, h / 2.0))
+            for (radius, limit) in [
+                ("E", "${whole / 2.0}px"), ("E 0 0 0", "${whole}px 0 0 0"), ("E 0", "${whole}px 0"), ("E E 0 0", "${half_w}px ${half_w}px 0 0")
+                ("0 E E 0", "0 ${half_h}px ${half_h}px 0"), ("E E 0 E", "${whole / 2.0}px ${whole / 2.0}px 0 ${whole / 2.0}px"), ("E 0% 0em 0", "${whole}px 0 0 0")
+            ] {
+                let .Ok(a) = draw_page([], [], [], blue_box(w, h, std.text.replace(radius, "E", "calc(infinity * 1px)")), 640, 360, "")? else { return assert false }
+                let .Ok(b) = draw_page([], [], [], blue_box(w, h, limit), 640, 360, "")? else { return assert false }
+                assert "$w $h $radius: ${different(a, b, 0)}" == "$w $h $radius: 0"
+            }
+        }
+        // Next to another radius the size of our number would show.
+        let far = "calc(infinity * 1px)"
+        for (style, is_reported) in [
+            ("border-radius: $far 10px 0 0", true), ("border-radius: $far $far 0 1px", true), ("border-radius: $far 50% 0 0", true), ("border-radius: $far / 10px", true)
+            ("border-radius: 10px; border-top-left-radius: $far", true), ("border-radius: 10px; border-top-left-radius: $far; transform: scale(2)", true)
+            // A share counts with the size of the box. A finite radius is never taken for an infinite one, however large it is.
+            ("border-radius: $far calc(1000px - 100%)", true), ("border-radius: $far max(0px, 100% - 60px) 0 0 / $far 0 0 0", false), ("border-radius: $far max(0px, 100% - 59px) 0 0 / $far 0 0 0", true)
+            ("border-radius: 0 0 0 0 / $far max(0px, 100% - 34px) 0 0", false), ("border-radius: 0 0 0 0 / $far max(0px, 100% - 33px) 0 0", true)
+            ("border-radius: $far 10000000px", true), ("border-radius: $far / 10000000px", true), ("border-radius: 10000000px; border-top-left-radius: $far", true), ("border-radius: 10000000px", false)
+            ("border-radius: $far; border-top-left-radius: 0", false), ("border-radius: 9999px 10px 0 0", false), ("border-radius: 10px 50%", false)
+            ("position: absolute; left: 900px; border-radius: $far 10px 0 0", false)
+        ] {
+            for page in ["<div style=\"width: 60px; height: 34px; background-color: #000; $style\"></div>", "<div style=\"overflow: hidden; width: 60px; height: 34px; $style\"><div style=\"width: 9px; height: 9px; background-color: #000\"></div></div>"] {
+                assert "$page: ${std.text.join(painted_reports([], page)?, " ")}" == "$page: ${if is_reported { "BV5010 border-radius" } else { "" }}"
+            }
+        }
+        // Each piece of an inline element over several lines has its own corners.
+        for (radius, text, is_reported) in [
+            ("$far 10px 0 0", "b", true), ("$far 10px 0 0", "b<br />c", false), ("$far 0 0 10px", "b<br />c", true), ("0 $far 10px 0", "b<br />c", true)
+            ("$far", "b<br />c", false), ("10px $far $far 10px", "b<br />c", false)
+        ] {
+            let html = "<div style=\"font-family: 'Poppins'; width: 90px; height: 60px\">a<span style=\"background-color: #000; border-radius: $radius\">$text</span></div>"
+            assert "$html: ${std.text.join(painted_reports(faces()?, html)?, " ")}" == "$html: ${if is_reported { "BV5010 border-radius" } else { "" }}"
+        }
+    }
 }
 
 /// `pure_scale` of the first transform that a page paints, as text.

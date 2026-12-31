@@ -109,15 +109,43 @@ test "whole pages with layers and conditions have the computed styles of Chromiu
 }
 
 /// What the style sheet gives for `<div class="a"><p>` in a video, all codes and what they are about.
-priv fn sheet_reports(css: str) -> str fails { BadScene } {
+priv fn sheet_reports(css: str) -> str fails { BadScene } { sheet_style(css)?.1 }
+
+/// The style of the `<p>`, and the reports.
+priv fn sheet_style(css: str) -> (Style, str) fails { BadScene } {
     let t = tree_of([PageNode { parent: .None, tag: "div", class: .Some("a"), id: .None, style: .None }, PageNode { parent: .Some(0), tag: "p", class: .None, id: .None, style: .None }])?
     let found = Findings { list: [] }
     let styles = styles_of([css.clone()], 640, 360)
     report_notes(styles, mut found)
     let m = match_all(t, styles, 640, 360, mut found)
     let above = style_of(t.nodes[1], 1, m, m.page, true, mut found)
-    let _ = style_of(t.nodes[2], 2, m, above, true, mut found)
-    std.text.join(["${f.code} ${f.feature}" for f in found.list], "; ")
+    let own = style_of(t.nodes[2], 2, m, above, true, mut found)
+    (own, std.text.join(["${f.code} ${f.feature}" for f in found.list], "; "))
+}
+
+test "a sheet and var() do not limit an hsl(), and a script does" {
+    let v = "hsl(90 150% 40%)"
+    let (short, long) = (bvideo.contract.Color.from_srgb8(102, 204, 0, 1.0), bvideo.contract.Color.from_srgb8(102, 255, 0, 1.0))
+    let (own, reports) = sheet_style("p { color: $v; background-color: $v }")?
+    assert own.text.color == long && own.background == long && reports == ""
+    let found = Findings { list: [] }
+    assert style_in(declarations("background-color: $v"), mut found).background == short
+    assert style_in(declarations("--c: $v; background-color: var(--c)"), mut found).background == long
+    assert style_in(declarations("--c: 90 150% 40%; background-color: hsl(var(--c))"), mut found).background == long
+    assert found.list == []
+}
+
+test "a new colour in a sheet keeps its numbers for what stands in the element" {
+    // The mix is of the exact colour of the text, in a sheet as in a style.
+    let (own, reports) = sheet_style(".a { color: rgb(100.4 20.2 0) } p { background-color: color(from currentcolor srgb calc(r * 2.5) g b) }")?
+    let found = Findings { list: [] }
+    assert reports == "" && own.background == child_of("color: rgb(100.4 20.2 0)", "background-color: color(from currentcolor srgb calc(r * 2.5) g b)", mut found).background
+    assert found.list == []
+    // It would be another colour in the child.
+    let mix = "color-mix(in srgb, currentcolor, red)"
+    assert sheet_style(".a { background-color: $mix } p { background-color: inherit }")?.1 == ""
+    let changed = sheet_style(".a { background-color: $mix } p { color: lime; background-color: inherit }")?.1
+    assert changed.starts_with("BV2002 p { background-color: inherit }")
 }
 
 test "the style sheets of most projects have no report" {
@@ -171,7 +199,8 @@ test "vertical-align is reported only in a line of text" {
     for css in [
         "div, p { vertical-align: middle }", ".a { display: flex } p { display: inline; vertical-align: middle }", "p { display: inline; position: absolute; vertical-align: top }"
         "p { display: none; vertical-align: top }", ".a { vertical-align: top } p { vertical-align: inherit }", "p { display: inline; vertical-align: inherit }", "p { display: inline; vertical-align: baseline }"
-        "p { display: inline; all: inherit }",
+        "p { display: inline; all: inherit }", ".a { display: flex } p { display: inline; vertical-align: calc(1px * infinity) }"
+        ".a { display: inline-flex } p { display: inline; vertical-align: calc(1px * infinity) }",
     ] { assert sheet_reports(css)? == "" }
     // The layout reports `middle` where it is on a text. An image and an inline block have it.
     assert sheet_reports("p { vertical-align: middle; display: inline }")? == ""

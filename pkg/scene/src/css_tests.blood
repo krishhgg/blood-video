@@ -12,7 +12,7 @@ priv fn declarations(text: str) -> Vec<Named> {
 
 /// An element in a parent whose text is `rgb(1, 2, 3)` and 16 px.
 priv fn style_in(style: Vec<Named>, mut found: Findings) -> Style {
-    let parent = TextStyle { color: bvideo.contract.Color.from_srgb8(1, 2, 3, 1.0) }
+    let parent = TextStyle { color: bvideo.contract.Color.from_srgb8(1, 2, 3, 1.0), wide: old_srgb(1, 2, 3, 1.0) }
     let n = Node { style: style.clone(), ..new_node(1, .Element, "span", .None) }
     plain_style(n, Style { text: move parent, display: .Block }, false, mut found, Units { width: 1280.0, height: 720.0 })
 }
@@ -65,7 +65,7 @@ test "values are read as Chromium reads them" {
             if line.starts_with("object-position\t") && line.split(" ").len() == 4 { gaps[4] += 1 }
         }
         assert gaps[0] + gaps[1] + gaps[2] + gaps[3] + gaps[4] == missed.len()
-        assert gaps == [40, 4, 1, 3, 2]
+        assert gaps == [0, 4, 1, 3, 2]
     }
 }
 
@@ -286,6 +286,48 @@ test "gradients keep their stops as written" {
     ]
 }
 
+test "brackets without a function are refused, as in Chromium" {
+    provide { std.sys.Host } {
+        let seen = 0u64
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/brackets.tsv")?.lines() {
+            let p = line.split("\t")
+            assert "$line: ${refusals("${p[0]}: ${p[1]}").is_empty()}" == "$line: ${p[2] == "1"}"
+            seen += 1
+        }
+        assert seen == 46
+    }
+}
+
+test "a gradient is mixed as the colour that currentcolor stands for" {
+    provide { std.sys.Host } {
+        let lines = [l.split("\t") for l in std.sys.Fs.read_text("pkg/scene/testdata/gradient-colors.tsv")?.lines()]
+        assert lines.len() == 32
+        for i in 0..8 {
+            let (color, current, srgb, oklab) = (lines[i * 4][0].clone(), lines[i * 4][2].clone(), lines[i * 4 + 2][2].clone(), lines[i * 4 + 3][2].clone())
+            assert current == lines[i * 4 + 1][2] && srgb != oklab
+            // Only what a browser mixes in sRGB is taken.
+            assert current == srgb || current == oklab
+            assert "$color ${refusals("color: $color; background: linear-gradient(90deg, currentcolor, red)").is_empty()}" == "$color ${current == srgb}"
+        }
+    }
+}
+
+test "a gradient with a colour of a new form is reported" {
+    // A browser mixes these in Oklab.
+    for css in ["background: linear-gradient(red, oklch(0.6 0.2 30))", "background-image: linear-gradient(color-mix(in srgb, red, blue), red)", "color: lab(50 0 0); background: linear-gradient(currentcolor, red)", "background: linear-gradient(rgb(none 0 0), red)"] {
+        assert refusals(css) == ["BV2002"]
+    }
+    assert refusals("color: hsl(0 50% 50%); background: linear-gradient(currentcolor, hwb(0 0% 0%), #fff)") == []
+}
+
+test "new colours are taken wherever a colour is" {
+    let red = "oklch(from red l c h)"
+    let s = styled("color: $red; background: $red; border: 1px solid $red; box-shadow: 1px 1px $red, 1px 1px")
+    for c in [s.text.color, s.background, s.border.a.color, s.shadows[0].color, s.shadows[1].color] { assert (c.r - 1.0).abs() < 0.0001 && c.g < 0.0001 && c.b < 0.0001 && c.a == 1.0 }
+    assert refusals("background-color: color-mix(in oklab, oklch(60.6% 0.25 292.717) 95%, transparent)") == ["BV2002"]
+    assert refusals("color: color-mix(in oklab, currentcolor 50%, transparent)") == []
+}
+
 priv fn origin(text: str) -> (Length, Length) {
     let s = styled("transform-origin: $text")
     (s.origin_x, s.origin_y)
@@ -310,6 +352,45 @@ test "shadows, transforms and origins" {
     assert origin("center right") == (.Percent(100.0), HALF)
     assert origin("3px 4%") == (.Px(3.0), .Percent(4.0))
     assert origin("3px") == (.Px(3.0), HALF)
+}
+
+test "single transforms and layers join the list" {
+    let quarter = Transform.Rotate(90.0)
+    // In this order, whatever comes first.
+    assert styled("scale: 2; transform: rotate(1deg); rotate: 90deg; translate: 10% 3px").transform == [Transform.Translate { x: .Percent(10.0), y: .Px(3.0) }, quarter, .Scale { x: 2.0, y: 2.0 }, .Rotate(1.0)]
+    assert styled("translate: 1em; font-size: 20px").transform == [Transform.Translate { x: .Px(20.0), y: .Px(0.0) }]
+    assert styled("translate: 1px 2px 0; scale: 50% 2 1").transform == [Transform.Translate { x: .Px(1.0), y: .Px(2.0) }, .Scale { x: 0.5, y: 2.0 }]
+    for css in ["rotate: 0.25turn", "rotate: z 90deg", "rotate: 90deg z", "rotate: 0 0 1 90deg"] { assert styled(css).transform == [quarter] }
+    assert styled("rotate: 90deg; rotate: none; translate: none; scale: none").transform == []
+    assert styled("transform: translateZ(0)").transform == [Transform.Layer] && styled("transform: translate3d(1px, 2%, 0px) scale(2)").transform == [Transform.Layer, .Translate { x: .Px(1.0), y: .Percent(2.0) }, .Scale { x: 2.0, y: 2.0 }]
+    for bad in ["rotate: 0", "rotate: x 90deg", "rotate: 1 0 0 90deg", "rotate: 0 0 2 90deg", "rotate: z 90deg z", "rotate: z", "scale: 1 1 2", "scale: 1px", "scale: 1 1 1 1", "translate: 1px 2px 3px", "translate: 1px 2px 0%", "translate: 1px, 2px", "transform: translateZ(1px)", "transform: translateZ(0%)", "transform: translate3d(1px, 2px)", "transform: translate3d(1px, 2px, 1px)"] {
+        assert refusals(bad) == ["BV2002"]
+    }
+}
+
+test "a depth is read with the size of the letters" {
+    for (depth, is_none) in [("0", true), ("0px", true), ("0em", true), ("1em", false), ("-1em", false), ("1rem", false), ("0.01px", false), ("calc(1em - 20px)", true), ("calc(1rem - 16px)", true), ("calc(1em - 16px)", false), ("calc(1em + 0px)", false), ("max(0px, 1em)", false), ("min(0px, 1em)", true), ("max(0%, 0px)", false), ("calc(infinity * 1px)", false)] {
+        for css in ["transform: translateZ($depth)", "transform: translate3d(1px, 2px, $depth)", "translate: 4px 2px $depth"] {
+            assert "$css: ${refusals("font-size: 20px; $css").is_empty()}" == "$css: $is_none"
+        }
+    }
+}
+
+test "a radius can be infinite, and nothing else" {
+    let far = Length.Px(std.f64.INFINITY)
+    for css in ["calc(infinity * 1px)", "calc(1px * Infinity)", "calc(2 * infinity * 1em + 3px)", "max(4px, infinity * 1px)", "calc(1px - -1px * infinity)"] {
+        assert styled("border-radius: $css").corners.c == Corner { x: far, y: far }
+    }
+    assert styled("border-top-left-radius: calc(infinity * 1px) 2px").corners.a == Corner { x: far, y: .Px(2.0) }
+    assert styled("border-radius: min(4px, infinity * 1px)").corners.a.x == .Px(4.0)
+    assert styled("border-radius: 10000000px").corners.a.x == .Px(10_000_000.0)
+    for bad in ["border-radius: calc(infinity * 1%)", "border-radius: calc(infinity * 0px)", "border-radius: calc(1px * infinity - 1px * infinity)", "border-radius: max(10%, infinity * 1px)", "border-radius: calc(-1 * infinity * 1px)", "border-radius: infinity", "border-radius: calc(10% + infinity * 1px)",
+        // What is not a number stays so inside of `min()` and `max()`.
+        "border-radius: max(4px, infinity * 1px - infinity * 1px)", "border-radius: min(infinity * 1px - infinity * 1px, 4px)", "border-radius: max(4px, infinity * 0px)", "border-radius: min(0 * infinity * 1px, 4px)", "width: calc(infinity * 1px)", "line-height: calc(infinity)", "line-height: calc(infinity * 0)", "padding: calc(infinity * 1px)", "margin: calc(1px / (infinity * 1))",
+        // Too large without `infinity`.
+        "border-radius: calc(1px${std.text.repeat(" * 1000000000", 40)})"] {
+        assert refusals(bad) == ["BV2002"]
+    }
 }
 
 test "an origin can have a depth of 0" {

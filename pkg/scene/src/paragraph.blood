@@ -163,7 +163,7 @@ priv fn paragraph(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, t
 priv fn style_in_line(n: Node, place: u64, at: u64, look: u64, p: Paragraph, mut b: Builder) -> Vec<Made> {
     if look > 0 { return [Made { place, style: style_of(n, place, b.matches, p.looks[look].style, b.allows_classes, mut b.found) }] }
     let owner = b.boxes[at].owner
-    [Made { place, style: style_of(n, place, b.matches, b.boxes[owner].style, b.allows_classes, mut b.found) }]
+    [Made { place, style: child_style(n, place, owner, mut b) }]
 }
 
 /// For each part that starts an inline element, the part after its end. For the others, the next one.
