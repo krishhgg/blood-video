@@ -13,7 +13,7 @@ priv struct UnknownProperty {}
 
 /// What is known about one side of a border until all declarations are read.
 @derive(Copy)
-priv struct Side { solid: bool, width: f64, color: Option<bvideo.contract.Color> }
+priv struct Side { solid: bool, inset: bool = false, width: f64, color: Option<bvideo.contract.Color> }
 
 /// A style while its declarations are applied, one after the other. `size`, `has_size`, `color` and `weight` are those of
 /// the parent, which the properties of the same name count from.
@@ -44,6 +44,10 @@ priv fn read_style(own: Vec<(str, str)>, declarations: Vec<Named>, move start: S
     }
     let Cascade { style, sides, .. } = move c
     let color = style.text.color
+    // An <hr> starts with such a border, and nobody has to know if the project takes it away.
+    if [sides.a, sides.b, sides.c, sides.d].any({ side => side.inset && side.width != 0.0 }) {
+        found.error("BV2002", "border-style: inset", "this CSS value is not supported", source, "Give the element a `border` of its own, such as `none` or `1px solid gray`.")
+    }
     style.border = Four { a: border_of(sides.a, color), b: border_of(sides.b, color), c: border_of(sides.c, color), d: border_of(sides.d, color) }
     style
 }
@@ -320,7 +324,11 @@ priv fn read_side(mut v: Values, em: f64, current: bvideo.contract.Color) -> Sid
         seen[part] = true
         match part {
             0 => side.width = read_line_width(mut v, em)?,
-            1 => side.solid = read_line_style(mut v)?,
+            1 => {
+                let (solid, inset) = read_line_style(mut v)?
+                side.solid = solid
+                side.inset = inset
+            },
             _ => side.color = .Some(read_color(mut v, current)?),
         }
         if v.is_empty() { return side }
@@ -335,7 +343,7 @@ priv fn part_at(v: Values) -> u64 fails { BadValue } {
         .Number { .. } | .Dimension { .. } => 0,
         .Word { name, .. } => match name {
             "thin" | "medium" | "thick" => 0,
-            "none" | "hidden" | "solid" => 1,
+            "none" | "hidden" | "inset" | "solid" => 1,
             _ => 2,
         },
         _ => 2,
@@ -351,7 +359,8 @@ priv fn read_line_width(mut v: Values, em: f64) -> f64 fails { BadValue } {
     width
 }
 
-priv fn read_line_style(mut v: Values) -> bool fails { BadValue } { pick(mut v, [("solid", true), ("none", false), ("hidden", false)])? }
+/// Whether the line is drawn, and whether it is `inset`, which is not supported but may be gone in the end.
+priv fn read_line_style(mut v: Values) -> (bool, bool) fails { BadValue } { pick(mut v, [("solid", (true, false)), ("none", (false, false)), ("hidden", (false, false)), ("inset", (false, true))])? }
 
 /// The side, or 4 for all of them, and the part that a name such as `border-top-width` sets.
 priv fn border_part(name: str) -> Option<(u64, u64)> {
@@ -384,7 +393,11 @@ priv fn read_part(mut v: Values, em: f64, current: bvideo.contract.Color, part: 
     let side = Side { solid: false, width: 0.0, color: .None }
     match part {
         0 => side.width = read_line_width(mut v, em)?,
-        1 => side.solid = read_line_style(mut v)?,
+        1 => {
+            let (solid, inset) = read_line_style(mut v)?
+            side.solid = solid
+            side.inset = inset
+        },
         _ => side.color = .Some(read_color(mut v, current)?),
     }
     side
@@ -393,7 +406,10 @@ priv fn read_part(mut v: Values, em: f64, current: bvideo.contract.Color, part: 
 priv fn set_part(mut side: Side, new: Side, part: u64) {
     match part {
         0 => side.width = new.width,
-        1 => side.solid = new.solid,
+        1 => {
+            side.solid = new.solid
+            side.inset = new.inset
+        },
         _ => side.color = new.color,
     }
 }

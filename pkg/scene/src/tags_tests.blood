@@ -43,6 +43,9 @@ priv fn has_value(s: Style, name: str, value: str, reports: Vec<str>) -> Option<
         "padding-left" => s.padding.d == wanted.padding.d,
         // What no picture shows, and what `text-decoration-line` and `white-space-collapse` say.
         "cursor" | "text-decoration-style" | "-webkit-text-decorations-in-effect" | "text-wrap-mode" => return .None,
+        // It is reported if it is there, which the caller looks for.
+        n if n.starts_with("border-") && (n.ends_with("-style") || n.ends_with("-width")) => return .None,
+        "overflow-block" | "overflow-inline" | "overflow-x" | "overflow-y" => s.clips == (value == "hidden"),
         // Only text from right to left could show it.
         "unicode-bidi" if value == "isolate" => return .None,
         _ => false,
@@ -63,9 +66,10 @@ priv fn shown_value(s: Style, name: str) -> str {
         "font-size" => "${s.text.size}",
         "font-weight" => "${s.text.weight}",
         "margin-top" => "${s.margin.a}",
-        "margin-right" => "${s.margin.b}",
+        // The browser gives the length that `auto` comes to, which is 0 here.
+        "margin-right" => "${if s.margin.b == .Auto { ZERO_SIZES.b } else { s.margin.b }}",
         "margin-bottom" => "${s.margin.c}",
-        "margin-left" => "${s.margin.d}",
+        "margin-left" => "${if s.margin.d == .Auto { ZERO_SIZES.d } else { s.margin.d }}",
         "color" => "${s.text.color}",
         _ => "${s.background}",
     }
@@ -111,6 +115,7 @@ test "every tag has the computed style of Chromium or is refused" { provide { st
             // Each of these is looked for below, but only if Chromium has it.
             "text-decoration-line: underline" | "text-decoration-line: line-through" => p[3].contains("text-decoration-line"),
             "white-space: pre" => p[3].contains("white-space-collapse"),
+            "border-style: inset" => p[3].contains("border-top-style: inset"),
             "font-family: monospace" => p[3].contains("font-family: monospace") && !p[1].contains("font-size"),
             _ => false,
         } })
@@ -128,7 +133,7 @@ test "every tag has the computed style of Chromium or is refused" { provide { st
     }
     assert wrong == []
     drawn.sort()
-    assert std.text.join(drawn, " ") == "a abbr address article aside b big blockquote cite code data dd del dfn dir div dl dt em figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup i ins kbd label li main mark menu nav ol p pre s samp search section small span strike strong time tt u ul var"
+    assert std.text.join(drawn, " ") == "a abbr address article aside b big blockquote cite code data dd del dfn dir div dl dt em figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup hr i ins kbd label li main mark menu nav ol p pre s samp search section small span strike strong time tt u ul var"
 } }
 
 test "layouts with the browser's own styles are as in Chromium" {
@@ -346,3 +351,26 @@ test "kerning goes over the border of an element only if the size has the same 3
     }
     assert kerned == 28
 } }
+
+// Recorded by testdata/record_hr.mjs on Linux x86-64.
+test "an <hr> without the border of the browser is as in Chromium" {
+    provide { std.sys.Host } { assert compare("hr.txt")? == (0, 0) }
+}
+
+test "the inset border of an <hr> is reported unless the project takes it away" {
+    for own in ["", "color: red", "border-width: 2px", "border-top: none", "border-color: red", "border: 1px inset red"] {
+        let found = Findings { list: [] }
+        let _ = tag_style("hr", styled("").text, own, mut found)
+        assert ["$own ${d.code} ${d.feature}" for d in found.list] == ["$own BV2002 border-style: inset"]
+    }
+    for (own, width) in [("border: none", 0u32), ("border: 0", 0), ("border-width: 0", 0), ("border-style: none", 0), ("border-style: solid", 1), ("border: 3px solid", 3)] {
+        let found = Findings { list: [] }
+        let s = tag_style("hr", styled("color: red").text, own, mut found)
+        // The colour of such a border is that of the element.
+        assert found.list.is_empty() && s.border.a.width == width && (width == 0 || s.border.a.color == styled("color: gray").text.color)
+    }
+    // It is an error on any other element too.
+    let found = Findings { list: [] }
+    let _ = tag_style("div", styled("").text, "border: 1px inset", mut found)
+    assert found.list.len() == 1
+}
