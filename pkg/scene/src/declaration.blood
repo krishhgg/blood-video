@@ -274,7 +274,7 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "background-color" => c.style.background = read_color(mut v, current)?,
         "background-image" => c.style.gradient = if v.take_word("none") { .None } else { .Some(read_gradient(mut v, em, current)?) },
         "background" => {
-            let picture = if v.is_empty() { false } else { v.tokens[v.at] == .Open("linear-gradient") }
+            let picture = if v.is_empty() { false } else { starts_gradient(v) }
             c.style.gradient = if picture { .Some(read_gradient(mut v, em, current)?) } else { .None }
             c.style.background = if picture || v.take_word("none") { CLEAR } else { read_color(mut v, current)? }
         },
@@ -728,50 +728,6 @@ priv fn read_angle(mut v: Values) -> f64 fails { BadValue } {
     }
 }
 
-priv fn read_gradient(mut v: Values, em: f64, current: Wide) -> Gradient fails { BadValue } {
-    v.expect(.Open("linear-gradient"))?
-    let towards = Towards.Angle(180.0)
-    if v.take_word("to") {
-        let x: Option<bool> = .None
-        let y: Option<bool> = .None
-        while !v.take(.Comma) {
-            if x.is_none() && v.take_word("left") { x = .Some(false) }
-            else if x.is_none() && v.take_word("right") { x = .Some(true) }
-            else if y.is_none() && v.take_word("top") { y = .Some(false) }
-            else if y.is_none() && v.take_word("bottom") { y = .Some(true) }
-            else { fail BadValue {} }
-        }
-        towards = match (x, y) {
-            (.Some(right), .Some(bottom)) => .Corner { right, bottom },
-            (.Some(right), .None) => .Angle(if right { 90.0 } else { 270.0 }),
-            (.None, .Some(bottom)) => .Angle(if bottom { 180.0 } else { 0.0 }),
-            (.None, .None) => fail BadValue {},
-        }
-    } else if !v.is_empty() && v.tokens[v.at] is .Dimension { .. } | .Number { .. } {
-        towards = .Angle(read_angle(mut v)?)
-        v.expect(.Comma)?
-    }
-    let stops: Vec<GradientStop> = []
-    while true {
-        let wide = read_wide(mut v, current)?
-        // One new form makes a browser mix in Oklab, and we mix in sRGB only: CSS Color 4,
-        // https://www.w3.org/TR/css-color-4/#interpolation-space. It says that `currentcolor` alone does not count as a new
-        // form, but Chromium 161 goes by the colour that it stands for: `testdata/gradient-colors.tsv`.
-        if !wide.is_old { fail BadValue {} }
-        let color = wide.painted()?
-        // A colour with two places is two stops.
-        let places = 0u64
-        while places < 2 && !v.is_empty() && v.tokens[v.at] != .Comma && v.tokens[v.at] != .Close {
-            stops.push(GradientStop { color, at: .Some(read_length(mut v, em)?) })
-            places += 1
-        }
-        if places == 0 { stops.push(GradientStop { color, at: .None }) }
-        if v.take(.Close) { break }
-        v.expect(.Comma)?
-    }
-    Gradient { towards, stops }
-}
-
 priv fn read_shadows(mut v: Values, em: f64, current: Wide) -> Vec<Shadow> fails { BadValue } {
     let out: Vec<Shadow> = []
     if v.take_word("none") { return out }
@@ -897,7 +853,7 @@ priv fn read_matrix(mut v: Values) -> bvideo.contract.Transform fails { BadValue
 /// One or two values. Two words may come in either order.
 priv fn read_origin(mut v: Values, em: f64) -> (Length, Length) fails { BadValue } {
     let first = read_place(mut v, em)?
-    if v.is_empty() { return if first.1 == .Vertical { (HALF, first.0) } else { (first.0, HALF) } }
+    if !at_place(v) { return if first.1 == .Vertical { (HALF, first.0) } else { (first.0, HALF) } }
     let second = read_place(mut v, em)?
     let swapped = first.1 == .Vertical || second.1 == .Horizontal
     if swapped && (first.1 == .Horizontal || second.1 == .Vertical) { fail BadValue {} }
@@ -905,6 +861,11 @@ priv fn read_origin(mut v: Values, em: f64) -> (Length, Length) fails { BadValue
     if swapped && (first.1 == .Length || second.1 == .Length) { fail BadValue {} }
     if swapped { (second.0, first.0) } else { (first.0, second.0) }
 }
+
+priv fn at_number(v: Values) -> bool { !v.is_empty() && (v.is_at_sum() || v.tokens[v.at] is .Number { .. } | .Dimension { .. } | .Percent(_)) }
+
+/// Whether a part of a position comes next.
+priv fn at_place(v: Values) -> bool { at_number(v) || (!v.is_empty() && v.tokens[v.at] is .Word { name: "left" | "right" | "top" | "bottom" | "center", .. }) }
 
 @derive(Copy, Eq)
 priv enum Axis { Horizontal, Vertical, Center, Length }

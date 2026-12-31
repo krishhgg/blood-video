@@ -63,13 +63,12 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 
 ## Colours
 
-New forms work wherever a colour is allowed, except in a gradient. The formulas are those of [CSS Color 4](https://www.w3.org/TR/css-color-4/), in the text of 17 December 2026, and of [CSS Color 5](https://www.w3.org/TR/css-color-5/). Colours outside of sRGB are cut channel by channel, as Chromium does. A colour keeps its numbers until it is painted, so `currentcolor` inside of `color-mix()` is exact, also the fractions of `rgb(100.4 20.2 0)` and the hue of a grey in `hsl()`.
+New forms work wherever a colour is allowed. The formulas are those of [CSS Color 4](https://www.w3.org/TR/css-color-4/), in the text of 17 December 2026, and of [CSS Color 5](https://www.w3.org/TR/css-color-5/). Colours outside of sRGB are cut channel by channel, as Chromium does. A colour keeps its numbers until it is painted, so `currentcolor` inside of `color-mix()` is exact, also the fractions of `rgb(100.4 20.2 0)` and the hue of a grey in `hsl()`.
 
 These are reported:
 
 | What | Why |
 |---|---|
-| A gradient with a colour in a new form: `lab()`, `lch()`, `oklab()`, `oklch()`, `color()`, `color-mix()`, a relative colour, or one with `none` | A browser mixes the whole gradient in Oklab then, and we only mix in sRGB. This includes `currentcolor` if the text has such a colour. [Color Space for Interpolation](https://www.w3.org/TR/css-color-4/#interpolation-space) does not count `currentcolor` as a new form, but Chromium 161 gives the pixels of the colour that it stands for. `gradient-colors.tsv` has them for eight colours. |
 | A colour outside of sRGB with an alpha, if a channel is more than 1 of 255 too bright. Example: `violet-500` of Tailwind at 95% | Chromium paints it brighter than the alpha allows. The display list cannot say this yet. Without the alpha, the colour works. |
 | A grey from another space, mixed in or taken apart as `hsl` or `hwb` | The hue that Chromium finds there comes from rounding. The same holds for a saturation next to white or black. |
 | A colour made in `lch`, `oklch`, `hsl`, `hwb` or `a98-rgb` from another space, if a small error can be seen in the result. Examples: a colour that is nearly grey mixed with a strong one, two hues that are almost opposite, `calc()` with `h` near 0 or 360, `color-mix(in a98-rgb, red, white)` | The numbers of Chromium are not exact, and in these spaces a small error can make a large difference. See below. |
@@ -96,6 +95,26 @@ Where the standard leaves something open, or Chromium 161 does something else, w
 
 `record_colors.mjs` records the pixels that Chromium paints on white and on black, for random colours and for the cases in the table. `colors.tsv` has 1,500 random ones and 50 that were chosen. The rules were made with 13 other sets. After that, 80,000 new ones from Linux x86-64: 76,438 are within 1 of 255, none differs by more, and 3,562 are reported. Of these, 3,028 are too bright for their alpha, 364 are greys, and 170 are reported because of the errors. Ours would have been right for 158 of the 170 and wrong for 12.
 
+## Gradients
+
+`linear-gradient()`, `radial-gradient()`, `repeating-linear-gradient()` and `repeating-radial-gradient()`, with `in srgb` and `in oklab`. [CSS Images 4, section 3](https://www.w3.org/TR/css-images-4/#gradients) says what the directions, shapes, sizes and places mean, and [the display list](contracts/display-list.md#gradients) has how the colours are mixed and what was measured there.
+
+**The space of the mix.** Without a named space, one colour in a new form is enough for the whole gradient to be mixed in Oklab, also one that `currentcolor` stands for. [Color Space for Interpolation](https://www.w3.org/TR/css-color-4/#interpolation-space) does not count `currentcolor` as a new form, but Chromium 161 gives the pixels of the colour that it stands for. `gradient-colors.tsv` has them for eight colours.
+
+**What a browser takes.** `gradient-words.tsv` has 335 random gradients, with directions, sizes, places and spaces that are right and wrong, and whether Chromium 161 takes them. We take the same ones, except two with a sum of angles, which are reported. One of its answers is not in the text of the standard: a size of a radial gradient cannot be a sum of a length and a `%`, as in `calc(10px + 5%) 20px`. A place can.
+
+These are reported:
+
+| What | Why |
+|---|---|
+| `conic-gradient()` and `repeating-conic-gradient()` | Not built. |
+| Another space, such as `in oklch` or `in srgb-linear`, and the words for a hue, such as `longer hue` | Not built. |
+| A place alone between two colours, as in `red, 25%, blue` | Chromium's colours there are not those of the formula in the standard. |
+| `calc()` for the angle, as in `linear-gradient(calc(1turn - 90deg), red, blue)`, except for one angle times one number, as in `calc(30deg * -1)`, which Tailwind writes for `-bg-linear-30` | We do not read other sums of angles. An infinite one is reported too. `gradient-angles.tsv` has what Chromium does with 44 of them. |
+| More than 1,024 colours, a repeating circle or ellipse without a size, a way between the first and the last colour that is next to nothing beside its place, and a colour in Oklab that a screen cannot show and from which Chromium mixes in another way ("Refused stops" in [the display list](contracts/display-list.md#gradients)) | The display list cannot say them. |
+
+**How exact.** `make_gradient_pages.mjs` makes pages with 60 random gradients each, in boxes that lie between pixels. Three of its pages with seed 81 are in `fixtures/layout`, from Linux x86-64. A test allows no channel of a pixel to be more than 2 steps of 255 off there, and none is more than 1. The fourth, `gradient-repeats-81`, is not in the repository: two of its repeating gradients have a hard change of colour on the centres of pixels, where the last digit decides, see [Painting](#painting).
+
 ## Properties
 
 | Property | Values |
@@ -119,7 +138,7 @@ Where the standard leaves something open, or Chromium 161 does something else, w
 | `align-items`, `align-self` | `normal`, `stretch`, `flex-start`, `flex-end`, `center`, `baseline`, and `auto` for `align-self` |
 | `justify-items`, `justify-self` | the same words, where they change nothing, as in a flex box |
 | `place-content`, `place-items`, `place-self` | one or two of the words for `align-` and `justify-` |
-| `background-color`, `background-image`, `background` | one colour, or one `linear-gradient()` without colour hints |
+| `background-color`, `background-image`, `background` | one colour, or one [gradient](#gradients) |
 | `box-shadow` | any number of outer shadows |
 | `opacity` | number, `%` |
 | `transform` | `none`, `translate`, `scale`, `rotate`, `skew` with their X, Y and `rotateZ` forms, `matrix` |
