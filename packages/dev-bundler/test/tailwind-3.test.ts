@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, symlinkSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -77,8 +78,10 @@ test("what cannot be compiled is an error at its place", { skip }, async (t) => 
     [ALL, { "tailwind.config.js": 'module.exports = {\n  plugins: [require("tailwindcss-animate")],\n};' }, "BV1013", "plugins: tailwindcss-animate", "tailwind.config.js:2:13"],
     [ALL, { "tailwind.config.js": 'module.exports = { content: ["../outside/*.html"] };' }, "BV1020", 'content: "../outside/*.html"', "tailwind.config.js:1:1"],
     [ALL, { "tailwind.config.js": 'module.exports = { content: ["./src/*.+(tsx|ts)"] };' }, "BV1013", 'content: "./src/*.+(tsx|ts)"', "tailwind.config.js:1:1"],
-    [ALL, { "tailwind.config.js": 'module.exports = { content: "./src" };' }, "BV1013", "content", "tailwind.config.js:1:1"],
+    [ALL, { "tailwind.config.js": 'module.exports = { content: "./src" };' }, "BV1013", "content", "tailwind.config.js:1:20"],
     [`@config "./no.js";\n${ALL}`, {}, "BV1004", '@config "./no.js"', "src/in.css:1:1"],
+    [`@CONFIG "./a.js";\n${ALL}`, {}, "BV1013", '@CONFIG "./a.js"', "src/in.css:1:1"],
+    [ALL, { "tailwind.config.js": 'module.exports = { presets: [{ content: ["./src/*"] }] };' }, "BV1013", "presets.content", "tailwind.config.js:1:1"],
     [`@config "../../outside/a.js";\n${ALL}`, {}, "BV1020", '@config "../../outside/a.js"', "src/in.css:1:1"],
   ];
   for (const [css, files, ...expected] of cases) {
@@ -103,13 +106,74 @@ test("without files in the settings there is a warning", { skip }, async (t) => 
   }
 });
 
+/** Writes a mark if it runs. */
+const TRAP = 'require("node:fs").appendFileSync(require("node:path").join(__dirname.split(/[\\\\/]project(?=[\\\\/]|$)/)[0], "ran"), __filename + "\\n");\n';
+
+test("no file of the project runs, whatever the settings name", { skip }, async (t) => {
+  const traps = Object.fromEntries(["run.js", "src/run.tsx", "postcss.config.js", ".postcssrc.js", "tailwind.config.cjs"].map((path) => [path, `${TRAP}module.exports = { theme: {}, plugins: [] };\n`]));
+  const rules = 'content: ["./src/**/*.{ts,tsx}"], theme: { extend: { colors: { brand: "#112233" } } }';
+  const cases: [settings: (path: string) => string, feature: string | null][] = [
+    // Tailwind itself takes the file that this names, runs it, and forgets the other settings.
+    [(path) => `config: ${path}, ${rules}`, "config"],
+    [() => `config: { theme: {} }, ${rules}`, "config"],
+    [(path) => `${rules}, presets: [{ config: ${path} }]`, "presets.config"],
+    [(path) => `${rules}, presets: [${path}]`, "presets"],
+    [() => `${rules}, presets: [{ presets: [require("./run.js")] }]`, "presets: ./run.js"],
+    [(path) => `${rules}, plugins: [${path}]`, "plugins"],
+    [() => `${rules}, plugins: [require("./run.js")]`, "plugins: ./run.js"],
+    [(path) => `content: { files: ["./src/*.tsx"], config: ${path} }`, "content"],
+    [(path) => `content: { files: ["./src/*.tsx"], transform: ${path} }`, "content"],
+    [(path) => `${rules}, purge: [${path}]`, "purge"],
+    [(path) => `${rules}, filePath: ${path}`, "filePath"],
+    [() => "", null],
+    [(path) => `content: ["./run.js", "./src/*.tsx", ${path}], theme: { config: ${path}, extend: {} }`, null],
+    [(path) => `${rules}, darkMode: ["class", ${path}], separator: ${path}, safelist: [${path}], blocklist: [${path}]`, null],
+  ];
+  for (const [settings, feature] of cases) {
+    const root = film(t, ALL, traps);
+    for (const path of ["./run.js", join(root, "run.js")]) {
+      const code = `module.exports = { ${settings(JSON.stringify(path))} };\n`;
+      writeFileSync(join(root, "tailwind.config.js"), code);
+      // From the project's folder, because Tailwind looks for its settings there.
+      const { stdout, stderr } = spawnSync(process.execPath, [join(import.meta.dirname, "../src/cli.ts"), "src/index.ts", "--out", "../out", "--json", "--project-tailwind", "--api", join(import.meta.dirname, "api-double")], { cwd: root, encoding: "utf8" });
+      assert.ok(!existsSync(join(root, "../ran")), code);
+      const { ok, diagnostics } = JSON.parse(stdout || stderr) as { ok: boolean; diagnostics: { diagnostics: { code: string; feature: string; severity: string }[] } };
+      const wrong = diagnostics.diagnostics.filter(({ severity }) => severity === "error").map((one) => [one.code, one.feature]);
+      assert.deepEqual(wrong, feature === null ? [] : [["BV1013", feature]], `${code} ${ok}`);
+    }
+  }
+});
+
+test("a link that leads out of the project is no way around the limits for folders", { skip }, async (t) => {
+  const root = film(t, ALL, { "../outside/tw.js": CONFIG, "tailwind.config.js": "" });
+  symlinkSync("../outside/tw.js", join(root, "tailwind.config.js"));
+  assert.deepEqual(errors(await run(root)), [["BV1020", "tailwind.config.js", "src/in.css:1:1"]]);
+  assert.match(good(await run(root, { alsoRead: ["../outside"] })).css, /rgb\(17 34 51/);
+  // The stylesheet itself.
+  const sheet = film(t, ALL, { "../outside/in.css": ALL });
+  rmSync(join(sheet, "src/in.css"));
+  symlinkSync("../../outside/in.css", join(sheet, "src/in.css"));
+  assert.deepEqual(errors(await run(sheet)), [["BV1020", "./in.css", "src/index.ts:2:8"]]);
+  // Nor does the copy of Tailwind beside it run.
+  const beside = film(t, ALL, { "../outside/in.css": ALL, "../outside/node_modules/tailwindcss/package.json": '{ "name": "tailwindcss", "version": "3.4.19", "main": "i.js" }', "../outside/node_modules/tailwindcss/i.js": `${TRAP}module.exports = () => ({});\n`, "../outside/node_modules/postcss/index.js": TRAP });
+  rmSync(join(beside, "src/in.css"));
+  symlinkSync("../../outside/in.css", join(beside, "src/in.css"));
+  assert.deepEqual(errors(await run(beside)), [["BV1020", "./in.css", "src/index.ts:2:8"]]);
+  assert.ok(!existsSync(join(beside, "../ran")) && !existsSync(join(beside, "../outside/ran")));
+  // A folder is no file with settings.
+  const folder = film(t, ALL, { "tailwind.config.js": "", "tailwind.config.js/a.txt": "", "tailwind.config.cjs": CONFIG });
+  mkdirSync(join(folder, "tailwind.config.js"));
+  good(await run(folder));
+});
+
 const read = (code: string, name = "tailwind.config.ts") => readSettings(code, name, "ask.");
 
 test("settings that are plain data are read", async () => {
   const same: [code: string, expected: object][] = [
     ['/** @type {import("tailwindcss").Config} */\nmodule.exports = { content: ["./src/**/*.{ts,tsx}", \'a\\\'b\'], darkMode: ["class"], plugins: [], };', { content: ["./src/**/*.{ts,tsx}", "a'b"], darkMode: ["class"], plugins: [] }],
     ['"use strict";\nimport type { Config } from "tailwindcss";\nconst brand = "#123", more = { 50: "x", "a-b": `y`, c: { DEFAULT: "z" } };\nconst config: Config = { theme: { colors: { brand, more } } };\nexport default config;', { theme: { colors: { brand: "#123", more: { 50: "x", "a-b": "y", c: { DEFAULT: "z" } } } } }],
-    ["export default { a: -1, b: .5, c: 1e3, d: 0x10, e: true, f: null, 1.5: (2), ['g']: 3, /* no */ h: 'é\\u00e9\\n' } as const", { a: -1, b: 0.5, c: 1000, d: 16, e: true, f: null, 1.5: 2, g: 3, h: "éé\n" }],
+    ["export default { theme: { a: -1, b: .5, c: 1e3, d: 0x10, e: true, f: null, 1.5: (2), ['g']: 3, /* no */ h: 'é\\u00e9\\n' } } as const", { theme: { a: -1, b: 0.5, c: 1000, d: 16, e: true, f: null, 1.5: 2, g: 3, h: "éé\n" } }],
+    ['export default { content: { relative: true, files: [] }, prefix: "a-", important: true, separator: "_", corePlugins: { float: false }, safelist: ["a"], blocklist: ["b"], future: { hoverOnlyWhenSupported: true }, presets: [{ darkMode: "class", theme: {} }] }', { content: { relative: true, files: [] }, prefix: "a-", important: true, separator: "_", corePlugins: { float: false }, safelist: ["a"], blocklist: ["b"], future: { hoverOnlyWhenSupported: true }, presets: [{ darkMode: "class", theme: {} }] }],
     ['import plugin from "tailwindcss/plugin";\nexport default { important: "#a" };\n//! end', { important: "#a" }],
   ];
   for (const [code, expected] of same) assert.deepEqual(await read(code), expected, code);
@@ -136,6 +200,10 @@ test("anything else in the settings is an error with its place", async () => {
     ['module.exports = { "__proto__": { a: 1 } };', "1:19", "the settings of Tailwind", /__proto__/],
     ["export const a = 1;", "1:7", "the settings of Tailwind", /this is no plain data/],
     ["", "1:0", "the settings of Tailwind", /without an object as its export/],
+    ['module.exports = { theme: {}, config: "./a.js" };', "1:30", "config", /not known here/],
+    ["const a = { mode: 'jit' };\nmodule.exports = a;", "1:12", "mode", /not known here/],
+    ["module.exports = { presets: [{ variants: {} }] };", "1:31", "presets.variants", /not known here/],
+    ["module.exports = { prefix: 1 };", "1:19", "prefix", /only be a text/],
     ["module.exports = {", "1:18", "the settings of Tailwind", /Expected/],
     [`module.exports = { a: ${"[".repeat(200)}${"]".repeat(200)} };`, "1:122", "a", /as deep as this/],
   ];
