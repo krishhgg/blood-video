@@ -108,7 +108,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV2011 | Selector not supported, on an element that it might match |
 | BV2012 | At-rule not supported, or its condition is not known |
 | BV2013 | Rule that changes the page around the video |
-| BV2014 | A package can make style sheets that are not seen, so the picture may differ. A warning. |
+| BV2014 | A package can make style sheets that are not seen, because the time does not follow the video, so the picture may differ. A warning, or an error if the project has thrown something |
 | BV3001 | A component threw an error |
 | BV3002 | The project called `cancelRender()` |
 | BV3003 | Part of an API function not supported |

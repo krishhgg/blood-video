@@ -5,8 +5,8 @@
 - **BV2001:** the property is not supported.
 - **BV2002:** the property is, but not with this value. Values that a browser would ignore are reported too.
 - **BV2003:** an element has a class, and the frame has a style sheet that is not read.
-- **BV2004:** a warning, once for a whole video. It has classes, but nothing that could have a rule for them, so BV2003 is not reported.
-- **BV2014:** a warning, once for a whole video. A package can make style sheets while it runs, and their rules are not seen. It names the first classes that no style sheet of the project has a rule for. It takes the place of BV2004.
+- **BV2004:** a warning, once for a whole video. It names the first classes that no style sheet has a rule for, if that is certain: either nothing in the project could have a rule, or every rule that a script makes is seen.
+- **BV2014:** once for a whole video, in the place of BV2004. A package can make style sheets while it runs, and their rules are not seen, because [the time does not follow the video](render.md#style-sheets-of-scripts). It names the first classes that no style sheet of the project has a rule for. A warning, or an error if the project has thrown something, because a package that finds no page can fail with a text that does not say so.
 - **BV2006, BV2007:** an animation of a style sheet that cannot be computed, or a transition that would run, see [Transitions and animations](#transitions-and-animations).
 
 `Sheets.read` takes the style sheets and the size of the composition, for `@media`. There are two cases with style sheets that are not known:

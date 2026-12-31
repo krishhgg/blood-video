@@ -193,6 +193,8 @@ const WAYS: Record<string, string> = {
   "a shadow root": "ref.attachShadow({ mode: 'open' })", "a rule": "sheet().cssRules[0].style", "item": "sheet().cssRules.item(0)", "selectorText": "sheet().cssRules[0].selectorText = 'b'", "rules": "sheet().rules", "addRule": "sheet().addRule('a', 'b')", "removeRule": "sheet().removeRule(0)", "disabled": "sheet().disabled = true", "media": "sheet().media.mediaText = 'print'",
   "disabled on the element": "style().disabled = true", "media on the element": "style().media = 'print'", "text of the element": "style().innerText = 'a{}'", "its html": "style().innerHTML = 'a{}'", "the head by its tag": "document.getElementsByTagName('head')[0]", "the head by a search": "document.querySelector('head')", "a style by its tag": "document.getElementsByTagName('style')",
   "a clone": "style().cloneNode()",
+  "another document": "document.implementation.createHTMLDocument('')", "a frame": "document.createElement('iframe').contentDocument", "a frame in the page": "document.body.appendChild(document.createElement('iframe'))", "a style of SVG": "document.head.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'style'))", "a prepend": "document.head.prepend(document.createElement('style'))",
+  "before an element": "ref.before(document.createElement('style'))", "after an element": "ref.after(document.createElement('style'))", "in place of an element": "ref.replaceWith(document.createElement('style'))", "in place of the content": "ref.replaceChildren(document.createElement('style'))", "insertBefore": "ref.insertBefore(document.createElement('style'), null)", "insertAdjacentElement": "ref.insertAdjacentElement('beforeend', document.createElement('style'))",
 };
 test("every other way to make a style sheet is an error, also if the package catches it", async () => {
   const code = await project({ "index.tsx": `
@@ -205,6 +207,34 @@ test("every other way to make a style sheet is an error, also if the package cat
   const quiet: string[] = [];
   for (const way of Object.keys(WAYS)) if ((await show("a", { code, props: { way } })).said.length === 0) quiet.push(way);
   assert.deepEqual(quiet, []);
+});
+
+/** Not with a ref: while the project loads there are no elements. */
+test("a way to make a style sheet that is taken while the project loads is an error too, also if the package catches it", async () => {
+  const ways = Object.entries(WAYS).filter(([, way]) => !way.includes("ref."));
+  const code = await project({
+    "index.tsx": LOADS('import "./makes";'),
+    "makes.js": `const style = () => { const s = document.createElement("style"); document.head.appendChild(s); return s; }; const sheet = () => { const { sheet } = style(); sheet.insertRule("a{}"); return sheet; };
+      const ways = { ${ways.map(([name, way]) => `${JSON.stringify(name)}: () => ${way.includes(" = ") ? `{ ${way}; }` : way}`).join(", ")} }; try { ways[globalThis.way](); } catch {}`,
+  });
+  const quiet: string[] = [];
+  for (const [way] of ways) if ((await show("a", { code: `globalThis.way = ${JSON.stringify(way)};\n${code}` })).said.length === 0) quiet.push(way);
+  assert.deepEqual(quiet, []);
+});
+
+test("a <style> that React has made cannot be changed by a script without a word", async () => {
+  const ways: Record<string, string> = { sheet: 's.sheet.insertRule("p { width: 1px }", 0)', text: 's.textContent = "p { width: 1px }"', inner: 's.innerHTML = "p { width: 1px }"', child: 's.appendChild(document.createTextNode("p { width: 1px }"))', first: 's.firstChild.data = "p { width: 1px }"' };
+  const code = await project({ "index.tsx": `
+    // @ts-nocheck
+    import { useEffect, useRef } from "react"; import { Composition, registerRoot } from "remotion";
+    const ways = { ${Object.entries(ways).map(([name, way]) => `${name}: (s) => { ${way}; }`).join(", ")} };
+    registerRoot(() => <Composition id="a" component={({ way }) => { const ref = useRef(null); useEffect(() => { try { ways[way](ref.current); } catch {} }, []); return <><style ref={ref}>{"p { width: 2px }"}</style><p /></>; }} width={6} height={4} fps={30} durationInFrames={2} />);
+  ` });
+  const quiet: string[] = [];
+  for (const way of Object.keys(ways)) if ((await show("a", { code, props: { way } })).said.length === 0) quiet.push(way);
+  // This one arrives.
+  assert.deepEqual(quiet, ["text"]);
+  assert.equal(textOf((await show("a", { code, props: { way: "text" } })).tree.find(({ tag }) => tag === "style")!), "p { width: 1px }");
 });
 
 test("a <head> in the video itself is an error, because the renderer would take it for document.head", async () => {

@@ -68,6 +68,9 @@ priv fn new_worker(pictures: u64 = PICTURE_CACHE) -> Worker { Worker { tree: bvi
 
 priv fn at_frame(n: u32, move d: bvideo.contract.Diagnostic) -> Found { Found { frame: .Some(n), frames: 1, diagnostic: d } }
 
+/// The most frames of a video whose time follows it. The writing API makes no later one: MOST_FRAMES_IN_ORDER in packages/api/src/video-time.ts.
+const MOST_IN_ORDER: u32 = 18_000
+
 /// Whether each frame builds on those before it, because the time of the project follows the video or a style sheet moves something.
 fn Job.builds_up(job: Job) -> bool { job.moves || job.engine.time == .FollowsVideo }
 
@@ -361,6 +364,9 @@ priv fn useful(workers: u64, first: u32, last: u32) -> u64 { std.num.clamp(worke
 
 /// Afterwards `engine` and `moves` say how the frames have to be drawn.
 fn Job.check(mut job: Job) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { Stopped } {
+    // Such a project finds document.head only then. Without it, a package can leave its rules out and say nothing. A film that is too long for
+    // that must not stop because of code that may never run.
+    if job.engine.time == .Asks && job.project.makes_sheets && job.video.duration <= MOST_IN_ORDER { job.engine = engine_with(.FollowsVideo) }
     // One reason can hide the other one, because a check ends where it finds the first. So it can begin again twice.
     loop {
         let (found, asks_time, needs_start) = job.check_all()?
@@ -385,8 +391,12 @@ fn Job.check_all(job: Job) -> (Vec<Found>, bool, bool) needs { bvideo.js.Engine,
         collect(mut found, move more)
         classes.join(seen)
     }
-    // One text about classes, whichever fits.
-    if job.project.makes_sheets { collect(mut found, [Found { frame: .None, diagnostic: classes.unseen_sheets() }]) } else if classes.to_diagnostic() is .Some(d) { collect(mut found, [Found { frame: .None, diagnostic: d.clone() }]) }
+    // One text about classes, whichever fits. If the time follows the video, each rule that a script makes is in the tree, or the
+    // writing API has an error for it.
+    if job.project.makes_sheets && job.engine.time != .FollowsVideo {
+        let why: bvideo.scene.Unseen = if job.engine.time == .Asks { .TooLong(MOST_IN_ORDER) } else { .TimeStops }
+        collect(mut found, [Found { frame: .None, diagnostic: classes.unseen_sheets(why, has_thrown(found)) }])
+    } else if classes.to_diagnostic() is .Some(d) { collect(mut found, [Found { frame: .None, diagnostic: d.clone() }]) }
     limit(mut found)
     in_order(mut found)
     (found, asks_time, needs_start)
