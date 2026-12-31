@@ -13,7 +13,21 @@ priv fn declarations(text: str) -> Vec<Named> {
 /// An element in a parent whose text is `rgb(1, 2, 3)` and 16 px.
 priv fn style_in(style: Vec<Named>, mut found: Findings) -> Style {
     let parent = TextStyle { color: bvideo.contract.Color.from_srgb8(1, 2, 3, 1.0), wide: old_srgb(1, 2, 3, 1.0) }
-    read_style([], style, Style { text: parent.clone() }, Style { text: move parent, display: .Block }, true, mut found, .None)
+    let n = Node { style: style.clone(), ..new_node(1, .Element, "span", .None) }
+    plain_style(n, Style { text: move parent, display: .Block }, false, mut found, Units { width: 1280.0, height: 720.0 })
+}
+
+/// The style of an element without any style sheet.
+priv fn plain_style(n: Node, parent: Style, allows_classes: bool, mut found: Findings, view: Units = Units {}, in_list: bool = false) -> Style {
+    let page = bvideo.css.Page.new()
+    let at = page.add(.None, n.text, true, [])
+    let m = Matches { elements: [no_winners()], inner_lists: if in_list { [0] } else { [] }, texts: Map.new(), page: page_style(), units: view }
+    let styles = bvideo.css.Styles.new(640, 360)
+    let c = bvideo.css.Cascader.new()
+    let winners = c.look(styles, page, at, owns(own_styles(n, in_list) ?? []), [bvideo.css.Own.of(d.name, d.value) for d in n.style], variables_of(n)) catch { bvideo.css.TooMuchWork { .. } => no_winners() }
+    keep_texts(styles, winners, mut m.texts)
+    m.elements[0] = winners
+    style_of(n, 0, m, parent, allows_classes, mut found)
 }
 
 priv fn styled(text: str) -> Style {
@@ -46,13 +60,12 @@ test "values are read as Chromium reads them" {
             if line.contains("hsl") { gaps[0] += 1 }
             if line.starts_with("letter-spacing\t") && line.contains("%") { gaps[1] += 1 }
             if line.starts_with("font-weight\t1.25\t") { gaps[2] += 1 }
-            // `revert-layer` and `revert-rule`, in small and in capital letters.
-            if line.starts_with("font-family\t") { gaps[3] += 1 }
+            if line.starts_with("font-family\t") && line.lower().contains("monospace") { gaps[3] += 1 }
             // Two sides, each with a distance.
             if line.starts_with("object-position\t") && line.split(" ").len() == 4 { gaps[4] += 1 }
         }
         assert gaps[0] + gaps[1] + gaps[2] + gaps[3] + gaps[4] == missed.len()
-        assert gaps == [0, 4, 1, 4, 2]
+        assert gaps == [0, 4, 1, 3, 2]
     }
 }
 
@@ -110,9 +123,53 @@ test "sums have the values that Chromium computes" {
         // Each of them is reported: more than numbers, lengths and `%`, one share more, or no end.
         let gaps: Vec<str> = []
         for line in missed { gaps.push(line.split("\t")[1].clone()) }
-        assert gaps == ["1 calc(.1)", "calc(5px", "calc((5px", "calc(min(50%, 100px) + 10%)", "calc(min(50%, 100px) * 0)", "calc(1px / 0)", "calc(1px / 0.0)", "calc(1px * infinity)", "calc(1px * pi)", "calc(1px * NaN)", "clamp(none, 5px, 9px)", "abs(-5px)", "round(5.5px, 1px)", "calc(5px + 1vw)", "-webkit-calc(5px + 1px)",
+        assert gaps == ["1 calc(.1)", "calc(5px", "calc((5px", "calc(min(50%, 100px) + 10%)", "calc(min(50%, 100px) * 0)", "calc(1px / 0)", "calc(1px / 0.0)", "calc(1px * infinity)", "calc(1px * pi)", "calc(1px * NaN)", "clamp(none, 5px, 9px)", "abs(-5px)", "round(5.5px, 1px)", "-webkit-calc(5px + 1px)",
             // `letter-spacing` can have a `%` in a browser.
             "max(0%, 12px)", "calc(0% + 12px)", "calc(12px + 0% * 2)", "min(12px, max(0%, 20px))", "clamp(0%, 12px, 0%)", "calc(max(0%, 6px) * 2)", "calc(max(0%, 6px) + 6px)"]
+    }
+}
+
+priv fn style_in_view(text: str, view: Units, mut found: Findings) -> Style {
+    let parent = TextStyle { size: 20.0, has_size: true, weight: 600, line_height: .Times(3.0), kerning: .Some(false) }
+    plain_style(Node { style: declarations(text), ..new_node(1, .Element, "span", .None) }, Style { text: move parent }, false, mut found, view)
+}
+
+/// Compares `font` and the units of the view with a recording. Gives what is wrong, and what only a browser reads.
+priv fn compare_views(file: str) -> (Vec<str>, Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let wrong: Vec<str> = []
+    let missed: Vec<str> = []
+    for line in std.sys.Fs.read_text(file)?.lines() {
+        let p = line.split("\t")
+        let view = Units { width: std.num.parse_f64(p[0])?, height: std.num.parse_f64(p[1])? }
+        let found = Findings { list: [] }
+        let got = style_in_view(p[2], view, mut found)
+        if p[3] == "0" {
+            if found.list.is_empty() { wrong.push(line.clone()) }
+            continue
+        }
+        if !found.list.is_empty() {
+            missed.push(p[2].clone())
+            continue
+        }
+        let wanted = style_in_view("${if p[2].contains("border-style") { "border-style: solid; " } else { "" }}${p[4]}", view, mut found)
+        if !found.list.is_empty() { wrong.push("unread ${found.list[0].feature}: $line") }
+        // The browser writes six digits. Those that end on 1/64 px are measured, and the last bit of them counts.
+        let is_measured = p[2].starts_with("width: ") && !p[2].contains("(")
+        let is_same = if is_measured { got.width is .Set(a) && wanted.width is .Set(b) && units(a.of(0.0)) == units(b.of(0.0)) } else { is_near(numbers(got), numbers(wanted)) }
+        let is_text = got.text.weight == wanted.text.weight && got.text.italic == p[2].contains("italic") && got.text.kerning == wanted.text.kerning && (!p[4].contains("font-family") || p[4].contains("Times New Roman") || got.text.families == wanted.text.families)
+        if !is_same || !is_text { wrong.push(line.clone()) }
+    }
+    (wrong, missed)
+}
+
+test "font and the units of the view have the values that Chromium computes" {
+    provide { std.sys.Host } {
+        let (wrong, missed) = compare_views("pkg/scene/testdata/views.tsv")?
+        assert std.text.join(wrong, "\n") == ""
+        let known = ["small-caps", "condensed", "smaller", "medium", "caption", "menu", "status-bar", "cqw", "calc(300)", "650.5"]
+        let others = [text.clone() for text in missed if !known.any({ word => text.contains(word) })]
+        // Each of them is reported.
+        assert std.text.join(others, "\n") == "" && missed.len() == 27
     }
 }
 
@@ -370,16 +427,17 @@ test "elements start as in the page of a Remotion project" {
 }
 
 test "what is not supported is reported" {
-    assert refusals("mix-blend-mode: multiply; colr: red; filter: blur(0)") == ["BV2001", "BV2001", "BV2001"]
-    assert refusals("display: grid; width: calc(1px + 2); height: 3vw; color: revert-layer; top: 20000000px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
+    assert refusals("mix-blend-mode: multiply; colr: red; filter: blur(0)") == ["BV2001", "BV2001", "BV2010"]
+    assert refusals("-webkit-backdrop-filter: blur(4px)") == [] && refusals("-webkit-backdrop-filtr: blur(4px)") == ["BV2010"]
+    assert refusals("display: grid; width: calc(1px + 2); height: 3ch; color: light-dark(red, red); top: 20000000px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
     assert refusals("box-shadow: inset 0 0 red; background: url(a); overflow: scroll; padding: -1px; width: 1px 2px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
-    // These are what every element has anyway. Custom properties do nothing without var().
+    // These are what every element has anyway. Custom properties do nothing without `var()`.
     assert refusals("mix-blend-mode: normal; filter: none; visibility: visible; --a: { anything } !") == []
-    assert refusals("--a: 3px; width: var(--a)") == ["BV2002"]
+    assert styled("--a: 3px; width: var(--a)").width == .Set(.Px(3.0)) && refusals("width: var(--c); height: var(--b, 3ch); --b: x y; color: var(--b)") == ["BV2002", "BV2002"]
     let found = Findings { list: [] }
-    let _ = style_in(declarations("width: 3vw; width: 3vw"), mut found)
+    let _ = style_in(declarations("width: 3ch; width: 3ch"), mut found)
     assert found.list.len() == 1
-    assert found.list[0].feature == "width: 3vw"
+    assert found.list[0].feature == "width: 3ch"
     assert found.list[0].is_valid()
     let _ = style_in(declarations("filter: blur(4px)"), mut found)
     assert found.list[1].feature == "filter: blur(4px)"
@@ -392,7 +450,7 @@ priv fn element(tag: str, attributes: Vec<Named>, class: str) -> Node {
 
 priv fn element_refusals(n: Node, allows_classes: bool = false) -> Vec<str> {
     let found = Findings { list: [] }
-    let _ = style_of(n, Style {}, true, allows_classes, mut found)
+    let _ = plain_style(n, Style {}, allows_classes, mut found)
     [d.to_text().clone() for d in found.list]
 }
 
@@ -401,7 +459,7 @@ priv fn named(name: str, value: str) -> Named { Named { name: name.clone(), valu
 test "elements, attributes and classes" {
     for tag in ["div", "span", "img", "br"] { assert element_refusals(element(tag, [], " ")) == [] }
     assert element_refusals(element("video", [], ""))[0].starts_with("a.tsx:4:5: error[BV3020]: <video>: ")
-    assert element_refusals(element("div", [], "title big"))[0].starts_with("a.tsx:4:5: error[BV2003]: className=\"title big\": style sheets are not applied, so the class of this <div> has no effect")
+    assert element_refusals(element("div", [], "title big"))[0].starts_with("a.tsx:4:5: error[BV2003]: className=\"title big\": there can be a style sheet that is not read, so what the class of this <div> does is not known")
     assert element_refusals(element("div", [], "title big"), true) == []
     let fine: Vec<Named> = [named("id", "a"), named("data-x", "1"), named("aria-label", "b"), named("src", "a.png"), named("dir", "ltr"), named("lang", "ro")]
     assert element_refusals(element("img", fine, "")) == []
@@ -409,8 +467,8 @@ test "elements, attributes and classes" {
         assert element_refusals(element("div", [bad.clone()], ""))[0].starts_with("a.tsx:4:5: error[BV3021]: ${bad.name}=")
     }
     let found = Findings { list: [] }
-    assert style_of(element("div", [], ""), Style {}, true, false, mut found).display == .Block
-    let s = style_of(element("span", [named("lang", "ro")], ""), Style { text: TextStyle { size: 5.0 } }, true, false, mut found)
+    assert plain_style(element("div", [], ""), Style {}, false, mut found).display == .Block
+    let s = plain_style(element("span", [named("lang", "ro")], ""), Style { text: TextStyle { size: 5.0 } }, false, mut found)
     assert s.display == .Inline && s.text.size == 5.0 && s.text.language == .Some("ro")
 }
 
@@ -514,4 +572,23 @@ test "sums that get too large on the way are reported, and terms can take each o
         assert styled("width: calc($sum)").width == px(wanted) && refusals("width: calc($sum)") == []
     }
     assert refusals("width: calc(5px$up)") == ["BV2002"]
+}
+
+test "no property that is said to change nothing is read" {
+    // `UNSEEN` counts first. So whoever begins to read one of these takes it out of that list, or it does nothing and nobody hears of it.
+    let both: Vec<str> = []
+    for name in UNSEEN {
+        let c = cascade_from(Style {}, Units {})
+        // A value that no property has.
+        let v = Values.read("no-value-has-this-name")?
+        let is_unknown = try {
+            declare_one(mut c, name, mut v)?
+            false
+        } catch {
+            UnknownProperty { .. } => true,
+            BadValue { .. } => false,
+        }
+        if !is_unknown { both.push(name.clone()) }
+    }
+    assert both == []
 }

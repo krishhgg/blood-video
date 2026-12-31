@@ -1,6 +1,6 @@
 # Style sheets
 
-`pkg/css` splits the text of a style sheet into rules and declarations, by [CSS Syntax Level 3](https://www.w3.org/TR/css-syntax-3/) and [CSS Nesting Level 1](https://www.w3.org/TR/css-nesting-1/). Nothing uses the package yet.
+`pkg/css` splits the text of a style sheet into rules and declarations, by [CSS Syntax Level 3](https://www.w3.org/TR/css-syntax-3/) and [CSS Nesting Level 1](https://www.w3.org/TR/css-nesting-1/). It also says which declarations win for an element, and `pkg/scene` gives the element their values. [css.md](css.md) lists the properties and values that work.
 
 `read(css)` gives:
 
@@ -29,7 +29,7 @@ A byte order mark at the start of a file belongs to the decoding of the file. `r
 | Selectors | Answer |
 |---|---|
 | Tags, `*`, classes, ids, attributes, the four combinators, `&`, `:is()`, `:where()`, `:not()`, `:root`, `:scope`, `:empty`, `:first-child`, `:last-child`, `:only-child`, `:nth-child()`, `:nth-last-child()` | yes or no |
-| What needs a mouse, a keyboard, a window or a scroll bar, such as `:hover`, `:focus` and `:target`, and `:host` | no, so `:not(:hover)` is yes |
+| What needs a mouse, a keyboard, a window or a scroll bar, such as `:hover`, `:focus` and `:target`, and `:host` | no, so `:not(:hover)` is yes. One case differs in a browser, see [The mouse](css.md#the-mouse) |
 | `:disabled`, `:enabled`, `:checked`, `:required`, `:optional`, `:indeterminate`, `:placeholder-shown`, `:in-range` and `:out-of-range` on a `<button>` | yes or no, but `:disabled` and `:enabled` are not known for one in a `<fieldset>` |
 | `:any-link`, `:link` and `:visited` on an `<a>` | `:any-link` is yes with `href`. The other two are known if it starts with `https://`, `mailto:` or `tel:`. A link to the page itself counts as visited. |
 | Other states of form controls, and those of media | no for other elements, otherwise not known |
@@ -50,7 +50,7 @@ Chromium differs from the standard here, and we follow it: `[a=b s]` drops the r
 
 `Styles` holds all style sheets of a project, and `Cascader.look` finds the winners for an element, by [CSS Cascading and Inheritance Level 5](https://www.w3.org/TR/css-cascade-5/). From weak to strong:
 
-1. What the browser has for the tag.
+1. What the browser has for the tag, see [Tags](css.md#tags).
 2. The style sheets: each `@layer`, then the rules without one. In each of these the higher specificity wins, then the later rule.
 3. The `style` attribute.
 4. Declarations with `!important` in a style sheet: first those without a layer, then the layers the other way round.
@@ -60,14 +60,14 @@ Chromium differs from the standard here, and we follow it: `[a=b s]` drops the r
 - **Layers** have the order in which their names come first, over all style sheets. A name in a condition that is false does not count, and one in an `@container` always does, as recorded.
 - **`revert-layer`** goes back to the layer below. With `!important` it leaves out the `style` attribute and all stronger layers too, as recorded.
 
-The caller has to report these if they would win for an element that is drawn, with the selector, the file and the line:
+These are reported if they would win for an element that is drawn, with the selector, the file and the line:
 
 | Code | What |
 |---|---|
 | BV2011 | A selector that is *not known* to match, and `::before`, `::after`, `::first-letter` and `::first-line`. Without a `content`, `::before` and `::after` have no box and are fine. |
 | BV2012 | A rule in an `@media` or `@supports` that is *not known*, see below, or in any `@container`. |
 
-And these once for a style sheet:
+These are reported once for a style sheet:
 
 | Code | What |
 |---|---|
@@ -108,6 +108,17 @@ Chromium takes two sizes for the same if they differ by 0.015 px, and not if the
 - **A rule that is *not known* to apply** makes its variables *not known* too. It is reported if a winner uses them.
 - **Limits:** a value can grow to 65,536 bytes, and 128 variables can use each other in a row. Beyond that the declaration is reported.
 
+## The page around the video
+
+Rules such as `*`, `div` or `body > div` also match the page in which a video is rendered. `outside.blood` has its five elements: `html`, `body`, `div#video-container`, `div#remotion-canvas` with the size of the video, and a `div` that fills it with `display: flex` and `flex-direction: column`. They were recorded from the output of version 4.0.550. The rules apply to them first, and the video takes over what children inherit: `html { line-height: 1.5; font-family: Inter }` works, and `rem` counts from `html`.
+
+- **Nothing changes** with most properties on the outer four, because the last one is absolute: margins, sizes, `display: flex`, `overflow` and others that `FREE` lists. `check_unseen.mjs` compares pictures with and without them.
+- **`body { background }`** has no effect, because the page sets it in a `style` attribute.
+- **BV2013:** every other rule that would show, hide or move something there, such as `body { background: red !important }`, `body > div { position: relative }` or a margin on all `div`. So is `display` on `script`, `style` or `head`, as in `* { display: flex }`, because a browser writes their text into the video. `body` also has empty `div`s below the video and one far above it, and a rule that shows those is reported too.
+- **Places among siblings** in `body` are *not known*. Another version may have other elements there.
+
+Every element starts with `box-sizing: border-box`, and `body` with `margin: 0`. Every rule of the project wins against these two, except in an `@layer`. This is recorded for both: the page acts as if it had one sheet without a layer before those of the project.
+
 ## Limits
 
 | Limit | Error |
@@ -133,8 +144,27 @@ The work for one selector grows with its length and the number of elements that 
 
 For every tree the tests also compare the answers of the index with those without it.
 
+`record_cascade.mjs` in `pkg/scene/testdata` makes random pages with the five elements around them. Their rules have few properties that touch each other, such as `margin`, `margin-left` and `margin-inline-start`, with `!important`, `all` and the words such as `revert`. The tests compare all computed values of every element. `cascade.jsonl` has 100 pages. Four longer runs with 3,000 pages each had no difference in 64,990 elements. 224 more had a report instead, because of one value that Chromium drops and we refuse. Those inside of them and 67 pages were left out for the same reason. `variables.jsonl` has 80 pages that are full of `var()`, circles and `@property`. Three longer runs with 3,000 pages each had no difference in 44,832 elements. 2,743 more had a report instead, on themselves or on an element around them. By kind, 56% of the reports are a `calc()` that is wrong in a browser too, such as one that adds a plain 0 to a length, and 17% are more values than the property takes. 25% are typed `@property` values with `em` or `calc()`: a browser works these out, and we do not yet.
+
+`conditions.jsonl` there has 100 pages with several style sheets full of `@layer`, `@media` and `@supports`. Four longer runs with 3,000 pages each had no difference in 57,826 elements. 2,405 more had a report instead, mostly because of an `@media (hover: hover)` in them. 1,475 pages were left out, because such a report was about the elements around the video. Since `font` is among the properties, two runs with 3,000 pages each had no difference in 30,000 elements.
+
 `conditions.mjs` in `pkg/css/testdata` makes random conditions, also wrong ones, in windows of five sizes. `conditions.jsonl` has 1,200. Two longer runs with 80,000 had no wrong answer, and 15% were *not known*.
 
-The browser ran on Linux arm64. On Linux x86-64 it gave the same `conditions.jsonl`, `names.blood` and `supports.blood`, byte for byte, and our answers had no difference in 20,000 more conditions.
+The browser ran on Linux arm64. On Linux x86-64 it gave the same `cascade.jsonl`, `variables.jsonl`, `conditions.jsonl` (both), `names.blood` and `supports.blood`, byte for byte, and our answers had no difference in 20,000 more conditions and 7,226 more elements. The rules of public packages were compared on arm64 only.
+
+## Time and memory
+
+Measured in a release build on a shared Linux arm64 machine, with ten classes on each element that are typical of a video. *Styles* is what the style sheets add to a frame: finding the rules and working out which one wins. *Layout* is everything from the elements to the boxes, with the styles in it.
+
+| Style sheet | Read, once | Styles, 100 elements | Layout, 100 | Styles, 500 elements | Layout, 500 |
+| --- | --- | --- | --- | --- | --- |
+| Tailwind CSS 3 | 0.9 ms | 0.7 ms | 1.7 ms | 3.4 ms | 4.8 ms |
+| Tailwind CSS 4 | 1.1 ms | 0.7 ms | 1.4 ms | 3.3 ms | 4.2 ms |
+| Bootstrap 5 | 9.5 ms | 0.9 ms | 1.9 ms | 5.3 ms | 6.6 ms |
+| Bulma 1 | 24 ms | 1.3 ms | 1.6 ms | 7.0 ms | 7.4 ms |
+
+Without style sheets the layout takes about 0.5 ms for 100 elements and 0.9 to 1.2 ms for 500. Nothing is kept from one frame to the next yet.
+
+**Stack.** One debug render with style sheets, from the rules to the display list, uses at most 2.7 MB of the 8 MiB of a thread for 255 levels of elements with a text in the last one. That is for columns inside each other, the worst of 1,577 random kinds of trees. Style sheets add less than 10 KB to it. With 511 levels it is 5.4 MB.
 
 `conditions.mjs` also writes `src/supports.blood`, and `capture_names.mjs` asks the same browser which names it knows and writes `src/names.blood`.

@@ -163,8 +163,6 @@ pub struct TextStyle {
     /// Whether a list item has a marker, by `list-style-type` and by `list-style-image`.
     pub has_marker: bool = true
     pub has_marker_image: bool = false
-    /// Whether this is in a list, at any depth.
-    pub in_list: bool = false
     /// The nearest `lang` attribute. The pages of a Remotion project are in English, as recorded in
     /// `fixtures/title-card/reference/linux-x64/values/page.json`.
     pub language: Option<str> = .Some("en")
@@ -186,6 +184,8 @@ pub struct Style {
     pub display: Display = .Inline
     /// `display: list-item`, which is a block with a marker.
     pub is_list_item: bool = false
+    /// Whether a property such as `vertical-align` has a value that is not supported. It counts only in a line of text.
+    is_placed_in_line: bool = false
     pub position: Position = .Static
     /// Without an effect on blocks and flex items.
     pub vertical_align: Alignment = .Baseline

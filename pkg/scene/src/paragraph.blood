@@ -162,9 +162,9 @@ priv fn paragraph(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, t
 
 /// The parent of loose text is not its own box, but the element around that.
 priv fn style_in_line(n: Node, place: u64, at: u64, look: u64, p: Paragraph, mut b: Builder) -> Vec<Made> {
-    if look > 0 { return [Made { place, style: style_of(n, p.looks[look].style, true, b.allows_classes, mut b.found) }] }
+    if look > 0 { return [Made { place, style: style_of(n, place, b.matches, p.looks[look].style, b.allows_classes, mut b.found) }] }
     let owner = b.boxes[at].owner
-    [Made { place, style: child_style(n, owner, b.boxes[at].place != ROOT, mut b) }]
+    [Made { place, style: child_style(n, place, owner, mut b) }]
 }
 
 /// Warns about inline elements that isolate their text, if there is something in the text outside of them, or a line

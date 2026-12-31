@@ -1,71 +1,50 @@
-/// `inherit`, `initial`, `unset` and `revert`: values that stand for the value of the parent, of the
-/// standard, or of the browser's own styles. CSS Cascading and Inheritance 4, section 7.3.
+/// `inherit`, `initial` and `unset`: values that stand for the value of the parent or of the standard. CSS
+/// Cascading and Inheritance 5, section 7.3. `revert` and the like never get here, because `pkg/css` takes back
+/// declarations.
 namespace bvideo.scene
 
 @derive(Copy)
-priv enum Keyword { Inherit, Initial, Unset, Revert }
+priv enum Keyword { Inherit, Initial, Unset }
 
-/// None if the value is no such word. `revert-layer` and `revert-rule` belong to style sheets, and are errors.
+/// None if the value is no such word.
 priv fn keyword_of(value: str) -> Option<Keyword> {
     match value.trim().lower() {
         "inherit" => .Some(.Inherit),
         "initial" => .Some(.Initial),
         "unset" => .Some(.Unset),
-        "revert" => .Some(.Revert),
         _ => .None,
     }
 }
 
 /// Properties whose value children take over, as each specification says under "Inherited".
 priv fn is_inherited(name: str) -> bool {
-    name is "color" | "font-size" | "font-family" | "font-weight" | "font-style" | "font-kerning" | "line-height" | "letter-spacing" | "text-align" | "text-transform" | "white-space" | "list-style" | "list-style-type" | "list-style-image"
+    name is "color" | "font" | "font-size" | "font-family" | "font-weight" | "font-style" | "font-kerning" | "line-height" | "letter-spacing" | "text-align" | "text-transform" | "white-space" | "list-style" | "list-style-type" | "list-style-image"
 }
 
 /// What a property has if nobody gives it a value. The start of a `Style` has `border-box`, which is a rule
 /// of the page and not of the standard.
 priv fn initial_style() -> Style { Style { border_box: false } }
 
-/// `has_parent` is false if the parent is the page around the video. Then only what children take over anyway is
-/// known of it.
-fn apply_keyword(mut c: Cascade, name: str, keyword: Keyword, own: Vec<(str, str)>, parent: Style, has_parent: bool) -> () fails { BadValue, UnknownProperty } {
+fn apply_keyword(mut c: Cascade, name: str, keyword: Keyword, parent: Style) -> () fails { BadValue, UnknownProperty } {
     if pair_of(name) is .Some((first, second)) {
-        apply_keyword(mut c, first, keyword, own, parent, has_parent)?
-        return apply_keyword(mut c, second, keyword, own, parent, has_parent)?
+        apply_keyword(mut c, first, keyword, parent)?
+        return apply_keyword(mut c, second, keyword, parent)?
     }
     let side = physical(name)
-    if side != name { return apply_keyword(mut c, side, keyword, own, parent, has_parent)? }
-    for (known, _) in WITHOUT_EFFECT { if name == known { return } }
-    let takes_over = keyword is .Inherit || (keyword is .Unset | .Revert && is_inherited(name))
+    if side != name { return apply_keyword(mut c, side, keyword, parent)? }
+    if holds(IN_LINES, name) && keyword is .Inherit && parent.is_placed_in_line { fail UnknownProperty {} }
+    // No element has another value of a property that we do not know, or it is reported there.
+    if !holds(EVERY, name) && pair_of(name) is .None && !is_supported_shorthand(name) {
+        if !bvideo.css.is_property(name) { fail UnknownProperty {} }
+        return
+    }
+    let takes_over = keyword is .Inherit || (keyword is .Unset && is_inherited(name))
     if takes_over {
-        if !has_parent && !is_inherited(name) { fail BadValue {} }
         copy_value(name, parent, mut c.style)?
         if !is_inherited(name) && follows_color(name, parent) && c.style.text.wide != parent.text.wide { fail BadValue {} }
         if !is_inherited(name) && parent.mixes_current && follows_color(name, parent) { c.style.mixes_current = true }
     } else {
         copy_value(name, initial_style(), mut c.style)?
-    }
-    if !(keyword is .Revert) { return }
-    // The browser cuts off an image that is larger than its box, and `visible` would show it.
-    if name == "overflow" { c.style.shows_overflow = false }
-    // Those of the browser for this tag, with the size and the colour that the element has in the end.
-    let base = Cascade { style: c.style.clone(), size: c.size, has_size: c.has_size, color: c.color.clone(), weight: c.weight }
-    for (known, value) in own {
-        if is_first(known) != is_first(name) { continue }
-        base.style = style_with(base, known, value)
-    }
-    if own.is_empty() { return }
-    copy_value(name, base.style, mut c.style)?
-}
-
-/// The style with one more declaration of the browser. One that is not supported leaves it as it is, and is reported where
-/// the element gets it.
-priv fn style_with(c: Cascade, name: str, value: str) -> Style {
-    let next = Cascade { style: c.style.clone(), size: c.size, has_size: c.has_size, color: c.color.clone(), weight: c.weight }
-    try {
-        apply_value(mut next, name, value)?
-        next.style.clone()
-    } catch {
-        BadValue { .. } | UnknownProperty { .. } => c.style.clone(),
     }
 }
 
@@ -214,4 +193,36 @@ priv fn copy_border(name: str, from: Four<Side>, mut to: Four<Side>) -> () fails
             set_parts(from, side, part, mut to)
         },
     }
+}
+
+/// Every property that `Style` has a value for, without those that stand for several.
+priv const EVERY: [str; 77] = [
+    "color", "font-size", "font-family", "font-weight", "font-style", "list-style-type", "list-style-image", "font-kerning", "line-height", "letter-spacing", "text-align", "text-transform", "white-space", "vertical-align", "display", "position", "z-index", "box-sizing", "width", "height", "min-width", "min-height", "max-width", "max-height",
+    "margin-top", "margin-right", "margin-bottom", "margin-left", "padding-top", "padding-right", "padding-bottom", "padding-left", "top", "right", "bottom", "left",
+    "border-top-width", "border-top-style", "border-top-color", "border-right-width", "border-right-style", "border-right-color", "border-bottom-width", "border-bottom-style", "border-bottom-color", "border-left-width", "border-left-style", "border-left-color",
+    "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius", "flex-direction", "flex-wrap", "flex-grow", "flex-shrink", "flex-basis", "row-gap", "column-gap",
+    "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "overflow", "object-fit", "object-position", "opacity", "background-color", "background-image", "box-shadow", "transform", "transform-origin", "translate", "rotate", "scale",
+]
+
+priv fn is_supported_shorthand(name: str) -> bool {
+    name is "margin" | "padding" | "inset" | "border" | "border-top" | "border-right" | "border-bottom" | "border-left" | "border-width" | "border-style" | "border-color" | "border-radius" | "flex" | "gap" | "background" | "list-style"
+}
+
+/// The two parts of `overflow` and of `white-space` are one value here.
+priv fn whole_name(name: str) -> str {
+    match name {
+        "overflow-x" | "overflow-y" => "overflow",
+        "white-space-collapse" | "text-wrap-mode" => "white-space",
+        _ => name.clone(),
+    }
+}
+
+/// Whether the properties of a list have this one, or a part of it.
+priv fn holds_name(list: Vec<u64>, name: str) -> bool { list.any({ p => whole_name(bvideo.css.property_name(p)) == name }) }
+
+/// Puts back what a property had. One that we do not know has its initial value, or is reported by itself.
+priv fn keep_value(property: str, from: Style, mut to: Style) -> () fails { BadValue, UnknownProperty } {
+    // Only one part, and the other one could be different then.
+    if whole_name(property) != property { fail BadValue {} }
+    if holds(EVERY, property) { copy_value(property, from, mut to)? }
 }

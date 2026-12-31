@@ -19,7 +19,7 @@ priv fn is_no_flow(s: Style) -> bool { s.display == .None || s.position == .Abso
 priv fn is_inline_element(n: Node, s: Style) -> bool { n.kind != .Text && s.display == .Inline && n.text != "img" && n.text != "br" }
 
 /// Whether this inline element, or one in it, has a block in the flow. Each element is looked at once.
-priv fn holds_block(mut h: Holders, t: Tree, place: u64, own: Style) -> bool {
+priv fn holds_block(mut h: Holders, t: Tree, m: Matches, place: u64, own: Style) -> bool {
     if h.known.is_empty() { h.known = Vec.filled(t.nodes.len(), .None) }
     if h.known[place] is .Some(known) { return known }
     let ignored = Findings { list: [] }
@@ -35,7 +35,7 @@ priv fn holds_block(mut h: Holders, t: Tree, place: u64, own: Style) -> bool {
         let child = open[last].1.pop() ?? break
         let n = t.node(child)
         if n.kind == .Text { continue }
-        let s = style_of(n, open[last].2, true, true, mut ignored)
+        let s = style_of(n, child, m, open[last].2, true, mut ignored)
         ignored.list.clear()
         if is_no_flow(s) { continue }
         if is_inline_element(n, s) {
@@ -63,7 +63,7 @@ priv enum Edge {
 /// What there is at the start of an inline element with blocks in it, or with `is_last` at its end. `own` is its style.
 /// `around` is the text of the block around it, which is the same for all such elements in it. Each element is looked
 /// at once.
-priv fn edge_of(mut h: Holders, t: Tree, place: u64, own: Style, around: TextStyle, spaces: KeptSpaces, is_last: bool) -> Edge {
+priv fn edge_of(mut h: Holders, t: Tree, m: Matches, place: u64, own: Style, around: TextStyle, spaces: KeptSpaces, is_last: bool) -> Edge {
     if h.edges.is_empty() { h.edges = Vec.filled(t.nodes.len(), (Option<Edge>.None, Option<Edge>.None)) }
     let ignored = Findings { list: [] }
     // The elements on the way down, and whether an empty piece of each makes a line higher.
@@ -88,10 +88,10 @@ priv fn edge_of(mut h: Holders, t: Tree, place: u64, own: Style, around: TextSty
                 end = .Line
                 break
             }
-            let s = style_of(n, outer, true, true, mut ignored)
+            let s = style_of(n, child, m, outer, true, mut ignored)
             ignored.list.clear()
             if is_no_flow(s) { continue }
-            if is_inline_element(n, s) && holds_block(mut h, t, child, s) {
+            if is_inline_element(n, s) && holds_block(mut h, t, m, child, s) {
                 next = .Some(child)
                 outer = move s
             } else if s.display.is_in_line() { end = .Line }
@@ -120,7 +120,7 @@ priv fn is_same_height(a: TextStyle, b: TextStyle) -> bool {
 
 /// Whether there is text or something else for a line in this element, at any depth, but not in its blocks. It has a
 /// part around each such line. `own` is its text style. Each element is looked at once.
-priv fn holds_line(mut h: Holders, t: Tree, place: u64, own: Style) -> bool {
+priv fn holds_line(mut h: Holders, t: Tree, m: Matches, place: u64, own: Style) -> bool {
     if h.lines.is_empty() { h.lines = Vec.filled(t.nodes.len(), .None) }
     if h.lines[place] is .Some(known) { return known }
     let ignored = Findings { list: [] }
@@ -137,10 +137,10 @@ priv fn holds_line(mut h: Holders, t: Tree, place: u64, own: Style) -> bool {
         h.steps += 1
         let n = t.node(child)
         let is_line = if n.kind == .Text { has_effect(n.text, open[last].2.text.spaces, false) } else {
-            let s = style_of(n, open[last].2, true, true, mut ignored)
+            let s = style_of(n, child, m, open[last].2, true, mut ignored)
             ignored.list.clear()
             if is_no_flow(s) || !s.display.is_in_line() { continue }
-            if is_inline_element(n, s) && holds_block(mut h, t, child, s) {
+            if is_inline_element(n, s) && holds_block(mut h, t, m, child, s) {
                 if h.lines[child].is_none() { open.push((child, t.children(child), move s)) }
                 h.lines[child] == .Some(true)
             } else { true }
@@ -202,7 +202,7 @@ priv fn check_boxes_beside(t: Tree, at: u64, mut b: Builder) {
             if !has_effect(n.text, open[last].1.text.spaces, false) { continue }
             true
         } else {
-            let s = style_of(n, open[last].1, last > 0 || place != ROOT, true, mut ignored)
+            let s = style_of(n, child, b.matches, open[last].1, true, mut ignored)
             ignored.list.clear()
             if s.display == .None { continue }
             if s.position == .Absolute {
@@ -210,7 +210,7 @@ priv fn check_boxes_beside(t: Tree, at: u64, mut b: Builder) {
                 if !has_line { first.push((child, move s)) } else if s.display.is_in_line() { refuse_in_text(s, n.source, mut b.found) }
                 continue
             }
-            if is_inline_element(n, s) && holds_block(mut b.holders, t, child, s) {
+            if is_inline_element(n, s) && holds_block(mut b.holders, t, b.matches, child, s) {
                 open.push((last_first(t, child), move s))
                 continue
             }
@@ -254,11 +254,11 @@ priv fn check_holders(t: Tree, children: Vec<Made>, holders: Vec<u64>, at: u64, 
             is_closed = false
             continue
         }
-        let start = if is_holder { edge_of(mut b.holders, t, place, made.computed[0], around, spaces, false) } else { Edge.Line }
+        let start = if is_holder { edge_of(mut b.holders, t, b.matches, place, made.computed[0], around, spaces, false) } else { Edge.Line }
         if (is_open && is_holder && start != .Block) || (is_closed && start == .Line) {
             b.found.error("BV5001", IN_ELEMENT, "it is not supported if its first or last text, or an empty start or end with another font, size or line height or a `vertical-align`, shares a line with something outside of it", if n.source.is_some() { n.source.clone() } else { t.node(n.parent).source.clone() }, BLOCK_FIX)
         }
-        let end = if is_holder { edge_of(mut b.holders, t, place, made.computed[0], around, spaces, true) } else { Edge.Line }
+        let end = if is_holder { edge_of(mut b.holders, t, b.matches, place, made.computed[0], around, spaces, true) } else { Edge.Line }
         is_open = end == .Line
         is_closed = is_holder && end != .Block
     }

@@ -351,9 +351,11 @@ test "text is cut into tokens" {
     ]
     assert tokens(".5.25+.5.5e1-1.5.5") == [Token.Number { value: 0.5, whole: false }, .Number { value: 0.25, whole: false }, .Number { value: 0.5, whole: false }, .Number { value: 5.0, whole: false }, .Number { value: -1.5, whole: false }, .Number { value: 0.5, whole: false }]
     assert tokens("(1 + a - 2 -3)*") == [Token.Open(""), .Number { value: 1.0, whole: true }, .Plus, .Word { name: "a", source: "a" }, .Minus, .Number { value: 2.0, whole: true }, .Number { value: -3.0, whole: true }, .Close, .Star]
+    // A comment keeps two tokens apart.
+    assert tokens("1/* a */px/**/") == [Token.Number { value: 1.0, whole: true }, .Word { name: "px", source: "px" }]
     // Chromium 161 does the same.
     assert tokens("'\u{0}a\u{0}'") == [Token.Text("\u{FFFD}a\u{FFFD}")]
-    for bad in ["'a", "'a\\'", "'a\nb'", "a!", "/* a */", "1+ 2", "1 +a", "+ 1", "1 -", "a;b", "\\61", "1e99", "10000000001"] { assert tokens(bad) == [.Word { name: "", source: "" }] }
+    for bad in ["'a", "'a\\'", "'a\nb'", "a!", "/* a", "1+ 2", "1 +a", "+ 1", "1 -", "a;b", "\\61", "1e99", "10000000001"] { assert tokens(bad) == [.Word { name: "", source: "" }] }
     assert tokens("10000000000").len() == 1
     assert tokens(std.text.repeat(" ", 65536)).is_empty()
     assert tokens(std.text.repeat(" ", 65537)).len() == 1

@@ -403,13 +403,24 @@ pub struct Laid {
 
 /// Lays out a tree in a frame of this size, in pixels.
 ///
-/// A class is an error, because style sheets are not applied. With `WithoutRules` it has no effect
-/// and is none, unless the tree has a style sheet of its own.
-pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets = .MayHaveRules) -> Laid { lay_out_in(t, images, faces, width, height, page_style(), sheets) }
+/// With `MayHaveRules` a class is an error, because no style sheet is applied. So it is always if the tree has a
+/// style sheet of its own.
+pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets = .MayHaveRules) -> Laid { lay_out_in(t, images, faces, width, height, sheets, false) }
 
-/// The same with another element around the tree, for recorded pages.
-priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, move host: Style, sheets: Sheets = .MayHaveRules) -> Laid {
-    let Builder { boxes, found, .. } = build(t, images, faces, sheets == .WithoutRules && !t.has_sheet(), host, Findings { list: [] })
+priv fn match_with(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, mut found: Findings) -> Matches {
+    report_notes(styles, mut found)
+    match_all(t, styles, width, height, mut found)
+}
+
+/// With `in_block` the element around the tree is a plain block, as in many recorded pages.
+priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets, in_block: bool) -> Laid {
+    let first = Findings { list: [] }
+    let matches = match sheets {
+        .Rules(styles) | .SomeRules(styles) => match_with(t, styles, width, height, mut first),
+        _ => match_all(t, bvideo.css.Styles.new(width, height), width, height, mut first),
+    }
+    if in_block { matches.page = Style { text: matches.page.text.clone(), display: .Block, position: .Relative } }
+    let Builder { boxes, found, .. } = build(t, images, faces, !(sheets is .MayHaveRules) && !t.has_sheet(), move matches, move first)
     let n = boxes.len()
     let (letters, looks) = (0u64, 0u64)
     for b in boxes {
