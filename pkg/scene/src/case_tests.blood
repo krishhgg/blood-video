@@ -1,0 +1,172 @@
+namespace bvideo.scene
+
+/// The lines of text of a page, without spaces around them, in alphabetical order. Absolute boxes and images in a
+/// text have lines of their own, or none.
+priv fn shown_lines(paragraphs: Vec<Paragraph>) -> str {
+    let lines: Vec<str> = []
+    for p in paragraphs {
+        let from = 0u64
+        for part in p.parts {
+            if part is .Box { at, .. } {
+                lines.push(p.text[from..at].clone())
+                from = at
+            }
+        }
+        lines.push(p.text[from..].clone())
+    }
+    let all: Vec<str> = []
+    for text in lines {
+        for line in text.replace(OBJECT_TEXT, "").split("\n") {
+            if !line.trim().is_empty() { all.push(line.trim()) }
+        }
+    }
+    all.sort()
+    std.text.join(all, "|")
+}
+
+/// The texts of all boxes, collected once more. The first time, a text is dropped if the fonts have no letters for it, and
+/// those of the tests have no Greek ones. With `capitalize` a text also depends on the box around it, so this is not
+/// for that.
+priv fn texts_again(t: Tree, images: Vec<ImageFacts>, fonts: Vec<Face>, mut b: Builder) -> Vec<Paragraph> {
+    let out: Vec<Paragraph> = []
+    for at in 0..b.boxes.len() {
+        let p = start_paragraph(b.boxes[at])
+        for place in b.boxes[at].inline.clone() { collect(t, images, fonts, at, place, 0, mut p, mut b) }
+        out.push(p)
+    }
+    out
+}
+
+test "letters change as in Chromium" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let images: Vec<ImageFacts> = [ImageFacts { url: "lantern.png", width: 160, height: 120 }]
+        let (texts, pages) = (0u64, 0u64)
+        let wrong: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/cases.tsv")?.lines() {
+            let part = line.split("\t")
+            if part[0] == "languages" {
+                let letters = "abcdefghijklmnopqrstuvwxyz"
+                let own: Vec<str> = []
+                for name in ["TR", "aze", "crh", "dut", "el-GR", "ell", "en-GB", "en-tr", "gre", "lit", "nl-BE", "nld", "tr-TR", "tur", "und"] { if has_own_case(name) { own.push(name.clone()) } }
+                for a in 0..26u64 {
+                    for b in 0..26u64 {
+                        let name = "${letters[a..a + 1]}${letters[b..b + 1]}"
+                        if has_own_case(name) { own.push(name) }
+                    }
+                }
+                own.sort()
+                assert std.text.join(own, " ") == part[1]
+                continue
+            }
+            if part[0].starts_with("page ") {
+                let t = Tree.new()
+                t.apply(operations("<div style=\"font-family: 'PT Serif'; text-transform: ${part[0][5..]}\">${part[1]}</div>"))?
+                let b = build(t, images, fonts, false, Style { display: .Block, position: .Relative }, Findings { list: [] })
+                let own = shown_lines(if part[0] == "page capitalize" { [box.paragraph.clone() for box in b.boxes] } else { texts_again(t, images, fonts, mut b) })
+                if own != part[2] { wrong.push("$line: $own") }
+                pages += 1
+                continue
+            }
+            let to = match part[0] { "uppercase" => LetterCase.Upper, "lowercase" => LetterCase.Lower, _ => LetterCase.Capital }
+            let new = match with_case(part[1], to, 0) { .Ok(text) => text, .Err(c) => "refused U+${hex(c)}" }
+            if new != part[2] { wrong.push("$line: $new") }
+            texts += 1
+        }
+        wrong.truncate(12)
+        assert std.text.join(wrong, "\n") == ""
+        assert (texts, pages) == (1978, 6162)
+    }
+}
+
+/// `text` with "*" for the character `c`, and "^" for letters that the recorded texts do not have.
+priv fn as_pattern(text: str, c: u32) -> str {
+    let out = ""
+    for x in text.chars() {
+        if x == c { out.push("*") } else if has_char("AaBb1ΑΣασς ", x) { out.push_char(x) } else if !out.ends_with("^") { out.push("^") }
+    }
+    out
+}
+
+priv fn from_hex(digits: str) -> u32 {
+    let n = 0u32
+    for c in digits.chars() { n = n * 16 + if c >= 'a' { code(c) - 'a' + 10 } else { code(c) - '0' } }
+    n
+}
+
+test "a skin tone needs an emoji before it" {
+    // The first two are from a longer run of `record_all_cases.mjs` with the seed 502: there Chromium leaves the letter small.
+    for (text, is_known) in [("_\u{fe0f}\u{1f3fd}a", false), ("\u{202f}\u{fe0f}\u{1f3fd}\u{202f}c", false), ("a\u{1f3fd}", false), ("\u{1f44b}\u{1f3fd} hi", true), ("\u{261d}\u{fe0f}\u{1f3fd} hi", true)] {
+        assert "$text ${with_case(text, .Capital, 0) is .Ok(_)}" == "$text $is_known"
+    }
+}
+
+/// The text with one space in place of several, and none at its ends.
+priv fn without_spaces(text: str) -> str { std.text.join([word.clone() for word in text.split(" ") if !word.is_empty()], " ") }
+
+/// Compares every third character from `first` on with the recorded forms: how many are the same, refused, and letters that
+/// cases.tsv has. In parts, because a test has 30 seconds on GitHub.
+priv fn compare_characters(first: u32) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let (same, refused, letters) = (0u64, 0u64, 0u64)
+    let wrong: Vec<str> = []
+    for line in std.sys.Fs.read_text("pkg/scene/testdata/cases-all.tsv")?.lines() {
+        let part = line.split("\t")
+        if part.len() != 5 { continue }
+        for c in from_hex(part[0])..from_hex(part[1]) + 1 {
+            if c % 3 != first { continue }
+            // Those of the recorded texts themselves.
+            if has_char("ab1ΑΣ *\n\r", c) { continue }
+            let own = ""
+            own.push_char(std.text.Char(c))
+            for (to, text, wanted) in [(LetterCase.Capital, "a${own}b 1${own}b a ${own}b ${own}1b a${own}", part[2].clone()), (LetterCase.Lower, "ΑΣ${own} ΑΣ${own}Α Α${own}Σ ${own}Σ ΑΣ ${own}", part[3].clone()), (LetterCase.Upper, "a${own}b", part[4].clone())] {
+                match with_case(text, to, 0) {
+                    .Err(_) => refused += 1,
+                    .Ok(new) => {
+                        // cases.tsv has the other letter of each of these.
+                        let is_known = is_in(c, KNOWN_LETTERS) && wanted.contains("^")
+                        if as_pattern(new, c) == wanted { if is_known { letters += 1 } else { same += 1 } } else { wrong.push("U+${hex(c)} $to: $new") }
+                    },
+                }
+            }
+        }
+    }
+    wrong.truncate(12)
+    if !wrong.is_empty() { return std.text.join(wrong, "\n") }
+    "$same same, $refused refused, $letters letters"
+}
+
+test "every character changes as in Chromium or is refused, part 1" { provide { std.sys.Host } { assert compare_characters(0)? == "197270 same, 62392 refused, 429 letters" } }
+
+test "every character changes as in Chromium or is refused, part 2" { provide { std.sys.Host } { assert compare_characters(1)? == "197269 same, 62377 refused, 433 letters" } }
+
+test "every character changes as in Chromium or is refused, part 3" { provide { std.sys.Host } { assert compare_characters(2)? == "197285 same, 62368 refused, 438 letters" } }
+
+test "texts with characters of every kind change as in Chromium or are refused" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let (texts, stopped) = (0u64, 0u64)
+        let wrong: Vec<str> = []
+        let names: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/cases-all.tsv")?.lines() {
+            let part = line.split("\t")
+            if part[0] == "names" {
+                names = std.json.decode<Vec<str>>(part[1])?
+            } else if part[0] == "languages" {
+                assert [n.clone() for n in names if has_own_case(n)] == std.json.decode<Vec<str>>(part[1])?
+            } else if part[0] == "capitalize" || part[0] == "lowercase" {
+                let t = Tree.new()
+                t.apply(operations("<div style=\"font-family: 'PT Serif'; text-transform: ${part[0]}\">${part[1].replace("<span>", "<span style=\"\">")}</div>"))?
+                let b = build(t, [], fonts, false, Style { display: .Block, position: .Relative }, Findings { list: [] })
+                // Once more, because a text is dropped if the fonts do not have its characters.
+                b.last = 0
+                b.found = Findings { list: [] }
+                let own = shown_lines(texts_again(t, [], fonts, mut b))
+                if b.found.list.any({ d => d.feature.starts_with("text-transform") }) { stopped += 1 } else if without_spaces(own) != without_spaces(part[2]) { wrong.push("$line: $own") }
+                texts += 1
+            }
+        }
+        wrong.truncate(12)
+        assert std.text.join(wrong, "\n") == ""
+        assert "$texts texts, $stopped refused" == "3760 texts, 619 refused"
+    }
+}
