@@ -116,6 +116,10 @@ test "copies with clear colours, and with hard steps next to them, look as in Ch
 test "one copy can be almost as large as the box, or below a pixel" {
     for (size, repeat, wanted) in [
         ("99.8% 40%", "no-repeat", ""), ("100.2% 40%", "no-repeat", ""), ("0.3px 40%", "no-repeat", ""), ("40% 0.02px", "no-repeat", ""), ("99.8% 40%", "repeat", "BV5010 background-size"), ("0.3px 40%", "repeat", "BV5010 background-size")
+        // One copy in one direction only was not recorded.
+        ("100.2% 20px", "repeat-y", "BV5010 background-size"), ("20px 99.8%", "repeat-x", "BV5010 background-size"), ("0.3px 20px", "repeat-y", "BV5010 background-size")
+        // Nor one below a pixel over an edge of the box. Outside of it nothing is there.
+        ("0.9px 40%; background-position: -0.3px 0", "no-repeat", "BV5010 background-position"), ("0.9px 40%; background-position: 99.5px 0", "no-repeat", "BV5010 background-position"), ("0.9px 40%; background-position: -5px 0", "no-repeat", "")
     ] {
         let html = "<div style=\"position: absolute; left: 8px; top: 8px; width: 100px; height: 50px; background-image: linear-gradient(red, blue); background-size: $size; background-repeat: $repeat\"></div>"
         assert "$size $repeat ${std.text.join(painted_reports([], html)?, ", ")}" == "$size $repeat $wanted"

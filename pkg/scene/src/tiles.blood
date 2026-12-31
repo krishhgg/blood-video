@@ -36,19 +36,20 @@ priv struct BoxSide {
 priv fn side_of(start: i64, size: i64) -> BoxSide { BoxSide { size: extent(start, size) * PX, raw: size, after: start - snap(start) * PX } }
 
 /// Between two pixels, the size of the copy counts from the painted box, and a share in its place from the box itself. Recorded in
-/// `testdata/gradient-places.tsv`.
-priv fn copy_at(size: Size, place: Length, repeat: Repeat, side: BoxSide) -> Option<CopyAt> fails { NoTiles } {
+/// `testdata/gradient-places.tsv`. `is_alone` if the gradient repeats in no direction, in a box on
+/// whole pixels.
+priv fn copy_at(size: Size, place: Length, repeat: Repeat, side: BoxSide, is_alone: bool) -> Option<CopyAt> fails { NoTiles } {
     // A gradient has no size of its own, so `auto` is all of the box.
     let own = if size is .Set(length) { resolve(length, side.size) } else { side.size }
     if own <= 0 { return .None }
-    let is_plain = side.size == side.raw && side.after == 0
-    let is_alone = is_plain && repeat is .Never
-    // Of repeated copies Chromium makes such a one as large as the box, and stretches the gradient.
+    // Of repeated copies Chromium makes such a one as large as the box, and stretches the gradient. With `repeat-x` or `repeat-y` it is not recorded.
     if !is_alone && own != side.size && (own - side.size).abs() * 2 <= PX { fail NoTiles { feature: "background-size", why: "a gradient that is up to half a pixel larger or smaller than its box is not supported", fix: "Use `100%`, or another size." } }
     // One copy gives its share to a single pixel. Up to 1/16 px nothing is left of it.
     if is_alone && own * 16 <= PX { return .None }
     if !is_alone && own < PX { fail NoTiles { feature: "background-size", why: "a gradient smaller than one pixel is not supported", fix: "Use a larger size." } }
     let start = resolve(place, side.raw - own)
+    // All that were recorded lie in the box as a whole.
+    if own < PX && (start < 0 || start + own > side.size) && start < side.size && start + own > 0 { fail NoTiles { feature: "background-position", why: "a gradient smaller than one pixel that reaches over the edge of its box is not supported", fix: "Use a larger size, or another place." } }
     match repeat {
         .Never => {
             let first = snap(side.after + start) * PX
@@ -83,9 +84,10 @@ priv fn copy_at(size: Size, place: Length, repeat: Repeat, side: BoxSide) -> Opt
 priv fn copies_of(l: Lie, width: BoxSide, height: BoxSide) -> Copies fails { NoTiles } {
     if l.is_whole_box(width.size == width.raw && width.after == 0 && height.size == height.raw && height.after == 0) { return .Whole }
     let (wide, high) = match l.size { .Contain | .Cover => (Size.Auto, Size.Auto), .Set { width: w, height: h } => (w, h) }
-    let .Some(x) = copy_at(wide, l.x, l.repeat_x, width)? else { return .Nowhere }
-    let .Some(y) = copy_at(high, l.y, l.repeat_y, height)? else { return .Nowhere }
     let is_between = width.size != width.raw || width.after != 0 || height.size != height.raw || height.after != 0
+    let is_alone = !is_between && l.repeat_x == .Never && l.repeat_y == .Never
+    let .Some(x) = copy_at(wide, l.x, l.repeat_x, width, is_alone)? else { return .Nowhere }
+    let .Some(y) = copy_at(high, l.y, l.repeat_y, height, is_alone)? else { return .Nowhere }
     // Chromium draws one copy if it covers the box itself. Then no second one starts, also if this one ends before the last pixel does.
     // It also draws one that covers all pixels.
     let is_one = x.covers(width.raw) && y.covers(height.raw)
@@ -147,7 +149,7 @@ test "a stop of a tile is not multiplied by its alpha" {
 }
 
 test "a copy counts from the first one that reaches the box" {
-    let at: fn(Length, i64) -> str = { place, size => if (try copy_at(.Set(.Px(size.to_f64())), place, .Always, side_of(0, 100 * PX))) is .Ok(.Some(c)) { "${c.start.to_f64() / 64.0} ${c.repeats}" } else { "none" } }
+    let at: fn(Length, i64) -> str = { place, size => if (try copy_at(.Set(.Px(size.to_f64())), place, .Always, side_of(0, 100 * PX), false)) is .Ok(.Some(c)) { "${c.start.to_f64() / 64.0} ${c.repeats}" } else { "none" } }
     for (place, size, wanted) in [
         (Length.Px(0.0), 20i64, "0.0 true"), (.Px(5.0), 20, "-15.0 true"), (.Px(-45.5), 20, "-5.5 true"), (.Px(40.0), 20, "0.0 true")
         // Half of what is left: (100 - 300) / 2.

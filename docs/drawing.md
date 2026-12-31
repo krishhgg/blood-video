@@ -436,8 +436,8 @@ Most of the refused cells have a hard edge exactly on a pixel of a copy, for whi
 
 Cells with a warning are not compared. Moved by one pixel, 1 to 10 of 100 cells of each kind in the first set are still right, and 0 to 2 of 50 in the second.
 
-- **A copy up to half a pixel larger or smaller than its box,** with `no-repeat`, follows the rule for all other sizes: it is not stretched, and its last pixel is there if at least half of it is covered.
-- **A copy below 1 px** covers one pixel with the share of its size, also if that is less than half. Up to 1/16 px nothing is left of it. This limit was read from Linux arm64, and the 200 cells agree with it.
+- **A copy up to half a pixel larger or smaller than its box,** with `no-repeat` in both directions, follows the rule for all other sizes: it is not stretched, and its last pixel is there if at least half of it is covered.
+- **A copy below 1 px** covers one pixel with the share of its size, also if that is less than half. Up to 1/16 px nothing is left of it. This limit was read from Linux arm64, and the 200 cells agree with it. All of them lie in their box as a whole, so one that reaches over its edge is refused.
 
 Read from recordings: all of this. Nothing was recalled.
 
