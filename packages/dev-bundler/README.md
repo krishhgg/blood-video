@@ -165,7 +165,9 @@ We have no copy of version 3, because two of its packages are under Apache 2.0. 
 - **An `@import` moves before all rules,** as `css-loader` does it. Another sheet is compiled by itself.
 - **Not done:** `autoprefixer` and `postcss-preset-env`, which `@remotion/tailwind` also runs. They rewrite CSS for old browsers. In 176 pictures of common classes they changed nothing in Chrome.
 - **The override in `remotion.config.ts`** that is only `enableTailwind` from `@remotion/tailwind` needs no option of its own, in the same forms as the one for version 4. It can have `configLocation` as a plain text, which starts at the project's folder. `@config` in a sheet comes before it. `path.join(__dirname, …)` is still BV1016: in Remotion 4.0.550, `__dirname` is not the project's folder there, and the bundle stops.
-- **Remotion reads `postcss.config.js` with this override,** and this bundler does not. So with it, such a file is BV1016, except if it has only `tailwindcss` and `autoprefixer` without options.
+- **Remotion uses the project's settings for PostCSS with this override,** and this bundler does not. So with it, such settings are BV1016, except if they have only `tailwindcss` and `autoprefixer` without options.
+  - It looks from the folder of each stylesheet upwards, also above the project, and takes the first folder that has any: `postcss.config.*`, `.postcssrc*`, `.config/postcssrc*`, or `postcss` in `package.json`. Recorded with `remotion bundle` 4.0.550 for `.js`, `.cjs`, `.mjs` and `.ts`, `.postcssrc`, `.postcssrc.json`, `.postcssrc.js`, `.config/postcssrc.json` and `package.json`, and for one folder above the project. Other endings count here too.
+  - Here every one in that folder has to be usual, so nobody has to know which comes first. A file outside of the project is not read, only named, unless `--also-read` allows it. In a `package.json` above the project, only `postcss` is looked at.
 
 Tested with 3.4.19: `npm --prefix packages/dev-bundler/test/tailwind-3 ci --ignore-scripts` installs it for the tests.
 

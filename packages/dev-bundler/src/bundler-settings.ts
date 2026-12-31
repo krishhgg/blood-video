@@ -1,8 +1,8 @@
 // Settings for other bundlers, which are not applied, and the public folder, in remotion.config.ts and what it imports.
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { builtinModules, SourceMap, type SourceMapPayload } from "node:module";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import * as esbuild from "esbuild";
 import { byText, isImportableAsset, isInside, toPosix } from "./assets.ts";
 import { type Diagnostic, locate, problem, type SourcePosition } from "./diagnostics.ts";
@@ -252,6 +252,63 @@ export interface ConfigReport {
   isPublicFolderSure: boolean;
   /** The settings for Tailwind 3 that an accepted override names. */
   tailwindSettings: Named | null;
+  /** Whether Remotion runs the project's PostCSS with it, which only the override for Tailwind 3 asks for. See postcssSettings(). */
+  usesPostcss: boolean;
+}
+
+/** The settings for PostCSS in a folder, or null if it has none. Those that do no more than Tailwind 3 and its override do anyway are left out. */
+function postcssIn(root: string, readable: readonly string[], folder: string): Diagnostic[] | null {
+  const list = (path: string): string[] => {
+    try {
+      return readdirSync(path);
+    } catch {
+      return []; // A folder above the project can be closed for us, and most have no .config.
+    }
+  };
+  const all = list(folder);
+  const files = [...all.filter((name) => POSTCSS.test(name)), ...(all.includes(".config") ? list(join(folder, ".config")).filter((name) => /^postcssrc(\..+)?$/.test(name)).map((name) => `.config/${name}`) : [])].sort(byText);
+  let manifest = "{}";
+  let own: unknown = null; // What cannot be opened counts as settings, because nobody knows what is in it.
+  try {
+    if (all.includes("package.json")) manifest = readFileSync(join(folder, "package.json"), "utf8");
+    own = undefined;
+    own = (JSON.parse(manifest) as { postcss?: unknown } | null)?.postcss;
+  } catch {
+    // The bundler reports such a package.json itself, if it needs it.
+  }
+  if (files.length === 0 && own === undefined) return null;
+  const nameOf = (name: string) => toPosix(relative(root, join(folder, name)));
+  const refused = (feature: string, at: SourcePosition) =>
+    problem("ignoredSettings", feature, "these settings are not applied, and enableTailwind() for Tailwind 3 uses them", "Import stylesheets that PostCSS has already processed. Or, if only tailwindcss and autoprefixer in them matter, write only these two. Or pass --ignore-bundler-settings to bundle without them. The output may then differ.", at);
+  const found = files.filter((name) => {
+    const path = join(folder, name);
+    // Nobody has allowed to read what lies outside of the project, or behind a link that leads there.
+    if (!existsSync(path) || !readable.some((one) => isInside(one, realPath(path)))) return true;
+    return !USUAL_POSTCSS.test(readFileSync(path, "utf8").replace(/\/\*[^]*?\*\/|^\s*\/\/.*$|\s/gm, "").replaceAll("'", '"'));
+  });
+  const problems = found.map((name) => refused(nameOf(name), { file: nameOf(name), line: 1, column: 1 }));
+  if (own === undefined || JSON.stringify(own) === '{"plugins":{"tailwindcss":{},"autoprefixer":{}}}') return problems;
+  const file = nameOf("package.json");
+  return [...problems, refused(`postcss in ${file}`, locate(file, manifest, /"postcss"\s*:/)?.at ?? { file, line: 1, column: 1 })];
+}
+
+/**
+ * The settings for PostCSS that Remotion would use for these stylesheets with the override for Tailwind 3. Recorded with Remotion 4.0.550: it looks
+ * from the folder of each stylesheet upwards, also above the project, and takes those of the first folder that has any. In that folder we count all,
+ * so that nobody has to know which of them comes first.
+ */
+export function postcssSettings(root: string, readable: readonly string[], sheets: Iterable<string>): Diagnostic[] {
+  const known = new Map<string, Diagnostic[] | null>();
+  const found = new Map<string, Diagnostic>();
+  for (const sheet of sheets) {
+    for (let folder = dirname(realPath(sheet)); ; folder = dirname(folder)) {
+      if (!known.has(folder)) known.set(folder, postcssIn(root, readable, folder));
+      const problems = known.get(folder);
+      for (const one of problems ?? []) found.set(one.feature, one);
+      if (problems != null || dirname(folder) === folder) break;
+    }
+  }
+  return [...found].sort(([a], [b]) => byText(a, b)).map(([, one]) => one);
 }
 
 /** Where a config names the settings of Tailwind. */
@@ -283,16 +340,14 @@ export async function readConfig(root: string): Promise<ConfigReport> {
   });
   const postcss = names.find((name) => POSTCSS.test(name));
   const three = configs.find(({ tailwind }) => tailwind?.version === 3 && isApplied(tailwind));
-  if (three !== undefined && postcss !== undefined && !USUAL_POSTCSS.test(readFileSync(join(root, postcss), "utf8").replace(/\/\*[^]*?\*\/|^\s*\/\/.*$|\s/gm, "").replaceAll("'", '"'))) {
-    overrides.push(problem("ignoredSettings", postcss, "these settings are not applied, and enableTailwind() for Tailwind 3 uses them", "Import stylesheets that PostCSS has already processed. Or, if only tailwindcss and autoprefixer in them matter, write only these two. Or pass --ignore-bundler-settings to bundle without them. The output may then differ.", { file: postcss, line: 1, column: 1 }));
-  }
   const settings = three?.tailwind?.settings;
   const tailwindSettings = settings === undefined ? null : { path: resolve(root, JSON.parse(settings) as string), at: placeOfSettings(three!.files, three!.name) };
+  const usesPostcss = three !== undefined;
   const [config] = configs.filter(({ unknown }) => unknown.length > 0);
-  if (overrides.length > 0 || postcss === undefined || config === undefined) return { ignored: overrides, publicFolders, publicFolder, isPublicFolderSure, tailwindSettings };
+  if (overrides.length > 0 || postcss === undefined || config === undefined || usesPostcss) return { ignored: overrides, publicFolders, publicFolder, isPublicFolderSure, tailwindSettings, usesPostcss };
   const warning: Diagnostic = {
     ...problem("ignoredSettings", postcss, `these settings are not applied, and it is not known whether they should be: ${config.name} ${config.unknown[0]}`, "If the stylesheets of the video need them, import stylesheets that PostCSS has already processed. If they are only for a website, pass --ignore-bundler-settings.", { file: postcss, line: 1, column: 1 }),
     severity: "warning",
   };
-  return { ignored: [warning], publicFolders, publicFolder, isPublicFolderSure, tailwindSettings };
+  return { ignored: [warning], publicFolders, publicFolder, isPublicFolderSure, tailwindSettings, usesPostcss };
 }
