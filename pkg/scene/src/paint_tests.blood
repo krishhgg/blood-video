@@ -245,8 +245,9 @@ test "what cannot be painted is reported" {
             ("background-size: cover; background-position: center; background-repeat: no-repeat", ""), ("background-size: 100% 100%", ""), ("background-size: 20px", ""), ("background-size: 100% 50%", "")
             ("background-position: 1px 0", ""), ("background-size: 20px; background-image: none", ""), ("margin-left: 0.25px", "")
             ("background-repeat: round", "background-repeat"), ("background-repeat: space", "background-repeat"), ("background-size: 20px 20px; background-repeat: repeat-x", "background-repeat")
-            // A share moves it if the box is not on whole pixels.
-            ("margin-left: 0.25px; background-position: center", "background-size"), ("margin-left: 0.25px; background-size: 20px", "background-size")
+            // Between two pixels, as in the lines 11 and 36 of `gradient-cells.tsv`. What has no rule there is still refused.
+            ("margin-left: 0.25px; background-position: center", ""), ("margin-left: 0.25px; background-size: 20px", "")
+            ("margin-left: 0.25px; background-size: 20px; background-repeat: repeat-x", "background-repeat"), ("margin-left: 0.25px; background-position: 90px 0; background-repeat: no-repeat", "background-position")
             ("background-size: 89.75px 100%", "background-size"), ("background-size: 0.5px", "background-size")
             ("background-size: 20px; transform: rotate(5deg)", "background-size"), ("background-size: 200% 100%; background-repeat: no-repeat; transform: rotate(5deg)", "")
             ("background-size: 20.5px 20px; background-repeat: no-repeat", ""), ("background-size: 20.5px 20px; background-repeat: no-repeat; transform: scale(1.5)", "background-size")
@@ -329,6 +330,15 @@ test "a gradient hides the background around it only if it fills its own box" {
     for (style, wanted) in [("", "other"), ("background-size: 20px 20px; background-repeat: no-repeat", "fill other"), ("background-position: 5px 0; background-repeat: no-repeat", "fill other"), ("background-size: 20px", "fill tiles")] {
         let html = "<div style=\"width: 90px; height: 60px; background-color: #f00\"><div style=\"width: 90px; height: 60px; background-image: linear-gradient(#000, #fff); $style\"></div></div>"
         assert "$style: ${painted_words([], html)?}" == "$style: $wanted"
+    }
+}
+
+test "between two pixels a gradient of its own size never hides the background around it" {
+    for own in ["200% 200%", "100% 100%; background-position: 100% 100%", "auto 200%; background-position: 0 50%", "200% auto; background-position: 100% 0; background-repeat: no-repeat", "100% 100%; background-position: 50% 0; background-repeat: no-repeat", "30px 20px", "50% 50%"] {
+        let place = "position: relative; left: 0.4375px; top: 0.375px; width: 90.765625px; height: 60.4375px"
+        let html = "<div style=\"$place; background-color: #f00\"><div style=\"width: 100%; height: 100%; background-image: linear-gradient(#000, #fff); background-size: $own\"></div></div>"
+        let words = painted_words([], html)?
+        assert "$own: $words ${words.starts_with("fill ") && words.len() > 5}" == "$own: $words true"
     }
 }
 

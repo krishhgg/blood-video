@@ -544,6 +544,24 @@ test "a picture as a background is drawn as Chromium draws it, or refused" { pro
     assert report == "square 7 of 7\npadding 7 of 8\nborder 4 of 4\ntranslucent 4 of 7\nplace 4 of 4\nnorepeat 4 of 4\nbetween 4 of 4\nscaled 2 of 4\ncolour 2 of 2\nnear 4 of 4\npast 4 of 4\none 4 of 4\nrefused 20\n"
 } }
 
+test "a copy without a pixel is reported in boxes between two pixels too" {
+    for (box, place, wanted) in [
+        // The last pixel is painted, but the box covers only three quarters of it.
+        ("left: 0; width: 99.75px", "99.7px 5px", true), ("left: 0; width: 99.75px", "99.4px 5px", false), ("left: 0; width: 99.75px", "100px 5px", false)
+        // The first pixel is painted, and the box starts a quarter after it.
+        ("left: 0.25px; width: 100px", "-20.1px 5px", true), ("left: 0.25px; width: 100px", "-20.3px 5px", false), ("left: 0.25px; width: 100px", "-19px 5px", false)
+    ] {
+        let t = Tree.new()
+        t.apply(operations("<div style=\"position: absolute; $box; height: 50px; background-image: linear-gradient(red, blue); background-size: 20px 20px; background-position: $place; background-repeat: no-repeat\"></div>"))?
+        let laid = lay_out(t, [], [], 640, 360)
+        assert laid.found.list.is_empty()
+        let Painted { found, .. } = paint(move laid, [], [], 640, 360)
+        let codes: Vec<str> = []
+        for d in found.list { codes.push("${d.code} ${d.feature}") }
+        assert "$box $place ${std.text.join(codes, ", ")}" == "$box $place ${if wanted { "BV5013 background-position" } else { "" }}"
+    }
+}
+
 test "gradients with a size, a place and copies of their own look as in Chromium" {
     provide { std.sys.Host, std.tasks.PoolTasks } { let (cells, refused, missed) = judged("placed_gradients")?; assert "$cells $refused ${std.text.join(missed, ", ")}" == "140 7 " }
 }
