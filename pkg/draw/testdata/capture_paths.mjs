@@ -6,10 +6,11 @@
 // each cell of 64 by 64 px, and paths.tsv with a name and what is drawn, in the words of capture_clips.mjs. A path is
 // `path rule color`, and then its segments: M, L, Q, C and Z as in SVG, and W for a conic with its weight at the end.
 // strokes.png and strokes.tsv are the same for lines: `stroke color width cap join limit`, and then the segments.
+// thin.png and thin.tsv have lines that are at most 1 px wide on the surface, which follow other rules.
 // All colours are grey, and the page is white.
 //
 // With MORE=n it writes n other random curves for each file instead, and none of the cases by hand. SEED gives others
-// again.
+// again. With STRETCH=s the thin ones are also turned, and stretched so that their width differs by up to s/255 px.
 //
 // The stored files are from Linux x86-64.
 import { writeFileSync } from "node:fs";
@@ -191,6 +192,63 @@ if (process.env.MORE) {
   add("miss, a sharp bend", line("M28.315 20.368C20.571 51.543 33.41 19.586 47.535 27.443", 1.33, { cap: "round" }));
 }
 
+const lines = cases;
+cases = [];
+const THIN = [1, 0.75, 0.5];
+if (process.env.MORE) {
+  for (let i = 0; i < Number(process.env.MORE); i++) {
+    const kind = ["quadratic", "cubic", "arc", "line"][i % 4], cap = ["butt", "round", "square"][Math.floor(i / 12) % 3];
+    const d = kind === "arc" ? arc() : kind === "line" ? `M${some(2, 8, 56)}L${some(2, 8, 56)}` : curve(kind, some(8, 8, 56));
+    const width = THIN[Math.floor(i / 4) % 3];
+    if (!process.env.STRETCH) {
+      add(`more ${kind}, ${i}`, line(d, width, { cap }));
+      continue;
+    }
+    // Two turns with a stretch between them. In every second case it is as strong as it may be.
+    const most = Number(process.env.STRETCH);
+    const less = 1 - ((i % 2 ? most : random(0, most)) / 255 / width) * 0.999;
+    const [first, second] = [random(0, 6.283), random(0, 6.283)];
+    const turn = (angle) => [Math.cos(angle), Math.sin(angle), -Math.sin(angle), Math.cos(angle)];
+    const times = (p, q) => [p[0] * q[0] + p[2] * q[1], p[1] * q[0] + p[3] * q[1], p[0] * q[2] + p[2] * q[3], p[1] * q[2] + p[3] * q[3]];
+    const m = times(turn(first), times([1, 0, 0, less], turn(second)));
+    const move = [...m, 32 - m[0] * 32 - m[2] * 32, 32 - m[1] * 32 - m[3] * 32].map((v) => +v.toFixed(6));
+    add(`more ${kind}, ${i}`, `move ${move.join(" ")}`, line(d, width, { cap }));
+  }
+} else {
+  for (let i = 0; i < 24; i++) add(`line, ${i}`, line(`M${some(2)}L${some(2)}`, THIN[i % 3], { cap: ["butt", "round", "square"][Math.floor(i / 3) % 3] }));
+  for (const [name, d] of Object.entries({ "level": "M8 20L56 20", "level between rows": "M8 20.5L56 20.5", "almost level": "M8 20.2L56 22.1", "upright": "M20 8L20 56", "upright between columns": "M20.5 8L20.5 56", "almost upright": "M20.2 8L22.1 56", "at 45 degrees": "M10 12L52 54", "at 45 degrees up": "M10 52L52 10" })) add(`line, ${name}`, line(d, 1));
+  for (const w of [0.9, 0.6, 0.3, 0.1, 0.01, 0.001]) add(`line, ${w} wide`, line("M9.3 12.2L54.1 40.6", w));
+  for (const kind of ["quadratic", "cubic", "arc"]) for (let i = 0; i < 20; i++) add(`curve, ${kind} ${i}`, line(kind === "arc" ? arc() : curve(kind, some(8, 8, 56)), THIN[i % 3], { cap: ["butt", "round", "square"][Math.floor(i / 3) % 3] }));
+  for (const [name, d] of Object.entries({ "a tight bend": "M12 52Q32 -28 36 52", "a loop": "M12 52C72 4 -8 4 52 52", "a cusp": "M12 52C52 8 12 8 52 52", "an S": "M10 32C10 -8 54 72 54 32", "nearly straight": "M10 20Q32 32.1 54 44", "back on itself": "M10 20Q74 20 20 20" })) add(`curve, ${name}`, line(d, 1));
+  for (const r of [2, 5, 12, 20, 27]) add(`curve, circle of ${r}`, line([["M", 32.3 + r, 31.7], ...[0, 90, 180, 270].map((a) => ["A", 32.3, 31.7, r, a, a + 90]), ["Z"]], 1));
+
+  for (const cap of ["butt", "round", "square"]) {
+    for (const [name, d] of Object.entries({ "a slope": "M12.3 18.7L50.2 41.4", "a level line": "M12.3 20.4L50.2 20.4", "an upright line": "M20.4 12.3L20.4 50.2", "short": "M30 30L30.4 30.2", "a curve": "M12.3 18.7C30.1 60.2 40.4 10.3 50.2 41.4", "two parts": "M12.3 18.7L50.2 21.4M12.3 38.7L50.2 41.4", "closed": "M12.3 18.7L50.2 21.4L30.6 48.1Z" })) add(`cap, ${cap}, ${name}`, line(d, 1, { cap }));
+    for (const [name, d] of Object.entries({ "a move and a close": "M30.3 30.2Z", "a line to itself": "M30.3 30.2L30.3 30.2", "after a line": "M10 10L20 20M40.3 40.2Z", "on a line": "M10 20L55 42M31.3 30.2Z" })) add(`cap, dot, ${cap}, ${name}`, line(d, 1, { cap }));
+  }
+  for (const join of ["miter", "round", "bevel"]) for (const [name, d] of Object.entries({ "wide": "M10 45L32 18L54 44", "sharp": "M14 52L32 13L37 52", "back": "M13 32.2L45 32.2L26 32.2", "square": "M14.2 50.3L14.2 16.4L50.6 16.4", "a box": "M10.3 10.4L48.2 10.4L48.2 44.7L10.3 44.7Z", "to a curve": "M12 40L32 40Q50 40 50 18" })) add(`join, ${join}, ${name}`, line(d, 1, { join }));
+  for (let i = 0; i < 6; i++) add(`join, crossing ${i}`, line(`M${some(2)}${Array.from({ length: 3 + i }, () => `L${some(2)}`).join("")}`, THIN[i % 3]));
+
+  const wave = "M10 40C20 0 40 60 54 20L40 54", grey = "90,90,90,0.55";
+  // Under a transform that stretches more than this, a thin line is not drawn yet.
+  for (const [name, m, w] of [["an icon", "0.6666667 0 0 0.6666667 10 10", 1.5], ["larger", "3 0 0 3 -60 -50", 0.8 / 3], ["smaller", "0.25 0 0 0.25 10 10", 3.2], ["stretched a little", "1 0 0 0.97 0 1", 0.8], ["mirrored", "-1 0 0 1 64 0", 0.8], ["turned", "0.8 0.6 -0.6 0.8 22 -14", 0.8], ["skewed a little", "1 0.01 0.02 1 -1 0", 0.8], ["flat", "1 0 0 0 0 20", 0.8]]) for (const cap of ["butt", "round"]) add(`transform, ${name}, ${cap}`, `move ${m}`, line(wave, +w.toFixed(5), { cap }));
+  for (let i = 0; i < 20; i++) add(`cut, ${i}`, ...(i < 10 ? [] : [`clip ${8 + Math.floor(random(0, 12))} ${8 + Math.floor(random(0, 12))} ${20 + Math.floor(random(0, 20))} ${20 + Math.floor(random(0, 20))} 0`]), line(curve(i % 2 ? "quadratic" : "cubic", some(8, -10, 74)), THIN[i % 3], { cap: ["butt", "round", "square"][i % 3] }));
+  add("cut, by a round clip", "clip 8 8 48 48 20", line("M4 4L60 60M4 60L60 4M4 32L60 32", 1));
+  add("cut, far away", line("M-3000 10C-1000 90 1000 -90 3000 60", 1));
+  add("cut, along the edge", line("M0 10L0 50M10 0L50 0M64 10L64 50M10 64L50 64", 1));
+
+  for (const w of [1, 0.5]) add(`color, translucent and crossing itself, ${w}`, line("M10 50L50 10L50 50L10 10", w, { color: grey }));
+  add("group, one line", "group 0.6", line("M10 50L50 10L50 50L10 10", 1, { color: grey }));
+  add("group, a line and a path", "group 0.6", path("M12 12L50 20L30 52Z", "nonzero", grey), line("M10 50L50 10L50 50", 1, { color: grey }));
+
+  // Where a thin line begins to count for the clip around it, as above.
+  const K = 32, px = (...v) => v.map((n) => Math.round(n * K)).join(" ");
+  const half = `clip ${px(10, 10, 20.5, 40)} 0`, all = "fill -999 -999 9999 9999 0,0,0,1 0", end = 30.5;
+  const scaled = (d) => letters(d).map(([k, ...v]) => [k, ...v.map((n) => Math.round(n * K * 1000) / 1000)]);
+  const upright = (x) => scaled(`M${x} 20L${x} 30`), corner = (x) => scaled(`M55 20L${x} 25L55 30`);
+  for (const [name, form, f, style] of [["one line, miter", upright, 1, {}], ["one line, square", upright, Math.SQRT2, { cap: "square" }], ["a corner, miter", corner, 4, {}], ["a corner, bevel", corner, 1, { join: "bevel" }]]) for (const by of [-0.05, 0.05]) add(`reach, ${name}, ${by < 0 ? "inside" : "outside"}`, `move ${1 / K} 0 0 ${1 / K} 0 0`, half, line(form(end + by + f * 0.4), 0.8 * K, { ...style, color: "255,255,255,1" }), half, all);
+}
+
 const div = (x, y, w, h, css, inside = "") => `<div style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${css}">${inside}`;
 const html = (drawing) => {
   const open = [];
@@ -211,7 +269,7 @@ const html = (drawing) => {
 };
 
 const browser = await chromium.launch({ headless: true, args: FLAGS });
-for (const [file, list] of [["paths", fills], ["strokes", cases]]) {
+for (const [file, list] of [["paths", fills], ["strokes", lines], ["thin", cases]]) {
   const sheet = new PNG({ width: SIZE * COLUMNS, height: SIZE * Math.ceil(list.length / COLUMNS) });
   await Promise.all([0, 1, 2, 3].map(async (k) => {
     const page = await browser.newPage({ viewport: { width: SIZE, height: SIZE }, deviceScaleFactor: 1 });

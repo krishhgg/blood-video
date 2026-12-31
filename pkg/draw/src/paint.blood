@@ -26,6 +26,13 @@ priv fn rgba(c: bvideo.contract.Color, opacity: f32) -> Rgba {
     Rgba { r: to_byte(c.r.to_f64() * scale), g: to_byte(c.g.to_f64() * scale), b: to_byte(c.b.to_f64() * scale), a }
 }
 
+/// The colour as if its alpha were 1.
+priv fn without_alpha(c: bvideo.contract.Color) -> Rgba {
+    if c.a == 0.0 { return Rgba { r: 0, g: 0, b: 0, a: 255 } }
+    let scale = 255.0 / c.a.to_f64()
+    Rgba { r: to_byte(c.r.to_f64() * scale), g: to_byte(c.g.to_f64() * scale), b: to_byte(c.b.to_f64() * scale), a: 255 }
+}
+
 priv enum Paint {
     Solid { color: Rgba },
     Linear { gradient: Gradient },

@@ -15,7 +15,7 @@ Keep one `Drawer` for a video, so that repeated glyphs are drawn once and pictur
 
 ## What it draws
 
-Every command of the display list: solid fills, linear gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images, opacity layers, filled paths and lines along paths. These parts are refused with `Unsupported`: a StrokePath with dashes, one that is at most 1 px wide on the surface, and paths with `smooth: false`.
+Every command of the display list: solid fills, linear gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images, opacity layers, filled paths and lines along paths. These parts are refused with `Unsupported`: a StrokePath with dashes, one that is at most 1 px wide on the surface under a transform that stretches (see [Thin lines](#thin-lines)), and paths with `smooth: false`.
 
 A transform whose determinant is 0 flattens everything to a line. Nothing is drawn under it, and a clip under it hides everything. This also holds for the transforms inside it, and for transforms that flatten only together, because their numbers become too small for an `f64`. A transform that is almost flat can still colour a few pixels, because heights are rounded to 1/4 px.
 
@@ -26,7 +26,7 @@ A transform whose determinant is 0 flattens everything to a line. Nothing is dra
 - **Shadows.** The shadows of one list may take 128 MiB (`MAX_SHADOW_BYTES`), with the memory that is needed while they are made. A shadow needs one byte for each pixel of three pictures: the shape as far as the blur reads it, the result of the first pass, and what can be seen. A large box without round corners needs only one byte for each of its rows and columns. The title card's shadow, on 1920 by 1080, needs about 2.2 MB. Equal shadows count once, and one that cannot be seen needs none. More fail with `TooManyShadows`, before anything is drawn.
 - **Glyphs.** The visible parts of all glyphs of a picture may take 128 MiB (`MAX_INK_BYTES`), one byte for each pixel. Equal glyphs share theirs. A page of text at 3840 by 2160 takes at most 8 MB, however many letters it has, unless their boxes overlap. More fails with `TooMuchText`.
 - **Smaller copies.** The smaller copies of images that one list needs may take 256 MiB (`MAX_COPY_BYTES`). The same copy counts once, and an image that cannot be seen needs none. More fails with `TooManyCopies`. A copy is at most as large as one with half the sides of its image, so four images of 8192 by 8192 px fit. Odd sides are rounded up and a side of 1 px stays, so the copy of another image can be larger, up to twice as large.
-- **Paths.** All points of a path, also control points, have to be within 1,048,576 px of the corner of the picture in x and in y (`MAX_REACH`), after the transform. Else the list fails with `TooFar`. The paths of a list may become 1,000,000 straight pieces (`MAX_PIECES`). Every piece counts, also a level one. More fail with `TooManyEdges`. The time for a path depends on the rows that its edges cross. So each edge also counts 16 for each row and 1 for each column that it touches in the picture, and the sum may be 134,217,728 (`MAX_WORK`). More fails with `TooManyRows`. [Speed of paths](#speed-of-paths) has the time for that much. An edge takes 40 bytes. All three limits are checked before anything is drawn. A line along a path counts with its outline: the tips of its miters have to be near enough too, if they are drawn, and the pieces of the outline count while it is made.
+- **Paths.** All points of a path, also control points, have to be within 1,048,576 px of the corner of the picture in x and in y (`MAX_REACH`), after the transform. Else the list fails with `TooFar`. The paths of a list may become 1,000,000 straight pieces (`MAX_PIECES`). Every piece counts, also a level one. More fail with `TooManyEdges`. The time for a path depends on the rows that its edges cross. So each edge also counts 16 for each row and 1 for each column that it touches in the picture, and the sum may be 134,217,728 (`MAX_WORK`). More fails with `TooManyRows`. [Speed of paths](#speed-of-paths) has the time for that much. An edge takes 40 bytes. All three limits are checked before anything is drawn. A line along a path counts with its outline: the tips of its miters have to be near enough too, if they are drawn, and the pieces of the outline count while it is made. A piece of a thin line takes 72 bytes, and counts 4 for each column if it is flat.
 - **Images in memory.** The images that one list names may take 1 GiB (`MAX_PICTURE_BYTES`), with 4 bytes for each pixel of the whole file: 129 of 1920 by 1080, or 4 of 8192 by 8192. The same image counts once, and also counts if it cannot be seen. More fails with `TooManyPictures`. From one list to the next, a drawer keeps images and smaller copies up to the limit it was given. Those that were not used for the longest time go first, and `missing_pictures` names what has to be read again. This changes no pixel.
 - **Images.** The part `from` has to lie in the image, else the list fails with `OutsidePicture`.
 - **Corners.** A round corner costs what is visible of it. The parts of a huge corner that are outside the picture become straight lines there.
@@ -161,7 +161,7 @@ The SSIM of each case, in the box around the shape and 2 px more, is at least 0.
 
 A line that is wider than 1 px on the surface becomes its outline, which is filled like a path with the nonzero rule. The outline is made in the space of the path, so a transform that stretches also stretches the line. The same script records 284 cells with lines on Linux x86-64, `strokes.png`, and `stroke_tests.blood` compares them.
 
-- **The width** that decides: `max(x, y) + min(x, y) / 2`, with `x` and `y` the width times `a` and `b` of the transform, without signs. The same with `c` and `d`, and the larger one counts. All steps are rounded to `f32`. This matters for an icon of 24 px with lines of 1.5 px that is shown at 16 px: that is exactly 1, and a thin line. A line of at most 1 px is not an outline in Chromium. We refuse it for now.
+- **The width** that decides: `max(x, y) + min(x, y) / 2`, with `x` and `y` the width times `a` and `b` of the transform, without signs. The same with `c` and `d`, and the larger one counts. All steps are rounded to `f32`. This matters for an icon of 24 px with lines of 1.5 px that is shown at 16 px: that is exactly 1, and a thin line. A line of at most 1 px is not an outline in Chromium, see [Thin lines](#thin-lines).
 - **The side of a curve** is one quadratic curve with the directions of the side at its ends. It is halved until its middle is within 1/4 px of where it should be. This value is our own choice. With 1/16, 1/8, 1/4 and 1/2 px, 371, 210, 64 and 208 of 1,083 cases have a pixel that differs by more than 40 steps.
 - **A cubic curve** is cut first where it changes the side to which it bends.
 - **Where a curve turns back** in one point there is a round dot, with any kind of join.
@@ -183,6 +183,33 @@ A line that is wider than 1 px on the surface becomes its outline, which is fill
 The known miss has an SSIM of 0.9417, see [below](#known-differences). For all others the lowest is 0.9770. Flat areas are equal within 2 steps. The 255 is a curve that turns back exactly at its own end. The rules were written before these cells were recorded.
 
 **Where these rules come from.** The shape of a line, its caps, its joins and the miter limit are those of [SVG 2](https://www.w3.org/TR/SVG2/painting.html#StrokeProperties). Read from recordings: the round dot where a curve turns back, and which steps of the width are rounded to `f32`. General knowledge, source unknown, and confirmed by our recordings: that a line of at most 1 px is drawn in another way, how its width is measured there, and how a round join and cap become arcs. Our own values: the 1/4 px for the side of a curve, and the cosine of 0.9999.
+
+### Thin lines
+
+A line of at most 1 px on the surface has no outline. `thin.png` has 217 cells with such lines from Linux x86-64, from the same script.
+
+- **A straight piece** is 1 px high, or 1 px wide if it is steeper than 45 degrees. In each column its middle is the height of the line at the middle of the column. The two pixels there share it by how far it reaches into them, so together they always get the same. For a steep piece rows and columns change places.
+- **At the end** of a line, a column gets as much as the line covers of it.
+- **The width** is how strong the piece is: 0.5 px gives half. We take the real width on the surface, across the piece. This is our own choice, and Chromium has something else in a turn, see [below](#known-differences).
+- **Pieces in one pixel** lie on top of each other, each with the alpha of the colour. So a line is darker at its corners and where it crosses itself, also if the colour is translucent.
+- **Curves** become straight pieces: quadratic ones at most 3/8 px away from the curve, and at least two, cubic ones at most 1/8 px. An arc becomes quadratic curves first, as in a filled path. These values are our own choice.
+- **Caps** make the line longer: a square one by 1/2 px, a round one by pi/8 px. A single point is a line of its two caps. Joins do nothing.
+- **Under a transform that stretches** we refuse the line. `width` times the largest scale of the transform and `width` times the smallest may differ by 8/255 px (`UNSURE_WIDTH`). This limit is our own choice.
+
+| Cases | | Equal | Pixels that differ | Largest difference |
+| --- | --- | --- | --- | --- |
+| Straight lines | 38 | 5 | 1,851 | 7 |
+| Curves by chance, steep ones, circles | 71 | 0 | 5,147 | 76 |
+| Caps and dots | 33 | 3 | 1,993 | 28 |
+| Corners and crossings | 24 | 0 | 3,070 | 121 |
+| Under transforms | 16 | 2 | 1,579 | 79 |
+| Cut by the picture or a clip | 23 | 2 | 1,450 | 37 |
+| Colours and groups | 4 | 1 | 183 | 3 |
+| Between two clips | 8 | 8 | 0 | 0 |
+
+The lowest SSIM is 0.9733, and flat areas are equal. The rules were written before these cells were recorded, except for the limit of stretching.
+
+**Where these rules come from.** Read from recordings, each against at least one other form: how the two pixels of a column share a piece, what the first and last column get, and that pieces lie on top of each other. General knowledge, source unknown, and confirmed by our recordings: the lengths of the caps, and that joins do nothing. Our own values: the width across the piece, the number of pieces of a curve, and which stretched lines are refused.
 
 ### Shadows
 
@@ -212,6 +239,24 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 - **SSIM** should be 0.9995 or better for each case. One of the 346 has less. It has corners of different sizes, up to 35 by 25 px, without a blur, and 0.99944.
 - **Round corners with a blur of 12 px or more** should differ by at most 4 steps. 75 of 165,733 pixels differ by more. 73 of them lie on the round edge of the box itself or of the cut. That is the difference that all round corners have. The other two differ by 5 or 6 steps.
 
+### Icons
+
+2,720 pictures of icons on Linux x86-64, read with `pkg/svg` and drawn with `pkg/draw`: 60 icons by chance of each set at 12, 16, 24 and 48 px, and all 324 outline icons of Heroicons at 16 px. Each is compared in the box around it and 2 px more. Three are below an SSIM of 0.95, all in Heroicons at 16 px, see [Ends of thin lines](#known-differences). Flat areas are equal within 2 steps. The icons are not in this repository. Four pictures of one icon of Bootstrap Icons with a `transform` were left out.
+
+| Set | Version | Licence | Pictures | Lowest SSIM |
+| --- | --- | --- | --- | --- |
+| Lucide | 1.96.0 | ISC | 240 | 0.9842 |
+| Tabler, outline | 3.64.0 | MIT | 240 | 0.9773 |
+| Tabler, filled | 3.64.0 | MIT | 240 | 0.9922 |
+| Feather | 4.29.2 | MIT | 240 | 0.9604 |
+| Heroicons, outline | 2.2.0 | MIT | 240 | 0.9786 |
+| Heroicons, outline, all at 16 px | 2.2.0 | MIT | 324 | 0.9350 |
+| Heroicons, solid | 2.2.0 | MIT | 240 | 0.9926 |
+| Bootstrap Icons | 1.13.2 | MIT | 236 | 0.9767 |
+| Material Design Icons, filled | 0.14.15 | Apache-2.0 | 240 | 0.9937 |
+| Material Design Icons, outlined | 0.14.15 | Apache-2.0 | 240 | 0.9806 |
+| Material Design Icons, two-tone | 0.14.15 | Apache-2.0 | 240 | 0.9840 |
+
 ### Known differences
 
 - **Lines between two rows.** If the baseline of scaled text comes out almost exactly between two rows of pixels, the last digit decides, and the line can be 1 px higher or lower than in Chromium in that frame. This is rare: 456 of 115,230 lines in slow zooms are within 0.0001 px of such a tie. [The rule](fonts.md#what-a-renderer-does) puts 3 of these 456 on the other row on Linux x86-64, and we do not know why. They are lines 187, 189 and 242 of `baselines.tsv`. An older rule of ours had line 242 right. The numbers below are for lines that are as close to a tie, in a local Chromium on Linux arm64, which agrees with x86-64 on all 456:
@@ -235,6 +280,11 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 - **Small stars with a wide line.** Where many sides of a line lie over each other, Chromium leaves small holes and notches. We draw the shape that [the SVG specification](https://www.w3.org/TR/SVG2/painting.html#StrokeShape) describes. Of 2,400 random lines whose sides are mostly shorter than the line is wide (`capture_short_sides.mjs`, and with `TINY=1 SEED=9103`, Linux x86-64), 12 have an SSIM below 0.95: 11 of 800 with bevels, the lowest with 0.8146, one of 800 with miters with 0.9429, and none of 800 with round joins. All 12 are closed stars with ten corners. In them we are at most 34 steps away from the exact shape, and Chromium 112 to 221. Nothing tells of them: of the lines that are most like them, 9 of 42 are below 0.95.
 - **Square caps on a turned line of about 1 px.** One straight line with square caps differs by up to 37 steps in a turn, with an SSIM of 0.984. The same lines with butt or round caps differ by at most 10 steps. We do not know the reason. Linux x86-64.
 - **A curve that turns back at its own end.** If all points of a cubic curve lie on one line and it turns back exactly where it ends, Chromium leaves out the round dot at that turn. We draw it. In 60 random curves on one line every dot that can be seen is there.
+- **Thin curves.** Of 3,600 random thin curves on Linux x86-64 (`MORE=1600` with the seeds 5011 to 5013), 30 have an SSIM below 0.95: 15 of 1,200 quadratic ones, the lowest with 0.8919, and 15 of 1,200 arcs, the lowest with 0.8930. No cubic one is below. The differences reach 129 steps in single pixels, where our curve goes through the next pixel. Almost all of these curves lie near a bend where the number of our straight pieces changes, and Chromium's changes elsewhere. Nothing tells of them: a warning for all curves near such a bend was tried, and 550 of the 578 curves that it told of were fine.
+- **Thin lines that are stretched a little.** Of 2,400 random lines and curves that are turned and stretched up to the limit of 8/255 px (`STRETCH=8 MORE=1200` with the seeds 5008 and 5009), 11 are below 0.95, the lowest with 0.9131. Of 2,400 with up to 2/255 px (`STRETCH=2`, seeds 5016 and 5017) 10 are, the lowest with 0.8726. No straight one is below. Nothing tells of these either, because nearly all are fine.
+- **Straight thin lines** mostly differ by up to 8 steps along their whole length. In one of 1,200 new random ones a pixel at the end differs by 35. Before this was measured, a bound of 1 step was set. It did not hold: 97 of 120 lines had more than 2. We draw the line where it is, and Chromium a little beside it.
+- **Ends of thin lines at exactly 45 degrees.** Three icons of Heroicons at 16 px are below an SSIM of 0.95: `chevron-double-right` with 0.9350, `chevron-double-up` with 0.9383 and `arrow-trending-up` with 0.9449. The pixels at the ends of such lines differ by up to 96 steps. Nothing tells of these.
+- **Thin lines in a turn** are weaker here than in Chromium. In 67 random lines that are turned, and stretched up to the limit, a line of 0.75 px was up to 27 steps off, and one of 0.5 px up to 18. So Chromium does not take the real width of the line. We do not know what it takes. In 600 other straight lines, stretched by up to 2/255 px, single pixels are up to 59 steps off, and the lowest SSIM is 0.9665. With more stretch the difference grows, so we refuse such lines: at 1.4 to 0.5 the SSIM was 0.9455.
 - **Lines that are almost exactly 1 px wide.** The last digit decides whether a line is thin. For 38 transforms with 9 neighbouring widths each, 14 of 342 are on the other side than in Chromium on Linux arm64, all of them within two `f32` of the limit.
 - **Dither.** Chromium adds a pattern of 8 by 8 px to gradients. We do not. One gradient differs by up to 2 steps of 255. In a stack of translucent gradients every layer adds the same part of the pattern to a pixel, so the difference grows: after 25 layers with an opacity of 5% it is up to 18 steps in single pixels, and up to 8.7 in the mean of the pattern. Our value lies between the lowest and the highest of the pattern in all 40 stacks.
 - **A rounded box with a translucent border.** Chromium blends its background to the nearest step instead of rounding down, so its flat inside can differ by 1 step. This happens only if the corners are round and the border is visible and translucent.
