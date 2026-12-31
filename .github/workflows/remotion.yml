@@ -12,6 +12,12 @@ on:
       - "!tools/reference/lib/compare.mjs"
       - "!tools/reference/capture-layout.mjs"
       - "!tools/reference/verify-layout.mjs"
+      - "!tools/reference/capture-clock.mjs"
+      - "!tools/reference/lib/clock-page.mjs"
+      - "!tools/reference/lib/driven-page.mjs"
+      - "!tools/reference/lib/page-clock.mjs"
+      - "!tools/reference/lib/page-server.mjs"
+      - "!tools/reference/lib/page-tools.mjs"
       - "!tools/reference/test/**"
       - .github/workflows/remotion.yml
 

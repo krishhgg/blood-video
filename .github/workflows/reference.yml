@@ -5,6 +5,10 @@ on:
     paths:
       - fixtures/**
       - tools/reference/**
+      # The pages of capture-clock.mjs are made with these.
+      - packages/api/src/index.ts
+      - packages/api/src/timeline.ts
+      - packages/api/src/tree.ts
       - .github/workflows/reference.yml
 
 permissions:
@@ -28,6 +32,7 @@ jobs:
           node-version: "22"
       - run: npm --prefix fixtures ci
       - run: npm --prefix fixtures run typecheck
+      - run: npm ci
       - run: npm --prefix tools/reference ci
       - run: npx playwright install --with-deps --only-shell chromium
         working-directory: tools/reference
