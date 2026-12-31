@@ -211,7 +211,7 @@ test "links and the attributes of tags" {
     for (style, wanted) in [("text-decoration: none", 0u64), ("text-decoration-line: inherit", 0), ("text-decoration: revert", 1), ("text-decoration-line: revert", 1), ("text-decoration: none; margin: revert", 0)] {
         assert element_refusals(Node { style: declarations(style), ..element("u", [], "") }).len() == wanted
     }
-    assert element_refusals(Node { style: declarations("font-family: A; white-space: revert"), ..element("pre", [], "") }).len() == 1
+    assert element_refusals(Node { style: declarations("font-family: A; white-space: revert"), ..element("pre", [], "") }).is_empty()
     assert element_refusals(element("label", [Named { name: "for", value: "a" }], "")).is_empty()
 }
 
@@ -365,25 +365,34 @@ test "kerning goes over the border of an element only if the size has the same 3
 } }
 
 test "the last declaration decides whether a line or a space of the browser counts" {
-    for (tag, more, style, wanted) in [
-        ("u", "", "text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
-        ("u", "", "text-decoration-line: none; text-decoration: revert", "BV2001 text-decoration-line: underline"),
-        ("u", "", "text-decoration-line: revert; text-decoration: none", ""),
-        ("u", "", "text-decoration: revert; text-decoration-line: none", ""),
-        ("u", "", "text-decoration: none; text-decoration: revert; text-decoration-line: none", ""),
-        ("u", "", "text-decoration: revert; text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
-        ("u", "", "text-decoration: initial; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
-        ("u", "", "text-decoration-line: revert; text-decoration: unset", ""),
-        ("s", "", "text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: line-through"),
-        ("pre", "font-family: A; ", "white-space: normal; white-space: revert", "BV2002 white-space: pre"),
-        ("pre", "font-family: A; ", "white-space: revert; white-space: nowrap", ""),
+    for (tag, style, wanted) in [
+        ("u", "text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
+        ("u", "text-decoration-line: none; text-decoration: revert", "BV2001 text-decoration-line: underline"),
+        ("u", "text-decoration-line: revert; text-decoration: none", ""),
+        ("u", "text-decoration: revert; text-decoration-line: none", ""),
+        ("u", "text-decoration: none; text-decoration: revert; text-decoration-line: none", ""),
+        ("u", "text-decoration: revert; text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
+        ("u", "text-decoration: initial; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
+        ("u", "text-decoration-line: revert; text-decoration: unset", ""),
+        ("s", "text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: line-through"),
         // It is not read, and reported itself.
-        ("u", "", "text-decoration: none !important; text-decoration-line: revert", "BV2001 text-decoration-line: underline, BV2002 text-decoration: none !important"),
-        ("u", "", "text-decoration: none; text-decoration-line: revert !important", "BV2002 text-decoration-line: revert !important"),
+        ("u", "text-decoration: none !important; text-decoration-line: revert", "BV2001 text-decoration-line: underline, BV2002 text-decoration: none !important"),
+        ("u", "text-decoration: none; text-decoration-line: revert !important", "BV2002 text-decoration-line: revert !important"),
     ] {
         let found = Findings { list: [] }
-        let _ = tag_style(tag, TextStyle {}, "$more$style", mut found)
+        let _ = tag_style(tag, TextStyle {}, style, mut found)
         let got = std.text.join(["${d.code} ${d.feature}" for d in found.list], ", ")
         assert "<$tag> $style: $got" == "<$tag> $style: $wanted"
+    }
+    // The spaces of `<pre>` can be drawn, so nothing is reported, and the style has to say it.
+    for (style, spaces, wraps) in [
+        ("white-space: normal; white-space: revert", KeptSpaces.Keep, false)
+        ("white-space: revert; white-space: nowrap", .Collapse, false)
+        ("white-space: revert; white-space: normal", .Collapse, true)
+    ] {
+        let found = Findings { list: [] }
+        let s = tag_style("pre", TextStyle {}, "font-family: A; $style", mut found)
+        assert found.list.is_empty()
+        assert "$style: ${s.text.spaces} ${s.text.wraps}" == "$style: $spaces $wraps"
     }
 }
