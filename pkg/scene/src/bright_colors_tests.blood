@@ -84,7 +84,14 @@ test "a colour above its alpha in a layer has a warning" {
         for (style, inner, wanted) in [
             ("opacity: 0.5; color: $bright", "a", true), ("color: $bright", "a", false), ("opacity: 0.5; color: $plain", "a", false), ("opacity: 0.5; color: oklch(60.6% 0.25 292.717)", "a", false)
             ("opacity: 0.5; box-shadow: 0 1px 3px $bright", "", true), ("opacity: 0.5; background-color: $bright", "", false), ("opacity: 0.5; background-color: $bright", "<div style=\"height: 3px; background-color: red\"></div>", true)
-            ("opacity: 0.5", "<div style=\"opacity: 0.5; color: $bright\">a</div>", true), ("", "<span style=\"opacity: 0.5; color: $bright\">a</span>", true), ("opacity: 0.5", "<div style=\"opacity: 0.5; background-color: $bright; height: 3px\"></div>", false)
+            ("opacity: 0.5", "<div style=\"opacity: 0.5; color: $bright\">a</div>", true), ("", "<span style=\"opacity: 0.5; color: $bright\">a</span>", true), ("opacity: 0.5", "<div style=\"opacity: 0.5; background-color: $bright; height: 3px\"></div>", true)
+            // A transform or a clip inside makes a layer for a single fill, too. Around it they do not.
+            ("opacity: 0.5", "<div style=\"height: 3px; transform: skewX(-3deg); background-color: $bright\"></div>", true), ("opacity: 0.7", "<div style=\"overflow: hidden; border-radius: 4px; height: 9px\"><div style=\"height: 20px; background-color: $bright\"></div></div>", true)
+            ("transform: skewX(-3deg)", "<div style=\"height: 3px; opacity: 0.5; background-color: $bright\"></div>", false), ("overflow: hidden; border-radius: 4px", "<div style=\"height: 60px; opacity: 0.5; background-color: $bright\"></div>", false)
+            // Faint colours: less than half a step above their alpha. `orange-500` of Tailwind 4 at 10%, `violet-400` at 5% and `rose-500` at 20%.
+            ("opacity: 0.5; box-shadow: 0 1px 3px oklch(70.5% 0.213 47.604 / 10%)", "", true), ("opacity: 0.5; color: oklch(70.2% 0.183 293.541 / 5%)", "a", true), ("opacity: 0.5; color: oklch(64.5% 0.246 16.439 / 20%)", "a", true)
+            // In sRGB, up to its edge.
+            ("opacity: 0.5; color: rgb(255 0 255 / 5%)", "a", false), ("opacity: 0.5; color: oklch(from red l c h / 10%)", "a", false), ("opacity: 0.5; color: color-mix(in oklab, white 20%, transparent)", "a", false), ("opacity: 0.5; color: oklch(100% 0 0 / 30%)", "a", false)
         ] {
             let html = "<div style=\"font-family: 'Poppins'; width: 90px; height: 30px; $style\">$inner</div>"
             assert "$html ${painted_reports(fonts, html)?}" == "$html ${if wanted { ["BV5013 opacity"].to_vec() } else { [] }}"
@@ -94,5 +101,5 @@ test "a colour above its alpha in a layer has a warning" {
 
 test "colours outside of sRGB with an alpha are those of Chromium" {
     // 2,000 cells of SEED 9917 from Linux x86-64. docs/css.md, "Colours outside of sRGB".
-    provide { std.sys.Host, std.tasks.PoolTasks } { assert judged_colors("pkg/scene/testdata/bright-colors.tsv")? == "background 250 up to 2, letter 250 up to 2, border 250 up to 2, shadow 250 up to 2, faded background 250 up to 2, faded letter 250 up to 1, faded border 250 up to 2, faded shadow 250 up to 1; 0 refused, 60 warned, 13 of them wrong, 2 shifted" }
+    provide { std.sys.Host, std.tasks.PoolTasks } { assert judged_colors("pkg/scene/testdata/bright-colors.tsv")? == "background 250 up to 2, letter 250 up to 2, border 250 up to 2, shadow 250 up to 2, faded background 250 up to 2, faded letter 250 up to 1, faded border 250 up to 2, faded shadow 250 up to 1; 0 refused, 66 warned, 13 of them wrong, 2 shifted" }
 }
