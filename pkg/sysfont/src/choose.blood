@@ -171,7 +171,7 @@ priv fn missing_rule(entry: Listed) -> Option<str> {
         .Project { .. } => return .None,
     }
     let has_none = ["cursive", "fantasy", "math"].any({ word => std.text.eq_fold(word, name) }) || (name != small && std.text.eq_fold(name, small))
-    if has_none { .Some("we have no rule for the font that a browser takes for `$name`") } else { .None }
+    if has_none { .Some("the list names `$name`, and we have no rule for that word") } else { .None }
 }
 
 priv fn generic(all: [Font], name: str, weight: i32, slant: i32) -> Option<u32> needs { Source } fails { Error } {

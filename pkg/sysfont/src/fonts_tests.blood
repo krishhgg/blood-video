@@ -55,15 +55,15 @@ test "fonts from a private folder" {
         assert ask(f, [.Project { has: true, has_parts: false }, .Name { name: "Poppins" }], 400.0, "a")? == "project 0"
         // Words without a rule, but only if the list comes to them.
         for word in ["cursive", "Fantasy", "math"] {
-            let why = "unsure, we have no rule for the font that a browser takes for `$word`: "
+            let why = "unsure, the list names `$word`, and we have no rule for that word: "
             assert ask(f, [.Generic { name: word.clone() }], 400.0, "a")?.starts_with(why)
             assert ask(f, [.Name { name: "Menlo" }, .Name { name: word.clone() }, .Name { name: "Poppins" }], 400.0, "a")?.starts_with(why)
             assert ask(f, [.Name { name: "Poppins" }, .Generic { name: word.clone() }], 400.0, "a")? == "Poppins-Regular"
             assert ask(f, [.Name { name: "Poppins" }, .Generic { name: word.clone() }], 400.0, "Ж")?.starts_with(why)
             assert ask(f, [.Project { has: true, has_parts: false }, .Generic { name: word.clone() }], 400.0, "a")? == "project 0"
         }
-        assert ask(f, [.Generic { name: "Sans-Serif" }], 400.0, "a")?.starts_with("unsure, we have no rule")
-        assert ask(f, [.Name { name: "System-UI" }], 400.0, "a")?.starts_with("unsure, we have no rule")
+        assert ask(f, [.Generic { name: "Sans-Serif" }], 400.0, "a")?.starts_with("unsure, the list names")
+        assert ask(f, [.Name { name: "System-UI" }], 400.0, "a")?.starts_with("unsure, the list names")
         for known in [Listed.Generic { name: "SERIF" }, .Generic { name: "System-UI" }, .Name { name: "Sans-Serif" }, .Name { name: "system-ui" }] {
             assert !ask(f, [known.clone()], 400.0, "a")?.starts_with("unsure")
         }
