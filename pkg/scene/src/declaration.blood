@@ -20,11 +20,11 @@ priv struct Side { solid: bool, width: f64, color: Option<bvideo.contract.Color>
 priv struct Cascade { style: Style, sides: Four<Side>, size: f64, has_size: bool, color: bvideo.contract.Color, weight: u32 }
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 26] = [
+priv const WITHOUT_EFFECT: [(str, str); 24] = [
     ("animation", "none"), ("backdrop-filter", "none"), ("clip-path", "none"), ("direction", "ltr"), ("filter", "none"), ("float", "none"),
     ("hyphens", "manual"), ("isolation", "auto"), ("mask", "none"), ("mix-blend-mode", "normal"),
-    ("object-fit", "fill"), ("outline", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("rotate", "none"),
-    ("scale", "none"), ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-shadow", "none"), ("text-transform", "none"), ("transition", "none"),
+    ("outline", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("rotate", "none"),
+    ("scale", "none"), ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-shadow", "none"), ("transition", "none"),
     ("translate", "none"), ("visibility", "visible"), ("word-break", "normal"), ("word-spacing", "normal"), ("writing-mode", "horizontal-tb"),
 ]
 
@@ -83,17 +83,23 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
         "letter-spacing" => c.style.text.letter_spacing = if v.take_word("normal") { 0.0 } else { read_px(mut v, em)? },
         "text-align" => c.style.text.align = pick(mut v, [("left", TextAlign.Left), ("start", .Left), ("right", .Right), ("end", .Right), ("center", .Center)])?,
         "list-style" | "list-style-type" | "list-style-image" => read_list_style(name, mut v, mut c.style.text)?,
-        "white-space" => c.style.text.wraps = pick(mut v, [("normal", true), ("nowrap", false)])?,
+        "text-transform" => c.style.text.letter_case = pick(mut v, [("none", LetterCase.AsWritten), ("uppercase", .Upper), ("lowercase", .Lower), ("capitalize", .Capital)])?,
+        "white-space" => {
+            let (wraps, spaces) = pick(mut v, [("normal", (true, KeptSpaces.Collapse)), ("nowrap", (false, .Collapse)), ("pre", (false, .Keep)), ("pre-wrap", (true, .Keep)), ("pre-line", (true, .KeepLines))])?
+            c.style.text.wraps = wraps
+            c.style.text.spaces = spaces
+        },
 
         "display" => {
             c.style.is_list_item = v.take_word("list-item")
-            c.style.display = if c.style.is_list_item { Display.Block } else { pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex)])? }
+            c.style.display = if c.style.is_list_item { Display.Block } else { pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex), ("inline-block", .InlineBlock), ("inline-flex", .InlineFlex)])? }
         },
+        "vertical-align" => c.style.vertical_align = read_alignment(mut v, em)?,
         "position" => c.style.position = pick(mut v, [("static", Position.Static), ("relative", .Relative), ("absolute", .Absolute)])?,
         "z-index" => c.style.layer = read_layer(mut v)?,
         "box-sizing" => c.style.border_box = pick(mut v, [("content-box", false), ("border-box", true)])?,
-        "width" => c.style.width = read_size(mut v, em, "auto")?,
-        "height" => c.style.height = read_size(mut v, em, "auto")?,
+        "width" => c.style.width = read_own_size(mut v, em)?,
+        "height" => c.style.height = read_own_size(mut v, em)?,
         "min-width" => c.style.min_width = read_size(mut v, em, "auto")?,
         "min-height" => c.style.min_height = read_size(mut v, em, "auto")?,
         "max-width" => c.style.max_width = read_size(mut v, em, "none")?,
@@ -146,7 +152,16 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
             c.style.align_self = if c.style.self_is_normal { .Some(.Stretch) } else if v.take_word("auto") { .None } else { .Some(read_align(mut v)?) }
         },
 
-        "overflow" => c.style.clips = pick(mut v, [("visible", false), ("hidden", true)])?,
+        "overflow" => {
+            c.style.clips = pick(mut v, [("visible", false), ("hidden", true)])?
+            c.style.shows_overflow = !c.style.clips
+        },
+        "object-fit" => c.style.fit = pick(mut v, [("fill", Fit.Fill), ("contain", .Contain), ("cover", .Cover), ("none", .None), ("scale-down", .ScaleDown)])?,
+        "object-position" => {
+            let (x, y) = read_origin(mut v, em)?
+            c.style.fit_x = x
+            c.style.fit_y = y
+        },
         "opacity" => c.style.opacity = std.f64.clamp(match v.next()? {
             .Number { value: n, .. } => n,
             .Percent(p) => p / 100.0,
@@ -233,6 +248,13 @@ priv fn read_font_size(mut v: Values, mut c: Cascade) fails { BadValue } {
     c.style.text.has_size = c.has_size || !is_share
 }
 
+priv fn read_alignment(mut v: Values, em: f64) -> Alignment fails { BadValue } {
+    for (word, value) in [("baseline", Alignment.Baseline), ("middle", .Middle), ("super", .Super), ("sub", .Sub), ("text-top", .TextTop), ("text-bottom", .TextBottom), ("top", .Top), ("bottom", .Bottom)] {
+        if v.take_word(word) { return value }
+    }
+    .Raised(read_length(mut v, em)?)
+}
+
 /// The value that belongs to the next word.
 priv fn pick<T: std.Copy>(mut v: Values, choices: [(str, T)]) -> T fails { BadValue } {
     for (word, value) in choices {
@@ -281,6 +303,14 @@ priv fn read_gap(mut v: Values, em: f64) -> Length fails { BadValue } {
 /// `none` is the word for no size, `auto` or `none`.
 priv fn read_size(mut v: Values, em: f64, none: str) -> Size fails { BadValue } {
     if v.take_word(none) { .Auto } else { .Set(read_extent(mut v, em)?) }
+}
+
+/// A `width` or `height`, which can also follow from the contents.
+priv fn read_own_size(mut v: Values, em: f64) -> Size fails { BadValue } {
+    for (word, fit) in [("min-content", ContentSize.Least), ("max-content", .Most), ("fit-content", .Room)] {
+        if v.take_word(word) { return .Content(fit) }
+    }
+    read_size(mut v, em, "auto")?
 }
 
 /// A margin or an inset. These can be negative.

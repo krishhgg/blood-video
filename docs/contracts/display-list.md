@@ -344,6 +344,7 @@ With `blur: 0`, `offset` 0 and `spread` 0 there is nothing to see, and nothing i
 - These do not change it: `background-clip`, borders, padding, round corners, an image or a gradient over the colour, `opacity` of the element or around it, `overflow` and inset shadows.
 - An image, a gradient or an opaque border without such a colour is not enough.
 - All outer shadows of an element have the same value.
+- It is always false for an inline element, such as a `<span>` in a line of text.
 
 It matters where the box covers a pixel only partly. With the shadow under it, that pixel is a mix of the box and its shadow. Without, the ground shines through as a light line.
 
