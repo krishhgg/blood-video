@@ -164,7 +164,7 @@ test "a list needs `list-style: none`, and one in it needs it again" {
             ("<ul style=\"list-style: none\"><li><ul><li>a</li></ul></li></ul>", "BV5001"), ("<ol style=\"list-style-type: none\"><li>a</li></ol>", ""), ("<ol style=\"list-style: inherit\"><li>a</li></ol>", ""),
             ("<ul><li style=\"display: block\">a</li><li style=\"display: flex\">a</li><li style=\"display: none\">a</li></ul>", ""), ("<ul><li style=\"list-style: none\">a</li></ul>", ""),
             ("<div style=\"display: list-item; list-style-type: disc\">a</div>", "BV5001"), ("<li style=\"list-style: none inside\">a</li>", ""), ("<li style=\"list-style: none none\">a</li>", ""), ("<li style=\"list-style: inside\">a</li>", "BV5001"),
-            ("<li style=\"list-style: none square\">a</li>", "BV5001"), ("<li style=\"list-style: none inside outside\">a</li>", "BV5001"), ("<li style=\"list-style: none url('a.png')\">a</li>", "BV5001"), ("<li style=\"list-style-image: url('a.png')\">a</li>", "BV5001"), ("<li style=\"list-style-image: url(a.png)\">a</li>", "BV2002"), ("<li style=\"list-style-type: '-'\">a</li>", "BV5001"),
+            ("<li style=\"list-style: none square\">a</li>", "BV5001"), ("<li style=\"list-style: none inside outside\">a</li>", "BV5001"), ("<li style=\"list-style: none url('a.png')\">a</li>", "BV5001"), ("<li style=\"list-style-image: url('a.png')\">a</li>", "BV5001"), ("<li style=\"list-style-image: url(a.png)\">a</li>", "BV5001"), ("<li style=\"list-style-type: '-'\">a</li>", "BV5001"),
             ("<ul style=\"list-style: none\"><li style=\"list-style: revert\">a</li></ul>", ""), ("<dl><dd>a</dd></dl>", ""),
         ] {
             let (_, codes) = page("$box$html</div>", 640, 360, fonts, false)?
@@ -258,7 +258,7 @@ test "no value of `list-style` is taken that Chromium drops, and the marker is t
         if !found.list.is_empty() {
             if p.len() > 2 { gaps += 1 }
             // Only these are left out, and all of them are reported.
-            if p.len() > 2 && !["url(a.png)", "gradient(", "symbols("].any({ w => p[1].contains(w) }) { wrong.push(line.clone()) }
+            if p.len() > 2 && !["gradient(", "symbols("].any({ w => p[1].contains(w) }) { wrong.push(line.clone()) }
             continue
         }
         taken += 1
@@ -267,7 +267,7 @@ test "no value of `list-style` is taken that Chromium drops, and the marker is t
         if p.len() < 3 || s.has_marker != has_type || s.has_marker_image != has_image { wrong.push(line.clone()) }
     }
     assert wrong == []
-    assert (taken, gaps) == (201, 86)
+    assert (taken, gaps) == (239, 48)
 } }
 
 test "links are refused that Chromium paints as visited" { provide { std.sys.Host } {
