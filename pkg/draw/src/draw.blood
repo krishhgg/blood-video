@@ -113,6 +113,8 @@ priv enum Step {
     /// `weight` is 256, or less in a group that shows only this picture. Then `plain` is as for a layer. Before,
     /// `plain` says whether the picture itself allows that.
     Image { shape: Shape, view: View, weight: u32, plain: bool },
+    /// `weight` is 256, or less in a group that shows only these tiles.
+    Tiles { shape: Shape, tiles: Tiled, weight: u32 },
     /// `shadow` is its number in the list, and `hole` the box that it belongs to.
     Shadow { shadow: u64, area: Area, hole: Hole, color: Rgba },
     /// The first `outside` open clips hold too. Those between them and this one are part of `shape`.
@@ -124,7 +126,7 @@ priv enum Step {
 }
 
 /// A list that is ready to be drawn. Everything that can fail happens before it is there.
-priv struct Plan { steps: Vec<Step>, ink: Ink, shadows: Vec<Sketch>, edges: Vec<Edge>, thin: Vec<Piece> }
+priv struct Plan { steps: Vec<Step>, ink: Ink, shadows: Vec<Sketch>, edges: Vec<Edge>, thin: Vec<Piece>, tiles: Vec<TilePlan>, pictures: Vec<Raster> }
 
 /// Draws `list`, which has to be valid as `DisplayList.decode` returns it. `into` gives its memory to
 /// the result, so one buffer can serve every frame.
@@ -140,6 +142,7 @@ pub fn Drawer.draw(mut d: Drawer, list: bvideo.contract.DisplayList, move into: 
     }
     make_all(mut d.shadows, plan.shadows)
     make_copies(mut d.album)
+    plan.pictures = [make_tile(t) for t in plan.tiles]
     let stride = list.width.to_u64() * 4
     let size = stride * list.height.to_u64()
     if bytes.len() != size { bytes = Vec.filled<u8>(size, 0) }
@@ -174,9 +177,10 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
     let culls: Vec<Bounds> = []
     let shadows: Vec<Sketch> = []
     let shadow_bytes = 0u64
+    let tiles: Vec<TilePlan> = []
     let edges = Edges { list: [], thin: [], pieces: 0, work: 0 }
     let groups: Vec<Group> = []
-    // Whether each open layer of the list is in `groups`. One with an opacity of 1 changes nothing.
+    // Whether each open layer of the list is in `groups`. A `PushLayer` with an opacity of 1 changes nothing.
     let counted: Vec<bool> = []
     for i in 0..list.commands.len() {
         let before = steps.len()
@@ -234,11 +238,36 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
             .FillPaint { shape, paint } => {
                 steps.push(Step.Fill { shape: outline(shape, matrix, w, h, .Some(room_of(fences, fences.len(), w, h))), paint: paint_or_why(paint, matrix, i)? })
             },
+            .FillTiles { rect, tile, repeat_x, repeat_y, paint } => {
+                if !repeat_x || !repeat_y { fail Error.Unsupported { command: i, why: "gradients that repeat in one direction only are not drawn yet" } }
+                if flattens(matrix) { continue }
+                if !is_upright(matrix) || matrix.a < 0.0 || matrix.d < 0.0 { fail Error.Unsupported { command: i, why: "repeated gradients that are turned, skewed or mirrored are not drawn yet" } }
+                let shape = outline(bvideo.contract.RoundedRect { rect, radii: SQUARE }, matrix, w, h, .Some(room_of(fences, fences.len(), w, h)))
+                // Tiles that cannot be seen need no picture.
+                if shape.top >= shape.bottom { continue }
+                let (wide, high) = (pixels_of_tile(tile.width, matrix.a), pixels_of_tile(tile.height, matrix.d))
+                // They share their limit with the smaller copies of pictures.
+                if !(wide * high * 4.0 <= (d.album.most - d.album.in_use).to_f64()) { fail Error.TooManyCopies { command: i } }
+                let (columns, rows) = (wide.to_u64(), high.to_u64())
+                d.album.in_use += columns * rows * 4
+                let picture = try { plan_tile(paint, tile, columns, rows)? } catch { Refused { why } => fail Error.Unsupported { command: i, why } }
+                let way = Tiled {
+                    raster: tiles.len()
+                    across: along(tile.x, tile.width, rect.x, matrix.a, matrix.e, columns)
+                    down: along(tile.y, tile.height, rect.y, matrix.d, matrix.f, rows)
+                }
+                steps.push(Step.Tiles { shape, tiles: way, weight: 256 })
+                tiles.push(move picture)
+            },
             .PushLayer { opacity } => {
                 counted.push(opacity < 1.0)
                 if opacity < 1.0 {
                     begin_group(mut groups, mut steps, opacity, i, fences, w, h)
                 }
+            },
+            .PushGroup => {
+                counted.push(true)
+                begin_group(mut groups, mut steps, 1.0, i, fences, w, h)
             },
             .PopLayer => {
                 if counted.pop() ?? false { end_group(mut groups, mut steps, list, matrix, fences)? }
@@ -327,7 +356,7 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
         }
         if groups.len() > 0 && steps.len() > before { note(mut groups[groups.len() - 1], steps, i, bounds, matrix, w, h) }
     }
-    Plan { steps, ink, shadows, edges: edges.list, thin: edges.thin }
+    Plan { steps, ink, shadows, edges: edges.list, thin: edges.thin, tiles, pictures: [] }
 }
 
 priv fn begin_group(mut groups: Vec<Group>, mut steps: Vec<Step>, opacity: f32, command: u64, fences: Vec<Fence>, width: u32, height: u32) {
@@ -371,7 +400,7 @@ priv fn note(mut g: Group, steps: Vec<Step>, command: u64, bounds: Option<Bounds
         .Ring { outer, color, .. } => (if color.a == 0 { NO_AREA } else { area_of(outer, width) }, true),
         .Path { path, .. } => (path.area, true),
         .Thin { line, .. } => (line.area, true),
-        .Image { shape, .. } => (area_of(shape, width), true),
+        .Image { shape, .. } | .Tiles { shape, .. } => (area_of(shape, width), true),
         // Clear shadows and letters count, unlike everything else that is clear.
         // Chromium makes the layer only as large as the blur would be without the transform. If that stretches, the
         // shadow can reach further, and is cut there.
@@ -421,6 +450,7 @@ priv fn close(mut steps: Vec<Step>, g: Group, list: bvideo.contract.DisplayList,
                 _ => Step.Thin { line, paint: if paint_of(paint, m, g.opacity) is .Ok(own) { own.clone() } else { before.clone() }, alpha },
             }
         },
+        .Tiles { shape, tiles, .. } => Step.Tiles { shape: shape.clone(), tiles: tiles.clone(), weight },
         .Image { shape, view, plain, .. } => Step.Image { shape: shape.clone(), view: view.clone(), weight, plain: plain && is_plain(around, g.area, list.height.to_u64(), true) },
         _ => return 0
     }
@@ -573,6 +603,17 @@ priv fn draw_step(plan: Plan, step: Step, album: Album, shadows: Vec<Shadow>, wi
                     for x in span.from..span.to { s.colors[x * 4 + 3] = 255 }
                     blend_row(mut rows, (y - top) * width * 4, s.colors, s.coverage, span)
                 }
+            }
+        },
+        .Tiles { shape, tiles, weight } => {
+            let picture = plan.pictures[tiles.raster]
+            let columns = [reading(tiles.across, tiles.down.flat, x, picture.width) for x in 0..width]
+            for y in std.num.max(shape.top, top)..std.num.min(shape.bottom, top + count) {
+                let i = y - top
+                let span = clipped(cover(shape, y, mut s.cells, mut s.coverage), clips, base, i, width, mut s.coverage)
+                read_tiles(picture, tiles, columns, y, span.from, span.to, mut s.colors)
+                fade(mut s.colors, weight, span, true)
+                blend_picture(mut rows, i * width * 4, s.colors, s.coverage, span, true)
             }
         },
         .Image { shape, view, weight, plain } => {
