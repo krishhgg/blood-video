@@ -1,0 +1,10 @@
+Package {
+    name: "bvideo.sound"
+    deps: [
+        Dep { name: "bvideo", source: .Path { path: "../video" } },
+        Dep { name: "bvideo.contract", source: .Path { path: "../contract" } },
+        Dep { name: "timeline", source: .Blood },
+    ]
+    test_deps: [Dep { name: "verify", source: .Blood }]
+    caps: []
+}

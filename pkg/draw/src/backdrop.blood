@@ -50,10 +50,12 @@ priv fn reason_against_backdrop(functions: Vec<bvideo.contract.Filter>, m: Matri
 }
 
 /// Why a mask for the changed part of a backdrop cannot be drawn like Chromium here. `rests` are where the box and
-/// its contents begin in their first pixel, and `is_cut_between` says that a clip around it ends between two pixels.
-priv fn reason_against_masked_result(shape: bvideo.contract.RoundedRect, rests: [Spot; 2], is_cut_between: bool) -> Option<str> {
+/// its contents begin in their first pixel, `is_cut_between` says that a clip around
+/// it ends between two pixels, and `is_cut_round` that one has round corners. Such a clip cuts the contents twice, which was not recorded with a mask.
+priv fn reason_against_masked_result(shape: bvideo.contract.RoundedRect, rests: [Spot; 2], is_cut_between: bool, is_cut_round: bool) -> Option<str> {
     if shape.radii != SQUARE { return .Some("`backdrop-filter` and a mask on the same element are not supported with round corners") }
     if is_cut_between || rests.any({ r => r.x > 0.0 || r.y > 0.0 }) { return .Some("`backdrop-filter` and a mask on the same element are not supported between two pixels") }
+    if is_cut_round { return .Some("`backdrop-filter` and a mask on the same element are not supported in a clip with round corners") }
     .None
 }
 
@@ -137,7 +139,7 @@ priv fn has_backdrop(list: bvideo.contract.DisplayList, at: u64) -> bool {
     for i in at + 1..list.commands.len() {
         match list.commands[i] {
             .PushBackdrop { .. } => return true,
-            .PushLayer { .. } => open += 1,
+            .PushLayer { .. } | .PushGroup => open += 1,
             .PopLayer => if open == 0 { return false } else { open -= 1 },
             _ => {},
         }
@@ -191,7 +193,7 @@ priv fn push_box(mut fences: Vec<Fence>, mut steps: Vec<Step>, b: Bounds, how: S
     let base = if groups.is_empty() { 0 } else { groups[groups.len() - 1].fences }
     let middle: fn(f64) -> f64 = { v => (v + 0.5).floor() }
     let to = match how {
-        .Whole => Bounds { from: Spot { x: (b.from.x + NEAR).floor(), y: (b.from.y + NEAR).floor() }, to: Spot { x: (b.to.x - NEAR).ceil(), y: (b.to.y - NEAR).ceil() } },
+        .Whole => whole_pixels(b),
         .Exact => b,
         .Middle => Bounds { from: Spot { x: middle(b.from.x), y: middle(b.from.y) }, to: Spot { x: middle(b.to.x), y: middle(b.to.y) } },
     }
@@ -200,6 +202,46 @@ priv fn push_box(mut fences: Vec<Fence>, mut steps: Vec<Step>, b: Bounds, how: S
     // No other clip becomes one with it.
     fences.push(Fence { area, sides: sides_of(shape), frame: Frame { from: to.from, to: to.to, radii: SQUARE }, outside: base, exact: .Some(to), space: (0xffff_ffff, 0), used: .WithAll })
     steps.push(Step.PushClip { shape, outside: base })
+}
+
+/// The clips in the innermost open group, the outer ones first, whether each has round corners, and all pixels that its box touches.
+priv fn clips_of_group(fences: Vec<Fence>, steps: Vec<Step>, groups: Vec<Group>, w: u32, h: u32) -> Vec<(Shape, bool, Shape)> {
+    let base = if groups.is_empty() { 0 } else { groups[groups.len() - 1].fences }
+    if fences.len() == base || !fences[base..].any({ f => f.frame.radii != SQUARE }) { return [] }
+    let open: Vec<u64> = []
+    for i in 0..steps.len() { if steps[i] is .PushClip { .. } { open.push(i) } else if steps[i] is .PopClip { open.truncate(open.len() - 1) } }
+    let out: Vec<(Shape, bool, Shape)> = []
+    let at = fences.len()
+    while at > base {
+        if steps[open[at - 1]] is .PushClip { shape, .. } {
+            let box = if fences[at - 1].around is .Some(b) { shape_of_box(whole_pixels(b), w, h) } else { shape.clone() }
+            out.push((shape.clone(), fences[at - 1].frame.radii != SQUARE, box))
+        }
+        at = fences[at - 1].outside
+    }
+    out.reverse()
+    out
+}
+
+/// All pixels that a box touches.
+priv fn whole_pixels(b: Bounds) -> Bounds { Bounds { from: Spot { x: (b.from.x + NEAR).floor(), y: (b.from.y + NEAR).floor() }, to: Spot { x: (b.to.x - NEAR).ceil(), y: (b.to.y - NEAR).ceil() } } }
+
+/// Whether the round corners of the clips in the innermost open group are parts of circles.
+priv fn has_circles(fences: Vec<Fence>, groups: Vec<Group>) -> bool {
+    let base = if groups.is_empty() { 0 } else { groups[groups.len() - 1].fences }
+    fences[base..].all({ f => [f.frame.radii.top_left, f.frame.radii.top_right, f.frame.radii.bottom_right, f.frame.radii.bottom_left].all({ r => (r.x - r.y).abs().to_f64() < NEAR }) })
+}
+
+/// Opens clips with these shapes inside each other, the first one in the first `outside` open ones.
+priv fn push_shapes(mut fences: Vec<Fence>, mut steps: Vec<Step>, shapes: Vec<Shape>, outside: u64, groups: Vec<Group>, command: u64, w: u32, h: u32) -> () fails { Error } {
+    let inside = outside
+    for shape in shapes {
+        if (fences.len() + 1) * w.to_u64() * BAND > MAX_CLIP_BYTES { fail Error.TooManyClips { command } }
+        let none = Spot { x: 0.0, y: 0.0 }
+        fences.push(Fence { area: common(room_of(fences, inside, w, h), area_of(shape, w)), sides: within(sides_around(fences, inside, groups), sides_of(shape)), frame: Frame { from: none, to: none, radii: SQUARE }, outside: inside, exact: .None, space: (0xffff_ffff, 0), used: .WithAll })
+        steps.push(Step.PushClip { shape: shape.clone(), outside: inside })
+        inside = fences.len()
+    }
 }
 
 /// Closes such a clip. Those that it stood for count as used.
@@ -216,7 +258,7 @@ priv fn root_of(groups: Vec<Group>) -> (u64, u64) {
     (first, if first > 0 { groups[first - 1].inside } else { 0 })
 }
 
-/// Whether the only drawing in the PushBackdrop `at` is one box in one colour that covers it. Chromium draws that where it is.
+/// Whether the only drawing in the PushBackdrop `at` is one box in one colour that covers the box of the element, `own`. Chromium draws that where it is.
 priv fn is_one_box(list: bvideo.contract.DisplayList, at: u64, own: bvideo.contract.Rect) -> bool {
     let only: Option<bvideo.contract.Rect> = match list.commands[at + 1] {
         .FillRect { rect, .. } => .Some(rect),
@@ -242,7 +284,7 @@ priv fn has_text(list: bvideo.contract.DisplayList, at: u64, m: Matrix, w: u32, 
         match list.commands[i] {
             .PushTransform { matrix, .. } => matrices.push(combine(matrices[matrices.len() - 1], matrix) ?? m),
             .PopTransform => matrices.truncate(matrices.len() - 1),
-            .PushLayer { .. } => open += 1,
+            .PushLayer { .. } | .PushGroup => open += 1,
             .PopLayer => if open == 0 { return false } else { open -= 1 },
             .PushBackdrop { .. } => {
                 open += 1
@@ -265,9 +307,9 @@ priv fn has_text(list: bvideo.contract.DisplayList, at: u64, m: Matrix, w: u32, 
     false
 }
 
-/// All that the contents of the PushBackdrop, PushLayer or PushClip `at` draw, in its space, together with its `box` if it has one. Where
+/// All that the contents of the PushBackdrop, PushLayer or PushClip `at` draw, in its space, together with its `border_box` if it has one. Where
 /// something sticks out of the box, it goes to a whole px.
-priv fn bounds_with_contents(list: bvideo.contract.DisplayList, at: u64, box: Option<bvideo.contract.Rect>) -> Bounds { bounds_inside(list, at, box, false) }
+priv fn bounds_with_contents(list: bvideo.contract.DisplayList, at: u64, border_box: Option<bvideo.contract.Rect>) -> Bounds { bounds_inside(list, at, border_box, false) }
 
 /// All that the contents of the PushFilter `at` draw, in its space, each part cut by the clips in the filter. None without a backdrop in it that
 /// can see them.
@@ -285,8 +327,8 @@ priv fn bounds_in_filter(list: bvideo.contract.DisplayList, at: u64) -> Option<B
 }
 
 /// With `whole`, what is in a backdrop counts too, and so does the box of the backdrop.
-priv fn bounds_inside(list: bvideo.contract.DisplayList, at: u64, box: Option<bvideo.contract.Rect>, whole: bool) -> Bounds {
-    let own: Option<Bounds> = if box is .Some(r) { .Some(bounds_of(r)) } else { .None }
+priv fn bounds_inside(list: bvideo.contract.DisplayList, at: u64, border_box: Option<bvideo.contract.Rect>, whole: bool) -> Bounds {
+    let own: Option<Bounds> = if border_box is .Some(r) { .Some(bounds_of(r)) } else { .None }
     let all = own
     let inner = 0u64
     let states: Vec<(Matrix, Option<Bounds>)> = [(IDENTITY, .None)]
@@ -303,11 +345,11 @@ priv fn bounds_inside(list: bvideo.contract.DisplayList, at: u64, box: Option<bv
                 if states.len() == 1 { break }
                 states.truncate(states.len() - 1)
             },
-            .PushLayer { .. } => open += 1,
-            .PushBackdrop { shape, .. } => {
+            .PushLayer { .. } | .PushGroup => open += 1,
+            .PushBackdrop { box, .. } => {
                 open += 1
                 inner += 1
-                if whole || own is .Some(_) { drawn = .Some(bounds_of(shape.rect)) }
+                if whole || own is .Some(_) { drawn = .Some(bounds_of(box)) }
             },
             .PopLayer => if open == 0 { break } else { open -= 1 },
             .PopBackdrop => if open == 0 { break } else {
@@ -361,7 +403,7 @@ priv fn is_cut(pane: Pane, room: Area) -> bool {
 priv fn steps_behind(steps: Vec<Step>, groups: Vec<Group>, clips: u64, area: Area, w: u32, h: u32) -> Vec<Step> {
     let (first, from) = root_of(groups)
     let around = if first > 0 { groups[first - 1].fences } else { 0 }
-    let all = outline(bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: w.to_f32(), height: h.to_f32() }, radii: SQUARE }, IDENTITY, w, h)
+    let all = outline(bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: w.to_f32(), height: h.to_f32() }, radii: SQUARE }, IDENTITY, w, h, .None)
     let out: Vec<Step> = []
     // Clips are counted from the page. Those around the group do not cut what is in it.
     for _ in 0..around { out.push(Step.PushClip { shape: all.clone(), outside: 0 }) }
@@ -385,7 +427,9 @@ priv fn steps_behind(steps: Vec<Step>, groups: Vec<Group>, clips: u64, area: Are
 /// Whether a drawing leaves `area` as it is. False if that is not certain.
 priv fn misses(step: Step, area: Area) -> bool {
     match step {
-        .Fill { shape, .. } | .Image { shape, .. } => shape.bottom <= area.top || shape.top >= area.bottom,
+        .Fill { shape, .. } | .Image { shape, .. } | .Tiles { shape, .. } => shape.bottom <= area.top || shape.top >= area.bottom,
+        .Path { path, .. } => is_empty(common(path.area, area)),
+        .Thin { line, .. } => is_empty(common(line.area, area)),
         .Ring { outer, .. } => outer.bottom <= area.top || outer.top >= area.bottom,
         .Glyphs { text } => is_empty(common(area_of_text(text), area)),
         .Shadow { area: lies, .. } | .Part { area: lies, .. } => is_empty(common(lies, area)),
@@ -395,7 +439,9 @@ priv fn misses(step: Step, area: Area) -> bool {
 
 priv fn work_of(step: Step) -> u64 {
     match step {
-        .Fill { shape, .. } | .Image { shape, .. } | .PushClip { shape, .. } => 1 + shape.edges.len(),
+        .Fill { shape, .. } | .Image { shape, .. } | .Tiles { shape, .. } | .PushClip { shape, .. } => 1 + shape.edges.len(),
+        .Path { path, .. } => 1 + path.to - path.from,
+        .Thin { line, .. } => 1 + line.to - line.from,
         .Ring { outer, inner, .. } => 1 + outer.edges.len() + inner.edges.len(),
         .Glyphs { text } => 1 + text.stamps.len(),
         _ => 1,
@@ -413,7 +459,7 @@ priv fn edge_part(v: u64, first: u64, end: u64, part: f64, cut: bool) -> f64 {
 priv fn moved_area(pane: Pane, left: i64, top: i64, width: u64, height: u64) -> (Area, Area) {
     let inside: fn(i64, u64) -> u64 = { v, side => std.num.clamp(v, 0, side.to_i64()).to_u64() }
     let from = Area { left: inside(pane.left - left, width), top: inside(pane.top - top, height), right: inside(pane.left + pane.width - left, width), bottom: inside(pane.top + pane.height - top, height) }
-    let to = spread_out(from, 0, 0, 0, 0, width, height)
+    let to = spread_area(from, 0, 0, 0, 0, width, height)
     // The last column and row are left out if the box does not reach them.
     to.right = std.num.min(to.right, inside(pane.right - left, width))
     to.bottom = std.num.min(to.bottom, inside(pane.bottom - top, height))

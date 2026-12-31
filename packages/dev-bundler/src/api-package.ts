@@ -21,10 +21,14 @@ export interface ApiManifest {
   needsPage: Record<string, string[]>;
   /** Exports `googleFont(name, family, files)`, which gives what a module of @remotion/google-fonts exports. Without it, those imports are errors. */
   googleFont?: string;
+  /** `file` exports `pageWindow`. In project code and in packages, `window.X` means `pageWindow.X` for each X in `names`. */
+  window: { file: string; names: readonly string[] };
 }
 
 export interface ApiPackage extends ApiManifest {
   folder: string;
+  /** The packages that it needs, with their exact versions. */
+  dependencies: Record<string, string>;
 }
 
 /** Throws on a bad manifest: that is a mistake in this repository, not in the user's project. */
@@ -32,9 +36,9 @@ export function readApiPackage(path: string): ApiPackage {
   const manifestPath = join(path, "package.json");
   if (!existsSync(manifestPath)) throw new Error(`No API package at ${path}: package.json is missing.`);
   const folder = realPath(path);
-  const manifest = (JSON.parse(readFileSync(manifestPath, "utf8")) as { bloodVideo?: Partial<ApiManifest> }).bloodVideo;
-  if (!manifest?.setup || !manifest.jsxRuntime || !manifest.reactDom || !manifest.reactDomClient || !manifest.needsPage || !manifest.provides?.["remotion"]) {
-    throw new Error(`${manifestPath}: "bloodVideo" needs "setup", "jsxRuntime", "reactDom", "reactDomClient", "needsPage" and "provides" with an entry for "remotion".`);
+  const { bloodVideo: manifest, dependencies = {} } = JSON.parse(readFileSync(manifestPath, "utf8")) as { bloodVideo?: Partial<ApiManifest>; dependencies?: Record<string, string> };
+  if (!manifest?.setup || !manifest.jsxRuntime || !manifest.reactDom || !manifest.reactDomClient || !manifest.needsPage || !manifest.window || !manifest.provides?.["remotion"]) {
+    throw new Error(`${manifestPath}: "bloodVideo" needs "setup", "jsxRuntime", "reactDom", "reactDomClient", "needsPage", "window" and "provides" with an entry for "remotion".`);
   }
   const absolute = (file: string) => {
     const target = join(folder, file);
@@ -43,12 +47,14 @@ export function readApiPackage(path: string): ApiPackage {
   };
   return {
     folder,
+    dependencies,
     setup: absolute(manifest.setup),
     jsxRuntime: absolute(manifest.jsxRuntime),
     reactDom: absolute(manifest.reactDom),
     reactDomClient: absolute(manifest.reactDomClient),
     needsPage: manifest.needsPage,
     ...(manifest.googleFont !== undefined && { googleFont: absolute(manifest.googleFont) }),
+    window: { file: absolute(manifest.window.file), names: manifest.window.names },
     provides: Object.fromEntries(Object.entries(manifest.provides).map(([name, file]) => [name, absolute(file)])),
   };
 }
