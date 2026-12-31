@@ -149,3 +149,15 @@ test "an <svg> in a line of text is an error by name, whatever is around it" {
     let block = icon_with("display: block")
     for html in [block.clone(), "<span>$block</span>", icon_with("position: absolute; left: 0; top: 0"), icon_with("display: none")] { assert reports_of("<div>$html</div>")? == [] }
 }
+
+test "an inline block takes no baseline from an <svg> in it, as in Chromium" {
+    // Three of four layouts have an `<svg>`, the others an `<img>`, most of them with `overflow: hidden`, which every `<svg>` has.
+    provide { std.sys.Host } {
+        assert compare_texts("svg-in-blocks.txt")? == (160, 0, 0)
+        // The smallest page that went wrong: 97 px, and 127 px with the lower edge of the picture as the baseline.
+        for inner in ["<svg width=\"160\" height=\"120\" style=\"display: block\"></svg>", "<img src=\"lantern.png\" style=\"display: block; width: 160px; height: 120px; overflow: hidden\" />"] {
+            let (_, laid) = lay_out_page(faces()?, "<div style=\"width: 640px\"><div style=\"font-family: Poppins\"><span style=\"display: inline-block; height: 90px\">$inner</span></div></div>", 640, 360)?
+            assert laid.found.list.is_empty() && laid.placed[1].height == 97 * 64
+        }
+    }
+}

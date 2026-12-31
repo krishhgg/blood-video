@@ -227,7 +227,8 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     }
     // Of a box that clips, the baseline stays inside.
     let baseline = if s.clips { filled.baseline.map({ move b => std.num.clamp(b, 0, height) }) } else { filled.baseline }
-    let last = if boxes[at].content == .Flex { baseline } else if s.clips { Option.Some(height + margin.bottom) } else { filled.last }
+    // A picture has none, also if it clips, as every `<svg>` does.
+    let last = if boxes[at].content == .Flex { baseline } else if s.clips && natural_size(boxes[at].content).is_none() { Option.Some(height + margin.bottom) } else { filled.last }
     let outcome = Outcome { width, height, top, bottom, is_through: is_flat, baseline, last }
     if !write { l.measured[at].push((space, outcome.clone())) }
     outcome
