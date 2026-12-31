@@ -325,6 +325,23 @@ const { fontFamily } = loadFont("normal", { weights: ["400", "700"], subsets: ["
 - `fontFamily`, `waitUntilDone()`, `fonts` and `unicodeRanges` are returned. `fonts` lists only the Latin fonts in the project, with their addresses in the bundle. Remotion lists every font of the family there. If the lock file has two files for one style and weight, or files with different ranges, these fields cannot say so, and `loadFont()` is an error (BV3003).
 - The import name does not say how the family is written: `TitanOne` is "Titan One". So `fontFamily` of a family that is not in the lock file is an error as soon as the bundle contains a use of it (BV4010). `require()` and passing on the whole module count as a use.
 
+### Fonts of your own
+
+`loadFont()` from `@remotion/fonts` takes a font file from `public/`. It is short for `document.fonts.add(new FontFace(…))`, and the renderer gets the same request.
+
+```ts
+import { loadFont } from "@remotion/fonts";
+import { staticFile } from "remotion";
+loadFont({ family: "Inter", url: staticFile("Inter-Bold.woff2"), weight: "700" });
+```
+
+- Every frame waits for the font. If it does not load, the render fails, also if the project catches the error.
+- `weight`, `style`, `stretch` and `unicodeRange` are passed on as they are written. `display` has no effect, because no frame is drawn before its fonts are there.
+- **`featureSettings`, `ascentOverride`, `descentOverride` and `lineGapOverride` are errors (BV4001)**, unless they are `"normal"`. The same holds for `new FontFace()`, and there for `variant`, `variationSettings` and `sizeAdjust` too. They change the letters or their place, and nothing here can do that yet.
+- `format` is only needed if the address does not have `.woff2`, `.woff`, `.otf` or `.ttf` in it. It is used for nothing else, as recorded for Remotion 4.0.550.
+- **If two files have the same family, weight and style, the last call wins.** Remotion adds a font when its file has arrived, so there the network decides.
+- A call without `family` is an error. Remotion then makes a font that is called "undefined".
+
 ### Fonts in components
 
 Load fonts at the top of a module, as Remotion's documentation shows. A component may load one too, but that has a price:
