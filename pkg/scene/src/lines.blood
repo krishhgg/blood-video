@@ -50,7 +50,7 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
         }
         // One unit more is no reason to break, as in `line_end`.
         if write && s.wraps && (end.is_doubtful || row.width > inside.width + 1) && breaks_words(p, from, end.next) {
-            l.found.error("BV5001", "overflow-wrap", "a word that is too wide for its line is not broken yet", boxes[at].source, "Make the box wider or the text smaller, or put a space into the word.")
+            l.found.error("BV5001", "overflow-wrap or word-break", "a word that is too wide for its line is not broken yet", boxes[at].source, "Make the box wider or the text smaller, or put a space into the word.")
         }
         if write { check_reach(boxes, at, inside.x.abs() + row.width, mut l) }
         let free = std.num.max(inside.width - row.width, 0)
@@ -82,9 +82,9 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
     Filled { height: y, baseline, is_through: p.text.is_empty() }
 }
 
-/// Whether some text between these two places has `overflow-wrap: break-word`.
+/// Whether words may break in some text between these two places.
 priv fn breaks_words(p: Paragraph, first: u64, next: u64) -> bool {
-    p.parts.any({ part => if part is .Text { look, from, to, .. } { from < next && to > first && p.looks[look].style.text.breaks_words } else { false } })
+    p.parts.any({ part => if part is .Text { look, from, to, .. } { from < next && to > first && (p.looks[look].style.text.breaks_words || p.looks[look].style.text.long_words != .Stay) } else { false } })
 }
 
 /// Widths of the longest line: when every possible break is taken, and when none is.
