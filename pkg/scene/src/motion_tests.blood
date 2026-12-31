@@ -231,3 +231,45 @@ test "the reports do not depend on the workers and the order of the frames" {
     assert [i for i in 0..frames if !first[i].is_empty()] == [12, 16, 26, 44, 48]
     for (size, workers, backwards) in [(30u64, 2u64, false), (7, 3, false), (1, 8, false), (5, 1, true), (4, 8, true)] { assert reports_of(frames, size, workers, backwards)? == first }
 }
+
+test "every property with values in between starts a transition" {
+    let bad: Vec<str> = []
+    let known: Vec<str> = []
+    for (name, before, after) in [
+        ("color", "red", "blue"), ("font-size", "10px", "20px"), ("font-weight", "400", "700"), ("letter-spacing", "1px", "2px"), ("line-height", "1", "2"), ("z-index", "1", "5")
+        ("width", "10px", "20px"), ("height", "10px", "20px"), ("min-width", "10px", "20px"), ("min-height", "10px", "20px"), ("max-width", "10px", "20px"), ("max-height", "10px", "20px"), ("flex-basis", "10px", "20px")
+        ("margin-top", "1px", "2px"), ("margin-right", "1px", "2px"), ("margin-bottom", "1px", "2px"), ("margin-left", "1px", "2px"), ("top", "1px", "2px"), ("right", "1px", "2px"), ("bottom", "1px", "2px"), ("left", "1px", "2px")
+        ("padding-top", "1px", "2px"), ("padding-right", "1px", "2px"), ("padding-bottom", "1px", "2px"), ("padding-left", "1px", "2px"), ("row-gap", "1px", "2px"), ("column-gap", "1px", "2px"), ("flex-grow", "1", "2"), ("flex-shrink", "2", "3")
+        ("opacity", "0.2", "0.8"), ("background-color", "red", "blue"), ("box-shadow", "1px 1px red", "2px 2px red"), ("object-position", "10% 20%", "30% 20%"), ("vertical-align", "1px", "2px"), ("transform-origin", "0px 0px", "5px 0px")
+        ("transform", "translateX(1px)", "translateX(2px)"), ("translate", "1px", "2px"), ("rotate", "10deg", "20deg"), ("scale", "2", "3")
+        ("border-top-left-radius", "1px", "2px"), ("border-top-right-radius", "1px", "2px"), ("border-bottom-right-radius", "1px", "2px"), ("border-bottom-left-radius", "1px", "2px")
+        ("border-top-width", "1px", "2px"), ("border-right-width", "1px", "2px"), ("border-bottom-width", "1px", "2px"), ("border-left-width", "1px", "2px")
+        ("border-top-color", "red", "blue"), ("border-right-color", "red", "blue"), ("border-bottom-color", "red", "blue"), ("border-left-color", "red", "blue")
+    ] {
+        let got = changes_between(styled("border-style: solid; $name: $before"), styled("border-style: solid; $name: $after"))
+        if got != [name.clone()] { bad.push("$name $got") }
+        known.push(name.clone())
+    }
+    assert bad == []
+    // These change at once, or are refused where the values differ.
+    for name in ["background-image", "display"] { known.push(name.clone()) }
+    // A property that `mix_property` learns has to be in the list above too.
+    provide { std.sys.Host } {
+        let missing: Vec<str> = []
+        let (is_inside, count) = (false, 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/src/between.blood")?.lines() {
+            if line.starts_with("priv fn mix_property(") { is_inside = true }
+            if line == "}" { is_inside = false }
+            if !is_inside || !line.starts_with("        \"") || !line.contains("\" => ") { continue }
+            let names = line.split(" => ")
+            for word in names[0].split("\"") {
+                let name = word.trim()
+                if name.is_empty() || name == "|" { continue }
+                count += 1
+                if !known.contains(name) { missing.push(name.clone()) }
+            }
+        }
+        assert missing == []
+        assert count > 40
+    }
+}
