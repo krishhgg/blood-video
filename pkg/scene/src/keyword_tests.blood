@@ -99,6 +99,29 @@ test "what is inherited keeps its meaning" {
     }
 }
 
+test "every property that is read can be inherited and set back" {
+    // `apply_keyword` does nothing for a name that it does not find, because no element has another value of what is not read. So whoever
+    // begins to read a property adds it to `EVERY`, or `inherit` on it is ignored and nobody hears of it.
+    assert bvideo.css.property_name(741) == "zoom"
+    let missing: Vec<str> = []
+    for i in 0u64..742 {
+        let name = bvideo.css.property_name(i)
+        if holds(EVERY, name) || pair_of(name) is .Some(_) || is_supported_shorthand(name) || physical(name) != name { continue }
+        let c = cascade_from(Style {}, Units {})
+        // A value that no property has.
+        let v = Values.read("no-value-has-this-name")?
+        let is_unknown = try {
+            declare_one(mut c, name, mut v)?
+            false
+        } catch {
+            UnknownProperty { .. } => true,
+            BadValue { .. } => false,
+        }
+        if !is_unknown { missing.push(name) }
+    }
+    assert std.text.join(missing, " ") == ""
+}
+
 test "single transforms are inherited one by one" {
     let found = Findings { list: [] }
     let parent = "translate: 1px; rotate: 2deg; scale: 3; transform: skewX(4deg)"
