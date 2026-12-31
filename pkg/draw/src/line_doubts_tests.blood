@@ -21,6 +21,8 @@ test "a dash that ends along a curve is found" {
         ("M0,0 L10,0 W20,0,20,10,0.70710677", [5.0, 90.0], 0.0, .Butt, true), ("M0,0 Q0,0,0,0 L9,0", [5.0, 90.0], 0.0, .Butt, false)
         // Very many dashes, and none at all.
         (curve.clone(), [0.0000001, 0.0000001], 0.0, .Butt, true), (curve.clone(), [], 0.0, .Butt, false)
+        // So short beside the line that one of them does not change a place on it any more.
+        ("M100000000000000000000,0 W100000000000000000000,100000000000000000000,0,100000000000000000000,0.70710677", [0.0, 0.001], 0.0, .Round, true)
     ]
     for (path, dashes, offset, cap, wanted) in cases {
         assert "$path $dashes $offset $cap ${has_dash_end_on_curve(segments_of(path.split(" ")), dashes, offset, cap, AS_IS)}" == "$path $dashes $offset $cap $wanted"
