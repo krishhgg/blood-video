@@ -157,8 +157,7 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                 let .Some(next) = combine(matrix, inner) else { fail Error.TooLarge { command: i } }
                 matrix = next
                 culls.push(cull)
-                let own = matrix_of(inner)
-                cull = if flattens(matrix) { EMPTY } else { moved(cull, inverse(own)) }
+                cull = if flattens(matrix) { EMPTY } else { whole_inside(cull, matrix_of(inner)) }
             },
             .PopTransform => {
                 let (around, whole) = outer.pop() ?? (IDENTITY, false)
