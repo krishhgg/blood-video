@@ -68,7 +68,7 @@ A hard edge between two colours shows it. This is how far the edge lies from its
 | ffmpeg's default | 0.50 px | at most 0.03 px |
 | ffmpeg, told "left" | at most 0.05 px | at most 0.03 px |
 
-**Two lines are missed:**
+**Two lines are missed in these clips, and one of them in small films, too:**
 
 - **Flat colours in the jumping squares.** 9 of 150 pictures have a flat pixel that is off by more than 4 of 255. In the worst one, picture 125, it is 17. x264 misses the line too, in 4 pictures. These are spots of 2 to 28 pixels inside a square, 17 to 72 pixels from the nearest other colour. A lower quality number does not remove them, so it stays at 12:
 
@@ -94,6 +94,27 @@ A hard edge between two colours shows it. This is how far the edge lies from its
   | sharpness 7 | 10 | 11 | 12,106 kB |
 
   Tuning for screens, no hidden pictures, no blending of pictures into hidden ones, and no temporal model gave a file of the same size and the same misses.
+
+- **A flat colour in a small film.** 640x360, 60 pictures: a dark and an orange box move across each other, and a strip with a gradient moves down over them. In picture 36, four pixels of the dark box (374 to 375 across, 124 to 125 down) are off by 6 of 255: rgb(19, 51, 53) instead of rgb(20, 50, 59). It is one sample of Cb, 132 instead of 135. Brightness and Cr are right there, and the nearest other colour is 20 pixels away. It is the same on Linux arm64 and x86-64. `check.py` makes this film each time and fails if more than these four pixels are over the line, or if one is off by more than 6. The squares of `check.py` themselves, made at 640x360 instead of the 1280x720 that CI uses, miss the line in 1 of 150 pictures, by 5 where 4 is allowed.
+
+- **Flat colours in 3 of 10 usual films.** We drew ten films once with Chromium, 1280x720 with 90 pictures each, and changed nothing after the first count: a title, a bar chart, cards, scrolling names, a turning square, a progress bar, a change of slides, words that pop up, a logo on a gradient, and boxes that cross. They were drawn and encoded on Linux arm64, and once more on x86-64:
+
+  | | arm64 | x86-64 |
+  |---|---|---|
+  | Films that miss | 3 of 10 | 2 of 10 |
+  | Pictures that miss | 3 of 900 | 2 of 900 |
+  | Flat pixels off by more than 4 | 157 of about 652 million | 154 of about 652 million |
+  | Largest error | 8 | 7 |
+
+  | Film | Picture | Pixels | Largest error | Where |
+  |---|---|---|---|---|
+  | Boxes that cross | 73 | 142 | 7 | at the left edge of the picture, in a box that starts to leave it |
+  | Scrolling names | 86 | 12 | 5 | at the top edge of the picture |
+  | Logo on a gradient, only on arm64 | 7 | 3 | 8 | in the white shape while it grows |
+
+  Nine of the ten files have the same bytes on both processors. In the film with the logo, Chromium itself drew 27 of the 90 pictures differently, so the encoder got another film there, and its largest error on x86-64 is 4. Only the colour samples, Cb and Cr, are off. The brightness is within one step. We have not looked for the cause inside the encoder.
+
+- **A white area in one of 24 more films.** 13 of them use public components, 11 are our own, and one of these has no flat area to check. The film that misses has 1280x720 and 60 pictures: a word whose letters are filled with a moving gradient, on white. In picture 46, four pixels of the white (622 to 623 across, 326 to 327 down) are rgb(250, 255, 255), so off by 5 of 255. It is one sample of Cr, 125 instead of 128. Brightness and Cb are exact there, and the nearest letter is 18 pixels away. The other 52.8 million flat pixels of this film are off by 4 at most, and all but 640 of them are exact. The error comes from the encoder, not from the change of colours, which gives 128 for this white.
 
 - **Order in the title card.** 6 pictures are closer to the frame before or after than to their own. The pictures that follow each other there hardly differ, and the encoder does not spend bits on that. x264 misses the same line. We do not call this passed.
 

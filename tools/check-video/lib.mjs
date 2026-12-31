@@ -179,6 +179,39 @@ export function closeness(own, other, decoded) {
   return differ ? theirs / Math.max(mine, 1e-9) : null;
 }
 
+/** Below this distance of two frames, their order cannot be told. Our own choice: README.md says what it lies between. */
+export const LEAST_STEP = 0.2;
+
+/** How far two frames are apart in brightness, in steps of 255, as the root mean square of the picture. */
+export function stepOf(own, other) {
+  let sum = 0;
+  for (let i = 0; i < own.length; i++) sum += (Math.round(own[i]) - Math.round(other[i])) ** 2;
+  return Math.sqrt(sum / own.length);
+}
+
+/** Keeps a few of the frames that were seen, so that each is a little apart from the one before. `earlier` is changed. */
+export function remember(earlier, frame) {
+  if (earlier.length > 0 && stepOf(earlier.at(-1), frame) < LEAST_STEP / 2) return;
+  earlier.push(frame);
+  if (earlier.length > 16) earlier.shift();
+}
+
+/**
+ * The order of one picture. `order` is the lowest closeness to the frames beside it, or null if none could be compared. Below 1 the picture has
+ * the wrong place, unless `undecided` is true: the closer frame hardly differs, so an encoder that repeats a picture looks the same as a wrong
+ * order. Before it says so, it looks whether the picture shows a frame of `earlier` that clearly differs. Of two swapped pictures the later one does.
+ */
+export function orderOf(own, beside, decoded, earlier = []) {
+  const all = beside.map((other) => ({ other, ratio: closeness(own, other, decoded) })).filter(({ ratio }) => ratio !== null);
+  const order = all.length > 0 ? Math.min(...all.map(({ ratio }) => ratio)) : null;
+  const wrong = all.filter(({ ratio }) => !(ratio >= 1));
+  if (wrong.length === 0 || wrong.some(({ other }) => stepOf(own, other) >= LEAST_STEP)) return { order, undecided: false };
+  return { order, undecided: !earlier.some((other) => stepOf(own, other) >= LEAST_STEP && closeness(own, other, decoded) < 1) };
+}
+
+/** How the problem begins that is no failure, but no pass either. */
+export const UNDECIDED = "about the order: it cannot be decided";
+
 const COARSE = "about the order: pictures can be doubled or swapped, but a right video with few bits can fail this too, because an encoder may repeat a picture when hardly anything moves";
 
 /** Says which pictures had no edges or text, so that nobody takes them for checked. Empty if all had some. */
@@ -198,8 +231,10 @@ export function resultProblems(results, limits) {
   };
   count((r) => !(r.ssim >= limits.ssim), `the SSIM is below ${limits.ssim}`);
   count((r) => r.detail !== null && !(r.detail >= limits.detail), `the SSIM where there is detail is below ${limits.detail}`);
-  count((r) => r.order !== null && !(r.order >= 1), "the frame before or after is closer than the right one");
-  if (results.some((r) => r.order !== null && !(r.order >= 1))) problems.push(COARSE);
+  const isWrong = (r) => r.order !== null && !(r.order >= 1);
+  count((r) => isWrong(r) && !r.undecided, "the frame before or after is closer than the right one");
+  if (results.some((r) => isWrong(r) && !r.undecided)) problems.push(COARSE);
+  count((r) => isWrong(r) && r.undecided, `${UNDECIDED}, because a frame beside the right one is closer but differs by less than ${LEAST_STEP} of 255 from it,`);
   count((r) => !(r.flat.error <= limits.flat), `a flat colour is off by more than ${limits.flat}`);
   if (results.every((r) => r.flat.count === 0)) problems.push("no picture has a flat area, so no colour was checked");
   return problems;

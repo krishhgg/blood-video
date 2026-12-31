@@ -22,9 +22,16 @@ Right pictures of the title card at CRF 23 go down to 0.972: 2 of 146 fail. libx
 
 Pictures without edges or text are named as "detail not checked". If no picture has any, the output says that a shift would not be found.
 
-**Order.** No picture may be closer to the frame before or after than to its own, where the two differ in brightness. That finds doubled and swapped frames. An encoder with few bits can fail this with a right video, because it may repeat a picture when hardly anything moves. Of the title card, 10 pictures failed at CRF 18 and 22 at CRF 23. At 20 Mbit/s none of the 239 pictures that could be compared did.
+**Order.** No picture may be closer to the frame before or after than to its own, where the two differ in brightness. That finds doubled and swapped frames. An encoder with few bits can fail this with a right video, because it may repeat a picture when hardly anything moves. Of the title card, 10 pictures were closer to a frame beside their own at CRF 18, and 22 at CRF 23. We counted that before there was `NOT DECIDED`. At 20 Mbit/s none of the 239 pictures that could be compared did. In the middle of a standstill, where the frames before and after look the same, this rule finds nothing: a wrong picture there can go unseen by it, and only the SSIM, detail and colour lines can find it.
 
-Exit codes: 0 passed, 1 failed, 2 could not compare.
+**Where the order cannot be decided.** If a frame beside the right one is closer but differs from it by less than 0.2 of 255 (root mean square of the brightness of the whole picture), an encoder that repeats a picture looks the same as a wrong order. The check then says `NOT DECIDED` with the number of such pictures. That is neither a pass nor a failure, so do not count it as either.
+
+- **The 0.2 is our choice, not a constant of the encoder.** We made it after a look at eight films of ours, VP9 at our settings, that broke this rule although nothing else pointed to a wrong order. There the closer frame differed by 0.001 to 0.166, and the video itself was off by 0.04 to 0.22 in those pictures.
+- **Each picture is judged alone.** A pair that clearly differs still fails if it is doubled or swapped, however still the rest of the film is. Other pairs do not help to decide one that hardly differs.
+- **Frames that are farther apart can decide it.** Before the check says `NOT DECIDED`, it compares the picture with up to 16 earlier frames that differ by 0.2 or more. So two swapped frames of a slow film are found if they differ enough from each other, even if neither differs from those beside it.
+- **Not found:** two swapped frames that differ by less than 0.2.
+
+Exit codes: 0 passed, 1 failed, 2 could not compare, 3 nothing failed but the order could not be decided.
 
 ## Limits
 

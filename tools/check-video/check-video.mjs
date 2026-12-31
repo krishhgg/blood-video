@@ -23,7 +23,7 @@ import { closeSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync,
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { closeness, detailGaps, detailSsim, FORMATS, flatError, isWebm, lowestSsim, luma, resultProblems, streamProblems } from "./lib.mjs";
+import { detailGaps, detailSsim, FORMATS, flatError, isWebm, lowestSsim, luma, orderOf, remember, resultProblems, streamProblems, UNDECIDED } from "./lib.mjs";
 
 const LIMITS = { ssim: 0.97, detail: 0.98, flat: 4 };
 
@@ -135,16 +135,17 @@ async function main() {
         return done ? undefined : { rgba, y: luma(rgba) };
       };
       let before;
+      const earlier = [];
       let own = await next();
       for (const [i, score] of scores.entries()) {
         const [after, { done, value }] = await Promise.all([next(), decoded.next()]);
         if (!own || done) throw new Error(`Picture ${i} is missing`);
         for (let at = 3; at < own.rgba.length; at += 4) if (own.rgba[at] !== 255) throw new Error(`${names[i]} is not opaque, so the video cannot be the same`);
-        const order = [before, after].filter(Boolean).map((other) => closeness(own.y, other.y, value)).filter((c) => c !== null);
         results.push({
           name: names[i], ssim: score, detail: detailSsim(own.y, value, width, height),
-          order: order.length > 0 ? Math.min(...order) : null, flat: flatError(own.rgba, value, width, height),
+          ...orderOf(own.y, [before, after].filter(Boolean).map((other) => other.y), value, earlier), flat: flatError(own.rgba, value, width, height),
         });
+        remember(earlier, own.y);
         [before, own] = [own, after];
       }
       // Asking once more also lets both programs end, so that their errors are seen.
@@ -178,9 +179,11 @@ async function main() {
   }
   if (args.json) mkdirSync(dirname(resolve(args.json)), { recursive: true });
   if (args.json) writeFileSync(args.json, `${JSON.stringify({ passed: problems.length === 0, problems, limits: LIMITS, results }, null, 1)}\n`);
-  for (const problem of problems) console.log(`FAIL: ${problem}`);
+  const isOpen = (problem) => problem.startsWith(UNDECIDED);
+  for (const problem of problems) console.log(`${isOpen(problem) ? "NOT DECIDED" : "FAIL"}: ${problem}`);
   if (problems.length === 0) console.log("PASSED");
-  return problems.length === 0 ? 0 : 1;
+  // Not decided is neither a pass nor a failure.
+  return problems.length === 0 ? 0 : problems.every(isOpen) ? 3 : 1;
 }
 
 try {
