@@ -9,7 +9,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
 | `fixtures/harbour-notes/` | Wrapped text, an image, a shadow, opacity, movement and a late `Sequence`, in three sizes and rates. `Wide`, `Tall` and `Small` leave out what is listed as a [known difference](drawing.md#known-differences) of more than 2 of 255. `WideRich`, `TallRich` and `SmallRich` have round corners, a gradient, scales and turns too. 60 frames each |
-| `fixtures/layout/*.html` | 82 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/*.html` | 100 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
@@ -17,7 +17,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/motion/reference/linux-x64/` | Hashes of frames 0, 1, 30 and 59 on Linux, and the observed values |
 | `fixtures/api-values/` | A test project that calls the public functions and reports what they return |
 | `fixtures/modes/` | Small projects that show in which mode, strict or loose, a bundler runs each file. See its [README](../fixtures/modes/README.md) |
-| `fixtures/refusals/audio-and-blur/` | `Audio` and `filter: blur(4px)`, both present at frame 0 |
+| `fixtures/refusals/audio-and-blur/` | `Audio` and `filter: url(#soft)`, both present at frame 0. The project is older than our `blur()`, hence its name |
 | `fixtures/refusals/late-audio/` | `Audio` that mounts at frame 30 and not before |
 
 Each refusal project has an `expected.json` with the feature, its first frame, and the file and line that a pre-render check should report.
@@ -93,7 +93,7 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 
 `letter-case.html` has 12 cells with `text-transform`, over several lines, elements and flex items. The same 64 of 255 hold.
 
-`boxes-in-moved-text.html` has six such elements without visible text, each moved by five different parts of a pixel, and six with a shadow on one line. Round corners may be 72 of 255 off, and at most 200 bytes more than 16. A border whose edge is counted once too often or too seldom makes far more.
+`boxes-in-moved-text.html` has six such elements without visible text, each moved by five different parts of a pixel, and six with a shadow on one line. Round corners may be 72 of 255 off, and at most 200 bytes more than 16. One pixel, at 112,97, may be 76 off: that began when round corners were cut at the clip as curves, which made two others better. A border whose edge is counted once too often or too seldom makes far more.
 
 ### Thin boxes and their shadows
 

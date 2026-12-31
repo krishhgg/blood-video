@@ -46,11 +46,12 @@ priv fn units_at(m: Matches, place: u64) -> Units {
 
 priv fn no_winners() -> bvideo.css.Winners { bvideo.css.Winners { wins: [], doubts: [] } }
 
-/// Adds the elements of the video below `around`. Gives pairs of places in the tree and in the page, parents first.
-priv fn add_elements(t: Tree, around: u64, mut page: bvideo.css.Page) -> Vec<(u64, u64)> {
-    let pairs: Vec<(u64, u64)> = []
-    let open: Vec<(u64, u64)> = [(ROOT, around)]
-    while open.try_pop() is .Some((place, at)) {
+/// Adds the elements of the video below `around`. Gives their places in the tree and in the page, and whether they
+/// are an `<svg>` or in one, parents first.
+priv fn add_elements(t: Tree, around: u64, mut page: bvideo.css.Page) -> Vec<(u64, u64, bool)> {
+    let pairs: Vec<(u64, u64, bool)> = []
+    let open: Vec<(u64, u64, bool)> = [(ROOT, around, false)]
+    while open.try_pop() is .Some((place, at, is_in_svg)) {
         // Only the order of the children of one parent counts.
         for child in t.children(place) {
             let n = t.node(child)
@@ -58,9 +59,11 @@ priv fn add_elements(t: Tree, around: u64, mut page: bvideo.css.Page) -> Vec<(u6
                 page.add_text(at, n.text)
                 continue
             }
-            let new = page.add(.Some(at), n.text, true, attributes_of(n))
-            pairs.push((child, new))
-            open.push((child, new))
+            let is_svg = is_in_svg || n.text == "svg"
+            let new = page.add(.Some(at), n.text, !is_svg, attributes_of(n))
+            pairs.push((child, new, is_svg))
+            // HTML begins again in it.
+            open.push((child, new, is_svg && n.text != "foreignObject"))
         }
     }
     pairs
@@ -76,14 +79,14 @@ priv fn match_all(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, m
     let done = try {
         read_page(styles, page, outside, width, height, mut c, mut m, mut found)?
         let parts: Vec<NewPart> = []
-        for (place, at) in pairs {
+        for (place, at, is_svg) in pairs {
             let n = t.node(place)
-            let winners = look_at(n, m.inner_lists.contains(place), at, styles, page, mut c)?
+            let winners = look_at(n, m.inner_lists.contains(place), is_svg, at, styles, page, mut c)?
             keep_texts(styles, winners, mut m.texts)
             keep_frame_values(styles, winners, t.node(place), place, at, mut c, mut m)?
             for (content, part) in [(winners.before, bvideo.css.Pseudo.Before), (winners.after, bvideo.css.Pseudo.After)] {
-                // Recorded: these two have no parts.
-                if content.is_none() || n.text == "img" || n.text == "br" { continue }
+                // Recorded: `img` and `br` have no parts. In an `<svg>` there are no such boxes.
+                if content.is_none() || n.text == "img" || n.text == "br" || is_svg { continue }
                 let w = c.look_part(styles, page, at, part)?
                 keep_texts(styles, w, mut m.texts)
                 if read_content(w, m, n.source, mut found) is .Some(text) {
@@ -148,8 +151,9 @@ priv fn add_parts(t: Tree, parts: Vec<NewPart>, mut m: Matches) {
 /// What to call an element in a report: `<div>`, or `::before of <div>`.
 priv fn shown_name(n: Node) -> str { if n.text.starts_with("#") { "::${n.text[1..]}" } else { "<${n.text}>" } }
 
-priv fn look_at(n: Node, in_list: bool, at: u64, styles: bvideo.css.Styles, page: bvideo.css.Page, mut c: bvideo.css.Cascader) -> bvideo.css.Winners fails { bvideo.css.TooMuchWork } {
-    c.look(styles, page, at, owns(own_styles(n, in_list) ?? []), [bvideo.css.Own.of(d.name, d.value) for d in n.style], variables_of(n), n.text == "img")?
+priv fn look_at(n: Node, in_list: bool, is_svg: bool, at: u64, styles: bvideo.css.Styles, page: bvideo.css.Page, mut c: bvideo.css.Cascader) -> bvideo.css.Winners fails { bvideo.css.TooMuchWork } {
+    let own = if is_svg { presentation(n) } else { own_styles(n, in_list) ?? [] }
+    c.look(styles, page, at, owns(own), [bvideo.css.Own.of(d.name, d.value) for d in n.style], variables_of(n), n.text == "img" || is_svg)?
 }
 
 /// The inline style, if it has anything to do with custom properties.

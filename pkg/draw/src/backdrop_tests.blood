@@ -1,0 +1,147 @@
+namespace bvideo.draw
+
+/// The colour of a pixel after these parts, as in testdata/capture_layers.mjs, over a red page of 56 by 44 px.
+priv fn colour_at(parts: Vec<str>, x: u64, y: u64) -> Vec<u8> needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError, font.Malformed, font.Unsupported, font.OutOfRange, Error } {
+    let s = sheet()
+    s.list = small(56, 44, [fill(box(0.0, 0.0, 56.0, 44.0), 0xc04020)])
+    let open: Vec<bvideo.contract.Command> = []
+    for part in parts { add_part(mut s, part, mut open)? }
+    let bytes = s.drawer.draw(s.list, [])?.bytes
+    let k = (y * 56 + x) * 4
+    bytes[k..k + 4].to_vec()
+}
+
+test "a backdrop sees what its group has so far" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (page, grey): (str, str) = ("[192, 64, 32, 255]", "[89, 89, 89, 255]")
+        let behind = "backdrop 10 8 30 24 0 1 grayscale 1"
+        for (before, after, wanted) in [
+            ("", "", "grey"), ("clip 4 4 40 36 0", "end", "grey"), ("move 1.2 0 0 1.2 0 0", "end", "grey"), ("move 1 0 0 1 2 1", "end", "grey"), ("group 1", "end", "grey")
+            // These hold back what is around them, also if they change nothing.
+            ("group 0.999", "end", "page"), ("filter brightness 1", "end", "page"), ("filter blur 0", "end", "page"), ("mask 0 0 56 44 0 0,0,0,1 0,0,0,1", "end", "page"), ("backdrop 0 0 56 44 0 1 blur 0", "end", "page")
+            // A scale in one of them does not open it.
+            ("group 0.999;move 1.2 0 0 1.2 0 0", "end;end", "page")
+        ] {
+            let parts = [p.clone() for p in "$before;$behind;end;$after".split(";") if p != ""]
+            assert "$before: ${colour_at(parts, 24, 20)?}" == "$before: ${if wanted == "grey" { grey } else { page }}"
+        }
+        // What was drawn in the group counts, and what comes later does not.
+        let inside: Vec<str> = ["group 0.999", "fill 0 0 56 44 0,0,255,1 0", "backdrop 10 8 30 24 0 1 grayscale 1", "end", "end"]
+        assert colour_at(inside, 24, 20)? == [18, 18, 18, 255]
+        assert colour_at(["backdrop 10 8 30 24 0 1 grayscale 1", "end", "fill 20 10 9 20 0,0,255,1 0"], 24, 20)? == [0, 0, 255, 255]
+    }
+}
+
+test "the opacity counts for a backdrop first, and then for its contents" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let near: fn(Vec<u8>, [i64; 3]) -> bool = { have, want => (have[0].to_i64() - want[0]).abs() <= 1 && (have[1].to_i64() - want[1]).abs() <= 1 && (have[2].to_i64() - want[2]).abs() <= 1 }
+        // As Chromium has them. One group for both would give 96, 32, 143.
+        assert near(colour_at(["backdrop 10 8 30 24 0 0.5 grayscale 1", "end"], 24, 20)?, [140, 76, 60])
+        assert near(colour_at(["backdrop 10 8 30 24 0 0.5 grayscale 1", "fill 10 8 30 24 0,0,255,1 0", "end"], 24, 20)?, [70, 38, 157])
+        assert colour_at(["backdrop 10 8 30 24 0 0 grayscale 1", "fill 10 8 30 24 0,0,255,1 0", "end"], 24, 20)? == [192, 64, 32, 255]
+    }
+}
+
+test "contents between two pixels are moved as a picture, unless they have a text" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        for (inside, wanted) in [
+            // A fifth of a pixel: Chromium takes 4 of 16 parts from the pixel before.
+            ("", 214i64), (";text 20 20 9 0,0,0,0 a", 222)
+            // A text that nobody can see changes nothing.
+            (";text 80 20 9 0,0,0,0 a", 214)
+        ] {
+            let parts = [p.clone() for p in "move 1 0 0 1 0.2 0;backdrop 4 4 40 34 0 1 grayscale 1;fill 10 8 30 24 255,255,255,1 0$inside;end;end".split(";")]
+            let have = colour_at(parts, 10, 26)?[2].to_i64()
+            assert "$inside: ${(have - wanted).abs() <= 1}" == "$inside: true"
+        }
+    }
+}
+
+test "contents with a text between two pixels stay inside of the clips around them" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // On whole pixels, and between two of them.
+        for clip in ["clip 14 10 20 20 0", "clip 14.5 10 20 20 0"] {
+            let parts = [p.clone() for p in "$clip;move 1 0 0 1 0.3 0;backdrop 4 4 40 34 0 1 grayscale 1;fill 10 8 30 24 255,255,255,1 0;text 20 20 9 0,0,0,0 a;end;end;end".split(";")]
+            for (x, y) in [(12u64, 20u64), (36, 20), (24, 8), (24, 31)] { assert "$clip, $x, $y: ${colour_at(parts, x, y)?}" == "$clip, $x, $y: [192, 64, 32, 255]" }
+            assert colour_at(parts, 24, 26)? == [255, 255, 255, 255]
+        }
+    }
+}
+
+test "backdrops look like in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let all: Vec<u8> = []
+        let (cases, near, pixels, wrong) = (0u64, 0u64, 0u64, "")
+        for (name, d) in filter_cases("pkg/draw/testdata", "backdrops", mut all)? {
+            cases += 1
+            pixels += d.pixels
+            // Round corners and letters also differ without a backdrop. The filter and the mask around it round once more.
+            let limit = if name.starts_with("in a mask") || name.starts_with("in a filter") { 3 } else if name.contains("round") || name.contains("text") { 40 } else { 2 }
+            if d.largest <= 2 { near += 1 }
+            if d.largest > limit || d.ssim < 0.998 { wrong.push("$name: ${d.pixels} px, ${d.largest}, ${d.ssim}\n") }
+        }
+        assert wrong == ""
+        assert "$cases $near $pixels ${std.enc.hex_str(std.crypto.sha256(all))}" == "106 92 26331 eaf2a85248ebfb62db3b44a0da34284b99619d3c980a393d9254e934425023c6"
+    }
+}
+
+test "cards that cut a backdrop between two pixels look like in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let all: Vec<u8> = []
+        let (cases, near, pixels, wrong) = (0u64, 0u64, 0u64, "")
+        for (name, d) in filter_cases("pkg/draw/testdata", "cards", mut all)? {
+            cases += 1
+            pixels += d.pixels
+            if d.largest <= 2 { near += 1 }
+            // docs/drawing.md has the kinds that are further off.
+            let limit = if name.contains("group") || name.contains("image") { 48 } else if name.contains("round") || name.contains("text") { 40 } else { 5 }
+            if d.largest > limit || d.ssim < 0.99 { wrong.push("$name: ${d.pixels} px, ${d.largest}, ${d.ssim}\n") }
+        }
+        assert wrong == ""
+        assert "$cases $near $pixels ${std.enc.hex_str(std.crypto.sha256(all))}" == "246 126 110908 1d5f7e06cab1da050eca305bc1e147d38f05840184fde2ee699b8eb4bc218258"
+    }
+}
+
+/// A list of this size with boxes, and backdrops over all of it.
+priv fn covered(side: u32, boxes: u64, count: u64) -> bvideo.contract.DisplayList {
+    let commands = [fill(box(0.0, 0.0, 1.0, side.to_f32()), WHITE) for _ in 0..boxes]
+    for _ in 0..count {
+        commands.push(.PushBackdrop { shape: rounded(box(0.0, 0.0, side.to_f32(), side.to_f32()), 0.0, 0.0, 0.0, 0.0), functions: [.Grayscale { amount: 1.0 }], opacity: 1.0 })
+        commands.push(.PopBackdrop)
+    }
+    small(side, side, commands)
+}
+
+test "backdrops have limits for their memory and for what is drawn again" {
+    let d = Drawer.new(0, 0)
+    // Each keeps 64 MB, and needs four times that while it is made. The last of them is above 512 MiB.
+    assert (try d.check(covered(4000, 1, 4))) is .Ok(_)
+    assert (try d.check(covered(4000, 1, 5))) == .Err(Error.TooManyFilters { command: 9 })
+    // Each draws 4,000 boxes with two edges again.
+    assert (try d.check(covered(64, 4000, 165))) is .Ok(_)
+    assert (try d.check(covered(64, 4000, 180))) is .Err(Error.TooManyFilters { .. })
+}
+
+test "backdrops that would differ from Chromium are refused" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let cases: Vec<(str, str)> = [
+            ("move 0.96 0.28 -0.28 0.96 6 -2;backdrop 10 8 30 24 0 1 blur 2;end;end", "`backdrop-filter` is not supported in an element that is turned, skewed or mirrored")
+            ("move -1 0 0 1 50 0;backdrop 10 8 30 24 0 1 blur 2;end;end", "`backdrop-filter` is not supported in an element that is turned, skewed or mirrored")
+            ("move 1.2 0 0 1 0 0;backdrop 10 8 30 24 0 1 blur 2;end;end", "`backdrop-filter` is not supported in an element that is scaled more in one direction than in the other")
+            ("move 1.2 0 0 1.200001 0 0;backdrop 10 8 30 24 0 1 blur 2;end;end", "")
+            ("filter blur 2;backdrop 10 8 30 24 0 1 blur 2;end;end", "`backdrop-filter` is not supported inside of `blur()` or `drop-shadow()`, or inside of another `backdrop-filter` that lies between two pixels")
+            ("move 1 0 0 1 0.5 0;backdrop 10 8 30 24 0 1 blur 2;backdrop 10 8 30 24 0 1 blur 2;end;end;end", "`backdrop-filter` is not supported inside of `blur()` or `drop-shadow()`, or inside of another `backdrop-filter` that lies between two pixels")
+            ("backdrop 10 8 30 24 0 1 blur 201;end", "a blur of more than 200 pixels is not supported")
+            // Nothing of it can be seen.
+            ("move 1 0 0 0 9 9;backdrop 10 8 30 24 0 1 blur 2;end;end", ""), ("move 0 0 0 0 9 9;backdrop 10 8 30 24 0 1 blur 2;end;end", ""), ("move -1 0 0 1 50 0;backdrop 10 8 30 24 0 0 blur 2;end;end", ""), ("move -1 0 0 1 50 0;clip 90 90 9 9 0;backdrop 10 8 30 24 0 1 blur 2;end;end;end", "")
+        ]
+        for (parts, wanted) in cases {
+            let s = sheet()
+            s.list = small(56, 44, [])
+            let open: Vec<bvideo.contract.Command> = []
+            for part in parts.split(";") { add_part(mut s, part, mut open)? }
+            let have = match (try s.drawer.check(s.list)) { .Err(Error.Filter { why, .. }) => why.clone(), .Ok(_) => "", _ => "another problem" }
+            assert "$parts: $have" == "$parts: $wanted"
+        }
+    }
+}

@@ -1,0 +1,29 @@
+9 dx dy 0/0
+9 size in px style 0/0
+9 fill-opacity 0/0
+9 color does nothing 0/0
+9 display none tspan 0/0
+9 middle anchor over tspans (not 0: each part is rounded up to 1/64 px) 67/63
+9 white-space of the page 0/0
+9 text-transform of the page 0/0
+9 no size = page 0/0
+9 page letter-spacing 0/0
+10 text-fill-color of the page does nothing 0/0
+10 text-align does nothing 0/0
+10 line-height does nothing 0/0
+10 tabular-nums = own 0/0
+10 tabular-nums differs from none (large, if the font has other digits) 0/0
+10 font-kerning none = own 0/0
+10 font-kerning none differs (large) 255/577
+10 word-spacing = own 0/0
+10 underline of the page does nothing 0/0
+10 text-shadow of the page (large) 255/560
+10 text-indent does nothing 0/0
+10 dominant-baseline is inherited 0/0
+19 0/0
+20 0/0
+21 opacity of a <tspan> counts (large) 203/344
+26 baseline on tspan 0/0
+27 em in dy 0/0
+29 overlapping opacity 0/0
+30 transforms of CSS around do not count for the size (0 at 1.7) 0/0

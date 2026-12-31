@@ -1,0 +1,52 @@
+namespace bvideo.scene
+
+/// A square of 10 by 10 at 10, 10 with `filter="url(#f)"`, and a `<filter>` with these attributes and contents.
+priv fn blurred(filter: str, inside: str, shape: str = "<rect x=\"10\" y=\"10\" width=\"10\" height=\"10\" filter=\"url(#f)\"></rect>") -> str {
+    "<filter id=\"f\" $filter>$inside</filter>$shape"
+}
+
+priv const IN_SRGB: str = "color-interpolation-filters=\"sRGB\""
+
+test "a blur on a shape is cut at its region in whole pixels" {
+    let two = "<feGaussianBlur stdDeviation=\"2\"></feGaussianBlur>"
+    let square = "blur(2) rect(10 10 10 10 a1) sharp"
+    for (filter, wanted) in [
+        // 10% more on each side than the box of the shape: from 9 to 21.
+        ("", "clip(12 12)"), ("x=\"-0.13\" width=\"150%\"", "clip(16 12)"), ("filterUnits=\"userSpaceOnUse\" x=\"4.5\" y=\"10%\" width=\"20\" height=\"50%\"", "clip(21 20)")
+        // A negative size counts as if it were not there.
+        ("width=\"-1\" height=\"-5%\"", "clip(12 12)")
+    ] { assert "$filter ${shapes(blurred("$IN_SRGB $filter", two))?}" == "$filter $wanted $square" }
+    // The box is that of the shape without its line, and the blur is around both.
+    assert shapes(blurred(IN_SRGB, two, "<rect x=\"10\" y=\"10\" width=\"10\" height=\"10\" stroke=\"#000\" style=\"filter: url(#f)\"></rect>"))? == "clip(12 12) blur(2) rect(10 10 10 10 a1) ring(9.5 9.5 11 11 to 10.5 10.5 9 9 a1) sharp"
+    // The deviation is in units of the shape, so it is sent as it is, and the region is one of the page.
+    let (words, reports) = drawn(blurred(IN_SRGB, two, "<g transform=\"scale(0.5)\"><circle cx=\"6\" cy=\"6\" r=\"5\" filter=\"url(#f)\"></circle></g>"), "viewBox=\"0 0 20 20\"")?
+    assert reports == [] && words == "move(1 0 0) clip(40 40) clip(12 12) move(1 0 0) blur(2) fill(11,6:MOOOOZ NonZero a1) sharp back end end back"
+    // What blurs nothing still cuts.
+    for none in ["", "stdDeviation=\"0\"", "stdDeviation=\"-2\"", "stdDeviation=\"1 2 3\"", "stdDeviation=\"a\""] { assert shapes(blurred(IN_SRGB, "<feGaussianBlur $none></feGaussianBlur>"))? == "clip(12 12) blur(0) rect(10 10 10 10 a1) sharp" }
+}
+
+test "a filter can leave a shape as it is, or take it away" {
+    let two = "<feGaussianBlur $IN_SRGB stdDeviation=\"2 2\"></feGaussianBlur>"
+    // The style wins over the attribute, and a reference to nothing does nothing.
+    for value in ["none", "url(#nothing)"] { assert shapes(blurred("", two, "<rect width=\"3\" height=\"3\" filter=\"url(#f)\" style=\"filter: $value\"></rect>"))? == "rect(0 0 3 3 a1)" }
+    // A filter without a step, and a region without a size.
+    assert shapes(blurred("", ""))? == "" && shapes(blurred("width=\"0\"", two))? == ""
+    // One that no shape uses does nothing, whatever is in it.
+    assert shapes("<filter id=\"f\"><feTurbulence></feTurbulence></filter><rect width=\"3\" height=\"3\"></rect>")? == "rect(0 0 3 3 a1)"
+}
+
+test "every other filter on a shape is reported" {
+    let two = "<feGaussianBlur stdDeviation=\"2\"></feGaussianBlur>"
+    let on: fn(str) -> str = { more => "<rect width=\"9\" height=\"9\" filter=\"url(#f)\" $more></rect>" }
+    for (picture, wanted) in [
+        (blurred("", two), "BV5010 filter: url(#f)"), (blurred("color-interpolation-filters=\"linearRGB\"", two), "BV5010 filter: url(#f)")
+        (blurred(IN_SRGB, "$two$two"), "BV5010 filter: url(#f)"), (blurred(IN_SRGB, "<feOffset dx=\"2\"></feOffset>"), "BV5010 filter: url(#f)")
+        (blurred(IN_SRGB, "<feGaussianBlur stdDeviation=\"2 3\"></feGaussianBlur>"), "BV3021 stdDeviation=\"2 3\"")
+        (blurred(IN_SRGB, "<feGaussianBlur stdDeviation=\"2\" in=\"SourceAlpha\"></feGaussianBlur>"), "BV3021 in=\"SourceAlpha\"")
+        (blurred(IN_SRGB, "<feGaussianBlur stdDeviation=\"2\"><animate></animate></feGaussianBlur>"), "BV3020 <animate> in an <svg>")
+        (blurred("$IN_SRGB x=\"1em\"", two), "BV3021 x=\"1em\""), (blurred("$IN_SRGB primitiveUnits=\"objectBoundingBox\"", two), "BV3021 primitiveUnits=\"objectBoundingBox\"")
+        (blurred(IN_SRGB, two, on("transform=\"rotate(9)\"")), "BV5010 filter on a <rect>"), (blurred(IN_SRGB, two, "<path d=\"M1 1h9\" stroke=\"#000\" filter=\"url(#f)\"></path>"), "BV5010 filter on a <path>")
+        (blurred(IN_SRGB, two, "<g filter=\"url(#f)\"></g>"), "BV3021 filter=\"url(#f)\""), ("<rect id=\"a\" width=\"9\" height=\"9\" filter=\"blur(2px)\"></rect>", "BV5010 filter: blur(2px)")
+        ("<rect id=\"a\" width=\"9\" height=\"9\" filter=\"url(#a)\"></rect>", "BV5010 filter: url(#a)")
+    ] { assert "$picture ${std.text.join(drawn(picture)?.1, "; ")}" == "$picture $wanted" }
+}

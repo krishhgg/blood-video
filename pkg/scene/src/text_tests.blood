@@ -417,6 +417,10 @@ test "text that we cannot set as Chromium does is refused" {
             ("", "<img src=\"lantern.png\" style=\"vertical-align: 10%\" />", "BV5001 vertical-align in %"), ("line-height: 1", "<img src=\"lantern.png\" style=\"vertical-align: 10%\" />", ""),
             ("", "a <img src=\"lantern.png\" style=\"width: 5px; margin-left: -6px\" />", "BV5001 margin"), ("white-space: nowrap", "a <img src=\"lantern.png\" style=\"width: 5px; margin-left: -6px\" />", ""),
             ("font-family: Arial", "<img src=\"lantern.png\" />", "BV4004 font-family: Arial"), ("font-family: Arial", "<img src=\"lantern.png\" style=\"display: block\" />", ""),
+            ("", "a <span style=\"filter: grayscale(1)\">b</span>", "BV5010 filter"),
+            ("", "a <span style=\"backdrop-filter: blur(1px)\">b</span>", "BV5010 backdrop-filter"),
+            ("", "a <span style=\"mask-image: linear-gradient(#000, #fff)\">b</span>", "BV5010 mask-image"),
+            ("", "a <svg></svg>", "BV5001 <svg> among text"), ("", "a <span><svg></svg></span>", "BV5001 <svg> among text"),
             // Letters that end before they start, or are wider than Chromium allows.
             ("font-family: Poppins; letter-spacing: -4px", "iiii", ""), ("font-family: Poppins; letter-spacing: -6px", "iiii", "BV5001 letter-spacing: -6.0px"),
             ("", "A <span style=\"letter-spacing: -20px\">aaaa</span>", "BV5001 letter-spacing: -20.0px"),

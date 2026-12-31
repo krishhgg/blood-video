@@ -399,6 +399,10 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
         b.last = 0
         return
     }
+    if n.text == "svg" && made[0].style.display == .Inline {
+        b.found.error("BV5001", "<svg> among text", "an <svg> in a line of text is not supported", n.source, "Put the text beside it in an element of its own, or give the <svg> `display: block`.")
+        return
+    }
     if made[0].style.display == .InlineBlock || made[0].style.display == .InlineFlex || made[0].style.display == .InlineGrid || (n.text == "img" && made[0].style.display == .Inline) {
         let box = b.boxes.len()
         place_image(box, look, mut p)
@@ -445,6 +449,15 @@ priv fn is_supported(n: Node, s: Style, p: Paragraph, mut found: Findings) -> bo
         return false
     }
     if s.vertical_align != .Baseline { found.error("BV5001", "vertical-align", "it is supported only for images and inline blocks", n.source, "Set `display: inline-block` too, or remove it.") }
+    if !s.filters.is_empty() {
+        found.error("BV5010", "filter", "it is not supported on an inline element", n.source, "Make the element a flex item, or put the filter on an element around it or in it.")
+    }
+    if !s.backdrop.is_empty() {
+        found.error("BV5010", "backdrop-filter", "it is not supported on an inline element", n.source, "Make the element a flex item, or put the filter on an element around it.")
+    }
+    if s.mask.is_some() {
+        found.error("BV5010", "mask-image", "it is not supported on an inline element", n.source, "Make the element a flex item, or put the mask on an element around it or in it.")
+    }
     if s.text.wraps != p.looks[0].style.text.wraps || s.text.spaces != p.looks[0].style.text.spaces {
         found.error("BV5001", "white-space", "a part of a text that wraps in another way is not supported", n.source, "Set `white-space` on the element around the whole text.")
     }
@@ -641,7 +654,7 @@ priv fn find_font(faces: Vec<Face>, has_text: bool, mut look: Look, mut found: F
     look.up = up
     look.down = down
     // To the nearest unit. Measured at 1,560 sizes and fonts, some of them in `testdata/inline.txt`.
-    if face.font.x_height() is .Some(x) {
+    if face.font.x_height_units() is .Some(x) {
         let em = face.font.units_per_em() * UNIT
         look.middle = .Some((x * look.size + em).div_floor(2 * em))
     }

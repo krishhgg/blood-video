@@ -180,7 +180,7 @@ priv fn start_item(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64
         item.first = width
         narrow = flow(boxes, faces, at, Space { width, is_natural: true, base: inside.width, base_height: base_height(inside) }, false, mut l)?.height
         wide = narrow
-        if s.ratio is .Some((w, h)) && width is .Some(own) && !(boxes[at].content is .Image { .. }) {
+        if s.ratio is .Some((w, h)) && width is .Some(own) && natural_size(boxes[at].content).is_none() {
             wide = by_ratio(own, w, h, s.border_box, border.across() + padding.across(), frame)
             if narrow > wide { refuse_growth(boxes, at, mut l) }
             narrow = suggested(s, std.num.max(narrow, wide), inside.width, frame, border.across() + padding.across())
@@ -190,7 +190,7 @@ priv fn start_item(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64
         let (a, b) = child_widths(boxes, faces, at, height, base_height(inside), .Some(inside.width), mut l)?
         narrow = a
         wide = if s.width is .Content(fit) { by_contents(fit, (a, b), inside.width - margin.left - margin.right) } else { b }
-        if s.ratio is .Some((w, h)) && height is .Some(own) && !(boxes[at].content is .Image { .. }) {
+        if s.ratio is .Some((w, h)) && height is .Some(own) && natural_size(boxes[at].content).is_none() {
             // The size to start from is that of the ratio alone. The contents only count as the least one.
             let down = border.down() + padding.down()
             wide = by_ratio(own + down, h, w, s.border_box, down, frame)
@@ -216,7 +216,7 @@ priv fn column_width(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, item:
     if outer(s.width, .Some(inside.width), s.border_box, frame) is .Some(w) { return .Some(fit_width(s, w, .Some(inside.width), frame)) }
     let down = borders(s).down() + paddings(s, inside.width).down()
     if s.width == .Auto && boxes[parent].style.wrap == .NoWrap && item.align == .Stretch && item.cross_auto == (false, false) { return .Some(fit_free_width(s, free, .Some(inside.width), base_height(inside), frame, down)) }
-    if boxes[item.at].content is .Image { .. } { return .None }
+    if natural_size(boxes[item.at].content).is_some() { return .None }
     let is_unset = outer(s.height, base_height(inside), s.border_box, down).is_none()
     let widths = if s.ratio.is_some() && height is .Some(h) && is_unset {
         // Recorded: the contents only know the height if `height` sets it, not if it comes from `flex-basis`.
@@ -463,7 +463,7 @@ priv fn has_image_share(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) -> bool f
     for child in boxes[at].children {
         let c = boxes[child].style
         if c.position == .Absolute { continue }
-        if boxes[child].content is .Image { .. } {
+        if natural_size(boxes[child].content).is_some() {
             if c.height.is_share() || c.min_height.is_share() || c.max_height.is_share() { return true }
         } else if has_image_share(boxes, child, mut l)? { return true }
     }
@@ -480,7 +480,7 @@ priv fn has_plain_columns(boxes: Vec<LayoutBox>, at: u64, columns: u64, mut l: L
         let c = boxes[child].style
         if c.position == .Absolute { continue }
         count += 1
-        if (c.align_self ?? s.align_items) == .Baseline || boxes[child].content is .Image { .. } { return false }
+        if (c.align_self ?? s.align_items) == .Baseline || natural_size(boxes[child].content).is_some() { return false }
         for size in [c.width, c.min_width, c.max_width, c.height, c.min_height, c.max_height, c.margin.a, c.margin.b, c.margin.c, c.margin.d] {
             if size.is_share() { return false }
         }
@@ -514,7 +514,7 @@ priv fn has_share_down(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) -> bool fa
         let c = boxes[child].style
         let only_moves = if c.position == .Absolute { c.inset.a == .Auto || c.inset.c == .Auto || c.height != .Auto } else { boxes[at].content == .Blocks }
         if !only_moves && (c.margin.a.is_share() || c.margin.c.is_share()) { return true }
-        if boxes[child].content is .Image { .. } && (c.padding.a.is_share() || c.padding.c.is_share()) { return true }
+        if natural_size(boxes[child].content).is_some() && (c.padding.a.is_share() || c.padding.c.is_share()) { return true }
         if has_share_down(boxes, child, mut l)? { return true }
     }
     false

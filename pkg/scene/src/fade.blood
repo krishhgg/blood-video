@@ -1,0 +1,127 @@
+/// The gradients that a shape in an `<svg>` is painted with: how they are read, and what they are for one shape.
+///
+/// "SVG 2" is https://www.w3.org/TR/SVG2/. Gradients are chapter 14.2. What it leaves open is recorded on Linux x86-64, see
+/// `testdata/gradient-boxes.txt`. `paint_of` in `pkg/svg` has the rules for all that is a matter of numbers.
+namespace bvideo.scene
+
+/// A place or a radius, in units of the drawing or as a part of the box of the shape. `part` is what a percentage adds in user space:
+/// a part of the width, the height or the diagonal of the drawing.
+@derive(Copy, Eq, Show)
+priv struct Place { fixed: f64, part: f64 }
+
+/// A `<linearGradient>` with x1, y1, x2 and y2, or a `<radialGradient>` with cx, cy, r, fx, fy and fr.
+priv struct Fade {
+    places: Vec<Place>
+    /// `gradientUnits="objectBoundingBox"`.
+    in_box: bool
+    transform: [f64; 6]
+    spread: bvideo.contract.Spread
+    stops: Vec<bvideo.contract.PlainStop>
+}
+
+/// What a shape or its line is painted with.
+priv enum Filling {
+    Color(bvideo.contract.Color),
+    /// The place in `Drawing.tiles`.
+    Tile(u64),
+    /// The place in `Drawing.fades`, and the colour that counts if the shape has no area, clear if there is none.
+    Fade(u64, bvideo.contract.Color),
+}
+
+priv fn paints_nothing(p: Filling) -> bool { if p is .Color(c) { c.a <= 0.0 } else { false } }
+
+priv const LINE_PLACES: [str; 4] = ["x1", "y1", "x2", "y2"]
+priv const CIRCLE_PLACES: [str; 6] = ["cx", "cy", "r", "fx", "fy", "fr"]
+
+/// Reads the gradient at `at`. `own` is its own style, if it is in the `<svg>` of the shape. If not, it has none, and what depends on the
+/// elements around that `<svg>` is reported.
+priv fn read_fade(t: Tree, at: u64, is_own: bool, own: Style, m: Matches, allows_classes: bool, user: Node, mut d: Drawing, mut found: Findings) -> Target {
+    let n = t.node(at)
+    let is_radial = n.text == "radialGradient"
+    let names: Vec<str> = if is_radial { [s.clone() for s in CIRCLE_PLACES] } else { [s.clone() for s in LINE_PLACES] }
+    let half = Place { fixed: 0.0, part: 0.5 }
+    let zero = Place { fixed: 0.0, part: 0.0 }
+    let written: Vec<Option<Place>> = Vec.filled(names.len(), .None)
+    let (in_box, transform, spread) = (true, SAME_PLACE, bvideo.contract.Spread.Pad)
+    let before = found.list.len()
+    for a in n.attributes {
+        let is_place = false
+        for i in 0..names.len() {
+            if names[i] != a.name { continue }
+            is_place = true
+            if attribute_length(a.value) is .Some(v) { written[i] = .Some(Place { fixed: v, part: 0.0 }) } else if attribute_part(a.value) is .Some(v) { written[i] = .Some(Place { fixed: 0.0, part: v }) } else { refuse_attribute(a, n, mut found) }
+        }
+        if is_place { continue }
+        match a.name {
+            "gradientUnits" => match a.value {
+                "userSpaceOnUse" => in_box = false,
+                "objectBoundingBox" => {},
+                _ => refuse_attribute(a, n, mut found),
+            },
+            "gradientTransform" => if transform_in(a.value) is .Some(moved) { transform = moved } else { refuse_attribute(a, n, mut found) },
+            "spreadMethod" => match a.value {
+                "pad" => {},
+                "reflect" => spread = .Reflect,
+                "repeat" => spread = .Repeat,
+                _ => refuse_attribute(a, n, mut found),
+            },
+            name => if !holds(PRESENTATION, name) && !is_silent_in_svg(name) { refuse_attribute(a, n, mut found) },
+        }
+    }
+    // SVG 2, 14.2.2 and 14.2.3: what is not there. The focus is in the centre then.
+    let places: Vec<Place> = []
+    for i in 0..names.len() {
+        let missing = if !is_radial { if i == 2 { Place { fixed: 0.0, part: 1.0 } } else { zero } } else if i < 3 { half } else if i < 5 { places[i - 3] } else { zero }
+        places.push(written[i] ?? missing)
+    }
+    // A percentage of the box is the same as a number.
+    if in_box { places = [Place { fixed: p.fixed + p.part, part: 0.0 } for p in places] }
+    if is_radial {
+        for i in [2u64, 5] { if places[i].fixed < 0.0 || places[i].part < 0.0 { found.error("BV3021", "${names[i]} of a <${n.text}>", "a radius cannot be negative", n.source, "Correct it.") } }
+    }
+    if !is_own && places.any({ p => p.part != 0.0 }) {
+        // They count from the `<svg>` that the gradient is in, not from that of the shape. Recorded.
+        found.error("BV5010", "a <${n.text}> in another <svg>", "its percentages would refer to that <svg>, which is not supported", user.source, "Write it into the <svg> that uses it, or use numbers.")
+    }
+    let stops: Vec<bvideo.contract.PlainStop> = []
+    // An animation in it could change the colours. An element that is not a `<stop>` draws nothing here, also with stops in it.
+    refuse_effects(t, at, true, mut found)
+    for child in t.children(at) {
+        let s = t.node(child)
+        if s.text != "stop" || s.kind == .Text { continue }
+        let offset = 0.0
+        for a in s.attributes {
+            if a.name == "offset" {
+                if attribute_part(a.value) is .Some(v) { offset = v } else if attribute_length(a.value) is .Some(v) && !a.value.contains("px") { offset = v } else { refuse_attribute(a, s, mut found) }
+            } else if !holds(PRESENTATION, a.name) && !is_of_stop(a.name) && !is_silent_in_svg(a.name) { refuse_attribute(a, s, mut found) }
+        }
+        let style = shape_style(t, child, m, allows_classes, own, mut found)
+        // `display: none` on a `<stop>` changes nothing. Recorded.
+        let color = if style.stop_color is .Some(c) { c } else {
+            if !is_own { found.error("BV5010", "currentColor in another <svg>", "the colour of a gradient would come from the elements around another <svg>, which is not supported", user.source, "Write the gradient into the <svg> that uses it, or name the colour.") }
+            plain_of(style.text.color)
+        }
+        let part: fn(u8) -> f32 = { v => v.to_f32() / 255.0 }
+        stops.push(bvideo.contract.PlainStop { offset: f(offset), x: part(color.r), y: part(color.g), z: part(color.b), a: color.a * style.stop_opacity.to_f32() })
+    }
+    if found.list.len() > before { return .Refused }
+    d.fades.push(Fade { places, in_box, transform, spread, stops })
+    .Fade(d.fades.len() - 1)
+}
+
+/// These two count on a `<stop>` only, and are not inherited.
+priv fn is_of_stop(name: str) -> bool { name == "stop-color" || name == "stop-opacity" }
+
+/// What `fade` is for one shape. `box` is that of the shape without its line, and `width` and `height` are what percentages refer to.
+priv fn fade_on(fade: Fade, box: Option<bvideo.contract.Rect>, width: f64, height: f64, opacity: f64) -> bvideo.svg.Painted {
+    // SVG 2, 8.9: a radius refers to the diagonal, divided by the square root of 2.
+    let whole = [width, height, ((width * width + height * height) / 2.0).sqrt()]
+    let v = [f(fade.places[i].fixed + fade.places[i].part * whole[if fade.places.len() == 4 { i % 2 } else { i % 3 }]) for i in 0..fade.places.len()]
+    let at: fn(f32, f32) -> bvideo.contract.Point = { x, y => bvideo.contract.Point { x, y } }
+    let shape = if v.len() == 4 { bvideo.svg.GradientShape.Linear { start: at(v[0], v[1]), end: at(v[2], v[3]) } } else { bvideo.svg.GradientShape.Radial { focus: at(v[3], v[4]), focus_radius: v[5], centre: at(v[0], v[1]), radius: v[2] } }
+    // The forms of colour that `read_plain` knows are the old ones, so Chromium mixes in sRGB.
+    bvideo.svg.paint_of(bvideo.svg.Gradient {
+        shape, box: if fade.in_box { .Some(box ?? bvideo.contract.Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }) } else { .None },
+        transform: matrix_of(fade.transform), spread: fade.spread, stops: fade.stops.clone(), oklab: false, linear_rgb: false,
+    }, f(opacity))
+}

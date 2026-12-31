@@ -62,6 +62,21 @@ pub struct Glyph {
     pub y: f32
 }
 
+/// One function of the CSS property `filter`. The formulas are those of https://www.w3.org/TR/filter-effects-1/#ShorthandEquivalents.
+@derive(Copy, Eq, Show)
+pub enum Filter {
+    /// Every colour times `amount`, which is at least 0.
+    Brightness { amount: f32 },
+    /// From 0 for no change to 1 for grey.
+    Grayscale { amount: f32 },
+    /// From 0 for grey over 1 for no change to more. At least 0.
+    Saturate { amount: f32 },
+    /// A blur with this standard deviation, which is at least 0.
+    Blur { deviation: f32 },
+    /// The alpha of the contents, blurred, moved and in one colour, under the contents.
+    DropShadow { offset: Point, deviation: f32, color: Color },
+}
+
 /// Drawn in order, later over earlier. Pushes and pops form one stack and must nest.
 @derive(Eq, Show)
 pub enum Command {
@@ -76,7 +91,8 @@ pub enum Command {
     PopLayer,
     FillRect { rect: Rect, color: Color },
     FillRoundedRect { shape: RoundedRect, color: Color },
-    /// Colour runs along the line from `start` to `end`, whose offsets are 0 and 1.
+    /// The short form of `FillPaint` for a linear gradient with `Mix.Premultiplied` and `Spread.Pad`. Its offsets may lie
+    /// outside of 0 to 1.
     FillLinearGradient { shape: RoundedRect, start: Point, end: Point, stops: Vec<Stop> },
     /// A CSS outer shadow of the box `shape`. Nothing is drawn inside of it. `opaque_box` says that the box is
     /// filled with one opaque colour right after its shadows. Then the shadow goes on for 1 px under its edge.
@@ -89,11 +105,31 @@ pub enum Command {
     /// Draws a line along a path. `width` is measured before the transforms. `dashes` are the lengths of a dash, a
     /// gap, and so on, and the line begins `dash_offset` into them. Without dashes it is one line.
     StrokePath { path: Vec<Segment>, width: f32, cap: Cap, join: Join, miter_limit: f32, dashes: Vec<f32>, dash_offset: f32, smooth: bool, paint: Paint },
+    /// Fills a box with a gradient. The place of the paint does not depend on `shape`.
+    FillPaint { shape: RoundedRect, paint: Paint },
     /// Scales the part `from` of the image, in image pixels, to `to`.
     DrawImage { image: u32, from: Rect, to: Rect },
     /// Fills `to` with copies of the whole image. `tile` is the place and size of one of them.
     TileImage { image: u32, tile: Rect, to: Rect, repeat_x: bool, repeat_y: bool },
+    /// Fills `to` with copies of what is drawn up to `PopPattern`. That is drawn once, on a clear surface of its own, and cut
+    /// at `tile`, which is the place and size of one copy.
+    PushPattern { tile: Rect, to: Rect },
+    PopPattern,
     DrawGlyphs { font: u32, size: f32, color: Color, glyphs: Vec<Glyph> },
+    /// Draws the contents to a clear surface, changes its colours with one function after the other, and
+    /// composites it once. There is at least one function.
+    PushFilter { functions: Vec<Filter> },
+    PopFilter,
+    /// What is drawn up to `UseMask` is a mask, on a clear surface of its own. What is drawn from there to `PopMask` is
+    /// its content, on another one. The content is multiplied by the alpha of the mask and composited once.
+    PushMask,
+    UseMask,
+    PopMask,
+    /// An element that changes what lies behind it. That is what the surface around it has so far in the box `shape`. It
+    /// goes through `functions`, is cut by `shape`, and is drawn with `opacity`. What follows up to `PopBackdrop` is drawn
+    /// to a clear surface and composited once with `opacity`. `shape` does not cut that.
+    PushBackdrop { shape: RoundedRect, functions: Vec<Filter>, opacity: f32 },
+    PopBackdrop,
 }
 
 /// Deepest nesting of pushes.
@@ -174,7 +210,7 @@ pub fn DisplayList.decode(bytes: [u8]) -> DisplayList fails { Error } {
 }
 
 @derive(Copy, Eq)
-priv enum Scope { Transform, Clip, Layer }
+priv enum Scope { Transform, Clip, Layer, Filter, Mask, Masked, Backdrop, Pattern }
 
 /// Rules that both directions check, so nothing can be written that cannot be read.
 priv struct Rules { open: Vec<Scope>, used: u64 }
@@ -196,6 +232,36 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
         .PopTransform => s.pop(.Transform, at)?,
         .PopClip => s.pop(.Clip, at)?,
         .PopLayer => s.pop(.Layer, at)?,
+        .PushFilter { functions } => {
+            if functions.is_empty() { fail invalid(at, "a filter has no function") }
+            for f in functions { check_filter(f, at)? }
+            s.push(.Filter, at)?
+        },
+        .PopFilter => s.pop(.Filter, at)?,
+        .PushMask => s.push(.Mask, at)?,
+        .UseMask => {
+            s.pop(.Mask, at)?
+            s.push(.Masked, at)?
+        },
+        .PopMask => s.pop(.Masked, at)?,
+        .PushBackdrop { shape, functions, opacity } => {
+            // What lies behind a copy would be another one for each copy.
+            if s.open.any({ o => o == .Pattern }) { fail invalid(at, "a backdrop lies in a pattern") }
+            if !shape_is_valid(shape) { fail invalid(at, "size is negative, or radii are negative or overlap") }
+            if functions.is_empty() { fail invalid(at, "a filter has no function") }
+            for f in functions { check_filter(f, at)? }
+            if !(opacity >= 0.0 && opacity <= 1.0) { fail invalid(at, "opacity is outside 0 to 1") }
+            s.push(.Backdrop, at)?
+        },
+        .PopBackdrop => s.pop(.Backdrop, at)?,
+        .PushPattern { tile, to } => {
+            if !rect_is_valid(tile) || !rect_is_valid(to) { fail invalid(at, "size is negative, or radii are negative or overlap") }
+            if !(tile.width > 0.0 && tile.height > 0.0) { fail invalid(at, "a pattern has no size") }
+            check_tiles(tile.x, tile.width, to.x, to.width, true, at)?
+            check_tiles(tile.y, tile.height, to.y, to.height, true, at)?
+            s.push(.Pattern, at)?
+        },
+        .PopPattern => s.pop(.Pattern, at)?,
         .FillRect { rect, color } => {
             if !rect_is_valid(rect) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             check_color(color, at)?
@@ -231,11 +297,18 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
             check_stroke(width, join, miter_limit, dashes, dash_offset, at)?
             check_paint(paint, at)?
         },
+        .FillPaint { shape, paint } => {
+            if !shape_is_valid(shape) { fail invalid(at, "size is negative, or radii are negative or overlap") }
+            check_paint(paint, at)?
+        },
         .DrawImage { image, from, to } => {
+            // Images that were drawn there like elsewhere were up to 69 steps of 255 away from Chromium. The reason is not known.
+            if s.open.any({ o => o == .Pattern }) { fail invalid(at, "an image lies in a pattern") }
             if !rect_is_valid(from) || !rect_is_valid(to) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             s.use_resource(image, .Image, resources, at)?
         },
         .TileImage { image, tile, to, repeat_x, repeat_y } => {
+            if s.open.any({ o => o == .Pattern }) { fail invalid(at, "an image lies in a pattern") }
             if !rect_is_valid(tile) || !rect_is_valid(to) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             if !(tile.width > 0.0 && tile.height > 0.0) { fail invalid(at, "a repeated image has no size") }
             if !repeat_x && !repeat_y { fail invalid(at, "a repeated image does not repeat") }
@@ -281,7 +354,7 @@ priv fn check_tiles(tile: f32, size: f32, to: f32, length: f32, repeats: bool, a
     let after = before + length.to_f64()
     if repeats {
         let most = MAX_TILES * size.to_f64()
-        if before.abs() > most || after.abs() > most { fail invalid(at, "a repeated image has too many copies") }
+        if before.abs() > most || after.abs() > most { fail invalid(at, "an image or a pattern has too many copies") }
     } else if before < -0.015625 || after > size.to_f64() + 0.015625 { fail invalid(at, "a repeated image reaches out of its row or column") }
 }
 
@@ -477,6 +550,16 @@ priv fn check_color(c: Color, at: u64) -> () fails { Error } {
     if !(within && c.a <= 1.0) { fail invalid(at, "colour is not premultiplied, or is outside 0 to 1") }
 }
 
+priv fn check_filter(f: Filter, at: u64) -> () fails { Error } {
+    let valid = match f {
+        .Brightness { amount } | .Saturate { amount } => amount >= 0.0,
+        .Grayscale { amount } => amount >= 0.0 && amount <= 1.0,
+        .Blur { deviation } | .DropShadow { deviation, .. } => deviation >= 0.0,
+    }
+    if f is .DropShadow { color, .. } { check_color(color, at)? }
+    if !valid { fail invalid(at, "the amount of a filter is out of range") }
+}
+
 priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Error } {
     match command {
         .PushTransform { matrix, pure_scale } => {
@@ -551,6 +634,11 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
             put_bool(mut out, smooth)
             put_paint(mut out, paint)?
         },
+        .FillPaint { shape, paint } => {
+            out.push_u16_le(39)
+            put_shape(mut out, shape)?
+            put_paint(mut out, paint)?
+        },
         .DrawImage { image, from, to } => {
             out.push_u16_le(64)
             out.push_u32_le(image)
@@ -565,6 +653,12 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
             put_bool(mut out, repeat_x)
             put_bool(mut out, repeat_y)
         },
+        .PushPattern { tile, to } => {
+            out.push_u16_le(66)
+            put_rect(mut out, tile)?
+            put_rect(mut out, to)?
+        },
+        .PopPattern => out.push_u16_le(67),
         .DrawGlyphs { font, size, color, glyphs } => {
             out.push_u16_le(96)
             out.push_u32_le(font)
@@ -577,6 +671,56 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
                 put_f32(mut out, g.y)?
             }
         },
+        .PushFilter { functions } => {
+            out.push_u16_le(128)
+            put_count(mut out, functions.len())?
+            for f in functions { put_filter(mut out, f)? }
+        },
+        .PopFilter => out.push_u16_le(129),
+        .PushMask => out.push_u16_le(130),
+        .UseMask => out.push_u16_le(131),
+        .PopMask => out.push_u16_le(132),
+        .PushBackdrop { shape, functions, opacity } => {
+            out.push_u16_le(133)
+            put_shape(mut out, shape)?
+            put_count(mut out, functions.len())?
+            for f in functions { put_filter(mut out, f)? }
+            put_f32(mut out, opacity)?
+        },
+        .PopBackdrop => out.push_u16_le(134),
+    }
+}
+
+priv fn put_filter(mut out: std.bytes.Bytes, f: Filter) -> () fails { Error } {
+    let (kind, amount) = match f {
+        .Brightness { amount } => (1u8, amount),
+        .Grayscale { amount } => (2u8, amount),
+        .Saturate { amount } => (3u8, amount),
+        .Blur { deviation } => (4u8, deviation),
+        .DropShadow { offset, deviation, color } => {
+            out.push_byte(5)
+            put_point(mut out, offset)?
+            put_f32(mut out, deviation)?
+            return put_color(mut out, color)?
+        },
+    }
+    out.push_byte(kind)
+    put_f32(mut out, amount)?
+}
+
+priv fn get_filter(mut r: std.bytes.Reader) -> Filter fails { Error } {
+    let at = r.pos()
+    match get_u8(mut r)? {
+        1 => Filter.Brightness { amount: get_f32(mut r)? },
+        2 => Filter.Grayscale { amount: get_f32(mut r)? },
+        3 => Filter.Saturate { amount: get_f32(mut r)? },
+        4 => Filter.Blur { deviation: get_f32(mut r)? },
+        5 => {
+            let offset = get_point(mut r)?
+            let deviation = get_f32(mut r)?
+            Filter.DropShadow { offset, deviation, color: get_color(mut r)? }
+        },
+        _ => fail invalid(at, "unknown filter function"),
     }
 }
 
@@ -654,6 +798,11 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
             let paint = get_paint(mut r)?
             Command.StrokePath { path, width, cap, join, miter_limit, dashes, dash_offset, smooth, paint }
         },
+        39 => {
+            let shape = get_shape(mut r)?
+            let paint = get_paint(mut r)?
+            Command.FillPaint { shape, paint }
+        },
         64 => {
             let image = get_u32(mut r)?
             let from = get_rect(mut r)?
@@ -668,6 +817,12 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
             let repeat_y = get_bool(mut r)?
             Command.TileImage { image, tile, to, repeat_x, repeat_y }
         },
+        66 => {
+            let tile = get_rect(mut r)?
+            let to = get_rect(mut r)?
+            Command.PushPattern { tile, to }
+        },
+        67 => Command.PopPattern,
         96 => {
             let font = get_u32(mut r)?
             let size = get_f32(mut r)?
@@ -681,6 +836,23 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
             }
             Command.DrawGlyphs { font, size, color, glyphs }
         },
+        128 => {
+            let functions: Vec<Filter> = []
+            for _ in 0..get_count(mut r, 5)? { functions.push(get_filter(mut r)?) }
+            Command.PushFilter { functions }
+        },
+        129 => Command.PopFilter,
+        130 => Command.PushMask,
+        131 => Command.UseMask,
+        132 => Command.PopMask,
+        133 => {
+            let shape = get_shape(mut r)?
+            let functions: Vec<Filter> = []
+            for _ in 0..get_count(mut r, 5)? { functions.push(get_filter(mut r)?) }
+            let opacity = get_f32(mut r)?
+            Command.PushBackdrop { shape, functions, opacity }
+        },
+        134 => Command.PopBackdrop,
         _ => fail invalid(at, "unknown command number"),
     }
 }

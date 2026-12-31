@@ -157,6 +157,20 @@ pub fn Tree.children(t: Tree, place: u64) -> Vec<u64> {
     out
 }
 
+/// The element or root around a node.
+fn Tree.parent(t: Tree, place: u64) -> u64 { t.nodes[place].parent }
+
+/// The next node in the order of the document. `goes_in` is whether it can be in this one.
+fn Tree.after(t: Tree, place: u64, goes_in: bool) -> Option<u64> {
+    if goes_in && t.nodes[place].first != NONE { return .Some(t.nodes[place].first) }
+    let at = place
+    while at != ROOT {
+        if t.nodes[at].after != NONE { return .Some(t.nodes[at].after) }
+        at = t.nodes[at].parent
+    }
+    .None
+}
+
 /// Applies one message. After a failure the tree refuses every other message.
 pub fn Tree.apply(mut t: Tree, ops: Vec<bvideo.contract.Op>) -> () fails { BadScene } {
     if t.broken { fail BadScene { op: 0, problem: .Broken } }

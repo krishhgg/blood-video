@@ -24,15 +24,15 @@ priv struct Cascade { style: Style, size: f64, has_size: bool, color: bvideo.con
 priv const IN_LINES: [str; 1] = ["vertical-align"]
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 51] = [
-    ("backdrop-filter", "none"), ("backface-visibility", "visible"),
+priv const WITHOUT_EFFECT: [(str, str); 47] = [
+    ("backface-visibility", "visible"),
     ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-origin", "padding-box"),
     ("color-scheme", "light"), ("color-scheme", "normal"),
-    ("columns", "auto"), ("contain", "none"), ("content", "normal"), ("direction", "ltr"), ("filter", "none"),
+    ("columns", "auto"), ("contain", "none"), ("content", "normal"), ("direction", "ltr"),
     ("float", "none"), ("font-feature-settings", "normal"), ("font-optical-sizing", "auto"), ("font-size-adjust", "none"), ("font-stretch", "normal"),
     ("font-variant-caps", "normal"), ("font-variant-ligatures", "normal"),
     ("font-variation-settings", "normal"), ("grid-auto-flow", "row"), ("hyphens", "manual"), ("image-rendering", "auto"),
-    ("line-break", "auto"), ("mask", "none"), ("mask-image", "none"), ("mix-blend-mode", "normal"), ("object-fit", "fill"),
+    ("line-break", "auto"), ("mix-blend-mode", "normal"), ("object-fit", "fill"),
     ("outline", "none"), ("outline-style", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("resize", "none"), ("rotate", "none"), ("scale", "none"),
     ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-emphasis", "none"), ("text-overflow", "clip"),
     ("text-rendering", "auto"), ("text-rendering", "optimizelegibility"), ("text-shadow", "none"), ("text-wrap", "wrap"),
@@ -187,6 +187,33 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         // refused, and that look is gone as soon as a project sets the border or the background. `none` is the same
         // then: CSS Basic User Interface 4, section 7.2.
         "appearance" => pick(mut v, [("none", ()), ("auto", ()), ("button", ())])?,
+        // SVG 2, chapter 13. Without a width they do nothing on the elements of HTML, but their shapes inherit them.
+        "fill" => c.style.text.shape.fill = read_ink(mut v)?,
+        "stroke" => c.style.text.shape.stroke = read_ink(mut v)?,
+        "fill-opacity" => c.style.text.shape.fill_opacity = read_opacity(mut v)?,
+        "stroke-opacity" => c.style.text.shape.stroke_opacity = read_opacity(mut v)?,
+        // SVG 2, 14.2.4. They are not inherited.
+        "stop-color" => c.style.stop_color = if v.take_word("currentcolor") { .None } else { .Some(read_plain(mut v)?) },
+        "stop-opacity" => c.style.stop_opacity = read_opacity(mut v)?,
+        "stroke-width" => {
+            let width = read_line(mut v, em)?
+            if width < 0.0 { fail BadValue {} }
+            c.style.text.shape.stroke_width = width
+        },
+        "text-anchor" => c.style.text.shape.anchor = pick(mut v, [("start", 0.0f64), ("middle", 0.5), ("end", 1.0)])?,
+        "dominant-baseline" => c.style.text.shape.baseline = pick(mut v, [("auto", Baseline.Alphabetic), ("alphabetic", .Alphabetic), ("middle", .Middle), ("central", .Central), ("hanging", .Hanging), ("mathematical", .Mathematical), ("text-before-edge", .Top), ("text-after-edge", .Bottom), ("ideographic", .Bottom)])?,
+        "stroke-dasharray" => c.style.text.shape.dashes = read_dashes(mut v, em)?,
+        "stroke-dashoffset" => c.style.text.shape.dash_offset = read_line(mut v, em)?,
+        "stroke-miterlimit" => {
+            let limit = read_factor(mut v)?
+            // SVG 2, 13.5.5: less than 1 is a mistake.
+            if limit < 1.0 { fail BadValue {} }
+            c.style.text.shape.miter_limit = limit
+        },
+        "stroke-linecap" => c.style.text.shape.cap = pick(mut v, [("butt", bvideo.contract.Cap.Butt), ("round", .Round), ("square", .Square)])?,
+        "stroke-linejoin" => c.style.text.shape.join = pick(mut v, [("miter", bvideo.contract.Join.Miter), ("round", .Round), ("bevel", .Bevel)])?,
+        "fill-rule" => c.style.text.shape.rule = pick(mut v, [("nonzero", bvideo.contract.FillRule.NonZero), ("evenodd", .EvenOdd)])?,
+
         "display" => {
             c.style.is_list_item = v.take_word("list-item")
             c.style.display = if c.style.is_list_item { Display.Block } else { pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex), ("grid", .Grid), ("inline-block", .InlineBlock), ("inline-flex", .InlineFlex), ("inline-grid", .InlineGrid)])? }
@@ -290,7 +317,7 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "will-change" => c.style.will_change = read_will_change(mut v)?,
         "clip-path" => c.style.clip = read_clip(mut v, em)?,
         "clip" => c.style.rect = read_rect(mut v, em)?,
-        "opacity" => c.style.opacity = std.f64.clamp(read_ratio(mut v)?, 0.0, 1.0),
+        "opacity" => c.style.opacity = read_opacity(mut v)?,
         "background-color" => {
             c.style.background_is_current = v.take_word("currentcolor")
             c.style.background = if c.style.background_is_current { current } else { read_color(mut v, current)? }
@@ -301,6 +328,15 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "background" => read_background(mut v, em, current, mut c.style)?,
         "background-size" | "background-position" | "background-position-x" | "background-position-y" | "background-repeat" => read_background_part(name, mut v, em, mut c.style.lie)?,
         "box-shadow" => c.style.shadows = read_shadows(mut v, em, current)?,
+        "filter" => c.style.filters = read_filters(mut v, em, current)?,
+        "backdrop-filter" => {
+            let functions = read_filters(mut v, em, current)?
+            if functions.any({ f => f is .DropShadow { .. } }) { fail BadValue {} }
+            c.style.backdrop = functions
+        },
+        // Chromium does not know it with the prefix. Projects write both.
+        "-webkit-backdrop-filter" => { v.at = v.tokens.len() },
+        "mask" | "mask-image" | "-webkit-mask" | "-webkit-mask-image" => c.style.mask = if v.take_word("none") { .None } else { .Some(read_gradient(mut v, em, current)?) },
         "transform" => c.style.transform = read_transforms(mut v, em)?,
         "transform-origin" => {
             let (x, y) = read_origin(mut v, em)?
@@ -316,6 +352,51 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
             fail UnknownProperty {}
         },
     }
+}
+
+priv fn read_opacity(mut v: Values) -> f64 fails { BadValue } {
+    std.f64.clamp(read_ratio(mut v)?, 0.0, 1.0)
+}
+
+/// A paint. SVG 2, 13.2: a reference can have a colour or `none` behind it.
+priv fn read_ink(mut v: Values) -> Ink fails { BadValue } {
+    if v.take_word("none") { return .None }
+    if v.take_word("currentcolor") { return .Current }
+    if !v.is_empty() && v.tokens[v.at] is .Link(_) {
+        let .Link(id) = v.next()? else { fail BadValue {} }
+        if v.is_empty() || v.take_word("none") { return .Link { id, is_current: false, color: .None } }
+        if v.take_word("currentcolor") { return .Link { id, is_current: true, color: .None } }
+        return .Link { id, is_current: false, color: .Some(read_color(mut v, BLACK)?) }
+    }
+    .Color(read_color(mut v, BLACK)?)
+}
+
+/// A length in a drawing, where a number alone is in units of the drawing.
+priv fn read_line(mut v: Values, em: f64) -> f64 fails { BadValue } {
+    let n = if !v.is_empty() && v.tokens[v.at] is .Number { value, .. } {
+        v.at += 1
+        value
+    } else { read_px(mut v, em)? }
+    if n.abs() > MAX_LENGTH { fail BadValue {} }
+    n
+}
+
+/// `stroke-dasharray`. SVG 2, 13.5.6: an odd list counts twice, and with a sum of 0 the line is whole.
+priv fn read_dashes(mut v: Values, em: f64) -> Vec<f64> fails { BadValue } {
+    if v.take_word("none") { return [] }
+    let out: Vec<f64> = []
+    let sum = 0.0
+    while !v.is_empty() {
+        if !out.is_empty() { let _ = v.take(.Comma) }
+        let n = read_line(mut v, em)?
+        if n < 0.0 || out.len() * 2 >= bvideo.contract.MAX_DASHES { fail BadValue {} }
+        out.push(n)
+        sum += n
+    }
+    if out.is_empty() { fail BadValue {} }
+    if sum == 0.0 { return [] }
+    if out.len() % 2 != 0 { for i in 0..out.len() { out.push(out[i]) } }
+    out
 }
 
 /// Only whether there is a marker, because none is drawn. CSS Lists 3, section 3.4: `list-style` has a position, an image
@@ -336,6 +417,7 @@ priv fn read_list_style(name: str, mut v: Values, mut s: TextStyle) -> () fails 
                     types += 1
                 },
                 .Text(_) => types += 1,
+                .Link(_) => images += 1,
                 .Open("url") => {
                     let .Text(_) = v.next()? else { fail BadValue {} }
                     v.expect(.Close)?

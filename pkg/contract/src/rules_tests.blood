@@ -214,7 +214,7 @@ test "a repeated image has a size, a direction and not too many copies" {
         assert tiles_verdict(tiles(unit(), bad, true, true))? == "size is negative, or radii are negative or overlap"
     }
     // Copies are counted from the tile to both sides, in each direction that repeats.
-    let many = "a repeated image has too many copies"
+    let many = "an image or a pattern has too many copies"
     for (to, down) in [(r(0.0, 0.0, 1048576.0, 1.0), false), (r(-1048576.0, 0.0, 1.0, 1.0), false), (r(0.0, 0.0, 1.0, 1048576.0), true), (r(0.0, -1048576.0, 1.0, 1.0), true)] { assert tiles_verdict(tiles(unit(), to, !down, down))? == "ok" }
     for (to, down) in [(r(0.0, 0.0, 1048577.0, 1.0), false), (r(-1048577.0, 0.0, 1.0, 1.0), false), (r(0.0, 0.0, 1.0, 1048577.0), true), (r(0.0, -1048577.0, 1.0, 1.0), true)] { assert tiles_verdict(tiles(unit(), to, !down, down))? == many }
     assert tiles_verdict(tiles(r(0.0, 0.0, 0.001, 1.0), r(0.0, 0.0, 1100.0, 1.0), true, false))? == many
@@ -233,6 +233,7 @@ test "sizes are not negative" {
         assert list_verdict([], [.FillRoundedRect { shape: square, color: black() }])? == why
         assert list_verdict([], [gradient(square, [stop(0.0), stop(1.0)])])? == why
         assert list_verdict([], [shadow(square, 0.0)])? == why
+        assert list_verdict([], [.FillPaint { shape: square, paint: .Solid { color: black() } }])? == why
         assert list_verdict([], [ring(square, shape(0.0, 0.0, 0.0, 0.0, 0.0))])? == why
         assert list_verdict([], [ring(shape(0.0, 0.0, 1.0, 1.0, 0.0), square)])? == why
         assert list_verdict([image("a")], [.DrawImage { image: 0, from: bad, to: unit() }])? == why
@@ -567,6 +568,63 @@ test "gradients have ordered stops" {
     assert list_verdict([], [gradient(square, [stop(0.5), stop(0.4)])])? == "gradient stops are out of order"
 }
 
+test "a mask has two parts, and each is closed before the next" {
+    let shade = Command.PushLayer { opacity: 0.5 }
+    let cases: Vec<(Vec<Command>, str)> = [
+        ([.PushMask, .UseMask, .PopMask], "ok"), ([.PushMask, .PushMask, .UseMask, .PopMask, .UseMask, .PushMask, .UseMask, .PopMask, .PopMask], "ok")
+        ([.PushMask, .PopMask], "pop does not match the last push"), ([.UseMask, .PopMask], "pop does not match the last push"), ([.PushMask, .UseMask, .UseMask, .PopMask], "pop does not match the last push")
+        ([.PushMask, shade.clone(), .UseMask, .PopLayer, .PopMask], "pop does not match the last push"), ([.PushMask, .UseMask, shade, .PopMask, .PopLayer], "pop does not match the last push")
+        ([.PushMask], "a push has no pop"), ([.PushMask, .UseMask], "a push has no pop")
+    ]
+    for (commands, want) in cases { assert "$commands: ${list_verdict([], commands)?}" == "$commands: $want" }
+}
+
+test "a backdrop has a box, functions and an opacity" {
+    let behind: fn(f32, f32) -> Command = { deviation, opacity => .PushBackdrop { shape: RoundedRect { rect: Rect { x: 0.0, y: 0.0, width: 8.0, height: 8.0 }, radii: Radii { top_left: Point { x: 4.0, y: 4.0 }, top_right: Point { x: 0.0, y: 0.0 }, bottom_right: Point { x: 0.0, y: 0.0 }, bottom_left: Point { x: 0.0, y: 0.0 } } }, functions: if deviation == 9.0 { [] } else { [.Blur { deviation }] }, opacity } }
+    // 9 stands for no function at all.
+    let cases: Vec<(Vec<Command>, str)> = [
+        ([behind(2.0, 1.0), behind(2.0, 0.0), .PopBackdrop, .PopBackdrop], "ok"), ([behind(9.0, 1.0), .PopBackdrop], "a filter has no function")
+        ([behind(-1.0, 1.0), .PopBackdrop], "the amount of a filter is out of range"), ([behind(2.0, 1.5), .PopBackdrop], "opacity is outside 0 to 1")
+        ([behind(2.0, 1.0)], "a push has no pop"), ([behind(2.0, 1.0), .PopFilter], "pop does not match the last push"), ([.PushMask, behind(2.0, 1.0), .UseMask, .PopBackdrop, .PopMask], "pop does not match the last push")
+    ]
+    for (commands, want) in cases { assert "$commands: ${list_verdict([], commands)?}" == "$commands: $want" }
+}
+
+test "a pattern has a size, and not too many copies" {
+    let pattern: fn(f32, f32, f32) -> Command = { width, height, long => .PushPattern { tile: Rect { x: 0.0, y: 0.0, width, height }, to: Rect { x: 0.0, y: 0.0, width: long, height: 1.0 } } }
+    let cases: Vec<(Vec<Command>, str)> = [
+        ([pattern(2.0, 2.0, 0.0), pattern(0.5, 9.0, 8.0), .PopPattern, .PopPattern], "ok"), ([pattern(1.0, 1.0, 1048576.0), .PopPattern], "ok")
+        ([pattern(0.0, 2.0, 8.0), .PopPattern], "a pattern has no size"), ([pattern(2.0, 0.0, 8.0), .PopPattern], "a pattern has no size")
+        ([pattern(-1.0, 2.0, 8.0), .PopPattern], "size is negative, or radii are negative or overlap"), ([pattern(2.0, 2.0, -8.0), .PopPattern], "size is negative, or radii are negative or overlap")
+        ([pattern(0.5, 1.0, 1048576.0), .PopPattern], "an image or a pattern has too many copies")
+        ([pattern(2.0, 2.0, 8.0)], "a push has no pop"), ([pattern(2.0, 2.0, 8.0), .PopLayer], "pop does not match the last push"), ([.PopPattern], "pop does not match the last push")
+    ]
+    for (commands, want) in cases { assert "$commands: ${list_verdict([], commands)?}" == "$commands: $want" }
+    // Not in a pattern, also not deeper in it. Around it and after it is fine.
+    let behind: Command = .PushBackdrop { shape: RoundedRect { rect: Rect { x: 0.0, y: 0.0, width: 8.0, height: 8.0 }, radii: shape(0.0, 0.0, 0.0, 0.0, 0.0).radii }, functions: [.Blur { deviation: 2.0 }], opacity: 1.0 }
+    assert list_verdict([], [pattern(2.0, 2.0, 8.0), .PushLayer { opacity: 0.5 }, behind.clone(), .PopBackdrop, .PopLayer, .PopPattern])? == "a backdrop lies in a pattern"
+    assert list_verdict([], [behind.clone(), pattern(2.0, 2.0, 8.0), .PopPattern, .PopBackdrop, behind.clone(), .PopBackdrop])? == "ok"
+    for c in [draw_image(0), tiles(unit(), unit(), true, true)] {
+        assert list_verdict([image("a")], [pattern(2.0, 2.0, 8.0), .PushLayer { opacity: 0.5 }, c.clone(), .PopLayer, .PopPattern])? == "an image lies in a pattern"
+        assert list_verdict([image("a")], [c.clone(), pattern(2.0, 2.0, 8.0), .PopPattern, c.clone()])? == "ok"
+    }
+}
+
+test "filters have functions with amounts in range" {
+    assert list_verdict([], [.PushFilter { functions: [.Brightness { amount: 0.0 }, .Grayscale { amount: 1.0 }, .Saturate { amount: 40.0 }, .Blur { deviation: 0.0 }] }, .PopFilter])? == "ok"
+    assert list_verdict([], [.PushFilter { functions: [] }, .PopFilter])? == "a filter has no function"
+    let bad = [Filter.Brightness { amount: -0.1 }, .Saturate { amount: -0.1 }, .Grayscale { amount: -0.1 }, .Grayscale { amount: 1.1 }, .Blur { deviation: -0.1 }, .DropShadow { offset: Point { x: 0.0, y: 0.0 }, deviation: -0.1, color: Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 } }]
+    for f in bad { assert list_verdict([], [.PushFilter { functions: [.Brightness { amount: 1.0 }, f] }, .PopFilter])? == "the amount of a filter is out of range" }
+    let shadow = Filter.DropShadow { offset: Point { x: 0.0, y: 0.0 }, deviation: 1.0, color: Color { r: 0.6, g: 0.0, b: 0.0, a: 0.5 } }
+    assert list_verdict([], [.PushFilter { functions: [shadow] }, .PopFilter])? == "colour is not premultiplied, or is outside 0 to 1"
+    let grey = Command.PushFilter { functions: [.Grayscale { amount: 1.0 }] }
+    assert list_verdict([], [grey.clone(), .PopLayer])? == "pop does not match the last push"
+    // Command 128 at 32, the count of functions at 34, and the kind of the first at 38.
+    let bytes = finish_message(raw_display([], [grey, .PopFilter])?)?
+    assert display_error(bytes) == .None && bytes[32..43] == [128, 0, 1, 0, 0, 0, 2, 0, 0, 128, 63]
+    assert reason(display_error(patched(bytes, 38, 6))) == "unknown filter function"
+}
+
 test "opacity and colours are in range everywhere" {
     let why = "colour is not premultiplied, or is outside 0 to 1"
     assert list_verdict([], [.PushLayer { opacity: 0.0 }, .PopLayer])? == "ok"
@@ -864,8 +922,8 @@ priv fn a_line() -> Vec<Segment> { [.Move { to: origin() }, .Line { to: Point { 
 
 priv fn path_verdict(path: Vec<Segment>) -> str fails { Error } {
     let black = Paint.Solid { color: black() }
-    let filled = list_verdict([], [.FillPath { path: path.clone(), rule: .NonZero, smooth: true, paint: black }])?
-    let drawn = list_verdict([], [.StrokePath { path: path.clone(), width: 1.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint: black }])?
+    let filled = list_verdict([], [.FillPath { path: path.clone(), rule: .NonZero, smooth: true, paint: black.clone() }])?
+    let drawn = list_verdict([], [.StrokePath { path: path.clone(), width: 1.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint: black.clone() }])?
     if filled == drawn { filled } else { "differs" }
 }
 
@@ -970,18 +1028,109 @@ test "a path or dashes that are too long are refused before they are read" {
 
 test "a path command with an unknown number in it is refused" {
     let black = Paint.Solid { color: black() }
-    let filled = finish_message(raw_display([], [.FillPath { path: a_line(), rule: .NonZero, smooth: true, paint: black }])?)?
+    let filled = finish_message(raw_display([], [.FillPath { path: a_line(), rule: .NonZero, smooth: true, paint: black.clone() }])?)?
     // The commands begin after 32 bytes. Then come the number, the count and two segments of 9 bytes.
     let first = 32u64 + 2 + 4
     let after = first + 18
     assert display_error(filled) == .None
     for kind in [0u8, 7, 255] { assert reason(display_error(patched(filled, first, kind))) == "unknown kind of segment" }
     for rule in [0u8, 3] { assert reason(display_error(patched(filled, after, rule))) == "unknown fill rule" }
-    for kind in [0u8, 2] { assert reason(display_error(patched(filled, after + 2, kind))) == "unknown kind of paint" }
-    let drawn = finish_message(raw_display([], [.StrokePath { path: a_line(), width: 1.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint: black }])?)?
+    for kind in [0u8, 4] { assert reason(display_error(patched(filled, after + 2, kind))) == "unknown kind of paint" }
+    let drawn = finish_message(raw_display([], [.StrokePath { path: a_line(), width: 1.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint: black.clone() }])?)?
     assert display_error(drawn) == .None
     for code in [0u8, 4] {
         assert reason(display_error(patched(drawn, after + 4, code))) == "unknown cap"
         assert reason(display_error(patched(drawn, after + 5, code))) == "unknown join"
     }
+}
+
+priv fn paint_verdict(paint: Paint) -> str fails { Error } {
+    let filled = list_verdict([], [.FillPath { path: a_line(), rule: .NonZero, smooth: true, paint: paint.clone() }])?
+    let drawn = list_verdict([], [.StrokePath { path: a_line(), width: 1.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint: paint.clone() }])?
+    let boxed = list_verdict([], [.FillPaint { shape: RoundedRect { rect: unit(), radii: Radii { top_left: origin(), top_right: origin(), bottom_right: origin(), bottom_left: origin() } }, paint: paint.clone() }])?
+    if filled == drawn && filled == boxed { filled } else { "differs" }
+}
+
+priv fn grey_stop(offset: f32) -> PlainStop { PlainStop { offset, x: 0.5, y: 0.5, z: 0.5, a: 0.5 } }
+
+priv fn linear_verdict(stops: Vec<PlainStop>) -> str fails { Error } {
+    paint_verdict(.Linear { start: origin(), end: Point { x: 1.0, y: 0.0 }, spread: .Pad, mix: .Plain, stops: stops.clone() })?
+}
+
+test "the gradient of a path has 2 to 1024 stops between 0 and 1, in order" {
+    let count = "gradient does not have 2 to 1024 stops"
+    let s = grey_stop(0.5)
+    assert linear_verdict([])? == count
+    assert linear_verdict([s])? == count
+    assert linear_verdict([s, s])? == "ok"
+    let many = Vec.filled<PlainStop>(MAX_STOPS, s)
+    assert linear_verdict(many)? == "ok"
+    many.push(s)
+    assert linear_verdict(many)? == count
+    assert linear_verdict([grey_stop(0.0), grey_stop(0.7), grey_stop(0.6)])? == "gradient stops are out of order"
+    // A channel may be above alpha here.
+    assert linear_verdict([s, PlainStop { x: 1.0, a: 0.0, ..s }])? == "ok"
+    for x in [-0.1f32, 1.1] {
+        for bad in [PlainStop { offset: x, ..s }, PlainStop { x: x, ..s }, PlainStop { y: x, ..s }, PlainStop { z: x, ..s }, PlainStop { a: x, ..s }] {
+            let what = if bad.offset == x || bad.a == x { "stop" } else { "colour" }
+            assert linear_verdict([bad, bad])? == "$what of a gradient is outside 0 to 1"
+        }
+    }
+}
+
+/// The same for all kinds of mix that allow colours outside of sRGB.
+priv fn css_verdict(s: PlainStop) -> str fails { Error } {
+    let first = paint_verdict(.Linear { start: origin(), end: Point { x: 1.0, y: 0.0 }, spread: .Pad, mix: .Premultiplied, stops: [s, s] })?
+    for mix in [Mix.Oklab, Mix.PlainOklab] {
+        if paint_verdict(.Linear { start: origin(), end: Point { x: 1.0, y: 0.0 }, spread: .Pad, mix, stops: [s, s] })? != first { return "differs" }
+    }
+    first
+}
+
+test "only gradients that are mixed as in SVG need colours inside of sRGB" {
+    let s = grey_stop(0.5)
+    for x in [-0.5f32, 1.5, -3.0e38, 3.0e38] {
+        for good in [PlainStop { x, ..s }, PlainStop { y: x, ..s }, PlainStop { z: x, ..s }] {
+            assert css_verdict(good)? == "ok"
+        }
+        for bad in [PlainStop { offset: x, ..s }, PlainStop { a: x, ..s }] { assert css_verdict(bad)? == "stop of a gradient is outside 0 to 1" }
+    }
+    for x in [std.f32.INFINITY, std.f32.NAN] {
+        let paint = Paint.Linear { start: origin(), end: Point { x: 1.0, y: 0.0 }, spread: .Pad, mix: .Premultiplied, stops: [s, PlainStop { y: x, ..s }] }
+        let written = try DisplayList { width: 1, height: 1, resources: [], commands: [.FillPath { path: a_line(), rule: .NonZero, smooth: true, paint }] }.encode()
+        assert reason((move written).err()) == "number is not finite"
+    }
+}
+
+test "the gradient of a path has a length and a way back" {
+    let stops: Vec<PlainStop> = [grey_stop(0.0), grey_stop(1.0)]
+    assert paint_verdict(.Linear { start: origin(), end: origin(), spread: .Pad, mix: .Plain, stops: stops.clone() })? == "gradient has no length"
+    let aside = Point { x: 3.0, y: 0.0 }
+    let same = Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
+    let cases: Vec<(Point, f32, f32, Transform, str)> = [
+        (origin(), 0.0, 1.0, same, "ok"),
+        (aside, 1.0, 1.0, same, "ok"),
+        (aside, 1.0, 0.0, same, "ok"),
+        (aside, 0.0, 0.0, same, "both circles of a gradient are points"),
+        (origin(), 1.0, 1.0, same, "gradient has no length"),
+        (origin(), -1.0, 1.0, same, "radius of a gradient is negative"),
+        (origin(), 1.0, -1.0, same, "radius of a gradient is negative"),
+        (origin(), 0.0, 1.0, Transform { d: 0.0, ..same }, "matrix of a gradient has no way back"),
+        (origin(), 0.0, 1.0, Transform { a: 2.0, b: 4.0, c: 3.0, d: 6.0, ..same }, "matrix of a gradient has no way back"),
+        // In `f32` both products would be 0.
+        (origin(), 0.0, 1.0, Transform { a: 1e-30, d: 1e-30, ..same }, "ok"),
+    ]
+    for (focus, focus_radius, radius, matrix, want) in cases {
+        assert paint_verdict(.Radial { focus, focus_radius, centre: origin(), radius, matrix, spread: .Repeat, mix: .Plain, stops: stops.clone() })? == want
+    }
+}
+
+test "a gradient with an unknown spread or mix is refused" {
+    let paint = Paint.Linear { start: origin(), end: Point { x: 1.0, y: 0.0 }, spread: .Repeat, mix: .Premultiplied, stops: [grey_stop(0.0), grey_stop(1.0)] }
+    let bytes = finish_message(raw_display([], [.FillPath { path: a_line(), rule: .NonZero, smooth: true, paint }])?)?
+    // The list and the path as above, the rule, `smooth`, the kind and two points.
+    let spread = 32u64 + 2 + 4 + 18 + 2 + 1 + 16
+    assert display_error(bytes) == .None
+    for code in [0u8, 4] { assert reason(display_error(patched(bytes, spread, code))) == "unknown spread of a gradient" }
+    for code in [0u8, 5] { assert reason(display_error(patched(bytes, spread + 1, code))) == "unknown mix of a gradient" }
 }

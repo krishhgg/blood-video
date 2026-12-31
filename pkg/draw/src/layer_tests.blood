@@ -6,6 +6,26 @@ priv fn rgba_of(field: str) -> bvideo.contract.Color {
     bvideo.contract.Color.from_srgb8(v[0].to_u8(), v[1].to_u8(), v[2].to_u8(), v[3].to_f32())
 }
 
+/// One colour, or `linear:x1,y1,x2,y2:spread:stops`, or `radial:fx,fy,fr,cx,cy,r:matrix:spread:stops`. Each stop has
+/// its offset, three channels up to 255 and alpha, with a `/` between two stops. If `srgb`, `oklab` or `plainoklab` stands
+/// before the spread, the three numbers are those of that mix.
+priv fn colours_of(field: str) -> bvideo.contract.Paint {
+    let word = field.split(":")
+    if word.len() == 1 { return .Solid { color: rgba_of(field) } }
+    let v = [n.to_f32() for n in numbers(word[1])]
+    let spread = match word[word.len() - 2] { "reflect" => bvideo.contract.Spread.Reflect, "repeat" => bvideo.contract.Spread.Repeat, _ => bvideo.contract.Spread.Pad }
+    let stops: Vec<bvideo.contract.PlainStop> = []
+    let (mix, scale) = match word[word.len() - 3] { "srgb" => (bvideo.contract.Mix.Premultiplied, 1.0f64), "oklab" => (bvideo.contract.Mix.Oklab, 1.0f64), "plainoklab" => (bvideo.contract.Mix.PlainOklab, 1.0f64), _ => (bvideo.contract.Mix.Plain, 255.0f64) }
+    for stop in word[word.len() - 1].split("/") {
+        let s = numbers(stop)
+        stops.push(bvideo.contract.PlainStop { offset: s[0].to_f32(), x: (s[1] / scale).to_f32(), y: (s[2] / scale).to_f32(), z: (s[3] / scale).to_f32(), a: s[4].to_f32() })
+    }
+    if word[0] == "linear" { return .Linear { start: at(v[0], v[1]), end: at(v[2], v[3]), spread, mix, stops } }
+    let m = [n.to_f32() for n in numbers(word[2])]
+    let matrix = bvideo.contract.Transform { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }
+    .Radial { focus: at(v[0], v[1]), focus_radius: v[2], centre: at(v[3], v[4]), radius: v[5], matrix, spread, mix, stops }
+}
+
 /// A box with one radius, or with four, or with `x/y` for corners that are ellipses.
 priv fn corners(rect: bvideo.contract.Rect, field: str) -> bvideo.contract.RoundedRect {
     if field.contains("/") {
@@ -26,6 +46,52 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
             add(mut s, .PushLayer { opacity: v[0] })
             open.push(.PopLayer)
         },
+        "filter" => {
+            let functions: Vec<bvideo.contract.Filter> = []
+            for i in 0..v.len() / 2 {
+                functions.push(match word[1 + i * 2] {
+                    "brightness" => bvideo.contract.Filter.Brightness { amount: v[i * 2 + 1] },
+                    "blur" => .Blur { deviation: v[i * 2 + 1] },
+                    "drop-shadow" => {
+                        let n = numbers(word[2 + i * 2])
+                        .DropShadow { offset: bvideo.contract.Point { x: n[0].to_f32(), y: n[1].to_f32() }, deviation: n[2].to_f32(), color: bvideo.contract.Color.from_srgb8(n[3].to_u8(), n[4].to_u8(), n[5].to_u8(), n[6].to_f32()) }
+                    },
+                    "grayscale" => .Grayscale { amount: v[i * 2 + 1] },
+                    _ => .Saturate { amount: v[i * 2 + 1] },
+                })
+            }
+            add(mut s, .PushFilter { functions })
+            open.push(.PopFilter)
+        },
+        // The box and its radius, the opacity, and the functions. What follows is drawn in the element.
+        "backdrop" => {
+            let functions: Vec<bvideo.contract.Filter> = []
+            for i in 0..(v.len() - 6) / 2 {
+                let amount = v[i * 2 + 7]
+                functions.push(match word[7 + i * 2] {
+                    "brightness" => bvideo.contract.Filter.Brightness { amount },
+                    "blur" => .Blur { deviation: amount },
+                    "grayscale" => .Grayscale { amount },
+                    _ => .Saturate { amount },
+                })
+            }
+            add(mut s, .PushBackdrop { shape: corners(box(v[0], v[1], v[2], v[3]), word[5]), functions, opacity: v[5] })
+            open.push(.PopBackdrop)
+        },
+        "mask" => {
+            // Where a gradient of CSS begins and ends, for this angle.
+            let turn = v[4].to_f64() * std.f64.PI / 180.0
+            let (x, y) = (std.f64.sin(turn), -std.f64.cos(turn))
+            let half = ((v[2].to_f64() * x).abs() + (v[3].to_f64() * y).abs()) / 2.0
+            let (cx, cy) = (v[0].to_f64() + v[2].to_f64() / 2.0, v[1].to_f64() + v[3].to_f64() / 2.0)
+            let ends = [bvideo.contract.Stop { offset: i.to_f32(), color: rgba_of(word[6 + i]) } for i in 0..2u64]
+            // pkg/scene writes both the mask and the clip.
+            add(mut s, .PushMask)
+            add(mut s, .FillLinearGradient { shape: rounded(box(v[0], v[1], v[2], v[3]), 0.0, 0.0, 0.0, 0.0), start: at((cx - half * x).to_f32(), (cy - half * y).to_f32()), end: at((cx + half * x).to_f32(), (cy + half * y).to_f32()), stops: ends })
+            add(mut s, .UseMask)
+            add(mut s, .PushClip { shape: rounded(box(v[0], v[1], v[2], v[3]), 0.0, 0.0, 0.0, 0.0) })
+            open.push(.PopMask)
+        },
         "move" => {
             let matrix = bvideo.contract.Transform { a: v[0], b: v[1], c: v[2], d: v[3], e: v[4], f: v[5] }
             // A seventh word says that the element only scales, and that the move comes from its place.
@@ -36,7 +102,10 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
             add(mut s, .PushClip { shape: corners(box(v[0], v[1], v[2], v[3]), word[5]) })
             open.push(.PopClip)
         },
-        "end" => if (try open.pop()) is .Ok(end) { add(mut s, end) },
+        "end" => if (try open.pop()) is .Ok(end) {
+            if end is .PopMask { add(mut s, .PopClip) }
+            add(mut s, end)
+        },
         "shadow" => {
             let shape = corners(box(v[0], v[1], v[2], v[3]), word[6])
             // The colour of the box, or `text` for an opaque one that is not drawn.
@@ -59,6 +128,17 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
             let ends = [bvideo.contract.Stop { offset: i.to_f32(), color: rgba_of(word[5 + i]) } for i in 0..2u64]
             add(mut s, .FillLinearGradient { shape: rounded(box(v[0], v[1], v[2], v[3]), 0.0, 0.0, 0.0, 0.0), start: at(v[0], v[1]), end: at(v[0], v[1] + v[3]), stops: ends })
         },
+        "paint" => add(mut s, .FillPaint { shape: corners(box(v[1], v[2], v[3], v[4]), word[6]), paint: colours_of(word[1]) }),
+        "path" => add(mut s, .FillPath { path: segments_of(word[3..word.len()]), rule: if word[1] == "evenodd" { .EvenOdd } else { .NonZero }, smooth: true, paint: colours_of(word[2]) }),
+        "dashed" => add(mut s, .StrokePath {
+            path: segments_of(word[7..word.len()]), width: v[1], miter_limit: 4.0, smooth: true, paint: colours_of(word[1])
+            dashes: [(std.num.parse_f64(n) ?? 0.0).to_f32() for n in word[5].split(",")], dash_offset: v[5]
+            cap: match word[3] { "round" => .Round, "square" => .Square, _ => .Butt }, join: match word[4] { "round" => .Round, "bevel" => .Bevel, _ => .Miter }
+        }),
+        "stroke" => add(mut s, .StrokePath {
+            path: segments_of(word[6..word.len()]), width: v[1], miter_limit: v[4], dashes: [], dash_offset: 0.0, smooth: true, paint: colours_of(word[1])
+            cap: match word[3] { "round" => .Round, "square" => .Square, _ => .Butt }, join: match word[4] { "round" => .Round, "bevel" => .Bevel, _ => .Miter }
+        }),
         "frame" => add(mut s, .FillRing { outer: rounded(box(v[0], v[1], v[2], v[3]), 0.0, 0.0, 0.0, 0.0), inner: rounded(box(v[4], v[5], v[6], v[7]), 0.0, 0.0, 0.0, 0.0), color: rgba_of(word[9]) }),
         kind => {
             let r = v[5]
@@ -116,7 +196,7 @@ test "groups with an opacity have the bytes of Chromium" {
         }
         assert cases == 433 && equal == 376
         // The same on all machines, with any number of threads.
-        assert std.enc.hex_str(std.crypto.sha256(all)) == "500cd4cb7b95c8aff27c228b542c05d3f9fc6f47bb311f6c418b2c1a26df6cfa"
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "23b9eb47ea6723197d82c37e721754dae8bcb0538fa3c61da9e3eea36a7b551a"
     }
 }
 
@@ -204,7 +284,7 @@ test "the sides of clips say the same as all of their edges" (seed: u64) {
             let radius: [f32; 4] = [0.0; 4]
             for v in mut radius { v = [0.0f32, 0.0, 3.0, 8.0][r.below(4)] }
             let turned = [IDENTITY, IDENTITY, IDENTITY, Matrix { a: 0.0, b: 1.0, c: -1.0, d: 0.0, e: 40.0, f: 0.0 }, Matrix { a: 0.96, b: 0.28, c: -0.28, d: 0.96, e: 6.0, f: -2.0 }][r.below(5)]
-            let shape = outline_of_clip(frame_of(rounded(box(x, y, at_half(20 + r.below(100)), at_half(20 + r.below(100))), radius[0], radius[1], radius[2], radius[3])), turned, false, 40, 40)
+            let shape = outline_of_clip(frame_of(rounded(box(x, y, at_half(20 + r.below(100)), at_half(20 + r.below(100))), radius[0], radius[1], radius[2], radius[3])), turned, false, 40, 40, .None)
             room = common(room, area_of(shape, 40))
             sides = within(sides, sides_of(shape))
             shapes.push(shape)
@@ -230,7 +310,7 @@ test "alpha and opacity are multiplied in f32" {
 
 /// Whether one clip, of 100 by 100 px, is plain for these rows and columns.
 priv fn plain_for(clip: bvideo.contract.RoundedRect, area: Area, uncut: bool) -> bool {
-    is_plain(sides_of(outline_of_clip(frame_of(clip), IDENTITY, false, 100, 100)), area, 100, uncut)
+    is_plain(sides_of(outline_of_clip(frame_of(clip), IDENTITY, false, 100, 100, .None)), area, 100, uncut)
 }
 
 test "a clip is plain if it only cuts at whole pixels near the group" {

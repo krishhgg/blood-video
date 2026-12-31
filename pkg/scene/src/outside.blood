@@ -128,7 +128,7 @@ priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, 
 
 /// The same as [[look_at]]. The parts of these elements are not supported.
 priv fn look_outside(n: Node, in_list: bool, at: u64, styles: bvideo.css.Styles, page: bvideo.css.Page, mut c: bvideo.css.Cascader) -> bvideo.css.Winners fails { bvideo.css.TooMuchWork } {
-    let w = look_at(n, in_list, at, styles, page, mut c)?
+    let w = look_at(n, in_list, false, at, styles, page, mut c)?
     for content in [w.before, w.after] { if content is .Some(declaration) { w.doubts.push(bvideo.css.Doubt { declaration, why: .PseudoElement }) } }
     w
 }

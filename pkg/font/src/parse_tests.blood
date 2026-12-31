@@ -130,10 +130,10 @@ test "OS/2 gives the height of a small x since version 2, if it is above 0" {
         let bytes = words([height])
         table[86] = bytes[0]
         table[87] = bytes[1]
-        assert parse(sample_with("OS/2", table))?.x_height() == wanted
+        assert parse(sample_with("OS/2", table))?.x_height_units() == wanted
     }
     // A table that ends before it.
-    assert parse(sample_with("OS/2", os2(2, 400, 0)[0..86].to_vec()))?.x_height().is_none()
+    assert parse(sample_with("OS/2", os2(2, 400, 0)[0..86].to_vec()))?.x_height_units().is_none()
 }
 
 /// Name records for Windows, English, with one letter each.

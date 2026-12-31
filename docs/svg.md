@@ -1,6 +1,6 @@
 # Reading SVG shapes
 
-`pkg/svg` turns path data, lists of points and the basic shapes into segments. It does not draw, and nothing uses it yet.
+`pkg/svg` turns path data, lists of points and the basic shapes into segments. It does not draw. `pkg/scene` uses it for the shapes of an [inline `<svg>`](css.md#inline-svg).
 
 ```blood
 let path = bvideo.svg.parse_path("M4 12a8 8 0 0116 0z")?     // segments, and where the first mistake is
@@ -31,3 +31,26 @@ All machines get the same bits. The numbers come from `+ - * /`, square roots, a
 
 - **Numbers.** We take the nearest `f32`. Chromium often does not: of 4,000 random numbers with three decimals, 552 are another `f32`, by at most 2 steps. With six to eight decimals it is at most 3 steps. This only shows where the last digit decides.
 - **Points on arcs** can differ in the last digit too. Chromium itself differs there between arm64 and x86-64.
+
+## HTML in an `<svg>`: `<foreignObject>`
+
+From SVG 2, 12.4. The HTML is laid out in a box of the `width` and `height` of the element, and drawn in its place among the shapes.
+
+- **Place:** `x` and `y` count like `left` and `top` of a box in HTML, and not like a transform. All transforms around the element, and the `viewBox`, are around that box.
+- **Size:** if `width` or `height` is missing, 0 or negative, nothing is drawn. In an `<svg>` with a `viewBox`, percentages refer to that.
+- **Edge:** what goes over it is cut off, unless the element has `overflow: visible`.
+- Absolute boxes in it refer to the element. A `z-index` in it does not go over a shape that comes later.
+- HTML in an `<svg>` that is not in a `<foreignObject>` is an error (BV3020). Chromium does not draw it.
+
+**Where this comes from:** recordings on Linux x86-64. In 184 drawings the element has the same bytes as a `<div>` with the same place and transform beside it. `pkg/scene/testdata/foreign-expected.md` has what we expected before, what was wrong in it, and the first recording, which missed its line because of the `<div>` beside it. How a `width` between two steps of 1/64 px is rounded could not be seen in any cell. We cut it off.
+
+These are errors (BV3020), because they are not recorded:
+
+- a turn, a skew, a mirror, or a stretch in one direction, on the element or on anything around it;
+- an opacity, a filter or a `clip-path` on the element itself, and an opacity on a `<g>` around it. A `clip-path` on a `<g>` around it works;
+- `backdrop-filter` in the HTML inside;
+- a background, a border, a padding, a margin, `position` and the like that a style sheet gives the element itself;
+- a `<foreignObject>` in a `<pattern>` or a `<clipPath>`;
+- a place or a size in percent in an `<svg>` without a `viewBox`.
+
+The levels inside and outside count together for the limit of nested levels.

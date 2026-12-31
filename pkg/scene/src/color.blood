@@ -6,13 +6,29 @@ priv const NAMED: str = "aliceblue f0f8ff antiquewhite faebd7 aqua 00ffff aquama
 priv const BLACK: bvideo.contract.Color = bvideo.contract.Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }
 priv const CLEAR: bvideo.contract.Color = bvideo.contract.Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }
 
+/// A colour that is not multiplied by its alpha. A clear one still has a colour, which a gradient of SVG shows.
+@derive(Copy, Eq, Show)
+priv struct Plain { r: u8, g: u8, b: u8, a: f32 }
+
 /// `current` is what `currentcolor` means here.
 priv fn read_color(mut v: Values, current: bvideo.contract.Color) -> bvideo.contract.Color fails { BadValue } {
+    if v.take_word("currentcolor") { return current }
+    let c = read_plain(mut v)?
+    bvideo.contract.Color.from_srgb8(c.r, c.g, c.b, c.a)
+}
+
+/// The nearest step of 255 of a colour that is multiplied by its alpha. One that is clear counts as black.
+priv fn plain_of(c: bvideo.contract.Color) -> Plain {
+    let part: fn(f32, f32) -> u8 = { v, a => if a > 0.0 { channel(v.to_f64() / a.to_f64() * 255.0) } else { 0 } }
+    Plain { r: part(c.r, c.a), g: part(c.g, c.a), b: part(c.b, c.a), a: c.a }
+}
+
+/// Any colour but `currentcolor`.
+priv fn read_plain(mut v: Values) -> Plain fails { BadValue } {
     match v.next()? {
         .Hash(digits) => hex_color(digits)?,
         .Word { name, .. } => match name {
-            "currentcolor" => current,
-            "transparent" => CLEAR,
+            "transparent" => Plain { r: 0, g: 0, b: 0, a: 0.0 },
             _ => named_color(name)?,
         },
         .Open(name) => match name {
@@ -24,7 +40,7 @@ priv fn read_color(mut v: Values, current: bvideo.contract.Color) -> bvideo.cont
     }
 }
 
-priv fn named_color(name: str) -> bvideo.contract.Color fails { BadValue } {
+priv fn named_color(name: str) -> Plain fails { BadValue } {
     // The spaces keep a part of a name, or the digits, from matching.
     let at = NAMED.find("$name ") ?? fail BadValue {}
     while at > 0 && NAMED.byte(at - 1) != ' ' {
@@ -35,7 +51,7 @@ priv fn named_color(name: str) -> bvideo.contract.Color fails { BadValue } {
     hex_color(NAMED[digits..digits + 6])?
 }
 
-priv fn hex_color(digits: str) -> bvideo.contract.Color fails { BadValue } {
+priv fn hex_color(digits: str) -> Plain fails { BadValue } {
     let n: Vec<u32> = []
     for i in 0..digits.len() {
         let c = digits.byte(i)
@@ -52,7 +68,7 @@ priv fn hex_color(digits: str) -> bvideo.contract.Color fails { BadValue } {
         _ => fail BadValue {},
     }
     let alpha = if bytes.len() == 4 { bytes[3].to_f32() / 255.0 } else { 1.0 }
-    bvideo.contract.Color.from_srgb8(bytes[0], bytes[1], bytes[2], alpha)
+    Plain { r: bytes[0], g: bytes[1], b: bytes[2], a: alpha }
 }
 
 /// Halves up, then into the range of a channel.
@@ -71,7 +87,7 @@ priv fn read_alpha(mut v: Values, commas: bool) -> f32 fails { BadValue } {
     std.f64.clamp(alpha, 0.0, 1.0).to_f32()
 }
 
-priv fn rgb_color(mut v: Values) -> bvideo.contract.Color fails { BadValue } {
+priv fn rgb_color(mut v: Values) -> Plain fails { BadValue } {
     let channels: Vec<u8> = []
     let commas = false
     let percents = 0u64
@@ -89,10 +105,10 @@ priv fn rgb_color(mut v: Values) -> bvideo.contract.Color fails { BadValue } {
     // The old form with commas does not allow a mix.
     if commas && percents % 3 != 0 { fail BadValue {} }
     let alpha = read_alpha(mut v, commas)?
-    bvideo.contract.Color.from_srgb8(channels[0], channels[1], channels[2], alpha)
+    Plain { r: channels[0], g: channels[1], b: channels[2], a: alpha }
 }
 
-priv fn hsl_color(mut v: Values) -> bvideo.contract.Color fails { BadValue } {
+priv fn hsl_color(mut v: Values) -> Plain fails { BadValue } {
     let hue = match v.next()? {
         .Number { value: n, .. } => n,
         .Dimension { number, unit } => degrees(number, unit)?,
@@ -112,7 +128,7 @@ priv fn hsl_color(mut v: Values) -> bvideo.contract.Color fails { BadValue } {
         let part = std.f64.max(-1.0, std.f64.min(std.f64.min(k - 3.0, 9.0 - k), 1.0))
         rgb.push(channel((lightness - reach * part) * 255.0))
     }
-    bvideo.contract.Color.from_srgb8(rgb[0], rgb[1], rgb[2], alpha)
+    Plain { r: rgb[0], g: rgb[1], b: rgb[2], a: alpha }
 }
 
 /// A percentage as a number from 0 to 1. The form without commas also takes a plain number.

@@ -15,8 +15,8 @@ priv struct Holders {
 /// Whether a child is out of the way of lines and blocks: `display: none`, or an absolute box.
 priv fn is_no_flow(s: Style) -> bool { s.display == .None || s.position == .Absolute }
 
-/// Whether an element holds other parts of a line.
-priv fn is_inline_element(n: Node, s: Style) -> bool { n.kind != .Text && s.display == .Inline && n.text != "img" && n.text != "br" }
+/// Whether an element holds other parts of a line. What is in an `<svg>` is a drawing.
+priv fn is_inline_element(n: Node, s: Style) -> bool { n.kind != .Text && s.display == .Inline && !holds(["img", "br", "svg"], n.text) }
 
 /// Whether this inline element, or one in it, has a block in the flow. Each element is looked at once.
 priv fn holds_block(mut h: Holders, t: Tree, m: Matches, place: u64, own: Style) -> bool {
