@@ -314,7 +314,8 @@ priv const ON: [str; 23] = [
 
 test "every default feature counts in both tables" {
     for tag in ON {
-        assert width_of(sample_with("GSUB", rule(tag, 1, 0, swap())), "BA", ShapeOptions {}) == "Feature.Substitution 1 $tag"
+        let swapped = if tag == "rvrn" { "850" } else { "Feature.Substitution 1 $tag" }
+        assert width_of(sample_with("GSUB", rule(tag, 1, 0, swap())), "BA", ShapeOptions {}) == swapped
         assert width_of(sample_with("GPOS", rule(tag, 1, 0, nudge())), "BA", ShapeOptions {}) == "Feature.Positioning 1 $tag"
         assert width_of(sample_with("GPOS", rule(tag, 2, 0, pair_list())), "AB", ShapeOptions {}) == "950"
         // Nothing to say about text that no rule touches.
@@ -333,7 +334,7 @@ test "options turn features off in both tables" {
         let gsub = sample_with("GSUB", rule(tag, 1, 0, swap()))
         let gpos = sample_with("GPOS", rule(tag, 1, 0, nudge()))
         for (options, off) in [(ShapeOptions { ligatures: false }, ligature), (ShapeOptions { kerning: false }, tag == "kern")] {
-            assert width_of(gsub, "A", options) == if off { "600" } else { "Feature.Substitution 0 $tag" }
+            assert width_of(gsub, "A", options) == if off { "600" } else if tag == "rvrn" { "450" } else { "Feature.Substitution 0 $tag" }
             assert width_of(gpos, "A", options) == if off { "600" } else { "Feature.Positioning 0 $tag" }
         }
     }
@@ -427,7 +428,11 @@ test "extensions are checked" {
 }
 
 test "replacements for the default variation are on by default" {
-    assert width_of(sample_with("GSUB", rule("rvrn", 1, 0, swap())), "A", ShapeOptions {}) == "Feature.Substitution 0 rvrn"
+    assert width_of(sample_with("GSUB", rule("rvrn", 1, 0, swap())), "A", ShapeOptions {}) == "450"
+    for kind in [2i64, 3] {
+        assert width_of(sample_with("GSUB", rule("rvrn", kind, 0, words([1, 6, 0, 1, 1, 1]))), "A", ShapeOptions {}) == "Feature.Substitution 0 rvrn"
+    }
+    assert width_of(caller("rvrn", [1], 6, 0, calls([1])), "AB", ShapeOptions {}) == "Feature.Substitution 0 rvrn"
 }
 
 test "each glyph gets its subtables in the order of the font" {

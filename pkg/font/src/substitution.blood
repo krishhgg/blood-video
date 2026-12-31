@@ -1,7 +1,7 @@
 namespace font
 
-// Browsers replace some glyphs by default. Of these rules, ligatures are applied, and in the feature `calt`
-// also those in context that put one glyph in the place of another. All others are
+// Browsers replace some glyphs by default. Of these rules, ligatures are applied, in the feature `calt` also
+// those in context that put one glyph in the place of another, and in `rvrn` those that do so alone. All others are
 // tested, so that text they would change is reported and never drawn with the wrong glyphs.
 
 /// Place in the text of the first glyph a rule changes, and the rule's feature.
@@ -110,7 +110,7 @@ priv fn replaced(d: [u8], t: Table, gdef: Option<Table>, l: Lookup, feature: u32
                     .Becomes { glyph } => {
                         // Not measured: a glyph that becomes a mark, and a ligature in a font that does not say which glyphs
                         // are ligatures.
-                        if !is_called || glyph_kind(d, gdef, glyph, mut work)? == 3 || (seen.joined[start + i + index] && !has_kinds(d, gdef)?) { return .Some(place) }
+                        if (!is_called && feature != VARIATION) || glyph_kind(d, gdef, glyph, mut work)? == 3 || (seen.joined[start + i + index] && !has_kinds(d, gdef)?) { return .Some(place) }
                         spend(mut work, 32, t, sub.at)?
                         joins.push(Join { from: first_not_below(line.places, seen.places[start + i + index]), parts: 1, glyph })
                         row[i + index] = glyph

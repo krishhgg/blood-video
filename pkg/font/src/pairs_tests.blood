@@ -54,30 +54,29 @@ test "kerning at a weight is rounded as in Chromium" {
     }
 }
 
-/// Whether 'A' and 'B' keep their glyphs. Both are 8 units wide, and those that replace them are wider.
-priv fn kept(f: Font, weight: Weight) -> str fails { Malformed, Unsupported, OutOfRange } {
-    let out = ""
-    for (c, tag) in [("A", "rvrn"), ("B", "ccmp")] {
-        let word: str = try {
-            f.shape(c, 256 * ONE, ShapeOptions { weight })?
-            "kept"
+/// The widths of 'A' and 'B' in 1/64 px, or "wider" where a rule of `ccmp` would replace them, which is only
+/// reported. Both are 8 units wide, and those that replace them are wider.
+priv fn letter_widths(f: Font, weight: Weight) -> str fails { Malformed, Unsupported, OutOfRange } {
+    let out: Vec<str> = []
+    for c in ["A", "B"] {
+        let width: str = try {
+            "${f.shape(c, 256 * ONE, ShapeOptions { weight })?.width * 64 / ONE}"
         } catch {
-            Unsupported { feature: .Substitution, tag, codepoint, at: 0 } => "$tag U+${hex(codepoint)}",
+            Unsupported { feature: .Substitution, tag: "ccmp", codepoint: _, at: 0 } => "wider",
             _ => ?
         }
-        out.push(if word == "kept" { "8192" } else { "wider" })
-        if c == "A" { out.push(",") }
+        out.push(width)
     }
-    out
+    "${out[0]},${out[1]}"
 }
 
 priv fn same_glyphs(ours: str, shown: str) -> bool {
     let a = ours.split(",")
     let b = shown.split(",")
-    (a[0] == "wider") == (b[0] != "8192") && (a[1] == "wider") == (b[1] != "8192")
+    a.len() == 2 && b.len() == 2 && [0u64, 1].all({ i => if a[i] == "wider" { b[i] != "8192" } else { a[i] == b[i] } })
 }
 
-test "a glyph that is replaced at some weights is reported there" {
+test "a glyph is replaced at the weights at which Chromium does it" {
     provide { std.sys.Host } {
         let seen = 0u64
         let refused = ""
@@ -95,7 +94,7 @@ test "a glyph that is replaced at some weights is reported there" {
             }
             let f = parse(move data)?
             let weight = if p[1] == "static" { Weight.fixed() } else { f.weight_at(std.num.parse_u64(p[1])?.to_u32(), 1, 1000)? }
-            let ours = kept(f, weight)?
+            let ours = letter_widths(f, weight)?
             assert same_glyphs(ours, p[2]) || row == ours
         }
         assert refused == "version GSUB Problem.BadValue table GSUB Problem.BadValue "
@@ -131,7 +130,7 @@ priv fn measured_at_617(tag: str, data: Vec<u8>) -> str {
         let f = parse(data.clone())?
         match tag {
             "GDEF" => pair_widths(f, 256 * ONE, 617)?,
-            "GSUB" => kept(f, f.weight_at(617, 1, 1000)?)?,
+            "GSUB" => letter_widths(f, f.weight_at(617, 1, 1000)?)?,
             _ => height_of(f, 1000 * ONE, 617)?,
         }
     } catch {
