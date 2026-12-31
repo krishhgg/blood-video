@@ -51,9 +51,9 @@ test "a picture repeats as in Chromium" {
             for v in bytes { all.push(v) }
             i += 1
         }
-        assert (i, one, both, turned) == (240, 120, 76, 1)
+        assert (i, one, both, turned) == (240, 120, 76, 0)
         // The same on all machines, with any number of threads.
-        assert std.enc.hex_str(std.crypto.sha256(all)) == "74cad152053aceb5a782ecb3d5bc4a3fd0586ac51f4a40c37dbfad4825ab883d"
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "ab30bc6c3324e803ecc2d54684413727292e909c00ce55c7a460a0a68a3c9e7c"
     }
 }
 

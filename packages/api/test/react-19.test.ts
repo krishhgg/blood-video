@@ -1,5 +1,7 @@
 // What React 19 took away without an error. fixtures/react-19 has one composition for each case.
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
@@ -15,6 +17,25 @@ async function viewer(realm = bareRealm()) {
     return { text, said: diagnostics.map(({ severity, code, feature }) => `${severity} ${code} ${feature}`), found: diagnostics };
   };
 }
+/** What the renderer takes for code that makes style sheets while the video runs: MAKERS and others in pkg/scene/src/sheet.blood. */
+const MAKES_SHEETS = [
+  /styleSheets|StyleSheets|insertRule|addRule|appendRule|deleteRule|replaceSync|cssRules|selectorText|outerHTML|insertAdjacentHTML|createContextualFragment|parseFromString/,
+  /parseHTMLUnsafe|setHTML|insertHTML|document\.write|transformToFragment|<style\b|<link\b|getElementsByTagName|querySelector|\.sheet\b|\[["'`]sheet\b/i,
+  // In a text with other words around it, it means nothing.
+  /(?<! )\binnerHTML\b|\binnerHTML\b(?! [a-z])/,
+  // Of createElement, only a call of React's own is known, and giving it another value.
+  /(?<!\bimport_react\d*(?:\.default)?\.|\bexports\.)createElement/,
+];
+test("our own code has nothing that the renderer takes for making style sheets, or every project would get the warning", async (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  writeFileSync(join(folder, "package.json"), "{}");
+  writeFileSync(join(folder, "index.jsx"), `import { Composition, registerRoot } from "remotion"; registerRoot(() => <Composition id="A" component={() => <p />} width={6} height={4} fps={30} durationInFrames={9} />);`);
+  const empty = await bundled(join(folder, "index.jsx"));
+  assert.ok(empty.includes("import_react.default.createElement = "));
+  assert.deepEqual(empty.split("\n").filter((line) => MAKES_SHEETS.some((word) => word.test(line))), []);
+});
+
 async function inBoth(run: (show: Awaited<ReturnType<typeof viewer>>) => Promise<void>): Promise<void> {
   await run(await viewer());
   const quickjs = await quickJsRealm();

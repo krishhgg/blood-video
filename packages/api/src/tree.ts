@@ -38,14 +38,14 @@ interface Written {
   text: readonly HostText[] | null;
 }
 
-const MOVED = ["transform", "opacity", "-webkit-transform", "all"];
-let styleElements = false;
-/** Whether React has made a <style> since the project was loaded. */
-export const hasStyleElement = (): boolean => styleElements;
 let writes = 0;
 /** Grows each time a project writes to an element through a ref. */
 export const writeCount = (): number => writes;
 
+const MOVED = ["transform", "opacity", "-webkit-transform", "all"];
+let styleElements = false;
+/** Whether React has made a <style> since the project was loaded. */
+export const hasStyleElement = (): boolean => styleElements;
 export class HostElement {
   /** 0 until the node has been sent. */
   id = 0;
