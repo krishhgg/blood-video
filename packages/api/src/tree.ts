@@ -2,7 +2,7 @@
 //
 // Changes are found by comparing the two trees once per frame, not by recording what React did. React may build elements that it
 // throws away, or commit several times before a frame is complete, and none of that may reach the message.
-import type { Drawing } from "./canvas.ts";
+import { type Drawing, LARGEST } from "./canvas.ts";
 import { type Diagnostic, note, problem, type SourcePosition } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
 import { type Content, contentOf, hasId, hiddenContent, ID_PREFIX, type Texts } from "./style.ts";
@@ -461,6 +461,9 @@ export class Scene {
     if (drawing === null || drawing.version === sent) return;
     if (typeof this.#writer.setDrawing !== "function") {
       this.#problems.push(problem("elementAccess", "canvas", "whoever renders this video cannot draw what is on a canvas", "Use an <svg> instead.", source));
+    } else if (drawing.width > LARGEST || drawing.height > LARGEST) {
+      // It was smaller when the project asked for its context.
+      this.#problems.push(problem("elementAccess", "canvas", `it is larger than ${LARGEST} pixels`, "Use a smaller one.", source));
     } else this.#writer.setDrawing(id, drawing.width, drawing.height, drawing.colors, drawing.shapes);
   }
 

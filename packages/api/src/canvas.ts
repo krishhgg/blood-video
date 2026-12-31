@@ -6,7 +6,7 @@ import type { HostElement } from "./tree.ts";
 
 /** Our own choices. A canvas that is never cleared would grow with every frame. */
 export const MOST_SHAPES = 100_000;
-const LARGEST = 16_384;
+export const LARGEST = 16_384;
 
 export const [RECTANGLE, CIRCLE] = [0, 1];
 /** Numbers of 8 bytes for each shape. The first one holds two of 4 bytes: the place of its colour, and what it is. */
@@ -92,16 +92,20 @@ export function sizeText(side: Side, value: unknown): string {
   return String(whole > MOST_WHOLE ? FIRST[side] : whole);
 }
 
-const NUMBER = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?`;
-const WHOLE = String.raw`\s*([+-]?\d+)\s*`;
-const OLD = new RegExp(`^rgba?\\(${WHOLE},${WHOLE},${WHOLE}(?:,\\s*(${NUMBER})\\s*)?\\)$`, "i");
-const NEW = new RegExp(`^rgba?\\(\\s*([+-]?\\d+)\\s+([+-]?\\d+)\\s+([+-]?\\d+)\\s*(?:/\\s*(${NUMBER})\\s*)?\\)$`, "i");
+/** https://drafts.csswg.org/css-syntax-3/#whitespace, and less than the `\\s` of JavaScript. */
+const SPACE = String.raw`[\t\n\f\r ]`;
+/** #consume-number: a digit has to follow the dot. */
+const NUMBER = String.raw`[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?`;
+const WHOLE = `${SPACE}*([+-]?\\d+)${SPACE}*`;
+const OLD = new RegExp(`^rgba?\\(${WHOLE},${WHOLE},${WHOLE}(?:,${SPACE}*(${NUMBER})${SPACE}*)?\\)$`, "i");
+const NEW = new RegExp(`^rgba?\\(${SPACE}*([+-]?\\d+)${SPACE}+([+-]?\\d+)${SPACE}+([+-]?\\d+)${SPACE}*(?:/${SPACE}*(${NUMBER})${SPACE}*)?\\)$`, "i");
+const AROUND = new RegExp(`^${SPACE}+|${SPACE}+$`, "g");
 const NAMES: Record<string, number> = { black: 0xff000000, white: 0xffffffff, transparent: 0 };
 const pack = (red: number, green: number, blue: number, alpha: number) => (red | (green << 8) | (blue << 16) | (alpha << 24)) >>> 0;
 const byte = (value: number) => Math.round(Math.min(255, Math.max(0, value)));
 /**
- * Recorded: a browser cuts an alpha after its seventh decimal, and then takes the nearest of 256 steps. So 0.09999999999999999 is one step below
- * 0.1. Null for an exponent that is not so small that it gives 0, because that was not recorded.
+ * Recorded with numbers of 5 to 10 decimals where only the last one makes the difference: a browser cuts an alpha after its seventh decimal, and
+ * then takes the nearest of 256 steps. So 0.09999999999999999 is one step below 0.1. Null for an exponent that is not so small that it gives 0, because that was not recorded.
  */
 function alphaOf(text: string): number | null {
   if (/e/i.test(text)) return Math.abs(Number(text)) < 1e-6 ? 0 : null;
@@ -109,8 +113,9 @@ function alphaOf(text: string): number | null {
 }
 /** Null for a text that is not certainly a colour that we know. A browser holds these forms in 8 bits each. */
 export function colorOf(given: string): number | null {
-  const text = given.trim();
-  const name = text.toLowerCase();
+  const text = given.replace(AROUND, "");
+  // Only letters from a to z, because toLowerCase() also makes a k of the sign for kelvin.
+  const name = /^[a-z]+$/i.test(text) ? text.toLowerCase() : "";
   if (Object.hasOwn(NAMES, name)) return NAMES[name]!;
   const [, hex] = /^#([\da-f]{3,8})$/i.exec(text) ?? [];
   if (hex !== undefined) {
@@ -185,7 +190,7 @@ class Context {
     const numbers = this.#numbers("fillRect()", given, 4);
     if (numbers === null) return;
     const [x, y, width, height] = this.#box(numbers);
-    if (width > 0 && height > 0) this.#add(RECTANGLE, x, y, width, height);
+    if (width !== 0 && height !== 0) this.#add(RECTANGLE, x, y, width, height);
   }
   /** #dom-context-2d-clearrect */
   clearRect(...given: unknown[]): void {
@@ -193,7 +198,9 @@ class Context {
     if (numbers === null || this.#drawing.count === 0) return;
     const [x, y, width, height] = this.#box(numbers);
     if (width === 0 || height === 0) return;
-    if (x > 0 || y > 0 || x + width < this.#drawing.width || y + height < this.#drawing.height) this.stop("clearRect()", "only the whole canvas can be cleared, not a part of it", "Clear everything and draw again what should stay.");
+    if (![x, y, width, height].every(Number.isFinite)) this.stop("clearRect()", "with this transform it is too large or too far away for a number", "Use smaller numbers.");
+    const isWhole = x <= 0 && y <= 0 && x + width >= this.#drawing.width && y + height >= this.#drawing.height;
+    if (!isWhole) this.stop("clearRect()", "only the whole canvas can be cleared, not a part of it", "Clear everything and draw again what should stay.");
     this.#drawing.clear();
   }
   beginPath(): void {
@@ -215,7 +222,7 @@ class Context {
     if (given.length > 0) this.stop("fill()", "a path or a rule is not supported in it");
     if (this.#path.length > 1) this.stop("fill()", "only one circle at a time is supported", "Call beginPath() before each circle, and fill() after it.");
     const [circle] = this.#path;
-    if (circle !== undefined && circle.radius > 0) this.#add(CIRCLE, circle.x, circle.y, circle.radius, 0);
+    if (circle !== undefined && circle.radius !== 0) this.#add(CIRCLE, circle.x, circle.y, circle.radius, 0);
   }
   /** #dom-context-2d-scale */
   scale(...given: unknown[]): void {

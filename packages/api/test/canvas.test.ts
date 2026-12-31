@@ -7,7 +7,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import { ask, type Drawn, Replayer, type ReplayedNode } from "./engine-host.ts";
-import { CASES } from "./fixtures/canvas/cases.mjs";
+import { CASES, NO_COLORS } from "./fixtures/canvas/cases.mjs";
+import { colorOf } from "../src/canvas.ts";
 
 const NAMES = Object.keys(CASES);
 const observed = JSON.parse(readFileSync(new URL("observed-canvas.json", import.meta.url), "utf8")) as Record<string, { pixels: string[]; value: unknown }>;
@@ -47,6 +48,13 @@ try {
       webgl: (canvas) => canvas.getContext("webgl"),
       bitmap: (canvas) => canvas.getContext("2d", { alpha: false }),
       large: (canvas) => { canvas.width = 20000; canvas.getContext("2d"); },
+      grown: (canvas, c) => { c.fillRect(0, 0, 1, 1); canvas.width = 20000; },
+      grownAttribute: (canvas, c) => { canvas.setAttribute("height", "16385"); c.fillRect(0, 0, 1, 1); },
+      largest: (canvas, c) => { canvas.width = 20000; canvas.width = 16384; c.fillRect(0, 0, 1, 1); },
+      clearedTooFar: (_, c) => { c.fillRect(0, 0, 8, 6); c.scale(1e300, 1e300); c.scale(1e300, 1e300); c.clearRect(0, 0, 8, 6); },
+      clearedTooLarge: (_, c) => { c.fillRect(0, 0, 8, 6); c.translate(-1e308, 0); c.translate(-1e308, 0); c.clearRect(0, 0, 8, 6); },
+      filledTooFar: (_, c) => { c.scale(1e300, 1); c.scale(1e300, 1); c.fillRect(0, 0, 8, 6); },
+      circleTooFar: (_, c) => { c.scale(1e300, 1e300); c.scale(1e300, 1e300); c.beginPath(); c.arc(0, 0, 0, 0, 7); c.fill(); },
       text: (_, c) => c.fillText("a", 0, 0),
       stroke: (_, c) => { c.strokeStyle = "red"; },
       alpha: (_, c) => { c.globalAlpha = 0.5; },
@@ -172,10 +180,15 @@ test("everything else is an error with its name", async () => {
     webgl: 'getContext("webgl")', bitmap: 'getContext("2d", { alpha })', large: 'getContext("2d")', text: "fillText", stroke: "strokeStyle", alpha: "globalAlpha", read: "fillStyle",
     list: "the list of what is in its context", image: "drawImage", color: 'fillStyle = "oklch(0.5 0.1 20)"', noColor: 'fillStyle = "nonsense"', gradient: "fillStyle", part: "clearRect()",
     tooFar: "fill", half: "arc()", backwards: "arc()", below: "arc()", two: "fill()", ellipse: "arc()", turned: "setTransform()", matrix: "setTransform()", rule: "fill()", pixels: "getImageData()",
+    clearedTooFar: "clearRect()", clearedTooLarge: "clearRect()", filledTooFar: "fill", circleTooFar: "fill", grown: "BV3006 canvas", grownAttribute: "BV3006 canvas",
     pixel: "getImageData()", many: "fill", url: "BV3006 canvas ref: toDataURL",
   };
   for (const [code, feature] of Object.entries(wanted)) assert.equal(await said(code), feature, code);
 });
+test("what is no colour in a browser is none here", () => {
+  for (const text of NO_COLORS) assert.equal(colorOf(text), null, JSON.stringify(text));
+});
+test("a canvas may be too large for a moment", async () => assert.deepEqual((await (await open())("Code", { code: "largest" })).errors, []));
 test("a renderer that cannot draw it says so", async () => {
   const old = "bloodVideo.SceneWriter = class { create() {} insert() {} setAttribute() {} finish() { return new Uint8Array(); } };";
   const host = await load(bareRealm(), `globalThis.bloodVideo = { time: "video" };\n${old}${script}`);
