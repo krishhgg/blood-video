@@ -10,7 +10,7 @@ import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const lines = []; const say = (...l) => lines.push(l.join(' '));
 const { chromium } = createRequire(process.env.REQ ?? process.cwd() + '/')('playwright');
-let s = Number(process.env.SEED ?? 5); const R = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+let s = Number(process.env.SEED ?? 5); const R = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const q = (a, b, n = 2) => +(a + R() * (b - a)).toFixed(n); const pick = (l) => l[Math.floor(R() * l.length)]; const color = () => '#' + [0, 0, 0].map(() => pick(['1b', '4d', '88', 'c4', 'ff'])).join('');
 const b = await chromium.launch({ executablePath: process.env.CHROME, args: ['--force-color-profile=srgb'] }); const p = await b.newPage({ viewport: { width: 400, height: 300 } });
 const put = async (h) => { await p.setContent(`<style>body{margin:0;background:#fff}img,svg{display:block}</style>${h}`); await p.evaluate(() => Promise.all([...document.querySelectorAll('img')].map((i) => i.decode().catch(() => {})))); };
