@@ -5,6 +5,8 @@ import { type Diagnostic, problem, refusalOf } from "./problem.ts";
 
 // Texts are joined with + here, for the reason in caller.ts.
 const whoUses = (by: string | null | undefined) => (by === undefined ? "" : by === null ? ", and the project's own code uses it" : ', and the npm package "' + by + '" uses it');
+/** In the messages for code that moves by real time. */
+export const BY_FRAME = "interpolate(frame, [0, 30], [0, 1])";
 const OwnReferenceError = ReferenceError;
 // From before the project loads, because it can replace them.
 const { exec } = RegExp.prototype;
@@ -21,7 +23,8 @@ export function missingBrowserPart(error: unknown): Diagnostic | null {
   const name = apply(exec, /^'?([\w$]+)'? is not defined$/, [error.message])?.[1];
   if (name === undefined || !isMissingPart(name)) return null;
   const by = throwerOf(error);
-  const fix = typeof by === "string" ? "Look for an option or a version of the package that works without a browser." : "Remove the code that needs it, or pass the value in as a prop. A check such as typeof " + name + " only hides this, because the code then takes another path than in a browser. If this is a variable or a component of your own, declare or import it.";
+  const moves = typeof by !== "string" && (name === "requestAnimationFrame" || name === "cancelAnimationFrame");
+  const fix = moves ? "It moves things by real time. Calculate them from the frame, for example with " + BY_FRAME + ", and frame from useCurrentFrame()." : typeof by === "string" ? "Look for an option or a version of the package that works without a browser." : "Remove the code that needs it, or pass the value in as a prop. A check such as typeof " + name + " only hides this, because the code then takes another path than in a browser. If this is a variable or a component of your own, declare or import it.";
   return problem("browserGlobal", name, "this part of the browser does not exist here" + whoUses(by), fix);
 }
 

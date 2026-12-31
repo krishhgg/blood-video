@@ -53,6 +53,13 @@ test("an error whose stack cannot be read keeps its own text", async () => {
   });
 });
 
+test("for code that moves by real time, the report shows how to calculate with the frame", () =>
+  inBoth(async (realm) => {
+    const { said } = await (await viewer(realm))("OwnMoves");
+    assert.deepEqual(said.map(({ code }) => code), ["error BV3007 requestAnimationFrame"]);
+    assert.match(said[0]!.fix, /interpolate\(frame, \[0, 30\], \[0, 1\]\), and frame from useCurrentFrame\(\)/);
+  }));
+
 test("any other error stays as it was, such as that of a misspelled variable", () =>
   inBoth(async (realm) => {
     const show = await viewer(realm);
