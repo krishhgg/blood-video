@@ -136,6 +136,7 @@ function parse(text: string): Color | null {
 
 /** A film uses few colours, but many times. A list of its own for each frame must not grow for ever. */
 const seen = new Map<string, Color>();
+export const isColor = (text: string): boolean => seen.has(text) || parse(text) !== null;
 function colorOf(text: unknown): Color {
   if (typeof text !== "string") throw new TypeError(`interpolateColors() needs colours as text, but got ${String(text)}`);
   let color = seen.get(text);
