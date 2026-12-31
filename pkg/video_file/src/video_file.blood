@@ -10,7 +10,7 @@ pub struct VideoConfig {
     pub channels: u16 = 0
 }
 
-/// A video that is being made. Write `defer v.close()` right after `create`. The file has its name only after `finish`.
+/// A video that is being made. Write `defer v.close()` right after `create`. The file has its name only after `finish` or `finish_new`.
 /// After an error nothing can be added any more.
 pub linear struct VideoFile {
     priv config: VideoConfig
@@ -40,7 +40,7 @@ priv fn open_encoders(c: VideoConfig) -> (bvideo.codecs.Vp9Encoder, bvideo.codec
     (video, sound)
 }
 
-/// The folder of `path` must exist. A file with that name stays as it is until `finish` replaces it.
+/// The folder of `path` must exist. A file with that name stays as it is until `finish` replaces it. `finish_new` never does.
 pub fn VideoFile.create(path: str, config: VideoConfig) -> VideoFile needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, std.sys.Fs } fails { bvideo.contract.MediaError } {
     let (video, sound) = open_encoders(config)?
     errdefer video.close()
@@ -49,7 +49,7 @@ pub fn VideoFile.create(path: str, config: VideoConfig) -> VideoFile needs { bvi
     VideoFile { config, video, sound, writer, count: 0, pictures: [], sounds: [], has_tracks: false, stopped: false }
 }
 
-/// Without `finish` before it, this cancels the video and deletes the temporary files.
+/// Without `finish` or `finish_new` before it, this cancels the video and deletes the temporary files.
 pub fn VideoFile.close(move v: VideoFile) needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, std.sys.Fs } {
     let VideoFile { video, sound, writer, .. } = move v
     writer.close()
@@ -79,13 +79,26 @@ pub fn VideoFile.add_sound(mut v: VideoFile, samples: [f32]) -> () needs { bvide
 
 /// Completes the file and gives it its name, replacing a file that was there.
 pub fn VideoFile.finish(mut v: VideoFile) -> bvideo.contract.EncodeReport needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, std.sys.Fs } fails { bvideo.contract.MediaError } {
+    let report = v.end()?
+    v.writer.finish()?
+    report
+}
+
+/// Like `finish`, but fails if anything has the name by now, and leaves that as it is.
+pub fn VideoFile.finish_new(mut v: VideoFile) -> bvideo.contract.EncodeReport needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, std.sys.Fs } fails { bvideo.contract.MediaError } {
+    let report = v.end()?
+    v.writer.finish_new()?
+    report
+}
+
+/// Takes the last packets from the encoders.
+priv fn VideoFile.end(mut v: VideoFile) -> bvideo.contract.EncodeReport needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, std.sys.Fs } fails { bvideo.contract.MediaError } {
     v.check_open()?
     v.stopped = true
     if v.count == 0 { fail bvideo.contract.MediaError.Invalid { why: "the video has no pictures" } }
     let report = v.video.finish(mut v.pictures)?
     if v.config.channels > 0 { v.sound.finish(mut v.sounds)? }
     v.store()?
-    v.writer.finish()?
     report
 }
 
