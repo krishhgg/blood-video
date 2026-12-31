@@ -83,25 +83,25 @@ test "a letter-spacing that comes to 0 keeps the ligatures" {
     }
 }
 
-test "a line around letters is reported where a background shows in them" {
+test "a line around letters is reported only where it cannot be drawn" {
     provide { std.sys.Host } {
         let fonts = faces()?
         // What is drawn for the others is in stroke_tests.blood.
-        let (seen, cut) = ("BV5010 -webkit-text-stroke", "BV5010 background-clip")
+        let cut = "BV5010 background-clip"
         for (style, wanted) in [
             ("-webkit-text-stroke: 1px red", ""), ("-webkit-text-stroke: 0.01px red", "BV5013 -webkit-text-stroke"), ("-webkit-text-stroke: 1px", ""), ("-webkit-text-stroke: 1px rgb(255 0 0 / 0.003)", "")
             ("-webkit-text-stroke: 0 red", ""), ("-webkit-text-stroke: 1px transparent", ""), ("-webkit-text-stroke: 1px rgb(255 0 0 / 0.001)", ""), ("-webkit-text-stroke: 1px; color: transparent", "")
             ("-webkit-text-stroke: 1px red; -webkit-text-fill-color: transparent", ""), ("-webkit-text-stroke: 1px red; color: transparent", "")
             // Letters can reach out of their box, so its place does not count.
             ("-webkit-text-stroke: 1px red; margin-left: -300px", "")
-            // The background shows under a clear line too.
-            ("-webkit-text-stroke: 1px transparent; background: red; background-clip: text", seen.clone()), ("-webkit-text-stroke: 0 red; background: red; background-clip: text", ""), ("-webkit-text-stroke: 1px transparent; background: red", "")
+            // The background shows under a clear line too, and stroke_tests.blood has what is drawn.
+            ("-webkit-text-stroke: 1px transparent; background: red; background-clip: text", ""), ("-webkit-text-stroke: 0 red; background: red; background-clip: text", ""), ("-webkit-text-stroke: 1px transparent; background: red", "")
         ] {
             for html in ["<div style=\"width: 200px; font-family: Poppins; $style\">a</div>", "<div style=\"width: 200px; font-family: Poppins; $style\"><span>a</span></div>", "<div style=\"width: 200px; font-family: Poppins; $style\"><div>a</div></div>"] {
                 assert "$style: ${std.text.join(painted_reports(fonts, html)?, ", ")}" == "$style: $wanted"
             }
         }
-        for (style, wanted) in [("-webkit-text-stroke: 1px transparent", "$seen, $cut"), ("", cut)] {
+        for (style, wanted) in [("-webkit-text-stroke: 1px transparent", cut.clone()), ("", cut)] {
             assert "$style: ${std.text.join(painted_reports(fonts, "<div style=\"font-family: Poppins\">a <span style=\"background: red; background-clip: text\">b <span style=\"$style\">c</span></span></div>")?, ", ")}" == "$style: $wanted"
         }
     }

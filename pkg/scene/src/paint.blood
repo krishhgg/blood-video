@@ -518,10 +518,6 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, a
     }
     if is_empty { return }
     let has_gradient = s.gradient.is_some() && !p.is_covered(images, at)
-    if s.clips_to_text && (has_background || has_gradient) && p.is_box_on_page(at) && p.has_stroke(at) {
-        // Recorded: the background shows under the line too, also under a clear one.
-        p.refuse(at, "-webkit-text-stroke", "a line around the letters that a background shows in is not supported", "Remove `-webkit-text-stroke` or `background-clip: text`.")
-    }
     let is_round = shape.radii != SQUARE_RADII
     // Chromium paints these with square corners into a clip with the shape of the box. The edges of a box
     // between two pixels are lighter then, because they count twice.
@@ -567,24 +563,38 @@ fn Painter.push_letters(mut p: Painter, faces: Vec<Face>, at: u64) {
     p.commands.push(.UseMask)
 }
 
-/// Whether an open mask has a letter that reaches over the edge of this shape, or closer to it than a pixel, and the edge is
+/// Whether an open mask has a letter, or a line around one, that reaches over the edge of this shape, or closer to it than a pixel, and the edge is
 /// not upright. The control points of a letter lie around it, so this can be true for one that ends just before the edge.
 fn Painter.letters_cross(p: Painter, faces: Vec<Face>, shape: bvideo.contract.RoundedRect) -> bool {
     let m = p.map()
+    if m[1] == 0.0 && m[2] == 0.0 { return false }
+    let first = p.commands.len()
+    while first > 0 && p.commands[first - 1] != .PushMask { first -= 1 }
+    p.letter_reaches(faces, first, shape)
+}
+
+/// Whether one of the letters from this command on, or a line around one, reaches over the edge of this shape. One that is closer to it than a
+/// pixel counts too, unless the page is not scaled or turned there, because the edge is on whole pixels then.
+fn Painter.letter_reaches(p: Painter, faces: Vec<Face>, first: u64, shape: bvideo.contract.RoundedRect) -> bool {
+    let m = p.map()
     let area = (m[0] * m[3] - m[1] * m[2]).abs()
-    if (m[1] == 0.0 && m[2] == 0.0) || area == 0.0 { return false }
+    if area == 0.0 { return false }
+    let pixel = if (m[0], m[1], m[2], m[3]) == (1.0, 0.0, 0.0, 1.0) { 0.0 } else { 1.0 }
     // A pixel, across each pair of edges. A round corner leaves less than a third of its radius free.
     let r = shape.radii
     let largest = 0.0f64
     for c in [r.top_left, r.top_right, r.bottom_right, r.bottom_left] { largest = std.f64.max(largest, std.f64.max(c.x.to_f64(), c.y.to_f64())) }
     let corner = largest * 0.3
-    let (across, down) = (std.f64.hypot(m[2], m[3]) / area + corner, std.f64.hypot(m[0], m[1]) / area + corner)
+    let (across, down) = (pixel * std.f64.hypot(m[2], m[3]) / area + corner, pixel * std.f64.hypot(m[0], m[1]) / area + corner)
     let (left, top) = (shape.rect.x.to_f64() + across, shape.rect.y.to_f64() + down)
     let (right, bottom) = ((shape.rect.x + shape.rect.width).to_f64() - across, (shape.rect.y + shape.rect.height).to_f64() - down)
-    let i = p.commands.len()
-    while i > 0 && p.commands[i - 1] != .PushMask {
-        i -= 1
-        let .DrawGlyphs { font: file, size, glyphs, .. } = p.commands[i] else { continue }
+    for i in first..p.commands.len() {
+        // Half of a line lies outside of the letter, and its longest corner reaches four times as far.
+        let (file, size, glyphs, more) = match p.commands[i] {
+            .DrawGlyphs { font: file, size, glyphs, .. } => (file, size, glyphs.clone(), 0.0f64),
+            .StrokeGlyphs { font: file, size, width, glyphs, .. } => (file, size, glyphs.clone(), width.to_f64() * 2.0),
+            _ => continue,
+        }
         let hash = p.resources[file.to_u64()].sha256
         for face in faces {
             if face.sha256 != hash { continue }
@@ -595,7 +605,7 @@ fn Painter.letters_cross(p: Painter, faces: Vec<Face>, shape: bvideo.contract.Ro
                 for q in outline.points {
                     // In a font, y points up.
                     let (x, y) = (g.x.to_f64() + q.x.to_f64() * scale, g.y.to_f64() - q.y.to_f64() * scale)
-                    if x < left || x > right || y < top || y > bottom { return true }
+                    if x < left + more || x > right - more || y < top + more || y > bottom - more { return true }
                 }
             }
             break
@@ -629,14 +639,29 @@ priv fn trimmed(from: f64, size: f64, scale: f64, by: f64) -> (f64, f64, bool) {
     (std.f64.min(c, d), std.f64.max(c, d), is_low || is_high)
 }
 
-/// The letters in a box. Those of an absolute box in it are not in the mask.
+/// The letters in a box, and the lines around them, also clear ones: `docs/css.md`, "Lines around letters". Those of an
+/// absolute box in it are not in the mask.
 fn Painter.mask_letters(mut p: Painter, faces: Vec<Face>, at: u64) {
     if p.boxes[at].content == .Lines {
         p.clip_to(p.clips_of_lines(at), at)
-        for i in 0..p.lines[at].pieces.len() { if !p.lines[at].pieces[i].glyphs.is_empty() { p.letters(faces, at, Piece { color: BLACK, line: .None, ..p.lines[at].pieces[i].clone() }, false) } }
+        for i in 0..p.lines[at].pieces.len() {
+            let own = p.lines[at].pieces[i].clone()
+            if own.glyphs.is_empty() { continue }
+            let line: Option<LetterLine> = if own.stroke_width > 0.0 { .Some(LetterLine { width: own.stroke_width, color: BLACK, is_first: false }) } else { .None }
+            let piece = Piece { color: BLACK, line, ..own }
+            p.letters(faces, at, piece, false)
+            p.letters(faces, at, piece, true)
+        }
         return
     }
-    for child in p.boxes[at].children.clone() { if p.has_flat_letters(child) { p.mask_letters(faces, child) } }
+    for child in p.boxes[at].children.clone() {
+        if !p.has_flat_letters(child) { continue }
+        let first = p.commands.len()
+        p.mask_letters(faces, child)
+        if p.boxes[child].style.clips && p.letter_reaches(faces, first, p.inside(child)) {
+            p.refuse(child, "background-clip", "an element with `overflow: hidden` that cuts its letters is not supported inside of one with `background-clip: text`: a browser can show the letters whole there", "Put `overflow: hidden` on the element with `background-clip: text`, or make this one large enough for its text.")
+        }
+    }
 }
 
 /// Whether the letters of a box belong into the mask of an element around it. How a box counts that is moved or drawn as a
@@ -1069,16 +1094,6 @@ fn Painter.shows(p: Painter, at: u64, item: LineItem) -> bool {
     item.color.a > 0.0 && p.lines[at].fragments[item.i].width > 0
 }
 
-/// Whether letters in a box have a line around them, clear or not.
-fn Painter.has_stroke(p: Painter, at: u64) -> bool {
-    let open = [at].to_vec()
-    while open.try_pop() is .Some(place) {
-        if p.lines[place].pieces.any({ piece => piece.stroke != .None }) { return true }
-        open.append_cloned(p.boxes[place].children)
-    }
-    false
-}
-
 /// Where a part of an inline element is, before any rounding.
 fn Painter.place_of(p: Painter, at: u64, part: Fragment) -> Extent {
     let (x, y) = (p.sites[at].x + part.x, p.sites[at].y + part.y)
@@ -1100,9 +1115,8 @@ fn Painter.check_inline(mut p: Painter, at: u64, items: Vec<LineItem>) {
             if parts[end] is .Close { .. } { depth -= 1 }
             end += 1
         }
-        let (is_there, is_stroked) = (false, false)
+        let is_there = false
         for item in items {
-            if item.part >= part && item.part < end && item.is_text && p.lines[at].pieces[item.i].stroke != .None { is_stroked = true }
             if item.part >= part && item.part < end && p.shows(at, item) { is_there = true }
         }
         if s.opacity < 1.0 && is_there { p.refuse_inline_opacity(source) }
@@ -1114,7 +1128,6 @@ fn Painter.check_inline(mut p: Painter, at: u64, items: Vec<LineItem>) {
             let has_size = fragment.width > 0 && fragment.height > 0
             if has_size && p.is_on_page(place) {
                 if s.gradient.is_some() { p.found.error("BV5010", "background-image", "it is not supported on an inline element", source, "Use `background-color`, or make the element a flex item.") }
-                if s.clips_to_text && is_stroked && (s.background.a > 0.0 || s.gradient.is_some()) { p.found.error("BV5010", "-webkit-text-stroke", "a line around the letters that a background shows in is not supported", source, "Remove `-webkit-text-stroke` or `background-clip: text`.") }
                 if s.clips_to_text && (s.background.a > 0.0 || s.gradient.is_some()) { p.found.error("BV5010", "background-clip", "a background that only the letters show is not supported", source, "Remove `background-clip: text`, and give the text a `color`.") }
                 if s.corners != SQUARE && s.background.a > 0.0 { p.found.error("BV5010", "border-radius", "it is not supported on an inline element", source, "Make the element a flex item.") }
             }

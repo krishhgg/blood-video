@@ -255,7 +255,7 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 | A gradient with a `background-size` that is not the whole box, with a `background-position` that moves it, or with `space` or `round`. In a box between two pixels a share such as `center` moves it too. Without a gradient none of them does anything. | Remove them, or put the gradient on an element of that size. |
 | `background-clip: text` with a background on an inline element, or with text in it that has a `position` other than `absolute`, a transform, an opacity, a `filter`, a mask or a `z-index` of its own | Put `background-clip: text` and the background on an element with nothing but text. |
 | `-webkit-text-stroke` around letters of more than 256 px on the frame, with all transforms around them | Make the letters smaller, or remove the line. |
-| `-webkit-text-stroke` together with `background-clip: text`. The background shows under the line too, also under a clear one. | Remove one of them. |
+| An element with `overflow: hidden` that cuts letters or the lines around them, inside of one with `background-clip: text`. Chromium was seen to show them whole; it is not recorded on Linux x86-64 yet. | Put the `overflow: hidden` on the element with `background-clip: text`. |
 | A gradient under a translucent border | Make the border opaque, or put the gradient on an element inside. |
 | A gradient, a radius with a background, a shadow, an opacity, a `filter`, a mask or a `z-index` on an inline element. The opacity also if only an absolute box is in the element, and a `filter` or a mask also if nothing of it can be seen. | Make the element a flex item. |
 | `blur()` or `drop-shadow()` on an element that is turned, skewed or mirrored, or in one | Put the turn on an element inside of the one with the filter. |
@@ -280,6 +280,7 @@ The tests draw every page of `fixtures/layout` and compare it with the picture o
 `-webkit-text-stroke` draws a line along the edge of each letter, half of it inside. [Drawing](drawing.md#lines-around-letters) has its corners and its limits.
 
 - **Order.** In each row of a text, first all letters are filled and then the lines around them are drawn. With `paint-order: stroke` it is the other way round. An element inside the text is drawn whole between the text before it and the text behind it, in its own order. If the letters of a row come from several files, they count as one text.
+- **With `background-clip: text`** the background shows in the letters and under the lines around them, also under a clear line. Then the letters and lines are drawn over it in their own colours. The background ends at its box, also where a line reaches further.
 - **Overlaps.** Where the half clear lines of two letters lie on each other, they are denser.
 
 `record_stroke_order.mjs` compared each of these with other possible orders, in 120 pictures from Linux x86-64 (`testdata/stroke-order.tsv`). All 120 agree with one of them. In 8 of them two orders give the same picture.
