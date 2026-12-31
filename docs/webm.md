@@ -62,4 +62,4 @@ python3 pkg/remux/check_webm.py ./remux
 
 ffmpeg 8.0.1 prints "Error parsing Opus packet header" for our files. It says the same about its own WebM file of the same packets, so this is not a fault in ours. The check of complete videos accepts only this one text, once, and only if ffmpeg also says it about a file that it encoded itself. It then still counts the decoded samples and compares the last ones. ffmpeg 6.1.1 does not print the message.
 
-This shows that ffmpeg reads the files. [vp9.md](vp9.md) has the check of complete videos and says where VP9 misses our lines, such as single pixels in flat areas that are off by up to 17 of 255, and [opus.md](opus.md) is about their sound. We have not tested other players yet.
+This shows that ffmpeg reads the files. [vp9.md](vp9.md) has the check of complete videos and says where VP9 misses our lines, such as single pixels in flat areas that are off by up to 17 of 255, and [opus.md](opus.md) is about their sound. [players.md](players.md) has the results in browsers and VLC. Chromium decodes 24 samples too few at the start, also with ffmpeg's file.

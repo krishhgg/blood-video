@@ -12,8 +12,10 @@ a second. After them, the same check gets videos made from wrong input. It has t
 
 Usage: python3 pkg/encode_frames/check.py PATH_TO_ENCODE_FRAMES [WIDTH HEIGHT]
        python3 pkg/encode_frames/check.py PATH_TO_ENCODE_FRAMES WIDTH HEIGHT memory [PICTURES]
+       python3 pkg/encode_frames/check.py PATH_TO_ENCODE_FRAMES players FOLDER
 
-The last form makes a video of 150 pictures and a long one, of 3000 unless you say otherwise. It
+The third form puts the files for the tests in real players in FOLDER. docs/players.md describes them.
+The second makes a video of 150 pictures and a long one, of 3000 unless you say otherwise. It
 fails if the long one needs more memory.
 """
 import json
@@ -92,13 +94,13 @@ def swap(picture):
     return bytes(out)
 
 
-def make_sound(folder, start, length, channels=2):
+def make_sound(folder, start, length, channels=2, extra=123):
     """A tone from `start` seconds on, in raw samples. It is half as loud on the right.
 
-    Its length is not a whole number of Opus packets. Returns the path, the number of channels and
-    the samples of each channel."""
+    With 123 `extra` samples, its length is not a whole number of Opus packets. Returns the path, the
+    number of channels and the samples of each channel."""
     path = folder / f"{start:.4f}-{channels}.raw"
-    count, first = round(length * 48000) + 123, round(start * 48000)
+    count, first = round(length * 48000) + extra, round(start * 48000)
     left = [0.5 * math.sin(2 * math.pi * 1000 * (i - first) / 48000) if i >= first else 0.0 for i in range(count)]
     samples = array("f", (v * gain for v in left for gain in (1, 0.5)[:channels]))
     if sys.byteorder != "little":
@@ -286,7 +288,32 @@ def memory(program, pictures, output, long):
         sys.exit(f"memory grew by {grown} KiB")
 
 
+def players(program, folder):
+    """Makes the files for `players/browsers.mjs` and `players/vlc.py`."""
+    folder.mkdir(parents=True, exist_ok=True)
+    pictures = Pictures(folder, 640, 360)
+    good, late = make_sound(folder, 2, 5, extra=0), make_sound(folder, 2.04, 5, extra=0)
+    make(program, pictures, folder / "sound.webm", "30/1", sound=good)
+    make(program, pictures, folder / "silent.webm", "30/1")
+    make(program, pictures, folder / "wrong.webm", "30/1", numbers=[0, *range(COUNT - 1)], sound=late)
+    raw = ["-f", "rawvideo", "-pix_fmt", "rgba", "-s", "640x360", "-r", "30", "-i", pictures.path]
+    tagged = ["-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709",
+              "-color_trc", "bt709", "-color_range", "tv"]
+    sound = ["-f", "f32le", "-ar", "48000", "-ac", "2", "-i", good[0]]
+    run("ffmpeg", "-v", "error", "-y", *raw, *sound, *tagged, "-c:v", "libvpx-vp9", "-crf", "16", "-b:v", "0", "-deadline", "realtime",
+        "-cpu-used", "6", "-c:a", "libopus", "-b:a", "128k", folder / "reference.webm")
+    run("ffmpeg", "-v", "error", "-y", *raw, *sound, *tagged, "-c:v", "libx264", "-crf", "12", "-c:a", "aac", "-movflags", "+faststart", folder / "control.mp4")
+    for number in (15, 75, 135):
+        subprocess.run(["ffmpeg", "-v", "error", "-y", *raw[:-1], "-", str(folder / f"{number}.png")], input=pictures.read(number), check=True)
+    (folder / "colours.json").write_text(json.dumps([colours(n) for n in range(COUNT)]))
+    for path in (pictures.path, good[0], late[0]):
+        path.unlink()
+
+
 def main():
+    if len(sys.argv) == 4 and sys.argv[2] == "players":
+        players(Path(sys.argv[1]).resolve(), Path(sys.argv[3]))
+        return
     if len(sys.argv) not in (2, 4, 5, 6):
         sys.exit(__doc__)
     program = Path(sys.argv[1]).resolve()
