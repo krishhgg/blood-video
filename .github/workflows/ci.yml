@@ -122,6 +122,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
+      # Only for tests: the bundler runs the copy of Tailwind 3 that a project has installed.
+      - run: npm --prefix packages/dev-bundler/test/tailwind-3 ci --ignore-scripts
       - run: npm run typecheck
       - run: npm test
       - run: node --test fixtures/scripts/*.test.mjs

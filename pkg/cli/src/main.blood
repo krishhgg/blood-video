@@ -166,9 +166,12 @@ priv fn render(o: Options, folder: str, stop: bvideo.render.Stop) -> Made needs 
     let props = read_props(o.props)?
     let ready = if is_bundle(entry) { Option<str>.Some(entry.clone()) } else { Option<str>.None }
     // The bundler gets Ctrl-C too, and then fails. That is no problem of the project.
-    let bundled: Result<Bundled, bvideo.render.Stopped> = if ready.is_some() { .Ok(Bundled {}) } else { try bundle(entry, folder, o.ignore_settings) }
+    let bundled: Result<Bundled, bvideo.render.Stopped> = if ready.is_some() { .Ok(Bundled {}) } else { try bundle(entry, folder, o.ignore_settings, o.project_tailwind) }
     if stop.is_asked() { fail bvideo.render.interrupted() }
-    let Bundled { found: all, command } = bundled?
+    let Bundled { found: all, command } = match move bundled {
+        .Ok(b) => Bundled { found: with_whole_command(b.found, o.with_tailwind), command: b.command },
+        .Err(s) => fail bvideo.render.Stopped { list: with_whole_command(s.list, o.with_tailwind) },
+    }
     let overwrite = may_replace(o.kind, o.output, entry, o.overwrite, command)?
     if !overwrite { look_at(o, false)? }
     bvideo.render.collect(mut all, o.warnings.clone())
@@ -308,7 +311,7 @@ pub fn main() -> u8 {
         let options = try {
             if args[0] != "render" { fail BadUsage { wrong: [bad(shown(args[0]), "this command is not known", "Only `render` is supported.")] } }
             let o = with_entry(parse(args.slice(1, args.len()))?)?
-            Options { with_webm: start_as_typed(o.with_webm, command), with_pictures: start_as_typed(o.with_pictures, command), ..o }
+            Options { with_webm: start_as_typed(o.with_webm, command), with_pictures: start_as_typed(o.with_pictures, command), with_tailwind: start_as_typed(o.with_tailwind, command), ..o }
         } catch {
             BadUsage { wrong } => {
                 bvideo.render.print(wrong, wants_json(args))

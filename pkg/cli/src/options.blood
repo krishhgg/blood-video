@@ -21,6 +21,7 @@ pub const USAGE: str = r#"Renders a video project to a WebM file or to PNG files
   --overwrite=false             stop if the output exists
   --overwrite                   replace older frames, also if the project has a remotion.config.ts
   --ignore-bundler-settings     accept that settings of remotion.config.ts are not applied
+  --project-tailwind            run the tailwindcss that the project has installed, with all rights of this command
   --json                        print problems as one JSON report
   --help                        print this text
 
@@ -59,6 +60,8 @@ pub struct Options {
     /// Nothing if no argument says it.
     pub overwrite: Option<bool> = .None
     pub ignore_settings: bool = false
+    /// The code of the installed `tailwindcss` may run.
+    pub project_tailwind: bool = false
     pub json: bool = false
     /// Nothing is loaded from the web.
     pub no_network: bool = false
@@ -70,6 +73,8 @@ pub struct Options {
     pub with_pictures: str = ""
     /// The same with a WebM file.
     pub with_webm: str = ""
+    /// The same with `--project-tailwind`.
+    pub with_tailwind: str = ""
 }
 
 /// More would only wait for each other.
@@ -170,6 +175,7 @@ fn Reading.switch(mut r: Reading, name: str, value: Option<str>) -> bool {
     match name {
         "--json" => r.o.json = is_on,
         "--ignore-bundler-settings" => r.o.ignore_settings = is_on,
+        "--project-tailwind" => r.o.project_tailwind = is_on,
         "--no-network" => r.o.no_network = is_on,
         "--overwrite" => r.o.overwrite = .Some(is_on),
         "--sequence" => if is_on { r.wrong.push(bad(name, "pictures are chosen by the name of the output", "Give the name of a folder with a slash at its end, such as frames/, and remove this.")) },
@@ -182,7 +188,7 @@ fn Reading.switch(mut r: Reading, name: str, value: Option<str>) -> bool {
 }
 
 priv fn is_switch(name: str) -> bool {
-    is_in(["--json", "--ignore-bundler-settings", "--no-network", "--overwrite", "--sequence"], name) || is_in(QUIET_SWITCHES, name) || text_in(DIFFERS_SWITCHES, name).is_some()
+    is_in(["--json", "--ignore-bundler-settings", "--project-tailwind", "--no-network", "--overwrite", "--sequence"], name) || is_in(QUIET_SWITCHES, name) || text_in(DIFFERS_SWITCHES, name).is_some()
 }
 
 fn Reading.differs(mut r: Reading, name: str, text: str) {
@@ -279,17 +285,18 @@ priv fn folder_for(output: str) -> str {
     if name.is_empty() || name.ends_with("/") { "${name}frames/" } else { "$name/" }
 }
 
-/// The command with another output, which decides the codec. Props that are written in it are left out, because they can
+/// The command, with another output if `new` is one. That decides the codec. Props that are written in it are left out, because they can
 /// hold something private.
-priv fn with_output(args: Vec<str>, old: Option<str>, new: str) -> str {
+priv fn with_output(args: Vec<str>, old: Option<str>, other: Option<str>) -> str {
+    let is_done = other.is_none()
+    let new = other.clone() ?? ""
     let out = "blood-video render"
-    let is_done = false
     let hide_next = false
     let skip_next = false
     for arg in args {
         if skip_next { skip_next = false; continue }
-        if arg == "--codec" { skip_next = true; continue }
-        if arg.starts_with("--codec=") { continue }
+        if arg == "--codec" && other.is_some() { skip_next = true; continue }
+        if arg.starts_with("--codec=") && other.is_some() { continue }
         if hide_next && arg.contains("{") { out.push(" ..."); hide_next = false; continue }
         hide_next = arg == "--props"
         if arg.starts_with("--props=") && arg.contains("{") { out.push(" --props=..."); continue }
@@ -375,8 +382,9 @@ pub fn parse(args: Vec<str>) -> Options needs { std.sys.Fs } fails { BadUsage } 
     }
     if r.o.no_network && !r.o.allow_hosts.is_empty() { r.wrong.push(bad("--allow-host", "this does not go with --no-network, which loads from no host at all", "Remove one of them.")) }
     let folder = folder_for(r.o.output)
-    r.o.with_pictures = with_output(args, r.output, folder)
-    r.o.with_webm = with_output(args, r.output, "${folder[0..folder.len() - 1]}.webm")
+    r.o.with_pictures = with_output(args, r.output, .Some(folder.clone()))
+    r.o.with_webm = with_output(args, r.output, .Some("${folder[0..folder.len() - 1]}.webm"))
+    r.o.with_tailwind = "${with_output([a.clone() for a in args if !a.starts_with("--project-tailwind")], r.output, .None)} --project-tailwind"
     if !r.wrong.is_empty() { fail BadUsage { wrong: r.wrong } }
     r.o
 }
@@ -496,7 +504,7 @@ priv fn why_wrong(args: Vec<str>) -> Vec<str> fails { std.sys.IoError } {
 test "a switch takes nothing from what comes after it, and an option with a value needs one" {
     let switches = [name.clone() for name in QUIET_SWITCHES]
     for (name, _) in DIFFERS_SWITCHES { switches.push(name.clone()) }
-    for name in ["--json", "--ignore-bundler-settings", "--overwrite"] { switches.push(name.clone()) }
+    for name in ["--json", "--ignore-bundler-settings", "--project-tailwind", "--overwrite"] { switches.push(name.clone()) }
     // These two were taken for options with a value.
     assert switches.contains("--bundle-cache") && switches.contains("--enforce-audio-track")
     for name in switches {
@@ -567,6 +575,8 @@ test "each command that is shown can be read again" {
 test "the command with pictures can be typed, and shows no props" {
     assert read(["src/index.ts", "A", "out/a.mp4", "--frames=0-9"])?.with_pictures == "blood-video render src/index.ts A out/a/ --frames=0-9"
     assert read(["my film.ts", "A", "it's.webm"])?.with_pictures == "blood-video render 'my film.ts' A 'it'\\''s/'"
+    assert read(["src/my film.ts", "A", "a.webm", "--codec=vp9", "--props={\"key\":\"SECRET\"}"])?.with_tailwind == "blood-video render 'src/my film.ts' A a.webm --codec=vp9 --props=... --project-tailwind"
+    assert read(["A", "--project-tailwind=false"])?.with_tailwind == "blood-video render A --project-tailwind" && !read(["A"])?.project_tailwind && read(["A", "--project-tailwind"])?.project_tailwind
     assert read(["A"])?.with_pictures == "blood-video render A --output=out/A/"
     for (output, folder) in [(".mp4", "frames/"), ("/.mp4", "/frames/"), ("out/.webm", "out/frames/")] { assert read(["A", output.clone()])?.with_pictures == "blood-video render A $folder" }
     for (output, film) in [(".mp4", "frames.webm"), ("out/.mp4", "out/frames.webm"), ("a.mp4", "a.webm")] { assert read(["A", output.clone()])?.with_webm == "blood-video render A $film" }

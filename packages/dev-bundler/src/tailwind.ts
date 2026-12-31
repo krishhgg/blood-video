@@ -1,8 +1,8 @@
 // Stylesheets for Tailwind 4, compiled with the npm package `tailwindcss` alone. The words come from tailwind-words.ts and the
-// files from tailwind-files.ts, so nothing of Tailwind's native parts is needed.
+// files from tailwind-files.ts, so nothing of Tailwind's native parts is needed. Those for Tailwind 3 go to tailwind-3.ts.
 import { closeSync, existsSync, openSync, readFileSync, readSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join, relative } from "node:path";
+import { createRequire, SourceMap } from "node:module";
+import { basename, dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { OnLoadResult, PartialMessage, PluginBuild } from "esbuild";
 import { byText, isInside, toPosix } from "./assets.ts";
@@ -11,6 +11,7 @@ import { readable as decoded } from "./loader.ts";
 import type { Import } from "./origin.ts";
 import { realPath } from "./real-path.ts";
 import { mapOf, type Mapping, sourcePath } from "./source-map.ts";
+import { compileThree, Wrong } from "./tailwind-3.ts";
 import { searchedFiles, type Source } from "./tailwind-files.ts";
 import { addWords } from "./tailwind-words.ts";
 
@@ -43,6 +44,7 @@ export interface UsedTailwind extends Pick<Installed, "version" | "from"> {
 
 /** What --project-tailwind may run. */
 const FINISHED = /^4\.\d+\.\d+$/;
+const FINISHED_3 = /^3\.\d+\.\d+$/;
 /** All rules that these versions write have the same values as those of 4.3.5. README.md says how that was measured. */
 const SAME_RULES = /^4\.3\.[345]$/;
 
@@ -168,27 +170,24 @@ function variantsOf(name: string): string[] {
 }
 
 /**
- * The lines of rules for classes such as [state=open]:flex, whose selector is no CSS. Tailwind writes them for each such word in a
+ * The rules for classes such as [state=open]:flex, whose selector is no CSS. Tailwind writes them for each such word in a
  * text, and a browser leaves them out. esbuild would call them an error of the project.
  *
- * Only a rule that comes from a word alone may go without a message, and two things show that. It is not in `before`, the same
+ * Only a rule that comes from a word alone may go without a message, and two things show that. It is not in `bare`, the same
  * sheet for no words, which has all that the project wrote. And `plain`, Tailwind without the project's sheets, cannot make a
  * readable rule of the word either, or of one of its variants. So a mistake in an @utility or @custom-variant stays.
  */
-async function unreadable(build: PluginBuild, css: string, before: string, plain: (words: string[]) => Promise<string>): Promise<Set<number>> {
+async function unreadable(build: PluginBuild, css: string, bare: () => string | Promise<string>, plain: (words: string[]) => Promise<string>): Promise<Set<Block>> {
+  const all = await wrongIn(build, css);
+  if (all.length === 0) return new Set();
+  const before = await bare();
   const written = (block: Block) => before.includes(css.slice(block.start, block.end));
-  const wrong = (await wrongIn(build, css)).map((classes) => classes.filter(({ block }) => !written(block)));
+  const wrong = all.map((classes) => classes.filter(({ block }) => !written(block)));
   const names = new Set(wrong.flat().map(({ name }) => name));
   if (names.size === 0) return new Set();
   const alone = (name: string) => [name, ...variantsOf(name).map((variant) => `${variant}:flex`)];
   const broken = new Set((await wrongIn(build, await plain([...names].flatMap(alone)))).flat().map(({ name }) => name));
-  const found = new Set<number>();
-  const lineAt = (index: number) => css.slice(0, index).split("\n").length - 1;
-  for (const classes of wrong) {
-    const from = classes.find(({ name }) => alone(name).some((word) => broken.has(word)));
-    if (from !== undefined) for (let line = lineAt(from.block.start); line <= lineAt(from.block.end); line++) found.add(line);
-  }
-  return found;
+  return new Set(wrong.flatMap((classes) => classes.find(({ name }) => alone(name).some((word) => broken.has(word)))?.block ?? []));
 }
 
 const inline = (map: object) => `\n/*# sourceMappingURL=data:application/json;base64,${Buffer.from(JSON.stringify(map)).toString("base64")} */\n`;
@@ -210,7 +209,7 @@ export class Tailwind {
   /** The sheets of the project in what was compiled, from the root. */
   readonly #taken = new Set<string>();
   /** Where each line of a compiled sheet comes from, by the path of the sheet from the root. */
-  readonly #places = new Map<string, { css: string[]; rows: Mapping[][]; names: string[]; texts: string[] }>();
+  readonly #places = new Map<string, { css: string[]; at(line: number, column: number): Mapping | undefined; names: string[]; texts: string[] }>();
   readonly #used = new Map<string, UsedTailwind>();
   /** One for each stylesheet, by the version that the project has. */
   readonly #warnings: [project: string, Diagnostic][] = [];
@@ -242,7 +241,7 @@ export class Tailwind {
   /** The place in the project's own sheets for one in a compiled sheet. Any other place stays. */
   placeOf(at: SourcePosition): SourcePosition {
     const made = this.#places.get(at.file);
-    const from = made?.rows[at.line - 1]?.filter(({ column }) => column < at.column).at(-1);
+    const from = made?.at(at.line - 1, at.column - 1);
     if (made === undefined || from === undefined) return at;
     // The rest of the line is often the same in both.
     const rest = (made.css[at.line - 1] ?? "").slice(from.column, at.column - 1);
@@ -260,7 +259,7 @@ export class Tailwind {
     return sorted.filter(([project], at) => project !== sorted[at - 1]?.[0]).map(([, warning]) => warning);
   }
 
-  /** The CSS of a stylesheet that is for Tailwind 4, or null. */
+  /** The CSS of a stylesheet that is for Tailwind, or null. */
   load(build: PluginBuild, file: string): Promise<OnLoadResult | null> {
     const known = this.#sheets.get(file) ?? this.#load(build, file);
     this.#sheets.set(file, known);
@@ -270,12 +269,15 @@ export class Tailwind {
   async #load(build: PluginBuild, file: string): Promise<OnLoadResult | null> {
     const sheets = await this.#sheetsOf(build, file);
     const texts = [...sheets.values()].map(withoutComments);
-    if (!texts.some((css) => DIRECTIVE.test(css) || importsOf(css).some((path) => PART.test(path))) || texts.some((css) => OLD.test(css))) return null;
-    const own = installedIn(createRequire(file));
+    if (!texts.some((css) => DIRECTIVE.test(css) || importsOf(css).some((path) => PART.test(path))) && !texts.some((css) => OLD.test(css))) return null;
+    // For a sheet from another folder, such as one behind a link, the copy of the project counts. The one beside that sheet does not run.
+    const isOwn = this.#readable.some((one) => isInside(one, realPath(file)));
+    const own = installedIn(createRequire(isOwn ? file : join(this.#root, "package.json")));
     const project = own?.version ?? null;
+    if (texts.some((css) => OLD.test(css))) return this.#three(build, file, own);
     const installed = installedFor(own, this.#mayRunProject);
     // Version 3 has most of these names too. Only an import of a part of version 4 tells them apart.
-    if (installed.from !== "project" && /^[0-3]\./.test(project ?? "") && !texts.some((css) => importsOf(css).some((path) => PART.test(path)))) return null;
+    if (installed.from !== "project" && /^[0-3]\./.test(project ?? "") && !texts.some((css) => importsOf(css).some((path) => PART.test(path)))) return this.#three(build, file, own);
     try {
       const contents = await this.#compile(build, file, installed);
       this.#compiled.add(realPath(file));
@@ -298,10 +300,55 @@ export class Tailwind {
     }
   }
 
+  /** One for Tailwind 3. We have no copy of that, so only the one of the project can make its rules. */
+  async #three(build: PluginBuild, file: string, own: Omit<Installed, "from"> | null): Promise<OnLoadResult | null> {
+    // The others of the same sheet are loaded by themselves, as esbuild finds them.
+    const written = withoutComments(decoded(readFileSync(file, "utf8")));
+    if (!DIRECTIVE.test(written) && !OLD.test(written)) return null;
+    const name = (path: string) => toPosix(relative(this.#root, path));
+    const refuse = (path: string, detail: Explanation, line: number, column: number): OnLoadResult => {
+      this.#compiled.add(realPath(file));
+      this.#loaded.add(path);
+      const lineText = decoded(readFileSync(path, "utf8")).split("\n")[line - 1] ?? "";
+      return { errors: [{ text: detail.message, detail, location: { file: name(path), line, column: Buffer.byteLength(lineText.slice(0, column)), length: 0, lineText } }] };
+    };
+    if (own === null || !FINISHED_3.test(own.version) || !this.#mayRunProject) {
+      const found = locate(name(file), written, OLD) ?? locate(name(file), written, DIRECTIVE)!;
+      const command = "Then its code runs, with all rights of this process. The settings are only read";
+      const [message, fix] = own === null || !FINISHED_3.test(own.version)
+        ? [`this is for Tailwind 3, and the project has ${own === null ? "no tailwindcss installed" : `tailwindcss ${own.version}`}`, `Install tailwindcss 3 in the project, and use --project-tailwind. ${command}`]
+        : ["this is for Tailwind 3, and only the copy that the project has installed can compile it", `Use --project-tailwind. ${command}`];
+      return refuse(file, { code: "cssNeedsCompiler", feature: found.found, message, fix: `${fix}. Or ${this.#advice}` }, found.at.line, found.at.column - 1);
+    }
+    try {
+      const { css, map, hasContent, bare, plain } = await compileThree({ root: this.#root, file, folder: own.folder, readable: this.#readable, advice: this.#advice, textOf: (path) => (isText(path) ? readFileSync(path, "utf8") : null) });
+      let made = css;
+      // Spaces keep every place in the map.
+      for (const { start, end } of await unreadable(build, css, bare, plain)) made = made.slice(0, start) + made.slice(start, end).replace(/[^\n]/g, " ") + made.slice(end);
+      const sources = map.sources.map((source) => (source === map.file ? encodeURI(basename(file)).replace(/^(?=[^/]*:)/, "./") : source));
+      const lookup = new SourceMap(map);
+      const at = (line: number, column: number): Mapping | undefined => {
+        const entry = lookup.findEntry(line, column);
+        return "originalLine" in entry ? { column: entry.generatedLine === line ? entry.generatedColumn : 0, source: 0, line: entry.originalLine, sourceColumn: entry.originalColumn } : undefined;
+      };
+      this.#places.set(name(file), { css: made.split("\n"), at, names: [name(file)], texts: [decoded(readFileSync(file, "utf8"))] });
+      this.#compiled.add(realPath(file));
+      this.#used.set(`project ${own.version}`, { version: own.version, from: "project", project: own.version });
+      if (!hasContent) this.#warnings.push([own.version, { ...problem("cssNeedsCompiler", "content", "the settings of Tailwind 3 name no files, so it makes no rule for a class", 'Add tailwind.config.js to the project, with a line such as `content: ["./src/**/*.{ts,tsx}"]`.', this.#askedAt(file)), severity: "warning" }]);
+      return { contents: `${made}${inline({ ...map, sources })}`, loader: "default", resolveDir: dirname(file) };
+    } catch (error) {
+      if (error instanceof Wrong) return refuse(error.file, error.detail, error.line, error.column);
+      // A CssSyntaxError of PostCSS: https://postcss.org/api/#csssyntaxerror.
+      const { reason, line, column, message } = error as { reason?: string; line?: number; column?: number; message?: string };
+      const text = (reason ?? message ?? "").split("\n")[0]!.replaceAll(this.#root, ".").replace(/\.$/, "");
+      return refuse(file, { code: "cssNeedsCompiler", feature: "Tailwind", message: `Tailwind ${own.version} cannot compile this: ${text}`, fix: `Correct the stylesheet or the settings. Or ${this.#advice}` }, line ?? 1, (column ?? 1) - 1);
+    }
+  }
+
   /** Where a stylesheet asks for Tailwind's rules. */
   #askedAt(file: string): SourcePosition {
     const name = toPosix(relative(this.#root, file));
-    return locate(name, withoutComments(decoded(readFileSync(file, "utf8"))), /@(import\s+["']tailwindcss|tailwind\s+utilities|reference)/)?.at ?? { file: name, line: 1, column: 1 };
+    return locate(name, withoutComments(decoded(readFileSync(file, "utf8"))), /@(import\s+["']tailwindcss|tailwind\s+\w+|reference)/)?.at ?? { file: name, line: 1, column: 1 };
   }
 
   /** The stylesheet and all that it imports, by path. What cannot be found is left for esbuild to report. */
@@ -408,7 +455,10 @@ export class Tailwind {
       const sheet = `${readFileSync(join(installed.folder, "theme.css"), "utf8")}\n@tailwind utilities;`;
       return (await compile(sheet, { base, from: "", loadStylesheet: refused, loadModule: refused })).build(words);
     };
-    return this.#withMap(css, compiled, sheets, file, await unreadable(build, css, before, plain));
+    const without = new Set<number>();
+    const lineAt = (index: number) => css.slice(0, index).split("\n").length - 1;
+    for (const { start, end } of await unreadable(build, css, () => before, plain)) for (let line = lineAt(start); line <= lineAt(end); line++) without.add(line);
+    return this.#withMap(css, compiled, sheets, file, without);
   }
 
   #wordsOf(path: string): Set<string> {
@@ -439,7 +489,7 @@ export class Tailwind {
     const rows = order.map((line) => [...((places.get(line) ?? []).some(({ column }) => column === 0) ? [] : [asked]), ...(places.get(line) ?? [])]);
     const texts = [...sheets.values()].map((path) => decoded(readFileSync(path, "utf8")));
     const written = order.map((line) => lines[line]!);
-    this.#places.set(names[0]!, { css: written, rows, names, texts });
+    this.#places.set(names[0]!, { css: written, at: (line, at) => rows[line]?.filter(({ column }) => column <= at).at(-1), names, texts });
     const map = {
       version: 3,
       sources: [...sheets.values()].map(toSource),

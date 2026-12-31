@@ -18,8 +18,8 @@ Development bundler, made with esbuild. A Blood bundler replaces it before relea
                        accept that overrides and another public folder in
                        remotion.config.ts are not applied
   --project-tailwind   run the tailwindcss that the project has installed, if it is a
-                       finished version 4. Its code gets all rights of this process.
-                       Without this, no code of the project runs
+                       finished version 3 or 4. Its code gets all rights of this
+                       process. Without this, no code of the project runs
   --json               print one JSON object`;
 
 function readArguments() {

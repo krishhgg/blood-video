@@ -33,7 +33,7 @@ priv layer Answers: std.sys.Process {
 
 /// `ok` or `stopped`, then code and message of each report.
 priv fn answer(entry: str) -> Vec<str> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
-    let (word, list) = match try bundle(entry, "a folder", false) { .Ok(b) => ("ok", b.found), .Err(s) => ("stopped", s.list) }
+    let (word, list) = match try bundle(entry, "a folder", false, false) { .Ok(b) => ("ok", b.found), .Err(s) => ("stopped", s.list) }
     let out = [word.clone()]
     for f in list { out.push("${f.diagnostic.code} ${f.diagnostic.message}") }
     out
@@ -60,7 +60,7 @@ test "only a package that is missing is a reason to install the packages" {
     provide { std.sys.MemFs, std.sys.Env.Test, Answers } {
         std.sys.Env.TestControl.set("BLOOD_VIDEO_BUNDLER", "/repo/packages/dev-bundler/src/cli.ts")
         for (entry, is_advised) in [("crashed.tsx", true), ("misused.tsx", false), ("late.tsx", false), ("silent.tsx", false)] {
-            let fix = match try bundle(entry, "a folder", false) { .Ok(_) => "no error", .Err(s) => s.list[0].diagnostic.fix.clone() }
+            let fix = match try bundle(entry, "a folder", false, false) { .Ok(_) => "no error", .Err(s) => s.list[0].diagnostic.fix.clone() }
             assert (entry.clone(), fix.contains("npm ci")) == (entry.clone(), is_advised) && (is_advised || fix.is_empty())
         }
     }
@@ -76,4 +76,10 @@ test "the bundler is found in a folder above, and its absence is reported" {
         for folder in ["/repo", "/repo/fixtures/a"] { assert find_tool(folder) == .Some("/repo/packages/dev-bundler/src/cli.ts") }
         assert find_tool("/other") == .None
     }
+}
+
+test "the advice to use the project's Tailwind has the whole command" {
+    let one = bvideo.render.problem("BV1013", "a.css", "it is for Tailwind 3", .Some("Use --project-tailwind. Then its code runs."))
+    let shown = with_whole_command([bvideo.render.Found { frame: .None, diagnostic: one }], "npx blood-video render A --project-tailwind")
+    assert shown.len() == 1 && shown[0].diagnostic.fix == "Use `npx blood-video render A --project-tailwind`. Then its code runs."
 }

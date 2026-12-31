@@ -58,6 +58,8 @@ The root is the nearest folder above the entry file that has a `package.json`, o
 
 Or allow only the folder that is needed, with `--also-read <folder>`, as often as needed. The path is absolute, or relative to the project root as BV1020 names it. `--also-read /` allows every file that the process can read. Nothing else changes: `public/`, `tsconfig.json` and all other settings are still those of the project root, and the npm packages of `remotion` and `react-dom` are refused there too.
 
+A few files are read also through a link that leads out of the project, because projects that share a repository need it: `package.json`, `tsconfig.json`, `.gitignore`, `pnpm-workspace.yaml` and `remotion.config.ts`. They are only read. Nothing in them runs, and their text does not get into the bundle.
+
 ## What the writing API must provide
 
 The API package, `packages/api` by default, describes itself in its `package.json`:
@@ -131,7 +133,7 @@ A stylesheet for Tailwind 4 is compiled, so a project needs no step before. It i
 
   Compared were the computed values in Chrome: for the classes of 80 components, one by one and as they stand together, and for all classes without a variant or a value in brackets that 4.0.0 or 4.3.5 lists, most colours left out. The colours were compared as text. In which release a rule appears or changes comes from compiling all those classes with each of the 48 releases.
 
-- **`--project-tailwind`** uses the copy that the project has installed, if it is a finished version 4. Then its code runs in the bundler, **with all rights of the process**, so use it only for a project that you trust.
+- **`--project-tailwind`** uses the copy that the project has installed, if it is a finished version 4, or version 3 for a sheet that needs it. Then its code runs in the bundler, **with all rights of the process**, so use it only for a project that you trust.
 - **Only that one package is used.** Tailwind finds classes with a native program, and this bundler with its own code. It may find words that are no classes, and then a rule is in `styles.css` that nothing uses. It has found every word that Tailwind 4.3.5 finds, in 609 source files and 160,000 random texts.
 - **Rules that nothing can read are left out.** For a word such as `[state=open]:flex` Tailwind writes a rule whose selector is no CSS. A browser ignores it, so it is no error here. Such a mistake in a stylesheet of the project is still BV1017.
 - **Errors name the line of the project's own stylesheet.** Tailwind 4.0 does not say where a rule comes from, so there it is the line that imports Tailwind.
@@ -147,7 +149,22 @@ These are left out, unless a line of `@source` says otherwise: `node_modules` an
 
 **A file of the bundle is not searched because it is in the bundle.** A package in `node_modules` has no rules in Tailwind either unless `@source` names it, and with them the picture would be another one. A class that is put together while the video runs, such as `` `p-[${size}px]` ``, has no rule either, as in Tailwind. It stays on the element.
 
-A remote `@import` moves to the start of the sheet, because it counts only there. Stylesheets for Tailwind 3 are BV1013.
+A remote `@import` moves to the start of the sheet, because it counts only there.
+
+### Tailwind 3
+
+We have no copy of version 3, because two of its packages are under Apache 2.0. So a stylesheet for it is BV1013, and the message names `--project-tailwind`. With that option the `tailwindcss` 3 that the project has installed makes the rules.
+
+- **Which sheet is for version 3:** one with `@tailwind base`, `components`, `screens` or `variants`, or with an import such as `tailwindcss/base`. One with only `@tailwind utilities` or `@apply` is, if the project has version 3 installed.
+- **The settings are read and never run.** They are in the file that `@config` names, or else in `tailwind.config.js`, `.cjs`, `.mjs` or `.ts` in the project's folder. Only plain data can be read: texts, numbers, lists and objects, also through a `const` of the same file. A function, `...`, a value from an import, a plugin or a preset that is code is an error with its place.
+- **Only the settings that we know get to version 3:** `content`, `theme`, `darkMode`, `prefix`, `important`, `separator`, `corePlugins`, `safelist`, `blocklist`, `presets`, `future` and `experimental`, each in its usual form, and an empty `plugins`. Any other name is an error. With `config`, for example, version 3 would run the file that it names.
+- **The real path of a file counts.** Settings behind a link that leads out of the project need `--also-read`. For a stylesheet from another folder the `tailwindcss` of the project is used, never one beside that sheet.
+- **The files in `content`** are found by the search below, so a folder outside of the project needs `--also-read`. Version 3 gets only their text. A pattern with a group such as `+(a|b)` is an error.
+- **An `@import` moves before all rules,** as `css-loader` does it. Another sheet is compiled by itself.
+- **Not done:** `autoprefixer` and `postcss-preset-env`, which `@remotion/tailwind` also runs. They rewrite CSS for old browsers. In 176 pictures of common classes they changed nothing in Chrome.
+- An override in `remotion.config.ts` that switches Tailwind on is still BV1016, and needs `--ignore-bundler-settings` too.
+
+Tested with 3.4.19: `npm --prefix packages/dev-bundler/test/tailwind-3 ci --ignore-scripts` installs it for the tests.
 
 ## Diagnostics
 

@@ -33,8 +33,13 @@ priv fn no_result(stderr: str) -> bvideo.render.Stopped {
     bvideo.render.stopped(bvideo.render.problem("BV1031", "bundler", "it stopped without a result$why", fix))
 }
 
+/// The bundler does not know the command that somebody has typed. So its advice to use this option gets the whole command.
+priv fn with_whole_command(found: Vec<bvideo.render.Found>, command: str) -> Vec<bvideo.render.Found> {
+    [bvideo.render.Found { diagnostic: bvideo.contract.Diagnostic { fix: one.diagnostic.fix.replace("--project-tailwind", "`$command`"), ..one.diagnostic.clone() }, ..one.clone() } for one in found]
+}
+
 /// Bundles `entry` into `folder`.
-priv fn bundle(entry: str, folder: str, ignore_settings: bool) -> Bundled needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { bvideo.render.Stopped } {
+priv fn bundle(entry: str, folder: str, ignore_settings: bool, project_tailwind: bool) -> Bundled needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { bvideo.render.Stopped } {
     let given = std.sys.Env.var("BLOOD_VIDEO_BUNDLER")
     let here = std.sys.Fs.resolve(".") catch { std.sys.IoError { .. } => "." }
     let .Some(tool) = (if given.is_some() { given } else { find_tool(here) }) else {
@@ -43,6 +48,7 @@ priv fn bundle(entry: str, folder: str, ignore_settings: bool) -> Bundled needs 
     let command = std.sys.command("node")
     command.args = [tool, "--out", folder.clone(), "--json"]
     if ignore_settings { command.args.push("--ignore-bundler-settings") }
+    if project_tailwind { command.args.push("--project-tailwind") }
     // After this, a name with a dash in front is no option.
     command.args.push("--")
     command.args.push(entry.clone())
