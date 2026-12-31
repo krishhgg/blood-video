@@ -218,3 +218,57 @@ export const LISTS: [code: string, answer: unknown][] = [
   ["['NodeList', 'DOMTokenList'].map((name) => ['keys', 'values', 'entries', 'forEach'].every((method) => window[name].prototype[method] === Array.prototype[method]))", [true, true]],
   ["[() => new NodeList(), () => new DOMTokenList()].map((make) => { try { make(); } catch (error) { return error.name; } })", ["TypeError", "TypeError"]],
 ];
+
+/** A cue for subtitles, which hls.js makes while it loads: https://w3c.github.io/webvtt/#the-vttcue-interface and https://html.spec.whatwg.org/multipage/media.html#texttrackcue */
+export const CUES: [code: string, answer: unknown][] = [
+  // The standard has lineAlign and positionAlign too. We expected them, and Chrome does not have them.
+  ["(() => { const c = new VTTCue(0, 0, ''); return [c.startTime, c.endTime, c.text, c.id, c.pauseOnExit, c.track, c.region, c.vertical, c.snapToLines, c.line, c.lineAlign, c.position, c.positionAlign, c.size, c.align, c.onenter, c.onexit]; })()", [0, 0, "", "", false, null, null, "", true, "auto", null, "auto", null, 100, "center", null, null]],
+  ["(() => { const c = new VTTCue('1.5', Infinity, 7); return [c.startTime, c.endTime === Infinity, c.text, Object.prototype.toString.call(c), c instanceof VTTCue, c instanceof TextTrackCue, c instanceof EventTarget]; })()", [1.5, true, "7", "[object VTTCue]", true, true, true]],
+  ["[[], [0, 1], [NaN, 1, ''], [Infinity, 1, ''], [0, NaN, ''], [0, -Infinity, '']].map((given) => { try { new VTTCue(...given); return 'made'; } catch (error) { return error.name; } })", ["TypeError", "TypeError", "TypeError", "TypeError", "TypeError", "TypeError"]],
+  ["[() => VTTCue(0, 0, ''), () => new TextTrackCue()].map((run) => { try { run(); return 'made'; } catch (error) { return error.name; } })", ["TypeError", "TypeError"]],
+  ["(() => { const c = new VTTCue(1, 2, 'a'); c.startTime = 3; c.endTime = '4'; c.text = null; c.id = 5; c.pauseOnExit = 1; c.vertical = 'rl'; c.line = 2; c.position = 30; c.size = 40; c.align = 'left'; c.snapToLines = 0; return [c.startTime, c.endTime, c.text, c.id, c.pauseOnExit, c.vertical, c.line, c.position, c.size, c.align, c.snapToLines]; })()", [3, 4, "null", "5", true, "rl", 2, 30, 40, "left", false]],
+  // A word that is not in the list is left out, and a number outside of 0 to 100 is an error.
+  ["(() => { const c = new VTTCue(1, 2, 'a'); c.align = 'middle'; c.vertical = 'up'; const said = ['position', 'size', 'line', 'startTime'].map((name) => { try { c[name] = name === 'line' || name === 'startTime' ? NaN : 101; return 'set'; } catch (error) { return error.name; } }); return [...said, c.align, c.vertical, c.position, c.size, c.startTime]; })()", ["IndexSizeError", "IndexSizeError", "TypeError", "TypeError", "center", "", "auto", 100, 1]],
+];
+/** core-js asks for the names in the window while it loads. */
+export const NAMES: [code: string, answer: unknown][] = [
+  ["(() => { const all = Object.getOwnPropertyNames(window); return [all.includes('Array'), all.includes('fetch'), all.includes('localStorage'), all.includes('innerWidth'), all.includes('document'), all.includes('NaN'), all.includes('addEventListener'), all.includes('toString'), all.includes('madeUp'), new Set(all).size === all.length]; })()", [true, true, true, true, true, true, false, false, false, true]],
+  ["(window.madeUp = 1, globalThis.madeUpToo = 1, [Object.getOwnPropertyNames(window).filter((name) => name.startsWith('madeUp')).sort(), delete window.madeUp, delete window.madeUpToo, Object.getOwnPropertyNames(window).some((name) => name.startsWith('madeUp'))])", [["madeUp", "madeUpToo"], true, true, false]],
+];
+/**
+ * What packages ask while they load, and a browser does not have, or answers without a page: core-js, paper and "@react-three/fiber".
+ * https://wicg.github.io/is-input-pending/#dom-scheduling-isinputpending: nobody touches the page.
+ */
+export const NOT_THERE: [code: string, answer: unknown][] = [
+  ["[typeof navigator.scheduling.isInputPending, navigator.scheduling.isInputPending(), navigator.scheduling.isInputPending({ includeContinuous: true }), navigator.scheduling.isInputPending.length]", ["function", false, false, 0]],
+  // https://webidl.spec.whatwg.org/#js-iterable: only a class that is declared as iterable has the four.
+  ["['CSSRuleList', 'HTMLCollection', 'NamedNodeMap', 'StyleSheetList', 'NodeList', 'DOMTokenList'].map((name) => typeof window[name].prototype.values)", ["undefined", "undefined", "undefined", "undefined", "function", "function"]],
+  [`'${LISTS_OF_LISTS}'.split(' ').filter((name) => window[name] !== undefined && new Set(['keys', 'values', 'entries', 'forEach'].map((part) => window[name].prototype[part] === Array.prototype[part] || (window[name].prototype[part] === undefined ? 'none' : 'other'))).size !== 1)`, []],
+  // They can be put in, and taken out again.
+  ["(() => { const p = CSSRuleList.prototype; const own = () => 7; const out = [typeof p.values]; p.values = own; out.push(p.values === own, 'values' in p, Object.getOwnPropertyDescriptor(p, 'values').enumerable, delete p.values, 'values' in p); return out; })()", ["undefined", true, true, true, true, false]],
+  ["(() => { const p = HTMLCollection.prototype; const own = () => 7; Object.defineProperty(p, 'forEach', { value: own, configurable: true, writable: true }); const is = Object.getOwnPropertyDescriptor(p, 'forEach'); return [p.forEach === own, is.enumerable, is.writable, delete p.forEach, typeof p.forEach, typeof StyleSheetList.prototype.forEach]; })()", [true, false, true, true, "undefined", "undefined"]],
+  ["[document.get, document.documentMode, 'get' in document, 'cookie' in document, 'styleSheets' in document, 'ontouchstart' in document, 'toString' in document]", [null, null, false, true, true, false, true]],
+  // https://html.spec.whatwg.org/multipage/dom.html#dom-document-readystate, while the script runs. Remotion 4.0.550 gives the same there.
+  ["(() => { const at = document.readyState; return at === 'loading' || at === 'complete'; })()", true],
+  // core-js marks its own classes like this, and looks for the mark.
+  ["[Observable.sham, fetch.sham, document.createTextNode.sham, 'sham' in Observable, Object.getOwnPropertyDescriptor(Observable, 'sham'), Object.hasOwn(fetch, 'sham')]", [null, null, null, false, null, false]],
+];
+
+/** What core-js asks of `structuredClone()` while it loads: https://html.spec.whatwg.org/multipage/structured-data.html#structuredserializeinternal */
+export const CLONES: [code: string, answer: unknown][] = [
+  ["(() => { const one = new Set([1, 'a', { b: 2 }]); one.more = 1; const c = structuredClone(one); return [c instanceof Set, c !== one, [...c], c.more === undefined, [...c][2] === [...one][2]]; })()", [true, true, [1, "a", { b: 2 }], true, false]],
+  ["(() => { const key = {}; const c = structuredClone(new Map([[key, [key]], ['m', new Map()]])); return [c instanceof Map, [...c.keys()][0] === [...c.values()][0][0], c.has(key), c.get('m') instanceof Map, c.size]; })()", [true, true, false, true, 2]],
+  ["(() => { const one = new Set(); one.add(one); const c = structuredClone(one); const map = new Map(); map.set(map, map); const m = structuredClone(map); return [c.has(c), c.has(one), m.get(m) === m]; })()", [true, false, true]],
+  ["(() => { class Mine extends Set { add(value) { return super.add(value + 1); } } const c = structuredClone(new Mine([1])); return [c.constructor === Set, [...c]]; })()", [true, [2]]],
+  ["(() => { const one = new Set([1]); const c = structuredClone({ get first() { one.add(2); return 1; }, one }); return [...c.one]; })()", [1, 2]],
+  ["[1, 'ab', false, 5n].map((value) => { const one = Object(value); one.more = 1; const c = structuredClone(one); return [typeof c, c.constructor.name, c.more === undefined, String(c.valueOf()), typeof c.valueOf()]; })", [["object", "Number", true, "1", "number"], ["object", "String", true, "ab", "string"], ["object", "Boolean", true, "false", "boolean"], ["object", "BigInt", true, "5", "bigint"]]],
+  ["(() => { const one = Object(1); const c = structuredClone([one, one]); return [c[0] === c[1], Object.is(structuredClone(Object(-0)).valueOf(), -0)]; })()", [true, true]],
+  ["[new Error('a'), new TypeError('b'), new RangeError(), new AggregateError([1], 'c'), Object.assign(new Error('d'), { name: 'Mine', code: 5 }), Object.assign(new Error('e'), { name: 'SyntaxError' })].map((one) => { const c = structuredClone(one); return [c.constructor.name, c.name, c.message, Object.hasOwn(c, 'message'), Object.hasOwn(c, 'name'), Object.keys(c), Object.prototype.toString.call(c), c.stack === one.stack]; })",
+    [["Error", "Error", "a", true, false, [], "[object Error]", true], ["TypeError", "TypeError", "b", true, false, [], "[object Error]", true], ["RangeError", "RangeError", "", false, false, [], "[object Error]", true], ["Error", "Error", "c", true, false, [], "[object Error]", true], ["Error", "Error", "d", true, false, [], "[object Error]", true], ["SyntaxError", "SyntaxError", "e", true, false, [], "[object Error]", true]]],
+  ["(() => { class Mine extends Error {} const one = new Mine('a'); const c = structuredClone({ a: one, b: one }); return [c.a === c.b, c.a.constructor.name, c.a.message, Object.getOwnPropertyDescriptor(c.a, 'message').enumerable]; })()", [true, "Error", "a", false]],
+  ["(() => { const one = new Error('a'); Object.defineProperty(one, 'message', { get: () => 'b' }); const other = new Error(); other.message = 5; return [one, other].map((given) => { const c = structuredClone(given); return [c.message, Object.hasOwn(c, 'message')]; }); })()", [["", false], ["5", true]]],
+  ["[[{}], [[]], [{ done: true }, {}]].map((transfer) => { try { structuredClone({ a: 1 }, { transfer }); } catch (error) { return [error.name, error.code, error instanceof DOMException]; } })", [["DataCloneError", 25, true], ["DataCloneError", 25, true], ["DataCloneError", 25, true]]],
+  // https://webidl.spec.whatwg.org/#idl-DOMException, the serialization steps
+  ["(() => { const one = new DOMException('a', 'DataCloneError'); one.more = 1; const c = structuredClone({ a: one, b: one }); const d = structuredClone(new DOMException('b', 'Mine')); return [c.a === c.b, c.a !== one, c.a instanceof DOMException, c.a.name, c.a.message, c.a.code, c.a.more === undefined, d.name, d.code]; })()", [true, true, true, "DataCloneError", "a", 25, true, "Mine", 0]],
+  ["(() => { let read = false; try { structuredClone({ get a() { read = true; } }, { transfer: [{}] }); } catch { return read; } })()", false],
+];

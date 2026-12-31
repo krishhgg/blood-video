@@ -85,3 +85,14 @@ export const TAGS = `
 export const SVG_TAGS = "svg g path circle ellipse line polyline polygon rect text tspan use image defs clipPath mask linearGradient stop foreignObject".split(" ");
 /** Of an element that is not in the page. https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle */
 export const NOT_IN_PAGE = ["", ""];
+
+/**
+ * Names that are no CSS properties in Chrome. `motion` looks at the first three. The others are its names for parts of `transform` and of a path, from its
+ * documentation. In a browser such a name is not there: undefined, and "" from getPropertyValue().
+ * https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-camel_cased_attribute, https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-getpropertyvalue
+ */
+export const NOT_CSS = `
+  originX originY originZ translateX translateY translateZ scaleX scaleY scaleZ rotateX rotateY rotateZ skew skewX skewY z transformPerspective
+  pathLength pathOffset pathSpacing`.trim().split(/\s+/);
+/** Names of `motion` that are CSS properties, so that nobody takes them for the others. */
+export const STILL_CSS = ["x", "y", "translate", "scale", "rotate", "perspective", "transformOrigin"];

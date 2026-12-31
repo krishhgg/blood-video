@@ -147,6 +147,9 @@ scrollbars self status statusbar toolbar viewport visualViewport`;
 export const WINDOW_READ_ONLY = `
 caches closed cookieStore crashReport credentialless crossOriginIsolated crypto customElements document documentPictureInPicture frameElement history
 indexedDB isSecureContext launchQueue localStorage navigator originAgentCluster sessionStorage speechSynthesis styleMedia top trustedTypes window`;
+/** These are not in the window itself, but in what it inherits from. */
+export const WINDOW_INHERITED = `
+PERSISTENT TEMPORARY addEventListener dispatchEvent removeEventListener when`;
 /** Classes whose prototype has the iterator of an array. */
 export const WINDOW_LISTS = `
 CSSFunctionDescriptors CSSKeyframesRule CSSNumericArray CSSPositionTryDescriptors CSSRuleList CSSStyleDeclaration CSSTransformValue CSSUnparsedValue
@@ -154,7 +157,25 @@ DOMRectList DOMStringList DOMTokenList DataTransferItemList FileList HTMLAllColl
 HTMLOptionsCollection HTMLSelectElement ImageTrackList MediaList MimeTypeArray NamedNodeMap NodeList Plugin PluginArray RadioNodeList SVGLengthList
 SVGNumberList SVGPointList SVGStringList SVGTransformList SourceBufferList SpeechGrammarList StyleSheetList TextTrackCueList TextTrackList
 TimelineTriggerRangeList TouchList XRInputSourceArray`;
-/** The functions of `document`. The renderer takes some of these names for code that makes style sheets, so they have a dot in them here. */
+/** Those of them that also have `keys`, `values`, `entries` and `forEach`. The others have none of the four. */
+export const WINDOW_ITERABLE = `
+CSSNumericArray CSSTransformValue CSSUnparsedValue DOMTokenList NodeList RadioNodeList TimelineTriggerRangeList XRInputSourceArray`;
+/** What the functions and classes have themselves, all together: only names that begin with a small letter, and without what every function has. */
+export const WINDOW_STATICS = `
+abort all allSettled any asIntN asUintN assign asyncDispose asyncIterator availability available bound canConstructInDedicatedWorker canParse
+cancelDiagnosticLogging captureStackTrace close concat create createObjectURL defineProperties defineProperty disconnect dispose entries error escape
+for freeze from fromAsync fromBase64 fromCharCode fromCodePoint fromElement fromEntries fromFloat32Array fromFloat64Array fromHex fromMatrix fromPoint
+fromQuad fromRect generateCertificate getCapabilities getClientCapabilities getNativeFramebufferScaleFactor getOwnPropertyDescriptor
+getOwnPropertyDescriptors getOwnPropertyNames getOwnPropertySymbols getPrototypeOf getSecurePaymentConfirmationCapabilities getUserInfo groupBy
+hasInstance hasOwn input install is isArray isConcatSpreadable isConditionalMediationAvailable isConfigSupported isError isExtensible isFinite
+isFrozen isInteger isNaN isSafeInteger isSealed isTypeSupported isUserVerifyingPlatformAuthenticatorAvailable isView iterator json keyFor keys
+knownSources lastMatch lastParen leftContext lowerBound match matchAll maxActions now of only parse parseAll parseCreationOptionsFromJSON parseFloat
+parse.HTML parse.HTMLUnsafe parseInt parseRequestOptionsFromJSON permission preventExtensions prototype race raw redirect reject replace
+requestPermission resolve revocable revokeObjectURL rightContext seal search securePaymentConfirmationAvailability setPrototypeOf
+signalAllAcceptedCredentials signalCurrentUserDetails signalUnknownCredential species split stackTraceLimit startDiagnosticLogging
+stopDiagnosticLogging supportedContentEncodings supportedEntryTypes supports supportsReliableOnly timeout toPrimitive toStringTag try unscopables
+upperBound userAgentAllowsProtocol values withResolvers zip zipKeyed`;
+/** The functions of `document`. The renderer takes some names here for code that makes style sheets, so they have a dot in them, also in the other lists. */
 export const DOCUMENT_METHODS = `
 addEventListener adoptNode append appendChild ariaNotify captureEvents caretPositionFromPoint caretRangeFromPoint clear cloneNode close
 compareDocumentPosition contains convertPointFromNode convertQuadFromNode convertRectFromNode createAttribute createAttributeNS createCDATASection
@@ -166,3 +187,26 @@ hasUnpartitionedCookieAccess importNode insertBefore isDefaultNamespace isEqualN
 open prepend queryCommandEnabled queryCommandIndeterm queryCommandState queryCommandSupported queryCommandValue query.Selector query.SelectorAll
 releaseEvents removeChild removeEventListener replaceChild replaceChildren requestStorageAccess startViewTransition webkitCancelFullScreen
 webkitExitFullscreen when write writeln`;
+/** What else `document` has. */
+export const DOCUMENT_VALUES = `
+ATTRIBUTE_NODE CDATA_SECTION_NODE COMMENT_NODE DOCUMENT_FRAGMENT_NODE DOCUMENT_NODE DOCUMENT_POSITION_CONTAINED_BY DOCUMENT_POSITION_CONTAINS
+DOCUMENT_POSITION_DISCONNECTED DOCUMENT_POSITION_FOLLOWING DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC DOCUMENT_POSITION_PRECEDING DOCUMENT_TYPE_NODE
+ELEMENT_NODE ENTITY_NODE ENTITY_REFERENCE_NODE NOTATION_NODE PROCESSING_INSTRUCTION_NODE TEXT_NODE URL activeElement activeViewTransition
+adoptedStyle.Sheets alinkColor all anchors applets baseURI bgColor body characterSet charset childElementCount childNodes children compatMode
+contentType cookie currentScript customElementRegistry defaultView designMode dir doctype documentElement documentURI domain embeds featurePolicy
+fgColor firstChild firstElementChild fonts forms fragmentDirective fullscreen fullscreenElement fullscreenEnabled head hidden images implementation
+inputEncoding isConnected lastChild lastElementChild lastModified linkColor links location nextSibling nodeName nodeType nodeValue onabort
+onanimationcancel onanimationend onanimationiteration onanimationstart onauxclick onbeforecopy onbeforecut onbeforeinput onbeforematch onbeforepaste
+onbeforetoggle onbeforexrselect onblur oncancel oncanplay oncanplaythrough onchange onclick onclose oncommand oncontentvisibilityautostatechange
+oncontextlost oncontextmenu oncontextrestored oncopy oncuechange oncut ondblclick ondrag ondragend ondragenter ondragleave ondragover ondragstart
+ondrop ondurationchange onemptied onended onerror onfocus onformdata onfreeze onfullscreenchange onfullscreenerror ongotpointercapture oninput
+oninstallresult oninvalid onkeydown onkeypress onkeyup onload onloadeddata onloadedmetadata onloadstart onlostpointercapture onmousedown onmouseenter
+onmouseleave onmousemove onmouseout onmouseover onmouseup onmousewheel onpaste onpause onplay onplaying onpointercancel onpointerdown onpointerenter
+onpointerleave onpointerlockchange onpointerlockerror onpointermove onpointerout onpointerover onpointerrawupdate onpointerup onprerenderingchange
+onprogress onratechange onreadystatechange onreset onresize onresume onscroll onscrollend onscrollsnapchange onscrollsnapchanging onsearch
+onsecuritypolicyviolation onseeked onseeking onselect onselectionchange onselectstart onslotchange onstalled onsubmit onsuspend ontimeupdate ontoggle
+ontransitioncancel ontransitionend ontransitionrun ontransitionstart onvisibilitychange onvolumechange onwaiting onwebkitanimationend
+onwebkitanimationiteration onwebkitanimationstart onwebkitfullscreenchange onwebkitfullscreenerror onwebkittransitionend onwheel ownerDocument
+parentElement parentNode pictureInPictureElement pictureInPictureEnabled plugins pointerLockElement prerendering previousSibling readyState referrer
+rootElement scripts scrollingElement style.Sheets textContent timeline title visibilityState vlinkColor wasDiscarded webkitCurrentFullScreenElement
+webkitFullscreenElement webkitFullscreenEnabled webkitHidden webkitIsFullScreen webkitVisibilityState xmlEncoding xmlStandalone xmlVersion`;

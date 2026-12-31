@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { WINDOW_ATTRIBUTES, WINDOW_FUNCTIONS, WINDOW_READ_ONLY, WINDOW_VALUES } from "../src/window-names.ts";
-import { ABORTING, DETACHED, HEARD, IN_BODY, LISTS, LOADING, MESSAGES, NAVIGATOR } from "./fixtures/window/questions.ts";
+import { ABORTING, CUES, DETACHED, HEARD, IN_BODY, LISTS, LOADING, MESSAGES, NAMES, NAVIGATOR, NOT_THERE } from "./fixtures/window/questions.ts";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import { ask, Replayer, type ReplayedNode, shuffled } from "./engine-host.ts";
 
@@ -32,6 +32,9 @@ const ASKS: Record<string, [code: string, answer: unknown]> = {
   ...Object.fromEntries(DETACHED.slice(0, -1).map((one, at) => [`detached${at}`, one])),
   ...Object.fromEntries(IN_BODY.map((one, at) => [`inBody${at}`, one])),
   ...Object.fromEntries(LISTS.map((one, at) => [`list${at}`, one])),
+  ...Object.fromEntries(CUES.map((one, at) => [`cue${at}`, one])),
+  ...Object.fromEntries(NOT_THERE.map((one, at) => [`notThere${at}`, one])),
+  ...Object.fromEntries(NAMES.map((one, at) => [`names${at}`, one])),
   ...Object.fromEntries(NAVIGATOR.map((one, at) => [`navigator${at}`, one])),
   // Not from the computer. The version is that of our reference Chromium.
   navigatorValues: ["[navigator.userAgent, navigator.platform, navigator.vendor, navigator.language, navigator.languages, navigator.hardwareConcurrency, navigator.maxTouchPoints, navigator.onLine]", ["Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36", "Linux x86_64", "Google Inc.", "en-US", ["en-US"], 4, 0, true]],
@@ -42,6 +45,8 @@ const ASKS: Record<string, [code: string, answer: unknown]> = {
   bareLook: ["[typeof localStorage, globalThis === window]", ["undefined", false]],
   defaultView: ["[document.defaultView === window, 'defaultView' in document]", [true, true]],
   brings: ["(window.IntersectionObserver = class {}, typeof new IntersectionObserver())", "object"],
+  // The bundler gives some of them another name in the script.
+  names: ["['getComputedStyle', 'AbortController', 'AbortSignal', 'DOMTokenList', 'IntersectionObserver', 'MessageChannel', 'MessagePort', 'NodeList', 'OffscreenCanvas', 'ResizeObserver', 'TextTrackCue', 'URL', 'URLSearchParams', 'VTTCue'].filter((name) => window[name].name !== name)", []],
   readOnly: ["['window', 'document', 'top', 'navigator'].map((name) => { try { window[name] = 1; } catch (error) { return error.name; } })", ["TypeError", "TypeError", "TypeError", "TypeError"]],
 };
 const REFUSED: Record<string, [code: string, feature: string]> = {
@@ -70,10 +75,19 @@ const REFUSED: Record<string, [code: string, feature: string]> = {
   freezes: ["(Object.freeze(window), 1)", "Object.freeze(), Object.seal() or Object.preventExtensions() on window"],
   described: ["Object.getOwnPropertyDescriptor(window, 'fetch')", "window.fetch"],
   bare: ["location", "location"],
+  canvasPrototype: ["HTMLCanvasElement.prototype.toBlob", "HTMLCanvasElement.prototype.toBlob"],
+  offscreenPart: ["new OffscreenCanvas(1, 1).convertToBlob()", "OffscreenCanvas.convertToBlob"],
+  offscreenKind: ["new OffscreenCanvas(1, 1).getContext('webgl')", "OffscreenCanvas.getContext()"],
   navigatorPart: ["navigator.permissions.query({ name: 'midi' })", "navigator.permissions.query"],
   navigatorCall: ["navigator.sendBeacon('/a')", "navigator.sendBeacon()"],
   navigatorAbsent: ["navigator.clipboard.writeText('a')", "navigator.clipboard"],
+  cueHandler: ["(new VTTCue(0, 1, 'a').onenter = () => {}, 1)", "VTTCue.onenter"],
+  cueText: ["new VTTCue(0, 1, 'a').getCueAsHTML()", "VTTCue.getCueAsHTML()"],
   listSupports: ['document.createElement("p").classList.supports("a")', "DOMTokenList.prototype.supports"],
+  documentPart: ["document.cookie", "document.cookie"],
+  documentWrite: ["(document.madeUp = 1, 1)", "document.madeUp"],
+  schedulingPart: ["navigator.scheduling.other", "navigator.scheduling.other"],
+  listMadeUp: ["HTMLCollection.prototype.madeUp", "HTMLCollection.prototype.madeUp"],
   listItem: ["FileList.prototype.item", "FileList.prototype.item"],
   portClone: ["new MessageChannel().port1.postMessage(new Date(0))", "MessagePort.postMessage() of an object of a class"],
   portTransfer: ["new MessageChannel().port1.postMessage(1, [new MessageChannel().port1])", "MessagePort.postMessage() with a list"],
@@ -100,14 +114,17 @@ const script = await (async () => {
       const asked = [${MESSAGES.map(([code]) => `(a, b, channel, log) => { ${code} }`).join(",\n")}];
       const heard = [];
       const placeOf = (one) => (one === window ? "window" : one === document ? "document" : "other");
+      const states = early === "object" ? [document.readyState] : [];
       const hear = (event) => heard.push([event.type, placeOf(event.target), placeOf(event.currentTarget)].join(" "));
       const [w, d] = early === "object" ? [window, document] : [];
       if (early === "object") for (const type of ${JSON.stringify(LOADING)}) for (const target of [w, d]) if (target === w || type === "DOMContentLoaded") target.addEventListener(type, hear);
+      if (early === "object") for (const type of ["DOMContentLoaded", "load"]) w.addEventListener(type, () => states.push(document.readyState));
       const gone = () => heard.push("gone");
       if (early === "object") w.addEventListener("load", gone);
       if (early === "object") w.removeEventListener("load", gone);
       const scenes = { ${Object.entries({ ...ASKS, ...REFUSED }).map((one) => answer(one as [string, [string, unknown]])).join(",\n")},
         loaded: () => { w.addEventListener("load", () => heard.push("later")); return h("p", null, JSON.stringify(heard)); },
+        states: () => h("p", null, JSON.stringify([...states, document.readyState])),
         inPackage: () => h("p", null, JSON.stringify([early, loaded, same(window)])),
         /** Each question begins in an animation frame of its own, and is answered 60 ms later. */
         messages: ({ from }) => {
@@ -146,6 +163,7 @@ const script = await (async () => {
           useEffect(() => { const done = []; for (const [level, name] of [[LowPriority, "low"], [NormalPriority, "normal"], [ImmediatePriority, "now"]]) scheduleCallback(level, () => { done.push(name); if (done.length === 3) setText(done.join()); }); }, []);
           return h("p", null, text);
         },
+        asksOffscreen: () => h("p", null, String(HTMLCanvasElement.prototype.transferControlToOffscreen) + !!HTMLCanvasElement.prototype.transferControlToOffscreen),
         asksTwice: () => h("p", null, ["gpu" in navigator, "gpu" in navigator, navigator.clipboard, navigator.madeUp, useCurrentFrame() > 3 && navigator.usb].join()),
         /** What a frame writes is there in every later one. */
         counts: () => { const frame = useCurrentFrame(); window.count = (window.count ?? 0) + frame; return h("p", null, window.count); },
@@ -212,6 +230,7 @@ test("listeners from the top of a module hear once that the page has loaded, bef
   inBoth(async (show) => {
     for (const frame of [0, 1]) assert.deepEqual((await show("loaded", frame)).text, JSON.stringify(HEARD), String(frame));
   }));
+test("document.readyState follows these events", () => inBoth(async (show) => assert.equal((await show("states")).text, '["loading","interactive","complete","complete"]')));
 test("a listener that was added through a variable is called", () => inBoth(async (show) => assert.deepEqual(await show("hears"), { text: "resize,true,6", said: [] })));
 
 test("a refusal in a job of queueMicrotask() keeps its name", () => inBoth(async (show) => assert.deepEqual((await show("inJob")).said, ["BV3007 fetch()"])));
@@ -287,6 +306,15 @@ test("asking for what navigator has only in a secure context is one warning with
     if ("dispose" in realm) (realm as { dispose(): void }).dispose();
   }
 });
+test("a package that asks for a canvas in a worker hears that there is none, with one warning", async () => {
+  for (const realm of [bareRealm(), await quickJsRealm()]) {
+    const { status, diagnostics } = await ask(await load(realm, FOLLOWS + script), { kind: "frame", composition: "asksOffscreen", props: "{}", frame: 0 });
+    assert.equal(status, "frame");
+    assert.deepEqual(diagnostics.map(({ code, severity, feature }) => [code, severity, feature]), [["BV3018", "warning", "HTMLCanvasElement.prototype.transferControlToOffscreen"]]);
+    if ("dispose" in realm) (realm as { dispose(): void }).dispose();
+  }
+});
+
 test("without the time of the video there is no window, as before", async () => {
   const show = await viewer(bareRealm(), "");
   assert.deepEqual(await show("inPackage"), { text: null, said: ["BV3007 window"] });

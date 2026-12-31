@@ -16,7 +16,7 @@ export interface ReplayedNode {
 export interface Drawn {
   width: number;
   height: number;
-  shapes: { kind: number; color: string; numbers: number[] }[];
+  shapes: { kind: number; color: string; numbers: number[]; texts?: string[] }[];
 }
 interface Node {
   tag: string | null;
@@ -109,11 +109,15 @@ export class Replayer {
           const digits = () => u8().toString(16).padStart(2, "0");
           const colors = Array.from({ length: u32() }, () => digits() + digits() + digits() + digits());
           const f64 = () => view.getFloat64((at += 8) - 8, true);
-          const shapes = Array.from({ length: u32() }, () => {
+          const entries = Array.from({ length: u32() }, () => {
             const [color, kind] = [colors[u32()], u32()];
-            assert.ok(color !== undefined && kind <= 1, "a known colour and kind");
+            assert.ok(color !== undefined && kind <= 7, "a known colour and kind");
             return { kind, color, numbers: [f64(), f64(), f64(), f64()] };
           });
+          const texts = Array.from({ length: u32() }, name);
+          const shapes = entries.map((entry) => (entry.kind === 7 ? { ...entry, texts: entry.numbers.slice(0, 2).map((place) => (assert.ok(texts[place] !== undefined, "a known text"), texts[place])) } : entry));
+          // An ellipse, a shape with four corners and a text have a second entry.
+          for (const [i, { kind, color }] of shapes.entries()) if (kind > 1) assert.ok(kind % 2 === 0 ? shapes[i + 1]?.kind === kind + 1 && shapes[i + 1]!.color === color : shapes[i - 1]?.kind === kind - 1, "both entries of a shape");
           node.drawn = { width, height, shapes };
         } else node.source = source();
       }

@@ -47,6 +47,8 @@ pub struct Drawing {
     /// Red in the lowest byte, then green, blue and alpha. Not multiplied by alpha.
     pub colors: Vec<u32>
     pub shapes: Vec<CanvasShape>
+    /// What texts say, and their font families. None is empty.
+    pub texts: Vec<str>
 }
 
 /// `color` is a place in the colours of the drawing.
@@ -55,7 +57,21 @@ pub enum CanvasShape {
     Rectangle { color: u32, x: f64, y: f64, width: f64, height: f64 },
     /// `x` and `y` are its middle.
     Circle { color: u32, x: f64, y: f64, radius: f64 },
+    /// `turn` is clockwise, in radians.
+    Ellipse { color: u32, x: f64, y: f64, radius_x: f64, radius_y: f64, turn: f64 },
+    /// `x` and `y` of each corner. The sides may cross.
+    Quadrilateral { color: u32, corners: [f64; 8] },
+    /// `text` and `family` are places in the texts of the drawing. `size` is in CSS pixels, before `scale`.
+    Text { color: u32, x: f64, y: f64, scale: f64, size: f64, text: u32, family: u32, weight: u32, is_italic: bool, align: CanvasAlign, baseline: CanvasBaseline },
 }
+
+/// What `x` of a text on a canvas is.
+@derive(Copy, Eq, Show)
+pub enum CanvasAlign { Left, Center, Right }
+
+/// What `y` of a text on a canvas is. For the em box see https://drafts.csswg.org/css-inline-3/#em-over-under.
+@derive(Copy, Eq, Show)
+pub enum CanvasBaseline { Alphabetic, Top, Middle }
 
 /// One clip heard during this frame. Provisional: see `docs/contracts/audio-timeline.md`.
 @derive(Eq, Show)
@@ -123,7 +139,7 @@ priv fn op_is_valid(op: Op) -> bool {
     match op {
         .Create { id, tag, source } => id != 0 && !tag.is_empty() && source_is_valid(source),
         .SetSource { id, source } => id != 0 && source_is_valid(source),
-        .SetDrawing { id, drawing } => id != 0 && drawing.shapes.all({ s => canvas_shape_is_valid(s, drawing.colors.len()) }),
+        .SetDrawing { id, drawing } => id != 0 && drawing.texts.all({ t => !t.is_empty() }) && drawing.shapes.all({ s => canvas_shape_is_valid(s, drawing.colors.len(), drawing.texts.len()) }),
         .Insert { parent, id, before } => id != 0 && id != parent && id != before && (before == 0 || before != parent),
         .CreateText { id, .. } | .Remove { id } | .SetText { id, .. } | .SetClass { id, .. } => id != 0,
         .SetStyle { id, name, .. } | .RemoveStyle { id, name } => id != 0 && !name.is_empty(),
@@ -131,10 +147,13 @@ priv fn op_is_valid(op: Op) -> bool {
     }
 }
 
-priv fn canvas_shape_is_valid(shape: CanvasShape, colors: u64) -> bool {
+priv fn canvas_shape_is_valid(shape: CanvasShape, colors: u64, texts: u64) -> bool {
     match shape {
         .Rectangle { color, width, height, .. } => color.to_u64() < colors && width > 0.0 && height > 0.0,
         .Circle { color, radius, .. } => color.to_u64() < colors && radius > 0.0,
+        .Ellipse { color, radius_x, radius_y, .. } => color.to_u64() < colors && radius_x > 0.0 && radius_y > 0.0,
+        .Quadrilateral { color, .. } => color.to_u64() < colors,
+        .Text { color, scale, size, text, family, weight, .. } => color.to_u64() < colors && scale > 0.0 && size > 0.0 && text.to_u64() < texts && family.to_u64() < texts && weight >= 1 && weight <= 1000,
     }
 }
 
@@ -204,16 +223,44 @@ priv fn put_drawing(mut out: std.bytes.Bytes, d: Drawing) -> () fails { Error } 
     out.push_u32_le(d.height)
     put_count(mut out, d.colors.len())?
     for color in d.colors { out.push_u32_le(color) }
-    put_count(mut out, d.shapes.len())?
+    let entries = 0u64
+    for shape in d.shapes { entries += match shape { .Rectangle { .. } | .Circle { .. } => 1, .Ellipse { .. } | .Quadrilateral { .. } | .Text { .. } => 2 } }
+    put_count(mut out, entries)?
     for shape in d.shapes {
-        let (color, kind, numbers): (u32, u32, [f64; 4]) = match shape {
-            .Rectangle { color, x, y, width, height } => (color, 0, [x, y, width, height]),
-            .Circle { color, x, y, radius } => (color, 1, [x, y, radius, 0.0]),
+        match shape {
+            .Rectangle { color, x, y, width, height } => put_entry(mut out, color, 0, [x, y, width, height])?,
+            .Circle { color, x, y, radius } => put_entry(mut out, color, 1, [x, y, radius, 0.0])?,
+            .Ellipse { color, x, y, radius_x, radius_y, turn } => {
+                put_entry(mut out, color, 2, [x, y, radius_x, radius_y])?
+                put_entry(mut out, color, 3, [turn, 0.0, 0.0, 0.0])?
+            },
+            .Quadrilateral { color, corners: c } => {
+                put_entry(mut out, color, 4, [c[0], c[1], c[2], c[3]])?
+                put_entry(mut out, color, 5, [c[4], c[5], c[6], c[7]])?
+            },
+            .Text { color, x, y, scale, size, text, family, weight, is_italic, align, baseline } => {
+                let across = match align { .Left => 0.0, .Center => 1.0, .Right => 2.0 }
+                let down = match baseline { .Alphabetic => 0.0, .Top => 1.0, .Middle => 2.0 }
+                put_entry(mut out, color, 6, [x, y, scale, size])?
+                put_entry(mut out, color, 7, [text.to_f64(), family.to_f64(), weight.to_f64(), (if is_italic { 1.0 } else { 0.0 }) + 2.0 * across + 6.0 * down])?
+            },
         }
-        out.push_u32_le(color)
-        out.push_u32_le(kind)
-        for n in numbers { put_f64(mut out, n)? }
     }
+    put_count(mut out, d.texts.len())?
+    for text in d.texts { put_str(mut out, text) }
+}
+
+priv fn put_entry(mut out: std.bytes.Bytes, color: u32, kind: u32, numbers: [f64; 4]) -> () fails { Error } {
+    out.push_u32_le(color)
+    out.push_u32_le(kind)
+    for n in numbers { put_f64(mut out, n)? }
+}
+
+/// The colour, the kind and the numbers.
+priv fn get_entry(mut r: std.bytes.Reader) -> (u32, u32, [f64; 4]) fails { Error } {
+    let color = get_u32(mut r)?
+    let kind = get_u32(mut r)?
+    (color, kind, [get_f64(mut r)?, get_f64(mut r)?, get_f64(mut r)?, get_f64(mut r)?])
 }
 
 priv fn get_drawing(mut r: std.bytes.Reader) -> Drawing fails { Error } {
@@ -222,22 +269,40 @@ priv fn get_drawing(mut r: std.bytes.Reader) -> Drawing fails { Error } {
     let colors: Vec<u32> = []
     for _ in 0..get_count(mut r, 4)? { colors.push(get_u32(mut r)?) }
     let shapes: Vec<CanvasShape> = []
-    for _ in 0..get_count(mut r, 40)? {
+    let left = get_count(mut r, 40)?
+    while left > 0 {
+        left -= 1
         let at = r.pos()
-        let color = get_u32(mut r)?
-        let kind = get_u32(mut r)?
-        let x = get_f64(mut r)?
-        let y = get_f64(mut r)?
-        let a = get_f64(mut r)?
-        let b = get_f64(mut r)?
-        shapes.push(match kind {
-            0 => CanvasShape.Rectangle { color, x, y, width: a, height: b },
-            1 if b == 0.0 => CanvasShape.Circle { color, x, y, radius: a },
-            1 => fail invalid(at, "a circle has a fourth number"),
-            _ => fail invalid(at, "unknown kind of shape"),
-        })
+        let (color, kind, n) = get_entry(mut r)?
+        if kind == 0 { shapes.push(CanvasShape.Rectangle { color, x: n[0], y: n[1], width: n[2], height: n[3] }) }
+        else if kind == 1 && n[3] == 0.0 { shapes.push(CanvasShape.Circle { color, x: n[0], y: n[1], radius: n[2] }) }
+        else if kind == 1 { fail invalid(at, "a circle has a fourth number") }
+        else if kind != 2 && kind != 4 && kind != 6 { fail invalid(at, "unknown kind of shape") }
+        else {
+            if left == 0 { fail invalid(at, "a shape has no second entry") }
+            left -= 1
+            let (color_again, rest, m) = get_entry(mut r)?
+            if color_again != color || rest != kind + 1 { fail invalid(at, "a shape has no second entry") }
+            if kind == 4 { shapes.push(CanvasShape.Quadrilateral { color, corners: [n[0], n[1], n[2], n[3], m[0], m[1], m[2], m[3]] }) }
+            else if kind == 6 {
+                let whole: Vec<u32> = []
+                for number in m {
+                    if !(number >= 0.0 && number <= 4294967295.0) || number != number.floor() { fail invalid(at, "a place, a weight or a look is not a whole number") }
+                    whole.push(number.to_u32())
+                }
+                let look = whole[3]
+                if look > 17 { fail invalid(at, "a text has an unknown look") }
+                let align = match look / 2 % 3 { 0 => CanvasAlign.Left, 1 => CanvasAlign.Center, _ => CanvasAlign.Right }
+                let baseline = match look / 6 { 0 => CanvasBaseline.Alphabetic, 1 => CanvasBaseline.Top, _ => CanvasBaseline.Middle }
+                shapes.push(CanvasShape.Text { color, x: n[0], y: n[1], scale: n[2], size: n[3], text: whole[0], family: whole[1], weight: whole[2], is_italic: look % 2 == 1, align, baseline })
+            }
+            else if m[1] != 0.0 || m[2] != 0.0 || m[3] != 0.0 { fail invalid(at, "an ellipse has more than six numbers") }
+            else { shapes.push(CanvasShape.Ellipse { color, x: n[0], y: n[1], radius_x: n[2], radius_y: n[3], turn: m[0] }) }
+        }
     }
-    Drawing { width, height, colors, shapes }
+    let texts: Vec<str> = []
+    for _ in 0..get_count(mut r, 4)? { texts.push(get_str(mut r)?) }
+    Drawing { width, height, colors, shapes, texts }
 }
 
 priv fn put_source(mut out: std.bytes.Bytes, source: Option<SourcePos>) {

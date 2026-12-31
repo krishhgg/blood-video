@@ -107,6 +107,7 @@ export class HostElement {
     this.props = props;
     this.source = sourceOf(props);
     if (this.drawing !== null && (before["width"] !== props["width"] || before["height"] !== props["height"])) this.drawing.reset();
+    this.#checkField(before, props);
     const { written } = this;
     if (this.watchers.length > 0) {
       for (const name of writtenNames(this.writable, before, props, contentOf(this.tag, props, this.source))) this.tell(name);
@@ -126,6 +127,17 @@ export class HostElement {
     }
     this.#show();
     this.#readText();
+  }
+  /**
+   * Once an <input> has shown a text, only `value` changes it: a new `defaultValue` is in the attribute, but not in the picture. Recorded with
+   * React 19 in Chrome. So the picture would depend on the frame with which a tab begins.
+   */
+  #checkField(before: Props, props: Props) {
+    if (this.tag !== "input" || (props["value"] ?? null) !== null) return;
+    const had = before["value"] ?? null;
+    const [old, now] = [String(had ?? before["defaultValue"] ?? ""), String(props["defaultValue"] ?? "")];
+    if (old === now || (had === null && old === "")) return;
+    note(problem("elementAccess", "<input> with another defaultValue", "a browser goes on to show the first one, so the picture would depend on the frame that it began with", "Use `value` for a text that changes.", this.source));
   }
   #unclear(what: string, why: string) {
     note(problem("elementAccess", `${this.tag} ref: ${what}`, why, "Let either React or the ref write this, and not both.", this.source));
@@ -277,10 +289,12 @@ export function pictureOf(nodes: readonly HostNode[], out: unknown[] = [], idNam
       const { className, style, attributes } = stableContent(node.content, idNames);
       out.push(node.tag, className, style.names.length, ...style.names, ...style.values, attributes.size, ...[...attributes].flat());
       if (node.drawing !== null) {
-        const { colors, shapes } = node.drawing;
+        const { colors, shapes, texts } = node.drawing;
         out.push(colors.length);
         for (const color of colors) out.push(color);
         for (const number of shapes) out.push(number);
+        out.push(texts.length);
+        for (const text of texts) out.push(stableText(text, idNames));
       }
       pictureOf(node.shownChildren, out, idNames);
       out.push(END);
@@ -493,10 +507,13 @@ export class Scene {
   }
 
   #drawing({ id, drawing, source }: HostElement, sent: number) {
-    if (drawing === null || drawing.version === sent) return;
+    if (drawing === null) return;
+    const family = drawing.changedFamily;
+    if (family !== null) this.#problems.push(problem("elementAccess", "canvas: fillText()", `the fonts for ${JSON.stringify(family)} are not those that were there when the text was drawn. In a browser the text would stay as it was`, "Draw it after the font is loaded, or clear the canvas and draw it again then.", source));
+    if (drawing.version === sent) return;
     if (typeof this.#writer.setDrawing !== "function") {
       this.#problems.push(problem("elementAccess", "canvas", "whoever renders this video cannot draw what is on a canvas", "Use an <svg> instead.", source));
-    } else this.#writer.setDrawing(id, drawing.width, drawing.height, drawing.colors, drawing.shapes);
+    } else this.#writer.setDrawing(id, drawing.width, drawing.height, drawing.colors, drawing.shapes, drawing.texts);
   }
 
   #content(id: number, content: Content, sent: Content) {

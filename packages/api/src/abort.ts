@@ -1,6 +1,7 @@
 // AbortController and AbortSignal, if the time follows the video: https://dom.spec.whatwg.org/#aborting-ongoing-activities.
 // They need no page. AbortSignal.timeout() and AbortSignal.any() are errors.
 import { only } from "./environment.ts";
+import { exception } from "./exception.ts";
 import { timeFollowsVideo } from "./host.ts";
 import { Listeners } from "./object-listeners.ts";
 import { refuse } from "./problem.ts";
@@ -9,10 +10,6 @@ let mayMake = false;
 /** What has to happen when a signal aborts, before anybody hears of it. */
 let onAbort: (signal: object, run: () => void) => void;
 let abort: (signal: object, reason: unknown) => void;
-/** Taken before window.ts puts something in its place, because not every engine has it. */
-const OwnException = (globalThis as { DOMException?: new (message: string, name: string) => Error }).DOMException;
-/** https://webidl.spec.whatwg.org/#idl-DOMException */
-export const exception = (text: string, name: string, code: number): Error => (OwnException !== undefined ? new OwnException(text, name) : Object.assign(new Error(text), { name, code }));
 const defaultReason = (): unknown => exception("signal is aborted without reason", "AbortError", 20);
 
 export class AbortSignal {
