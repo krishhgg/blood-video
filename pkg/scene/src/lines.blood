@@ -217,7 +217,9 @@ priv fn images_in(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Insi
         let margin = margins(s, inside.width)
         let width = if boxes[box].content is .Image { .. } { Option<i64>.None } else { Option.Some(width_in_line(boxes, faces, at, box, inside, mut l)?) }
         let done = flow(boxes, faces, box, Space { width, base: inside.width, base_height: base_height(inside), is_late: inside.is_late }, write, mut l)?
-        let below = if done.last is .Some(b) { done.height - b + margin.bottom } else { 0 }
+        // A button with nothing in it that has a baseline stands on the line with the lower edge of its content, as recorded in
+        // `testdata/buttons-in-lines.txt`.
+        let below = if done.last is .Some(b) { done.height - b + margin.bottom } else if s.is_button { borders(s).bottom + paddings(s, inside.width).bottom + margin.bottom } else { 0 }
         out.sizes.push(ImageSize { width: done.width + margin.across(), height: done.height + margin.down(), left: margin.left, top: margin.top, align: s.vertical_align, raise: raise_of(s) - below })
     }
     out.add_up(boxes[at].paragraph)

@@ -238,6 +238,9 @@ pub struct Style {
     pub background: bvideo.contract.Color = CLEAR
     pub gradient: Option<Gradient> = .None
     pub border: Four<Border> = NO_BORDERS
+    /// A `<button>` is as wide as its contents in a block, and centres them vertically. Everything else about it is in
+    /// `own_styles`.
+    is_button: bool = false
     /// What `border` is made from. Children can inherit it.
     priv sides: Four<Side> = NO_SIDES
     /// Whether one of the colours was made from `currentcolor`, as in `color-mix()`.

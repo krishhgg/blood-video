@@ -1,0 +1,73 @@
+namespace bvideo.scene
+
+test "random layouts with buttons are as in Chromium" {
+    provide { std.sys.Host } { assert compare("buttons.txt")? == (37, 6) }
+}
+
+test "random texts in buttons are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("labels.txt")? == (300, 0, 0) }
+}
+
+test "a button without a border of its own is reported once, with what to write" {
+    let reports = element_refusals(element("button", [], ""))
+    assert reports.len() == 1
+    assert reports[0].contains("error[BV2002]: border-style: outset: the border that a browser gives a <button> is not supported") && reports[0].contains("`border: none`")
+    for own in ["border: none", "border: 1px solid red", "border: inherit", "border-style: solid", "border-top: none; border-right: none; border-bottom: none; border-left: none", "all: unset"] {
+        let found = Findings { list: [] }
+        tag_style("button", TextStyle {}, own, mut found)
+        assert found.list.is_empty()
+    }
+    for own in ["border-top: none", "background: red", "appearance: none"] {
+        let found = Findings { list: [] }
+        tag_style("button", TextStyle {}, own, mut found)
+        assert [f.feature.clone() for f in found.list] == ["border-style: outset"]
+    }
+    // It has another look then, and that is not known here.
+    assert element_refusals(element("button", [Named { name: "disabled", value: "" }], "")).len() == 2
+    assert element_refusals(element("div", [Named { name: "type", value: "button" }], "")).len() == 1
+}
+
+test "a button starts with its own text style, and a border alone is black" {
+    let found = Findings { list: [] }
+    let parent = TextStyle { size: 30.0, weight: 700, color: color(1, 2, 3), align: .Right, letter_spacing: 4.0 }
+    let s = tag_style("button", parent, "border-style: solid", mut found)
+    // The computed value is written as 13.3333px. In Chromium, 30000em of it are 400000 px and not 399999.
+    assert s.text.size == (40.0f64 / 3.0).to_f32().to_f64() && s.text.weight == 400 && s.text.color == BLACK && s.text.align == .Center && s.text.letter_spacing == 0.0
+    assert s.border.a.width == 2 && s.border.a.color == BLACK && s.is_button && s.border_box
+    assert tag_style("button", parent, "border: none; box-sizing: revert", mut found).border_box && !tag_style("div", parent, "box-sizing: revert", mut found).border_box
+    // Its border does not follow its text, unless a `border` starts anew.
+    assert tag_style("button", parent, "color: red; border-style: solid", mut found).border.a.color == BLACK
+    assert tag_style("button", parent, "color: red; border: 1px solid", mut found).border.a.color == color(255, 0, 0)
+    let reset = tag_style("button", parent, "border: 0 solid; font: inherit; color: inherit; letter-spacing: inherit", mut found)
+    assert reset.text.size == 30.0 && reset.text.weight == 700 && reset.text.color == color(1, 2, 3) && reset.text.align == .Center && reset.text.letter_spacing == 4.0
+    assert found.list.is_empty()
+    assert !tag_style("div", parent, "", mut found).is_button
+}
+
+test "a button can stand in a line of text, which needs a font for its height" {
+    let reset = "border: none; font-family: 'Poppins'"
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        // Without a font around the button, the line has none.
+        for (around, in_line) in [("", "BV4004"), ("font-family: 'Poppins'", ""), ("font-family: 'Poppins'; display: flex", "")] {
+            for (style, wanted) in [("", in_line.clone()), ("display: inline-flex", in_line.clone()), ("display: block", ""), ("display: flex", ""), ("position: absolute; inset: 0", "")] {
+                let (_, codes) = page("<div style=\"$around\"><button style=\"$reset; $style\">a</button></div>", 640, 360, fonts, false)?
+                assert "$around | $style: ${std.text.join(codes, " ")}" == "$around | $style: $wanted"
+            }
+        }
+        let (_, codes) = page("<div style=\"display: flex\"><button style=\"$reset\">a</button></div>", 640, 360, fonts, false)?
+        assert codes.is_empty()
+    }
+}
+
+test "a button that takes its width from an image is not refused, unlike an absolute box" {
+    // An absolute box is refused here because its first width could count for the margins. 10,000 such layouts with a
+    // button showed no difference that this refusal would have hidden.
+    let inner = "<div style=\"display: flex; flex-direction: column\"><div style=\"height: 80px; margin: 5%\"><img src=\"../title-card/public/river.png\" style=\"display: block\" /></div></div>"
+    provide { std.sys.Host } {
+        for (style, wanted) in [("border: none", ""), ("border: none; position: absolute", "BV5001")] {
+            let (_, codes) = page("<div style=\"width: 300px\"><button style=\"display: flex; flex-direction: column; $style\">$inner</button></div>", 640, 360, [], false)?
+            assert "$style: ${std.text.join(codes, " ")}" == "$style: $wanted"
+        }
+    }
+}

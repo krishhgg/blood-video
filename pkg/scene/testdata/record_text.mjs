@@ -7,6 +7,8 @@
 //   node pkg/scene/testdata/record_text.mjs tags 9 360 > pkg/scene/testdata/tags.txt
 //   node pkg/scene/testdata/record_text.mjs lists 6 400 > pkg/scene/testdata/lists.txt
 //   node pkg/scene/testdata/record_text.mjs isolates 901 400 > new.txt
+//   node pkg/scene/testdata/record_text.mjs buttons 4 300 > pkg/scene/testdata/labels.txt
+//   node pkg/scene/testdata/record_text.mjs button-lines 12 400 > pkg/scene/testdata/buttons-in-lines.txt
 //   node pkg/scene/testdata/record_text.mjs again pkg/scene/testdata/lines.txt > new.txt
 //
 // The last one records the layouts of a file again. The others take the seed and the number of
@@ -20,6 +22,9 @@
 // recorded with those fonts, too. "isolates" has the layouts of "random" and of "edges" in turn, in which some of the
 // <span> are an element with `unicode-bidi: isolate`: a block element with `display: inline`, or one with `dir`.
 // isolates.txt has 124 layouts from its seeds 901 and 902, among them all that differ, and 12 chosen ones.
+// "buttons" is "random" where many boxes are a <button>, without the browser's own border and background.
+// "button-lines" has buttons between the words of a text, as the inline blocks that they are without a `display`,
+// and some as blocks in an inline block.
 //
 // Each layout takes three lines, all with lengths in 1/64 px: the HTML, then x,y,width,height of the
 // border box of every element as in record_boxes.mjs, and then the pieces of text. A piece is a part
@@ -45,6 +50,7 @@ const isRanges = process.argv[2] === "ranges" || (process.argv[2] === "again" &&
 const rangeFamilies = ["'Poppins', 'PT Serif'", "'PT Serif'", "'PT Serif', 'Poppins'", "'Cyrillic Only', 'Poppins', 'PT Serif'", "'Whole Files', 'PT Serif'"];
 const rangeWords = ["\u0141\u00f3d\u017a", "\u017c\u00f3\u0142\u0107", "Ta\u0142", "a\u0142a", "Wa\u0119", "\u0142", "W", "Ta", "AV", "\u0105\u0119", "\u0160koda", "T\u0159i", "d\u2020", "\u2020", "\u041c\u0438\u0440", "\u0413\u0430,", "\u0443.", "\u0422\u0430\u0422\u0443", "\u0410V\u0442", "\u0439\u0451\u0436", "11:45", "(\u0434\u0430)", "\u201c\u0142\u201d", "\u0142-\u0142", "a-\u0142", "\u0434\u0430-\u043d\u0435\u0442", "\u2014", "\u20ac9", "\u2116\u00a05", "\u0130z", "\u010cV", "P.", "\u0141\u0141\u0141\u0141AVA\u0141\u0141", "."];
 const words = isRanges ? rangeWords : ["the", "Ada", "WAVE", "long-awaited", "To", "11:45", "3/4", "(yes)", "a", "well-known", "Tyre", "AV", "and/or", "\u2014", "\u2013", "end.", "What?", "No!", "\u201cHi\u201d", "it\u2019s", "$20", "50%", "\u20ac9", "caf\u00e9", "unbreakablewords", "x", "I", "P.", "Va\u00a0Te", "\u2026", "a\u2014b", "2020\u20132021", "LT", "Yo"];
+const withButtons = process.argv[2] === "buttons";
 const gap = () => pick([" ", " ", " ", " ", "  ", "\n ", ""]);
 
 function look(isBlock) {
@@ -74,15 +80,22 @@ function inline(depth) {
   return out;
 }
 
-function block(depth) {
-  const out = look(true);
+/** What a reset sheet or a project says about a button, always without the browser's own look. */
+const resets = ["background-color: transparent; border: 0 solid; padding: 0; font: inherit; color: inherit; letter-spacing: inherit", "border: none; background: #efefef", "border: 1px solid red; border-radius: 4px"];
+
+function block(depth, inButton = false) {
+  const isButton = withButtons && !inButton && some(0.5);
+  const out = isButton ? [pick(resets), ...(some(0.3) ? [] : look(true)), "display: block"] : look(true);
+  if (isButton && !out.some((one) => one.startsWith("font-family"))) out.push("font-family: inherit");
+  const [tag, isIn] = isButton ? ["button", true] : ["div", inButton];
   const add = (chance, name, list) => some(chance) && out.push(`${name}: ${pick(list)}`);
-  add(0.5, "width", ["60px", "100px", "133.3px", "240px", "50%", "301.7px"]);
+  add(isButton ? 0.25 : 0.5, "width", ["60px", "100px", "133.3px", "240px", "50%", "301.7px"]);
   add(0.3, "text-align", ["center", "right", "left"]);
   add(0.1, "white-space", ["nowrap"]);
   add(0.2, "padding", ["5px", "3.3px 12px"]);
   add(0.2, "margin", ["10px", "0 0 7px"]);
   add(0.15, "border", ["1px solid red", "1px solid transparent", "0 solid red"]);
+  if (isButton) add(0.4, "height", ["40px", "90px", "15px", "50%"]);
   if (some(0.2)) out.push("position: absolute", `left: ${pick(["20px", "400px"])}`, "top: 9px");
   if (depth < 2 && some(0.4)) {
     if (some(0.6)) {
@@ -93,10 +106,10 @@ function block(depth) {
       add(0.2, "flex-wrap", ["wrap"]);
     }
     let inner = "";
-    for (let n = 1 + Math.floor(next() * 3); n > 0; n--) inner += some(0.15) ? inline(1) : block(depth + 1);
-    return `<div style="${out.join("; ")}">${inner}</div>`;
+    for (let n = 1 + Math.floor(next() * 3); n > 0; n--) inner += some(0.15) ? inline(1) : block(depth + 1, isIn);
+    return `<${tag} style="${out.join("; ")}">${inner}</${tag}>`;
   }
-  return `<div style="${out.join("; ")}">${inline(0)}</div>`;
+  return `<${tag} style="${out.join("; ")}">${inline(0)}</${tag}>`;
 }
 
 const edgeWords = ["AV", "V", "P.", "To", "T", "ab", "x", "-", "x-y", "\u201cA\u201d", "\u2026", "a\u2014b", "W,", "Ty", "F.", "11", "the", "A-V", "Yo", "ab V"];
@@ -302,13 +315,44 @@ function listLayouts() {
   return out;
 }
 
+/** Lines of text with buttons in them. */
+function buttonLines() {
+  const text = (most) => Array.from({ length: Math.floor(next() * (most + 1)) }, () => pick(words)).join(" ");
+  const button = () => {
+    const out = [pick(resets), ...look(false)];
+    const add = (chance, name, list) => some(chance) && out.push(`${name}: ${pick(list)}`);
+    if (!out.some((one) => one.startsWith("font-family") || one.includes("font: inherit"))) out.push("font-family: inherit");
+    add(0.3, "display", ["inline-flex", "inline-block"]);
+    add(0.35, "width", ["60px", "133.3px", "50%", "20px"]);
+    add(0.35, "height", ["40px", "61.5px", "10px"]);
+    add(0.4, "padding", ["5px", "3.3px 12px", "0 1em"]);
+    add(0.3, "margin", ["4px", "0 7.5px", "-3px 0"]);
+    add(0.25, "vertical-align", ["middle", "top", "bottom", "4px", "text-bottom", "sub"]);
+    add(0.2, "text-align", ["left", "right"]);
+    add(0.1, "overflow", ["hidden"]);
+    add(0.1, "white-space", ["nowrap"]);
+    const inner = some(0.1) ? "" : some(0.1) ? `<div style="width: 9px; height: ${pick(["9px", "33px"])}"></div>` : some(0.15) ? `<div>${text(2)}</div><div>${text(2)}</div>` : some(0.2) ? `${text(2)} <span style="${look(false).join("; ")}">${text(2)}</span>` : text(4);
+    // As a block in an inline block, it gives that its baseline.
+    if (some(0.12)) return `<span style="display: inline-block"><button style="${out.join("; ")}; display: ${pick(["block", "flex"])}">${inner}</button></span>`;
+    return `<button style="${out.join("; ")}">${inner}</button>`;
+  };
+  return Array.from({ length: Number(process.argv[4] ?? 400) }, () => {
+    let inner = "";
+    for (let n = 1 + Math.floor(next() * 4); n > 0; n--) inner += `${text(3)}${gap()}${some(0.15) ? `<span style="${look(false).join("; ")}">${text(1)} ${button()}</span>` : button()}${gap()}`;
+    const style = [...look(true), `width: ${pick(["100px", "200px", "301.7px", "500px"])}`];
+    if (some(0.3)) style.push(`text-align: ${pick(["center", "right"])}`);
+    return `<div style="position: relative; width: 640px; height: 360px"><div style="${style.join("; ")}">${inner}${text(3)}</div></div>`.replaceAll("\n", "&#10;");
+  });
+}
+
 const layouts = [];
 if (process.argv[2] === "again") layouts.push(...readFileSync(process.argv[3], "utf8").split("\n").filter((line) => line.startsWith("<")));
 else if (process.argv[2] === "spacing") layouts.push(...spacingLayouts());
 else if (process.argv[2] === "tags") layouts.push(...tagLayouts());
+else if (process.argv[2] === "button-lines") layouts.push(...buttonLines());
 else if (process.argv[2] === "lists") layouts.push(...listLayouts());
 else if (isIsolates) for (let n = Number(process.argv[4] ?? 400) / 2; n > 0; n--) layouts.push(`<div style="position: relative; width: 640px; height: 360px">${isolate(block(0))}</div>`.replaceAll("\n", "&#10;"));
-else if (process.argv[2] !== "edges") for (let n = Number(process.argv[4] ?? 400); n > 0; n--) layouts.push(`<div style="position: relative; width: 640px; height: 360px">${block(0)}</div>`.replaceAll("\n", "&#10;"));
+else if (process.argv[2] !== "edges") for (let n = Number(process.argv[4] ?? 400); n > 0; n--) layouts.push(`<div style="position: relative; width: 640px; height: 360px${withButtons ? "; font: 20px/1.4 'Poppins'; letter-spacing: 0.4px; color: red" : ""}">${block(0)}</div>`.replaceAll("\n", "&#10;"));
 
 const browser = await launch();
 

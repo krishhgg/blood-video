@@ -4,19 +4,21 @@
 //   node pkg/scene/testdata/record_boxes.mjs block > pkg/scene/testdata/blocks.txt
 //   node pkg/scene/testdata/record_boxes.mjs flex > pkg/scene/testdata/flex.txt
 //   node pkg/scene/testdata/record_boxes.mjs words 1 300 > pkg/scene/testdata/words.txt
-//   node pkg/scene/testdata/record_boxes.mjs page > pkg/scene/testdata/page.txt
 //   node pkg/scene/testdata/record_boxes.mjs sums 1 > pkg/scene/testdata/sums.txt
 //   node pkg/scene/testdata/record_boxes.mjs places 1 0 > pkg/scene/testdata/places.txt
+//   node pkg/scene/testdata/record_boxes.mjs page > pkg/scene/testdata/page.txt
+//   node pkg/scene/testdata/record_boxes.mjs buttons 1 200 > pkg/scene/testdata/buttons.txt
 //   node pkg/scene/testdata/record_boxes.mjs images 1 5000 > new.txt
 //   node pkg/scene/testdata/record_boxes.mjs shares 1 300 > pkg/scene/testdata/flex-rounding.txt
 //   node pkg/scene/testdata/record_boxes.mjs again pkg/scene/testdata/reduced.txt > new.txt
 //
 // "words" is "flex" with every other word and spelling that docs/css.md lists and that can move a box.
-// "page" has what can be outermost in a composition, in elements like those of the page of a video: a column of
-// the size of the frame. The others are in a block.
 // "sums" is "words" with many lengths written as `calc()`, `min()`, `max()` or `clamp()`, and before them
 // lengths that end on a whole 1/64 px, where the last bit decides.
 // "places" has no random layouts, but one for each way in which `justify-items` or `justify-self` could move a box.
+// "page" has what can be outermost in a composition, in elements like those of the page of a video: a column of
+// the size of the frame. The others are in a block.
+// "buttons" is "words" where many elements are a <button>, without the browser's own look of it.
 // "images" has only columns with images that follow a height. "shares" has only rows and columns whose items share what is
 // too much or too little, to show how that is rounded. The last one records the layouts of a
 // file again. The others take more arguments: the seed, the
@@ -30,9 +32,10 @@ import { launch } from "../../../tools/reference/lib/browser.mjs";
 import { REPO } from "../../../tools/reference/lib/files.mjs";
 
 const again = process.argv[2] === "again";
-const withSums = process.argv[2] === "sums";
-const withWords = process.argv[2] === "words" || withSums;
 const inPage = process.argv[2] === "page";
+const withSums = process.argv[2] === "sums";
+const withButtons = process.argv[2] === "buttons";
+const withWords = process.argv[2] === "words" || withSums || withButtons;
 const withFlex = process.argv[2] === "flex" || withWords || inPage;
 const seed = Number(process.argv[3] ?? 1);
 const count = Number(process.argv[4] ?? 400);
@@ -109,8 +112,11 @@ function words(parentIsFlex, isFlex, isAbsolute) {
   return out;
 }
 
-function style(parentIsFlex) {
-  const out = [];
+// What the reset sheets of most projects say about a button.
+const PLAIN_BUTTON = ["background-color: transparent", "border: 0 solid", "padding: 0"];
+
+function style(parentIsFlex, isButton = false) {
+  const out = isButton ? [...PLAIN_BUTTON] : [];
   const add = (chance, name, value) => some(chance) && out.push(`${name}: ${value()}`);
   const flex = withFlex && some(0.4);
   if (flex) {
@@ -123,6 +129,7 @@ function style(parentIsFlex) {
     add(0.3, "gap", () => pick(["6px", "10.7px 3px", "5%"]));
   } else {
     add(0.03, "display", () => "none");
+    if (isButton && !out.includes("display: none")) out.push(parentIsFlex && some(0.5) ? `display: ${pick(["inline-block", "inline"])}` : "display: block");
     add(0.01, "align-content", () => pick(spread));
   }
   if (parentIsFlex) {
@@ -187,12 +194,15 @@ function summed(declaration) {
 }
 
 let depthHere = deepest;
-function element(depth, parentIsFlex) {
+function element(depth, parentIsFlex, inButton = false) {
   // An absolute element is a block even if it would be inline. The place it starts from differs.
-  const [css, flex, isInline] = style(parentIsFlex);
-  if (some(0.08)) return `<img src="../title-card/public/river.png" style="${isInline ? "" : "display: block; "}${css.replace("display: flex; ", "")}" />`;
+  // A button cannot be in another one: the browser would close the first.
+  const isButton = withButtons && !inButton && some(0.5);
+  const [css, flex, isInline] = style(parentIsFlex, isButton);
+  if (!isButton && some(0.08)) return `<img src="../title-card/public/river.png" style="${isInline ? "" : "display: block; "}${css.replace("display: flex; ", "")}" />`;
   let inner = "";
-  if (depth < depthHere) for (let n = Math.floor(next() * 4); n > 0; n--) inner += element(depth + 1, flex);
+  if (depth < depthHere) for (let n = Math.floor(next() * 4); n > 0; n--) inner += element(depth + 1, flex, inButton || isButton);
+  if (isButton) return `<button style="${css}">${inner}</button>`;
   const tag = isInline && some(0.5) ? "span" : "div";
   return `<${tag} style="${isInline && tag === "div" && !flex ? "display: inline; " : ""}${css}">${inner}</${tag}>`;
 }
@@ -301,7 +311,18 @@ for (const parent of ["", "display: flex; ", "display: flex; flex-direction: col
     }
   }
 }
-const rules = { images: [], places: placeRules, sums: sumRules, words: wordRules, flex: flexRules }[process.argv[2]] ?? blockRules;
+const button = (css, inner = "") => `<button style="${[...PLAIN_BUTTON, css].join("; ")}">${inner}</button>`;
+const [bar, dot] = [box("width: 40px; height: 10px"), box("position: absolute; width: 5px; height: 5px")];
+const buttonRules = [["display: block", ""], ["display: flex", ""], ["display: inline-block", "display: flex; align-items: flex-start"], ["display: block", "display: flex; flex-direction: column"], ["display: inline-flex", "display: flex; height: 90px; align-items: baseline"]].flatMap(([own, parent]) =>
+  [
+    ["", bar], ["height: 60px", dot + bar], ["height: 60px", bar + dot], ["height: 61px", box("width: 40px; height: 10.03px")], ["height: 20px", box("width: 40px; height: 30px")], ["min-height: 60px", bar], ["height: 100px; max-height: 60px", bar],
+    ["height: 60px", box("width: 40px; height: 50%")], ["height: 60px", box("width: 40px; height: 10px; margin: 7px 0 3px")], ["height: 60px", box("width: 50%; height: 10px") + bar], ["margin: 7px auto", bar], ["margin-left: auto; padding: 3px", bar],
+    ["max-width: 30px", bar], ["min-width: 70px", bar], ["width: 100%; height: 50%", bar], ["position: relative; height: 40px", bar + box("position: absolute; inset: 0")], ["height: 60px", ""],
+  ].map(([css, inner]) => box(`width: 300px; position: relative; ${parent}`, box("width: 9px; height: 9px") + button(`${own}; ${css}`, inner)))).concat(
+  ["left: 10px; right: 30px; height: 40px", "left: 10px; top: 5px; bottom: 15px", "inset: 0", "inset: 0; margin: auto", "left: 0; right: 0; display: flex", "right: 9px"].map((css) => box("width: 300px; height: 200px; position: relative", button(`position: absolute; ${css}`, bar))),
+  '<div style="width: 90px">' + button("display: block", '<img src="../title-card/public/river.png" style="display: block; width: 50%" />') + "</div>",
+);
+const rules = { images: [], buttons: buttonRules, places: placeRules, sums: sumRules, words: wordRules, flex: flexRules }[process.argv[2]] ?? blockRules;
 
 // A column with items that may have to shrink, and images in them that follow a height.
 const high = () => pick(["20px", "60px", "100px", "300px", "1500px", "20%", "50%", "100%", "200%"]);

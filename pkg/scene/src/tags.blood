@@ -41,6 +41,8 @@ priv fn own_styles(n: Node, in_list: bool) -> Option<Vec<(str, str)>> {
         "dt" => [("display", "block")],
         "dd" => [("display", "block"), ("margin-left", "40px")],
         "li" => [("display", "list-item")],
+        // 15.3.10 Form controls and 15.5.4 The button element, with the font of Chromium.
+        "button" => [("display", "inline-block"), ("box-sizing", "border-box"), ("padding", "1px 6px"), ("border-width", "2px"), ("border-style", "outset"), ("border-color", "black"), ("background-color", "#efefef"), ("color", "black"), ("text-align", "center"), ("font", "400 13.3333333px Arial"), ("letter-spacing", "normal"), ("word-spacing", "normal"), ("text-transform", "none"), ("text-shadow", "none")],
         // 15.3.6 Sections and headings. An `h1` is as large inside of a `section` as anywhere else.
         "h1" => heading("2em", "0.67em"),
         "h2" => heading("1.5em", "0.83em"),

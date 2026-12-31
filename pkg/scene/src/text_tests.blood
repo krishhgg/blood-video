@@ -290,6 +290,11 @@ test "the images in lines of text that are reported" {
     }
 }
 
+/// One differs by a width that Chromium rounds in another way, see [[compare_texts]].
+test "buttons in lines of text are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("buttons-in-lines.txt")? == (400, 0, 1) }
+}
+
 /// 13 of them have something that is reported, see above.
 test "images in lines of text are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("inline.txt")? == (640, 13, 0) }
