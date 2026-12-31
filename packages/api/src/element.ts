@@ -277,6 +277,10 @@ function build(node: HostElement): object {
     const small = name.toLowerCase();
     return [...node.writable.attributes.keys()].find((known) => known.toLowerCase() === small) ?? small;
   };
+  /** What a browser shows then depends on whether the field had a text before. https://html.spec.whatwg.org/#concept-input-value-dirty-flag */
+  const checkField = (name: string, method: string) => {
+    if (node.tag === "input" && name === "value") report(`${method}("value")`, "it changes the attribute, but not always what an <input> shows", "Give the element another `value` in React.");
+  };
   const read = (given: unknown, method: string): string | null => {
     const name = attribute(given, method);
     const { className, attributes } = node.writable;
@@ -291,12 +295,14 @@ function build(node: HostElement): object {
       // The same as writing cssText: https://drafts.csswg.org/cssom/#dom-elementcssinlinestyle-style
       if (/^style$/i.test(String(name))) return writeAll(String(value), 'setAttribute("style")');
       const own = attribute(name, "setAttribute");
+      checkField(own, "setAttribute");
       node.write(withAttribute(node.writable, own, String(value)));
       if (isSide(own)) node.drawing?.reset();
       node.tell(own);
     },
     removeAttribute: (name: unknown): void => {
       const own = attribute(name, "removeAttribute");
+      checkField(own, "removeAttribute");
       const isThere = node.watchers.length > 0 && read(own, "removeAttribute") !== null;
       node.write(withAttribute(node.writable, own, null));
       if (isSide(own)) node.drawing?.reset();

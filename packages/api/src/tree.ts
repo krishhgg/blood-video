@@ -5,7 +5,7 @@
 import type { Drawing } from "./canvas.ts";
 import { type Diagnostic, note, problem, type SourcePosition } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
-import { type Content, contentOf, hasId, hiddenContent, ID_PREFIX, type Texts } from "./style.ts";
+import { type Content, contentOf, fieldText, hasId, hiddenContent, ID_PREFIX, type Texts } from "./style.ts";
 import { SceneWriter } from "./wire.ts";
 import { shownAgain, withChanges, writtenNames } from "./written.ts";
 
@@ -80,6 +80,8 @@ export class HostElement {
   drawing: Drawing | null = null;
   /** Each is told the name of an attribute, once for each time that somebody writes it. See mutation-observer.ts. */
   watchers: readonly ((attribute: string) => void)[] = NO_WATCHERS;
+  /** What an <input> shows in a browser. Null until it has had a text that is not empty. */
+  #fieldText: string | null = null;
 
   constructor(tag: string, props: Props, isSvg = false) {
     this.tag = tag;
@@ -88,6 +90,7 @@ export class HostElement {
     this.source = sourceOf(props);
     this.content = contentOf(tag, props, this.source);
     this.#readText();
+    this.#checkField(props);
     if (tag === "style") styleElements = true;
   }
   /** False too while React is still building it. */
@@ -101,6 +104,7 @@ export class HostElement {
     this.props = props;
     this.source = sourceOf(props);
     if (this.drawing !== null && (before["width"] !== props["width"] || before["height"] !== props["height"])) this.drawing.reset();
+    this.#checkField(props);
     const { written } = this;
     if (this.watchers.length > 0) {
       for (const name of writtenNames(this.writable, before, props, contentOf(this.tag, props, this.source))) this.tell(name);
@@ -117,6 +121,18 @@ export class HostElement {
     }
     this.#show();
     this.#readText();
+  }
+  /**
+   * Once an <input> has had a text, only `value` changes what it shows, also after an empty one: a new `defaultValue` is in the attribute, but not
+   * in the picture. Recorded with React 19 in Chrome. So the picture would depend on the frame with which a tab begins.
+   * https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#concept-fe-dirty
+   */
+  #checkField(props: Props) {
+    if (this.tag !== "input") return;
+    const text = fieldText(props);
+    if (this.#fieldText !== null && (props["value"] ?? null) === null) {
+      if (text !== this.#fieldText) note(problem("elementAccess", "<input> with another defaultValue", "a browser goes on to show the first one, so the picture would depend on the frame that it began with", "Use `value` for a text that changes.", this.source));
+    } else if (this.#fieldText !== null || text !== "") this.#fieldText = text;
   }
   #unclear(what: string, why: string) {
     note(problem("elementAccess", `${this.tag} ref: ${what}`, why, "Let either React or the ref write this, and not both.", this.source));

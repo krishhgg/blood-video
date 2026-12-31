@@ -183,6 +183,8 @@ const SWITCH_OR_TEXT = words("capture download");
 const SPELLED_OUT = words("contentEditable spellCheck draggable value autoReverse externalResourcesRequired focusable preserveAlpha");
 const FROM_ONE = words("cols rows size span");
 const COUNTS = words("rowSpan start");
+/** On these React calls focus(). On every other element the prop does nothing, as recorded. */
+const FOCUSED = words("button input select textarea");
 const NOT_ATTRIBUTES = words("children className class style suppressContentEditableWarning suppressHydrationWarning innerText textContent autoFocus dangerouslySetInnerHTML innerHTML ref key");
 
 // These need a person or a broken file, so they never run in a render that succeeds.
@@ -197,6 +199,9 @@ function attributeText(name: string, value: unknown): string | null {
   if (typeof value === "boolean" && !SPELLED_OUT.has(name) && !/^(data|aria)-/.test(name)) return null;
   return String(value);
 }
+
+/** The text that React gives to an <input>. */
+export const fieldText = (props: Record<string, unknown>): string => attributeText("value", props["value"] ?? props["defaultValue"]) ?? "";
 
 /** The attribute that a prop is written to, or null if it is none. */
 export const attributeOf = (prop: string): string | null => (kindOf(prop) === "attribute" ? (RENAMED.get(prop) ?? prop) : null);
@@ -234,7 +239,7 @@ export function contentOf(tag: string, props: Record<string, unknown>, source: S
     }
     // defaultValue and defaultChecked only count without value and checked.
     if ((name === "defaultValue" && props["value"] != null) || (name === "defaultChecked" && props["checked"] != null)) continue;
-    const text = attributeText(name === "defaultChecked" ? "checked" : name, value);
+    const text = attributeText(name === "defaultChecked" ? "checked" : name === "defaultValue" ? "value" : name, value);
     if (text === null || kind === "badName") continue;
     // React leaves these out, because an empty URL would load the page itself.
     if (text === "" && (name === "src" || (name === "href" && tag !== "a"))) continue;
@@ -243,6 +248,9 @@ export function contentOf(tag: string, props: Record<string, unknown>, source: S
     if (hasId(text)) content.mayHaveId = true;
   }
   if (attributes !== null) content.attributes = attributes;
+  if (props["autoFocus"] && FOCUSED.has(tag)) {
+    addProblem(content, problem("elementAccess", `<${tag} autoFocus>`, "the element would get the focus, and the ring and the cursor that a browser draws then are not supported", "Remove it, and draw what shows the focus with a style.", source));
+  }
   if (props["dangerouslySetInnerHTML"] != null) {
     addProblem(content, problem("rawHtml", "dangerouslySetInnerHTML", "HTML text is not supported", "Write the elements as JSX.", source));
   }
