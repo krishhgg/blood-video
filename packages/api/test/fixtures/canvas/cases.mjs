@@ -2,7 +2,31 @@
 // can return something to compare. Rectangles are at whole pixels, so that no edge counts.
 /** Close to the middle between two of the 256 steps, where the digits after the seventh one would count. */
 const NEAR = "0.1 0.3 0.5 0.7 0.9 .1 0.10 0.30000000000000004 0.09999999999999999 0.7000000000000001 0.9196078431930731 0.9627450980437552 0.1196078431373 0.280392158747 0.0058823529411764705 0.07254901960784314 0.7549019608426505 0.5235294117647059 0.53137254907 0.013725490196078431 0.4647058963020 0.27647058823529413 0.8764705882352941 0.44509803921568625 0.1274509804959887 0.42941176470765535 0.23333333409224685 0.598039224209546 0.111764705884342 0.7627450980392156 0.4725490196078431 0.9941176475228063 0.39019607843137255 0.1862745106 0.1705882352941177 0.37450981472931943 0.8882352962286327 0.7666666666806652 0.6568627450980392 0.5666666668150162 0.7392156863 0.7313725938575204 0.2568627878273527 0.288235294118813 0.31568627452716 0.8725490196221437 0.38235294117928437 0.49607843137254903";
+/**
+ * For each of the 256 steps, an alpha changes the step at (2k + 1) / 510. Row n has 8 numbers with n + 5 decimals that are just above such a
+ * place, and just below it without their last digit. So a row is one step lower if a browser cuts that digit, and rounds nothing.
+ * Expected before they were recorded: 5, 6 and 7 decimals count, and 8, 9 and 10 do not. In all three forms.
+ */
+const ABOVE = Array.from({ length: 6 }, (_, row) => {
+  const [digits, found] = [row + 5, []];
+  for (let k = row * 5; found.length < 8; k += 11) {
+    const number = (BigInt(2 * k + 1) * 10n ** BigInt(digits)) / 510n + 1n;
+    if (number % 10n !== 0n) found.push(`0.${String(number).padStart(digits, "0")}`);
+  }
+  return found;
+}).flat();
+/** The same with numbers that would be above only if the eighth decimal were rounded. Expected: they are one step lower too. */
+const ROUNDED = ABOVE.slice(16, 24).map((alpha) => `${alpha.slice(0, -1)}${Number(alpha.at(-1)) - 1}9`);
+const each = (alphas, form) => (_, c) => alphas.forEach((alpha, i) => { c.fillStyle = form(alpha); c.fillRect(i % 8, Math.floor(i / 8), 1, 1); });
+/** No colours, and none of them may be taken for one. Expected: a browser leaves the fillStyle as it was. */
+export const NO_COLORS = ["rgba(255, 0, 0, 1.)", "rgba(255, 0, 0, 0.)", "rgb(255 0 0 / 1.)", "rgba(255, 0, 0, 1.e0)", "rgb(255\u00a00\u00a00)", "rgb(255,\u00a00, 0)", "\u00a0#f00", "#f00\ufeff", "rgb(255\v0\v0)", "\u2003red", "blac\u212a", "white\u00a0", "#f0", "#f0000", "rgb(255 0 0, 1)", "rgba(255, 0 0, 1)"];
 export const CASES = {
+  "white space of CSS": (_, c) => ["rgb(255\t0\n0)", "rgb(255\f0\r0)", "\t\n\f\r #f00\t\n\f\r ", "rgba(\t255\n,\f0\r, 0 ,\t1\n)"].forEach((color, i) => { c.fillStyle = color; c.fillRect(i, 0, 1, 1); }),
+  "which decimals of an alpha count": each(ABOVE, (alpha) => `rgba(0,0,0,${alpha})`),
+  "which decimals count with spaces": each(ABOVE, (alpha) => `rgb(0 0 0 / ${alpha})`),
+  "which decimals count without a 0 in front": each(ABOVE, (alpha) => `rgba(0, 0, 0, ${alpha.slice(1)})`),
+  "nothing is rounded": each(ROUNDED, (alpha) => `rgba(0, 0, 0, ${alpha})`),
+  "the reviewed alphas": each(["0.0019608", "0.001960", "0.4647059", "0.464705"], (alpha) => `rgba(0,0,0,${alpha})`),
   nothing: () => {},
   "black at first": (_, c) => c.fillRect(1, 1, 2, 2),
   "hex colours": (_, c) => ["#f00", "#00ff00", "#00f8", "#11223344", "#ABC"].forEach((color, i) => { c.fillStyle = color; c.fillRect(i, 0, 1, 1); }),
