@@ -177,7 +177,7 @@ test("calculateMetadata() needs no delayRender()", async () => {
 });
 
 test("frames are the same in any order, and if the time follows the video", async () => {
-  const scenes = ["Web", "Together", "Chain", "Missing"];
+  const scenes = ["Web", "Together", "Chain", "Missing", "Window"];
   for (const scene of scenes) {
     const alone = [];
     for (let frame = 0; frame < 9; frame++) alone.push((await show(scene, frame)).value);
