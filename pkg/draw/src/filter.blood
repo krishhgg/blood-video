@@ -4,10 +4,11 @@ namespace bvideo.draw
 // with recordings of Chromium: docs/drawing.md, "Filters".
 
 /// Changes the colours of a row. Red, green and blue are divided by alpha, go through all functions without being rounded, and
-/// are multiplied by alpha again.
-priv fn change_colors(mut colors: [u8], functions: Vec<bvideo.contract.Filter>, span: Span) {
+/// are multiplied by alpha again. `light` is that of `new_light` if a function changes the colour space, else it is empty.
+priv fn change_colors(mut colors: [u8], functions: Vec<bvideo.contract.Filter>, light: Light, span: Span) {
+    let is_new_alpha = functions.any({ f => f is .ColorMatrix { .. } })
     // Neighbours often have the same colour.
-    let (before, after): ([u8; 3], [u8; 3]) = ([0; 3], [0; 3])
+    let (before, after): ([u8; 3], [u8; 4]) = ([0; 3], [0; 4])
     let alpha = 0u8
     for x in span.from..span.to {
         let k = x * 4
@@ -20,10 +21,24 @@ priv fn change_colors(mut colors: [u8], functions: Vec<bvideo.contract.Filter>, 
             alpha = a
             let scale = a.to_f32()
             let c = [own[0].to_f32() / scale, own[1].to_f32() / scale, own[2].to_f32() / scale]
-            for f in functions { c = changed(f, c) }
+            let opacity = scale / 255.0
+            for f in functions {
+                match f {
+                    .ColorMatrix { values } => {
+                        let (color, alpha) = through(values, c, opacity)
+                        c = color
+                        opacity = alpha
+                    },
+                    .ToLinear => c = [read_curve(light.up, c[0]), read_curve(light.up, c[1]), read_curve(light.up, c[2])],
+                    .ToSrgb => c = [read_curve(light.down, c[0]), read_curve(light.down, c[1]), read_curve(light.down, c[2])],
+                    _ => c = changed(f, c),
+                }
+            }
+            if is_new_alpha { scale = opacity * 255.0 }
             for i in 0..3u64 { after[i] = (c[i] * scale + 0.5).to_u8() }
+            after[3] = if is_new_alpha { (scale + 0.5).to_u8() } else { a }
         }
-        for i in 0..3u64 { colors[k + i] = after[i] }
+        for i in 0..4u64 { colors[k + i] = after[i] }
     }
 }
 
@@ -32,8 +47,10 @@ priv fn changed(f: bvideo.contract.Filter, c: [f32; 3]) -> [f32; 3] {
     let (r, g, b) = (c[0], c[1], c[2])
     let v = match f {
         .Brightness { amount } => [r * amount, g * amount, b * amount],
-        // They read other pixels too: blur.blood. A blur of 0 changes nothing.
-        .Blur { .. } | .DropShadow { .. } => return c,
+        // They need more than this pixel: blur.blood. A blur of 0 changes nothing.
+        .Blur { .. } | .DropShadow { .. } | .Keep | .SourceOver => return c,
+        // `change_colors` has them.
+        .ColorMatrix { .. } | .ToLinear | .ToSrgb => return c,
         .Grayscale { amount } => {
             let k = 1.0 - amount
             [
@@ -49,4 +66,39 @@ priv fn changed(f: bvideo.contract.Filter, c: [f32; 3]) -> [f32; 3] {
         ],
     }
     [std.f32.clamp(v[0], 0.0, 1.0), std.f32.clamp(v[1], 0.0, 1.0), std.f32.clamp(v[2], 0.0, 1.0)]
+}
+
+/// One colour matrix: https://www.w3.org/TR/filter-effects-1/#feColorMatrixElement.
+priv fn through(m: [f32; 20], c: [f32; 3], a: f32) -> ([f32; 3], f32) {
+    let out: [f32; 4] = [0.0; 4]
+    for k in 0..4u64 {
+        let i = k * 5
+        out[k] = std.f32.clamp(m[i] * c[0] + m[i + 1] * c[1] + m[i + 2] * c[2] + m[i + 3] * a + m[i + 4], 0.0, 1.0)
+    }
+    ([out[0], out[1], out[2]], out[3])
+}
+
+/// The curves of sRGB to linear light and back, at `CURVE_PARTS` + 1 places from 0 to 1. Between them they are straight.
+priv struct Light { up: Vec<f32>, down: Vec<f32> }
+
+/// So many parts keep the largest error, just above the straight part near 0, below 1/200 of a step of 255.
+priv const CURVE_PARTS: u64 = 4096
+
+priv fn no_light() -> Light { Light { up: [], down: [] } }
+
+/// The formulas of CSS Color 4, section 10.2: https://www.w3.org/TR/css-color-4/#color-conversion-code.
+priv fn new_light() -> Light {
+    let light = no_light()
+    for i in 0..CURVE_PARTS + 1 {
+        let v = i.to_f64() / CURVE_PARTS.to_f64()
+        light.up.push(bvideo.contract.srgb_linear(v).to_f32())
+        light.down.push(bvideo.contract.srgb_encoded(v).to_f32())
+    }
+    light
+}
+
+priv fn read_curve(curve: Vec<f32>, v: f32) -> f32 {
+    let at = v * CURVE_PARTS.to_f32()
+    let i = std.num.min(at.to_u64(), CURVE_PARTS - 1)
+    curve[i] + (curve[i + 1] - curve[i]) * (at - i.to_f32())
 }

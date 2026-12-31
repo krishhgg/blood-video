@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>svg-glow</title>
+    <link rel="stylesheet" href="fonts.css" />
+  </head>
+  <body>
+    <div id="root" style="position: relative; width: 640px; height: 360px; background-color: #0b1f24; overflow: hidden">
+      <svg width="0" height="0" style="position: absolute"><filter id="glow" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="8"></feGaussianBlur><feColorMatrix type="saturate" values="1.5" result="soft"></feColorMatrix><feComposite in="SourceGraphic" in2="soft" operator="over"></feComposite></filter><filter id="wide" x="-100%" y="-100%" width="300%" height="300%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="14" result="far"></feGaussianBlur><feColorMatrix in="far" type="saturate" values="2.5" result="soft"></feColorMatrix><feComposite in="SourceGraphic" in2="soft" operator="over"></feComposite></filter></svg>
+      <div style="position: absolute; left: 30px; top: 30px; width: 160px; filter: url(#glow)"><img src="../title-card/public/river.png" style="display: block; width: 96px; height: 120px; margin: 0 auto"></div>
+      <div style="position: absolute; left: 240.4px; top: 30.7px; width: 160px; filter: url(#glow)"><img src="../title-card/public/river.png" style="display: block; width: 96px; height: 120px; margin: 0 auto; border-radius: 14px"></div>
+      <div style="position: absolute; left: 460px; top: 30px; width: 140px; height: 120px; border-radius: 20px; background-image: linear-gradient(90deg, #e8a33d, #2f6fc8); filter: url(#wide)"></div>
+      <div style="position: absolute; left: 30px; top: 200px; width: 280px; font-family: 'Poppins'; font-weight: 700; font-size: 44px; line-height: 120px; text-align: center; color: #9e7aff; filter: url(#glow)">Low tide</div>
+      <div style="position: absolute; left: 340px; top: 210px; width: 120px; height: 100px; background-color: #d8595e; opacity: 0.6; transform: scale(1.1); filter: url(#glow)"></div>
+      <div style="position: absolute; left: 500px; top: 210px; width: 110px; height: 100px; background-image: linear-gradient(90deg, rgba(47, 111, 200, 0.2), rgba(232, 163, 61, 0.9)); filter: url(#glow)"></div>
+    </div>
+  </body>
+</html>

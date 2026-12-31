@@ -284,16 +284,40 @@ fn Painter.open_filter(mut p: Painter, at: u64, functions: Vec<bvideo.contract.F
     if strength_of(functions) > MOST_STRENGTH { p.warn_of_strength(at, "filter") }
     let reach = reach_of(functions)
     let m = p.map()
-    if reach == 0.0 || m[0] * m[3] == m[1] * m[2] {
+    if p.boxes[at].style.filter_link is .Some((id, _)) {
+        let feature = "filter: url(#$id)"
+        if functions.len() > bvideo.contract.MAX_FUNCTIONS { p.refuse(at, feature, "more than ${bvideo.contract.MAX_FUNCTIONS} functions together are not supported", "Use fewer.") }
+        if p.is_cut_by_region(at) { p.refuse(at, feature, "what the <filter> makes can reach the edge of its region, and cutting it there is not supported", "Give the <filter> a larger region, such as x=\"-100%\" y=\"-100%\" width=\"300%\" height=\"300%\".") }
+        p.found.warning("BV5013", feature, LINK_WARNING, p.boxes[at].source.clone(), "Compare a frame with a browser there.")
+    }
+    let needs_picture = reach > 0.0 || functions.any({ f => f is .ToLinear | .Keep })
+    if !needs_picture || m[0] * m[3] == m[1] * m[2] {
         p.commands.push(.PushFilter { functions: functions.clone() })
     } else if m[1] != 0.0 || m[2] != 0.0 || m[0] < 0.0 || m[3] < 0.0 {
-        p.refuse(at, "filter", "`blur()` and `drop-shadow()` are not supported in an element that is turned, skewed or mirrored", "Put the turn on an element inside of the one with the filter.")
+        p.refuse(at, "filter", if reach == 0.0 { "a <filter> in linear light or with its source on top is not supported in an element that is turned, skewed or mirrored" } else { "`blur()` and `drop-shadow()` are not supported in an element that is turned, skewed or mirrored" }, "Put the turn on an element inside of the one with the filter.")
         p.commands.push(.PushFilter { functions: [.Blur { deviation: 0.0 }] })
     } else { p.commands.push(.PushFilter { functions: functions.clone() }) }
     if reach == 0.0 { return }
     p.around.push((p.open.len(), p.page))
     let (x, y) = (reach * m[0].abs() + 1.0, reach * m[3].abs() + 1.0)
     p.page = Extent { left: p.page.left - x, top: p.page.top - y, right: p.page.right + x, bottom: p.page.bottom + y }
+}
+
+priv const LINK_WARNING: str = "drawn, but some pixels can differ from a browser: at edges that a matrix makes hard, as in melting shapes, and at letters and round corners if it makes colours stronger"
+
+/// Whether the region of a `<filter>` can end inside of what it makes. The region is measured from the box of all that is in the
+/// element. That is not known here, but it is never smaller than the border box. So the room beside it is not smaller either.
+fn Painter.is_cut_by_region(p: Painter, at: u64) -> bool {
+    let .Some(room) = p.boxes[at].style.filter_room else { return false }
+    let (box, m) = (p.raw(at, Edges {}, Edges {}), p.map())
+    let (w, h) = (box.right - box.left, box.bottom - box.top)
+    // Three averages reach less than 2.83 deviations and 1 pixel. The other two are for edges between two pixels.
+    let reach = p.boxes[at].style.filter_reach
+    let more = if reach > 0.0 { 3.0 } else { 1.0 }
+    let (across, down) = ((m[0] * m[0] + m[1] * m[1]).sqrt(), (m[2] * m[2] + m[3] * m[3]).sqrt())
+    if across == 0.0 || down == 0.0 { return false }
+    let (x, y) = (reach + more / across, reach + more / down)
+    room.a * h < y || room.b * w < x || room.c * h < y || room.d * w < x
 }
 
 /// In place of the group for the opacity, which would be all that it sees.

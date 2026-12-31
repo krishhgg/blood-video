@@ -109,6 +109,7 @@ priv fn fill(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut b:
         }
         let style = style_of(n, b.boxes[at].style.text, mut b.found)
         if style.display == .None { continue }
+        if style.display != .Inline || is_flex || style.position == .Absolute { link_filter(t, n, mut style, mut b.links, mut b.found) }
         if is_flex && n.text != "br" && style.position != .Absolute && style.display == .Inline { style.display = .Block }
         if style.position != .Absolute {
             if style.display == .Inline { has_line = true } else { has_block = true }

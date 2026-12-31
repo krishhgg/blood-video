@@ -73,7 +73,7 @@ priv fn golden_display() -> DisplayList {
                 stops: [Stop { offset: 0.0, color: Color.from_srgb8(30, 41, 59, 1.0) }, Stop { offset: 1.0, color: navy }]
             },
             .PushClip { shape: card },
-            .PushFilter { functions: [.Saturate { amount: 0.5 }, .Brightness { amount: 1.25 }, .Grayscale { amount: 0.75 }, .Blur { deviation: 2.5 }, .DropShadow { offset: Point { x: -1.5, y: 4.0 }, deviation: 3.0, color: Color.from_srgb8(0, 0, 0, 0.5) }] },
+            .PushFilter { functions: [.Saturate { amount: 0.5 }, .Brightness { amount: 1.25 }, .Grayscale { amount: 0.75 }, .Blur { deviation: 2.5 }, .DropShadow { offset: Point { x: -1.5, y: 4.0 }, deviation: 3.0, color: Color.from_srgb8(0, 0, 0, 0.5) }, .ToLinear, .Keep, .ColorMatrix { values: [0.5, 0.25, 0.0, 0.0, 0.125, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 18.0, -7.0] }, .SourceOver, .ToSrgb] },
             .DrawImage { image: 0, from: Rect { x: 0.0, y: 0.0, width: 256.0, height: 256.0 }, to: Rect { x: 352.0, y: 212.0, width: 64.0, height: 64.0 } },
             .PopFilter,
             .TileImage { image: 0, tile: Rect { x: 340.0, y: 460.0, width: 24.0, height: 24.0 }, to: Rect { x: 352.0, y: 460.0, width: 576.0, height: 24.0 }, repeat_x: true, repeat_y: false },
@@ -181,7 +181,7 @@ test "DisplayList matches its golden bytes and hash both ways" {
         let want = std.sys.Fs.read("pkg/contract/golden/display.bin")?
         assert golden_display().encode()? == want
         assert DisplayList.decode(want)? == golden_display()
-        assert std.enc.hex_str(display_hash(want)) == "fb20793bf29c30e674075d388dc41b4e6743f6339f2e65686116d15bd40b9609"
+        assert std.enc.hex_str(display_hash(want)) == "77420be5204d9dbbe1922eba17daf0c64ee1d2af61edc9510ff9732022d4c08a"
     }
 }
 
@@ -379,7 +379,7 @@ priv fn draw_display(mut t: std.Tape) -> DisplayList {
         if scope == 0 { list.commands.push(.PushTransform { matrix: Transform { a: draw_number(mut t), b: draw_number(mut t), c: draw_number(mut t), d: draw_number(mut t), e: draw_number(mut t), f: draw_number(mut t) }, pure_scale: false }) }
         if scope == 1 { list.commands.push(.PushClip { shape: draw_shape(mut t) }) }
         if scope == 2 { list.commands.push(.PushLayer { opacity: draw_unit(mut t) }) }
-        if scope == 3 { list.commands.push(.PushFilter { functions: [Filter.Brightness { amount: draw_size(mut t) }, .Grayscale { amount: draw_unit(mut t) }, .Saturate { amount: draw_size(mut t) }, .Blur { deviation: draw_size(mut t) }, .DropShadow { offset: draw_point(mut t), deviation: draw_size(mut t), color: draw_color(mut t) }][t.pick(5)..].to_vec() }) }
+        if scope == 3 { list.commands.push(.PushFilter { functions: [Filter.Brightness { amount: draw_size(mut t) }, .Grayscale { amount: draw_unit(mut t) }, .Saturate { amount: draw_size(mut t) }, .Blur { deviation: draw_size(mut t) }, .DropShadow { offset: draw_point(mut t), deviation: draw_size(mut t), color: draw_color(mut t) }, .ToLinear, .Keep, .ColorMatrix { values: draw_matrix(mut t) }, .SourceOver, .ToSrgb][t.pick(6)..].to_vec() }) }
         if scope == 4 {
             // The place of a copy, so that at most two lie beside it.
             let tile = Rect { width: 1.0 + draw_size(mut t), height: 1.0 + draw_size(mut t), ..draw_rect(mut t) }
@@ -512,4 +512,12 @@ test "every truncation or extra byte is refused, even when the length field agre
 test "text output cannot be split or coloured by project text" {
     let d = Diagnostic { code: "BV2001", severity: .Error, feature: "a\nb", message: "\u{1b}[31mred\u{85}\u{9b}1m", source: .None, fix: "" }
     assert d.to_text() == "error[BV2001]: a b:  [31mred  1m\n"
+}
+
+/// Any numbers, but the last one is not above 0.
+priv fn draw_matrix(mut t: std.Tape) -> [f32; 20] {
+    let values: [f32; 20] = [0.0; 20]
+    for i in 0..20u64 { values[i] = draw_number(mut t) }
+    values[19] = 0.0 - draw_size(mut t)
+    values
 }

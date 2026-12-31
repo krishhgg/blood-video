@@ -153,6 +153,14 @@ pub struct Style {
     pub opacity: f64 = 1.0
     /// Empty for `none`.
     pub filters: Vec<bvideo.contract.Filter> = []
+    /// The id of `url(#id)` in `filter`, and how many functions stand before it. The functions of that `<filter>` come into `filters` when it is
+    /// read.
+    pub filter_link: Option<(str, u64)> = .None
+    /// How far the functions carry what is in the element until the region of that `<filter>` cuts it, in px.
+    pub filter_reach: f64 = 0.0
+    /// How far the region of that `<filter>` goes beyond the box: above it, right of it, below it and left of it, in parts of its
+    /// height and width.
+    pub filter_room: Option<Four<f64>> = .None
     /// Those of `backdrop-filter`.
     pub backdrop: Vec<bvideo.contract.Filter> = []
     /// The picture that an element is masked with.

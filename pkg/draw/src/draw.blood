@@ -502,7 +502,7 @@ priv fn prepare_part(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
     let kept = common(working, seen)
     if is_empty(kept) { return (found.end, .None) }
     // While it is made: the rows of the contents, and three copies of the part that changes.
-    let passing = width.to_u64() * 4 * (contents.bottom - contents.top) + 3 * area_bytes(working)
+    let passing = width.to_u64() * 4 * (contents.bottom - contents.top) + (if functions.any({ f => f is .Keep }) { 4 } else { 3 }) * area_bytes(working)
     plan.part_bytes += area_bytes(kept)
     if plan.part_bytes + passing > MAX_FILTER_BYTES { fail Error.TooManyFilters { command } }
     let place: fn(u64, i64) -> u64 = { v, by => (v.to_i64() + by).to_u64() }
@@ -686,7 +686,7 @@ priv fn end_layer(mut rows: [u8], layer: Open, clips: Vec<Mask>, base: u64, widt
         let start = (y - top) * width * 4
         for k in span.from * 4..span.to * 4 { s.colors[k] = layer.bytes[start + k] }
         if layer.filters.is_empty() && !layer.masked { blend_layer(mut rows, start, mut s.colors, layer.weight, s.coverage, span, layer.plain) } else {
-            change_colors(mut s.colors, layer.filters, span)
+            change_colors(mut s.colors, layer.filters, no_light(), span)
             // What a filter or a mask made is drawn like a picture that is not upright.
             fade(mut s.colors, layer.weight, span, false)
             blend_picture(mut rows, start, s.colors, s.coverage, span, false)

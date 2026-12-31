@@ -1,0 +1,167 @@
+/// `filter: url(#id)` on an element of HTML, for a `<filter>` of blurs, colour matrices and the element over their result.
+///
+/// The formulas are those of Filter Effects 1, https://www.w3.org/TR/filter-effects-1/. What it leaves open was read from recordings of Chromium
+/// on Linux x86-64: `docs/css.md`, "A filter on an element".
+namespace bvideo.scene
+
+priv const LINK_HINT: str = "Use the functions of `filter`, such as `blur(4px)`. Or use a <filter> with only <feGaussianBlur>, <feColorMatrix> and <feComposite in=\"SourceGraphic\" in2=\"...\" operator=\"over\" />, each on the result of the step before it."
+
+/// Reads the `<filter>` that `filter: url(#id)` names, and puts its functions between those that are written around it.
+priv fn link_filter(t: Tree, user: Node, mut style: Style, mut links: Links, mut found: Findings) {
+    let .Some((id, first)) = style.filter_link else { return }
+    let feature = "filter: url(#$id)"
+    let (before, after) = (style.filters[..first].to_vec(), style.filters[first..].to_vec())
+    style.filters = []
+    let at = place_of_id(t, id, mut links)
+    let wrong = if user.text == "svg" { "a reference to a <filter> is not supported on an <svg>" } else if at is .Some(place) { if t.node(place).text == "filter" { "" } else { "this id is not that of a <filter>" } } else { "there is no element with this id" }
+    if !wrong.is_empty() {
+        found.error("BV5010", feature, wrong, user.source, LINK_HINT)
+        return
+    }
+    let .Some(place) = at else { return }
+    let n = t.node(place)
+    let known = found.list.len()
+    let (area, in_box, is_srgb) = region_of(n, mut found)
+    for a in n.attributes { if a.name == "filterUnits" && !in_box || (a.name == "width" || a.name == "height") && a.value.trim().starts_with("-") { refuse_attribute(a, n, mut found) } }
+    let steps = steps_of(t, place)
+    refuse_in_steps(t, place, mut found)
+    let (functions, spaces) = functions_of(steps, is_srgb, mut found)
+    if found.list.len() > known { return }
+    if functions.is_empty() {
+        found.error("BV5010", feature, "its <filter> has no step, so a browser shows nothing of the element", user.source, LINK_HINT)
+        return
+    }
+    if spaces.any({ s => s != spaces[0] }) {
+        found.error("BV5010", feature, "some of its steps count in sRGB and others in linear light, which is not supported", user.source, "Write color-interpolation-filters only on the <filter>.")
+        return
+    }
+    let is_linear = !spaces[0]
+    if is_linear && after.any({ f => f is .DropShadow { .. } }) {
+        found.error("BV5010", feature, "`drop-shadow()` after a <filter> in linear light is not supported", user.source, "Write color-interpolation-filters=\"sRGB\" on the <filter>.")
+        return
+    }
+    style.filter_reach = reach_of(before) + reach_of(functions)
+    // Chromium goes back to sRGB after the last function of the whole list. Recorded.
+    for f in before { style.filters.push(f) }
+    if is_linear { style.filters.push(.ToLinear) }
+    for f in functions { style.filters.push(f) }
+    for f in after { style.filters.push(f) }
+    if is_linear { style.filters.push(.ToSrgb) }
+    let (x, y) = (area[0].fixed, area[1].fixed)
+    style.filter_room = .Some(Four { a: -y, b: x + area[2].fixed - 1.0, c: y + area[3].fixed - 1.0, d: -x })
+}
+
+/// The functions for these steps, and for each step whether it counts in sRGB. Every step works on the result of the one before it.
+priv fn functions_of(steps: Vec<Node>, is_srgb: bool, mut found: Findings) -> (Vec<bvideo.contract.Filter>, Vec<bool>) {
+    let (out, spaces): (Vec<bvideo.contract.Filter>, Vec<bool>) = ([], [])
+    let last: Option<str> = .None
+    let is_over = false
+    for i in 0..steps.len() {
+        let step = steps[i]
+        let own = is_srgb
+        for a in step.attributes { if a.name == "color-interpolation-filters" { own = is_srgb_word(a, step, mut found) } }
+        spaces.push(own)
+        // What this step reads if it does not say it, or says it in one of two ways.
+        let before: Option<str> = if i == 0 { .Some("SourceGraphic") } else { last.clone() }
+        match step.text {
+            "feGaussianBlur" => {
+                let deviation: Option<f64> = .None
+                for a in step.attributes {
+                    let is_right = match a.name {
+                        "stdDeviation" => {
+                            let list = numbers_in(a.value)
+                            if list.len() == 1 && list[0] > 0.0 || list.len() == 2 && list[0] == list[1] && list[0] > 0.0 { deviation = .Some(list[0]) }
+                            deviation.is_some()
+                        },
+                        "in" => before == .Some(a.value.clone()),
+                        name => is_of_every_step(name),
+                    }
+                    if !is_right { refuse_attribute(a, step, mut found) }
+                }
+                if deviation is .Some(v) { out.push(.Blur { deviation: f(v) }) } else if value_of(step, "stdDeviation").is_none() { refuse_missing(step, "stdDeviation", mut found) }
+            },
+            "feColorMatrix" => {
+                for a in step.attributes { if !(match a.name { "type" | "values" => true, "in" => before == .Some(a.value.clone()), name => is_of_every_step(name) }) { refuse_attribute(a, step, mut found) } }
+                if color_function(step, mut found) is .Some(function) { out.push(function) }
+            },
+            "feComposite" => {
+                for a in step.attributes {
+                    let is_right = match a.name {
+                        "operator" => a.value == "over",
+                        "in" => a.value == "SourceGraphic",
+                        "in2" => i > 0 && last == .Some(a.value.clone()),
+                        name => is_of_every_step(name),
+                    }
+                    if !is_right { refuse_attribute(a, step, mut found) }
+                }
+                for name in ["in", "in2"] { if value_of(step, name).is_none() { refuse_missing(step, name, mut found) } }
+                if is_over || i == 0 { found.error("BV3020", "<feComposite>", if i == 0 { "there is no result before it" } else { "more than one in a <filter> is not supported" }, step.source, LINK_HINT) }
+                is_over = true
+                let whole: Vec<bvideo.contract.Filter> = [.Keep]
+                for f in out { whole.push(f) }
+                whole.push(.SourceOver)
+                out = whole
+            },
+            _ => found.error("BV3020", "<${step.text}>", "this step of a <filter> is not supported on an element", step.source, LINK_HINT),
+        }
+        last = value_of(step, "result")
+    }
+    (out, spaces)
+}
+
+/// Whether an attribute of a step changes nothing here, or is read for every step.
+priv fn is_of_every_step(name: str) -> bool { name == "result" || name == "color-interpolation-filters" || is_silent_in_svg(name) }
+
+priv fn refuse_missing(n: Node, name: str, mut found: Findings) {
+    found.error("BV3021", "<${n.text}> without $name", "it is not supported without this attribute", n.source, "Write the attribute.")
+}
+
+priv fn value_of(n: Node, name: str) -> Option<str> {
+    for a in n.attributes { if a.name == name { return .Some(a.value.clone()) } }
+    .None
+}
+
+/// The function for a `<feColorMatrix>`. The matrices are those of Filter Effects 1, 9.6: https://www.w3.org/TR/filter-effects-1/#feColorMatrixElement.
+priv fn color_function(n: Node, mut found: Findings) -> Option<bvideo.contract.Filter> {
+    let kind = value_of(n, "type") ?? "matrix"
+    let source = value_of(n, "values")
+    let list = numbers_in(source ?? "")
+    let wanted = match kind { "matrix" => 20u64, "saturate" | "hueRotate" => 1, "luminanceToAlpha" => {
+        // Single pixels at the edges of letters were 18 to 44 steps off, without a clear reason.
+        found.error("BV3021", "type=\"luminanceToAlpha\"", "this type of <feColorMatrix> is not supported on an element", n.source, "Use `saturate`, `hueRotate` or a `matrix`.")
+        return .None
+    }, _ => {
+        for a in n.attributes { if a.name == "type" { refuse_attribute(a, n, mut found) } }
+        return .None
+    } }
+    if source.is_none() {
+        refuse_missing(n, "values", mut found)
+        return .None
+    }
+    // Values that are not valid were not recorded. Neither was a saturation below 0.
+    if list.len() != wanted || kind == "saturate" && list[0] < 0.0 || list.any({ v => v.abs() > 1.0e30 }) {
+        for a in n.attributes { if a.name == "values" { refuse_attribute(a, n, mut found) } }
+        return .None
+    }
+    let m: [f32; 20] = [0.0; 20]
+    match kind {
+        "saturate" => return .Some(.Saturate { amount: f(list[0]) }),
+        "matrix" => for i in 0..20u64 { m[i] = f(list[i]) },
+        "hueRotate" => {
+            let (s, c) = sin_cos(list[0])
+            let rows = [
+                0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928
+                0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283
+                0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072
+            ]
+            for i in 0..9u64 { m[i / 3 * 5 + i % 3] = f(rows[i]) }
+            m[18] = 1.0
+        },
+        _ => {},
+    }
+    if m[19] > 0.0 {
+        found.error("BV3021", "values=\"${source ?? ""}\"", "the last number is above 0, so the matrix also fills the clear pixels of the whole region, which is not supported", n.source, "Use 0 or less for the last number.")
+        return .None
+    }
+    .Some(.ColorMatrix { values: m })
+}

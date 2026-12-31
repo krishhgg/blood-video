@@ -1,0 +1,188 @@
+{
+  "name": "svg-glow",
+  "width": 640,
+  "height": 360,
+  "elements": [
+    {
+      "path": "root",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 0, "width": 640, "height": 360 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0",
+      "tag": "svg",
+      "display": "block",
+      "box": { "x": 0, "y": 0, "width": 0, "height": 0 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0.0",
+      "tag": "filter",
+      "display": "inline",
+      "box": { "x": 0, "y": 0, "width": 0, "height": 0 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "fragments": []
+    },
+    {
+      "path": "root.0.0.0",
+      "tag": "fegaussianblur",
+      "display": "inline",
+      "box": { "x": 0, "y": 0, "width": 0, "height": 0 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "fragments": []
+    },
+    {
+      "path": "root.0.0.1",
+      "tag": "fecolormatrix",
+      "display": "inline",
+      "box": { "x": 0, "y": 0, "width": 0, "height": 0 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "fragments": []
+    },
+    {
+      "path": "root.0.0.2",
+      "tag": "fecomposite",
+      "display": "inline",
+      "box": { "x": 0, "y": 0, "width": 0, "height": 0 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "fragments": []
+    },
+    {
+      "path": "root.0.1",
+      "tag": "filter",
+      "display": "inline",
+      "box": { "x": 0, "y": 0, "width": 0, "height": 0 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "fragments": []
+    },
+    {
+      "path": "root.0.1.0",
+      "tag": "fegaussianblur",
+      "display": "inline",
+      "box": { "x": 0, "y": 0, "width": 0, "height": 0 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "fragments": []
+    },
+    {
+      "path": "root.0.1.1",
+      "tag": "fecolormatrix",
+      "display": "inline",
+      "box": { "x": 0, "y": 0, "width": 0, "height": 0 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "fragments": []
+    },
+    {
+      "path": "root.0.1.2",
+      "tag": "fecomposite",
+      "display": "inline",
+      "box": { "x": 0, "y": 0, "width": 0, "height": 0 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "fragments": []
+    },
+    {
+      "path": "root.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 30, "y": 30, "width": 160, "height": 120 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.1.0",
+      "tag": "img",
+      "display": "block",
+      "box": { "x": 62, "y": 30, "width": 96, "height": 120 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.2",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 240.390625, "y": 30.6875, "width": 160, "height": 120 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.2.0",
+      "tag": "img",
+      "display": "block",
+      "box": { "x": 272.390625, "y": 30.6875, "width": 96, "height": 120 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.3",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 460, "y": 30, "width": 140, "height": 120 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.4",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 30, "y": 200, "width": 280, "height": 120 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "700", "size": 44, "lineHeight": 120, "letterSpacing": 0, "kerning": "auto", "ascent": 46, "descent": 15 },
+          "lines": [
+            {
+              "x": 77.859375,
+              "y": 229,
+              "width": 184.28125,
+              "height": 61,
+              "baseline": 275,
+              "text": "Low tide",
+              "glyphs": [
+                { "index": 0, "text": "L", "x": 77.859375, "width": 21 },
+                { "index": 1, "text": "o", "x": 98.84375, "width": 28.046875 },
+                { "index": 2, "text": "w", "x": 126.875, "width": 38.109375 },
+                { "index": 3, "text": " ", "x": 164.96875, "width": 9.34375 },
+                { "index": 4, "text": "t", "x": 174.296875, "width": 17.875 },
+                { "index": 5, "text": "i", "x": 192.15625, "width": 13 },
+                { "index": 6, "text": "d", "x": 205.140625, "width": 29.890625 },
+                { "index": 7, "text": "e", "x": 235.015625, "width": 27.125 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.5",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 340, "y": 210, "width": 120, "height": 100 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1.1, 0, 0, 1.1, 0, 0)",
+      "transformOrigin": "60px 50px",
+      "paintedBounds": { "x": 334, "y": 205, "width": 132, "height": 110 }
+    },
+    {
+      "path": "root.6",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 500, "y": 210, "width": 110, "height": 100 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    }
+  ]
+}

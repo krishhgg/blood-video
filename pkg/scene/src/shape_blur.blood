@@ -1,4 +1,4 @@
-/// `filter: url(#id)` on a shape in an `<svg>`, for a `<filter>` that is one blur.
+/// `filter: url(#id)` on a shape in an `<svg>`, for a `<filter>` that is one blur. Those on elements of HTML are in `svg_filter.blood`.
 ///
 /// "Filter Effects" is https://www.w3.org/TR/filter-effects-1/. What it leaves open is recorded in Chromium, see
 /// `testdata/capture_shape_blurs.mjs`.
@@ -66,6 +66,42 @@ priv fn softening_of(t: Tree, value: str, user: Node, is_tile: bool, mut links: 
         return .Hidden
     }
     let before = found.list.len()
+    let (area, in_box, is_srgb) = region_of(n, mut found)
+    let steps = steps_of(t, at)
+    // Without any step nothing is left of the shape. Filter Effects, 8, and recorded.
+    if steps.is_empty() { return .Hidden }
+    if steps.len() > 1 || steps[0].text != "feGaussianBlur" {
+        found.error("BV5010", feature, "its <filter> has more than one blur or something else in it", user.source, hint)
+        return .Hidden
+    }
+    let step = steps[0]
+    let deviation = 0.0
+    refuse_in_steps(t, at, mut found)
+    for a in step.attributes {
+        match a.name {
+            "stdDeviation" => {
+                let list = numbers_in(a.value)
+                // One that is not valid, or below 0, blurs nothing. Filter Effects, 9.14, and recorded.
+                if list.len() == 0 || list.len() > 2 || list.any({ v => v < 0.0 }) { continue }
+                if list.len() == 2 && list[0] != list[1] { refuse_attribute(a, step, mut found) }
+                deviation = list[0]
+            },
+            "color-interpolation-filters" => is_srgb = is_srgb_word(a, step, mut found),
+            "in" => if a.value != "SourceGraphic" { refuse_attribute(a, step, mut found) },
+            "result" => {},
+            name => if !is_silent_in_svg(name) { refuse_attribute(a, step, mut found) },
+        }
+    }
+    if !is_srgb {
+        // Mixed in linearRGB with 8 bits for each channel, a shape in one colour is up to 6 of 255 steps off. Recorded.
+        found.error("BV5010", feature, "without color-interpolation-filters=\"sRGB\" a browser blurs it in linearRGB, which is not supported", user.source, "Write color-interpolation-filters=\"sRGB\" on the <filter>. The colours of the blur can change a little.")
+    }
+    if found.list.len() > before { return .Hidden }
+    .Blurred(Blur { area, in_box, deviation })
+}
+
+/// The region of a `<filter>`, whether it counts in parts of a box, and whether it mixes in sRGB.
+priv fn region_of(n: Node, mut found: Findings) -> ([Place; 4], bool, bool) {
     let (area, in_box, is_srgb) = (USUAL_REGION, true, false)
     // Its own style and class would count too.
     if !n.class.trim().is_empty() { found.error("BV2003", "className=\"${n.class}\"", "style sheets are not applied to a <filter>", n.source, "Write the attributes on the <filter> itself.") }
@@ -88,39 +124,22 @@ priv fn softening_of(t: Tree, value: str, user: Node, is_tile: bool, mut links: 
         if i > 1 && (read.fixed < 0.0 || read.part < 0.0) { continue }
         area[i] = read
     }
+    (area, in_box, is_srgb)
+}
+
+priv fn steps_of(t: Tree, at: u64) -> Vec<Node> {
     let steps: Vec<Node> = []
     for child in t.children(at) { if t.node(child).kind != .Text { steps.push(t.node(child).to_owned()) } }
-    // Without any step nothing is left of the shape. Filter Effects, 8, and recorded.
-    if steps.is_empty() { return .Hidden }
-    if steps.len() > 1 || steps[0].text != "feGaussianBlur" {
-        found.error("BV5010", feature, "its <filter> has more than one blur or something else in it", user.source, hint)
-        return .Hidden
+    steps
+}
+
+/// Reports what is in the steps of a `<filter>`, and their styles.
+priv fn refuse_in_steps(t: Tree, at: u64, mut found: Findings) {
+    for child in t.children(at) {
+        let step = t.node(child)
+        for inner in t.children(child) { if t.node(inner).kind != .Text { refuse_element(t.node(inner), mut found) } }
+        for s in step.style { if s.name != "box-sizing" { found.error("BV2001", "${s.name}: ${s.value}", "this CSS property is not supported on a <${step.text}>", step.source, "Write it as an attribute.") } }
     }
-    let step = steps[0]
-    let deviation = 0.0
-    for child in t.children(at) { for inner in t.children(child) { if t.node(inner).kind != .Text { refuse_element(t.node(inner), mut found) } } }
-    for s in step.style { if s.name != "box-sizing" { found.error("BV2001", "${s.name}: ${s.value}", "this CSS property is not supported on a <feGaussianBlur>", step.source, "Write it as an attribute.") } }
-    for a in step.attributes {
-        match a.name {
-            "stdDeviation" => {
-                let list = numbers_in(a.value)
-                // One that is not valid, or below 0, blurs nothing. Filter Effects, 9.14, and recorded.
-                if list.len() == 0 || list.len() > 2 || list.any({ v => v < 0.0 }) { continue }
-                if list.len() == 2 && list[0] != list[1] { refuse_attribute(a, step, mut found) }
-                deviation = list[0]
-            },
-            "color-interpolation-filters" => is_srgb = is_srgb_word(a, step, mut found),
-            "in" => if a.value != "SourceGraphic" { refuse_attribute(a, step, mut found) },
-            "result" => {},
-            name => if !is_silent_in_svg(name) { refuse_attribute(a, step, mut found) },
-        }
-    }
-    if !is_srgb {
-        // Mixed in linearRGB with 8 bits for each channel, a shape in one colour is up to 6 of 255 steps off. Recorded.
-        found.error("BV5010", feature, "without color-interpolation-filters=\"sRGB\" a browser blurs it in linearRGB, which is not supported", user.source, "Write color-interpolation-filters=\"sRGB\" on the <filter>. The colours of the blur can change a little.")
-    }
-    if found.list.len() > before { return .Hidden }
-    .Blurred(Blur { area, in_box, deviation })
 }
 
 priv fn is_srgb_word(a: Named, n: Node, mut found: Findings) -> bool {
@@ -161,3 +180,4 @@ priv fn region_on(b: Blur, box: Option<bvideo.contract.Rect>, whole: (f64, f64),
         right: (map[0] * (v[0] + v[2]) + map[4] - near).ceil(), bottom: (map[3] * (v[1] + v[3]) + map[5] - near).ceil()
     })
 }
+
